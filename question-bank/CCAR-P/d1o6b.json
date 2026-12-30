@@ -1,0 +1,712 @@
+[
+ {
+  "objective": "1.6",
+  "angle": "FedRAMP High requirement points to Bedrock, not Platform",
+  "difficulty": "easy",
+  "stem": "A federal contractor must run Claude under FedRAMP High and buys through AWS. An engineer proposes Claude Platform on AWS because it gets new features soonest. The contract treats FedRAMP High as mandatory. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Use Claude in Amazon Bedrock, running on AWS-operated infrastructure, and accept fewer features",
+    "ok": true,
+    "why": "The mandatory authorization decides the surface. Bedrock is the documented choice where FedRAMP High or AWS as sole processor is required."
+   },
+   {
+    "t": "Use Claude Platform on AWS, since IAM authentication and AWS billing keep it inside AWS compliance",
+    "ok": false,
+    "why": "Anthropic is the data processor there. AWS sign-in and billing do not confer the required authorization."
+   },
+   {
+    "t": "Use the first-party Claude API through AWS PrivateLink so that traffic avoids the public internet",
+    "ok": false,
+    "why": "A private network path changes transport only. It does not supply FedRAMP High authorization for the processing."
+   },
+   {
+    "t": "Use Claude Platform on AWS now and request zero data retention to cover the compliance gap",
+    "ok": false,
+    "why": "Retention settings are a different control. Storing nothing does not make a service authorized at FedRAMP High."
+   }
+  ],
+  "takeaway": "A mandatory authorization outranks feature speed when choosing a surface.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Google-managed versus Anthropic-managed offering decides operator",
+  "difficulty": "medium",
+  "stem": "A German retailer's legal team approves Google, but not Anthropic, to operate the service that processes prompts. The developers want to use Claude through their Google Cloud project, and found two offerings in the console. Which should the architect select, and why?",
+  "options": [
+   {
+    "t": "The Google managed offering, because Google operates the Claude models in Agent Platform",
+    "ok": true,
+    "why": "It satisfies the approval: Google runs the service. The other offering is the Claude API operated by Anthropic."
+   },
+   {
+    "t": "The Anthropic managed offering, because its charges appear on the Google Cloud bill",
+    "ok": false,
+    "why": "Both offerings bill through Google Cloud, so billing says nothing about who operates the processing."
+   },
+   {
+    "t": "The Anthropic managed offering, because it uses Google IAM credentials for access",
+    "ok": false,
+    "why": "Both offerings use Google credentials. Anthropic still operates the Claude API in this one."
+   },
+   {
+    "t": "Either offering, because both are reached from the same Google Cloud project",
+    "ok": false,
+    "why": "The project is shared but the operator differs, and the operator is exactly what legal restricted."
+   }
+  ],
+  "takeaway": "Same cloud console does not mean same operator: check which offering you are using.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/overview"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Anthropic-managed Google Cloud needs per-request inference geography",
+  "difficulty": "medium",
+  "stem": "A US health insurer uses Claude Models on Google Cloud (Anthropic managed) and must keep inference in the US. A platform engineer says a workspace default will handle it. The console shows the settings below. What must the architect require?",
+  "exhibit": {
+   "title": "Claude Console, workspace data residency",
+   "lang": "text",
+   "code": "offering:                Google Cloud (Anthropic managed)\nallowed inference geos:  all        (read-only)\ndefault inference geo:   global     (read-only)\nworkspace geo:           us         (not configurable)"
+  },
+  "options": [
+   {
+    "t": "Set inference_geo to us on every request, enforced by the shared client or gateway",
+    "ok": true,
+    "why": "The workspace default is fixed at global here, so US-only inference has to be requested explicitly each time."
+   },
+   {
+    "t": "Rely on the workspace geo of us, which already keeps model inference in the country",
+    "ok": false,
+    "why": "Workspace geo covers storage and endpoint processing. Inference geography is a separate setting, currently global."
+   },
+   {
+    "t": "Ask an administrator to change the default geo to us in the Claude Console",
+    "ok": false,
+    "why": "The console shows it as read-only on this offering, so no administrator can change it there."
+   },
+   {
+    "t": "Call a US regional Google endpoint, which pins inference for this offering",
+    "ok": false,
+    "why": "Regional endpoints belong to the Google managed offering. This one uses the Claude API with a global location."
+   }
+  ],
+  "takeaway": "Where workspace settings are fixed, enforce inference geography in code on each request.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/data-residency"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Bedrock EU inference profile balances residency and availability",
+  "difficulty": "medium",
+  "stem": "A French bank using Claude in Amazon Bedrock must keep inference within the EU. It also wants routing across several regions for availability during peaks. The team currently uses the global endpoint. What should the architect specify?",
+  "options": [
+   {
+    "t": "Use the EU inference profile, which routes across regions while staying in the EU",
+    "ok": true,
+    "why": "It meets both needs: multi-region routing within a geography. The stated cost trade-off is a premium over global."
+   },
+   {
+    "t": "Keep the global endpoint and send requests from an EU region so data stays local",
+    "ok": false,
+    "why": "A global endpoint routes dynamically across all regions, so where the client calls from does not confine inference."
+   },
+   {
+    "t": "Pin a single EU region endpoint and add client retries to handle any regional outage",
+    "ok": false,
+    "why": "This keeps residency but gives up the multi-region routing the bank asked for during peaks."
+   },
+   {
+    "t": "Set inference_geo to eu on each request while continuing to use the global endpoint",
+    "ok": false,
+    "why": "Bedrock determines inference region by endpoint or inference profile, and that parameter does not apply there."
+   }
+  ],
+  "takeaway": "On Bedrock, residency is chosen by endpoint or inference profile.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Hosted runtime stores transcripts only in US workspace",
+  "difficulty": "hard",
+  "stem": "A Swedish pension fund must store agent conversation history at rest in the EU. The team submits the proposal below. What is the correct assessment?",
+  "options": [
+   {
+    "t": "It fails, because session history is stored under a US workspace geo, so own the state",
+    "ok": true,
+    "why": "A self-hosted sandbox moves tool execution only. The only workspace geo is US, so the loop and storage must be run in the EU."
+   },
+   {
+    "t": "It passes, because the self-hosted sandbox in Stockholm keeps all agent data in the EU",
+    "ok": false,
+    "why": "Files and tool execution stay local, but conversation history and session state are held by the managed service."
+   },
+   {
+    "t": "It passes, if the agent's inference geo is pinned to the EU in the model configuration",
+    "ok": false,
+    "why": "Inference geography controls where models run, not storage, and the first-party options are us or global."
+   },
+   {
+    "t": "It fails, because Managed Agents cannot use any self-hosted sandbox, so use cloud ones",
+    "ok": false,
+    "why": "Self-hosted sandboxes are supported, and moving to cloud sandboxes would place even more data outside the EU."
+   }
+  ],
+  "takeaway": "Check where state is stored separately from where tools and inference run.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/data-residency",
+  "exhibit": {
+   "title": "Proposal summary",
+   "lang": "text",
+   "code": "agent loop:     Claude Managed Agents (first-party Claude API)\ntool sandbox:   self-hosted, Stockholm data center\ninference_geo:  global\nrequirement:    conversation history stored at rest in the EU"
+  }
+ },
+ {
+  "objective": "1.6",
+  "angle": "Cost model depending on batch discount breaks on Bedrock",
+  "difficulty": "medium",
+  "stem": "A publisher's budget was approved on the plan below. Procurement then added the change on the last line. What must the architect raise before signing off?",
+  "options": [
+   {
+    "t": "That endpoint offers no Message Batches, so the discount assumption must be re-costed",
+    "ok": true,
+    "why": "The Batches API is not available on this surface. Budget and pipeline design both need revisiting before approval."
+   },
+   {
+    "t": "Message Batches work there, but results arrive in order, so the parser can be simpler",
+    "ok": false,
+    "why": "The API is not offered on this endpoint, so there is no batch result order to plan around."
+   },
+   {
+    "t": "The discount applies automatically to any request sent outside business hours on AWS",
+    "ok": false,
+    "why": "No time-of-day discount exists. Batch pricing comes from using a batch API."
+   },
+   {
+    "t": "Prompt caching there gives the same saving as batches, so the budget can stay as is",
+    "ok": false,
+    "why": "Caching discounts repeated input only. It does not halve output or unique input as batch pricing does."
+   }
+  ],
+  "takeaway": "Re-check cost assumptions whenever the deployment surface changes.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock",
+  "exhibit": {
+   "title": "Approved nightly budget",
+   "lang": "text",
+   "code": "job:      product tagging, results needed by morning\npath:     Message Batches (Claude API)\nprice:    50% of standard, assumed in budget\nchange:   must use Claude in Amazon Bedrock (Messages endpoint)"
+  }
+ },
+ {
+  "objective": "1.6",
+  "angle": "MCP connector absent on Bedrock requires own client",
+  "difficulty": "medium",
+  "stem": "A design uses the Messages API's MCP connector so that Claude calls a vendor's remote MCP server without any client code. The customer then mandates Claude in Amazon Bedrock. The vendor integration must stay. What is the right redesign?",
+  "options": [
+   {
+    "t": "Run an MCP client in the application and expose the server's tools as client tools",
+    "ok": true,
+    "why": "The connector is unavailable there, but client tool use works, so the application can bridge the MCP server itself."
+   },
+   {
+    "t": "Keep the connector parameters unchanged, since Bedrock accepts the same request body",
+    "ok": false,
+    "why": "The body shape is shared, but the MCP connector is listed as unsupported on this surface."
+   },
+   {
+    "t": "Drop the vendor integration, since remote MCP servers cannot be reached from Bedrock",
+    "ok": false,
+    "why": "The application can still reach the server over the network and relay calls through ordinary client tools."
+   },
+   {
+    "t": "Replace the integration with Anthropic's server-side web fetch tool on the vendor URLs",
+    "ok": false,
+    "why": "Server-side tools are also unavailable there, and fetching pages is not the same as calling vendor tools."
+   }
+  ],
+  "takeaway": "A missing hosted feature can often be replaced by client-side code, at the cost of owning it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Agent Skills unavailable on Bedrock Messages endpoint",
+  "difficulty": "medium",
+  "stem": "A consulting firm packaged its report-building procedure as API Agent Skills that generate spreadsheets through code execution. A new client requires all processing through Claude in Amazon Bedrock's Messages endpoint. Which two changes belong in the migration plan? (Select TWO.)",
+  "options": [
+   {
+    "t": "Carry the procedure's instructions in prompts that the application assembles itself",
+    "ok": true,
+    "why": "Agent Skills are unsupported on this endpoint, so the application must supply the procedural knowledge another way."
+   },
+   {
+    "t": "Build spreadsheets in the firm's own sandbox, exposed to Claude as a client tool",
+    "ok": true,
+    "why": "Server-side code execution is unavailable there, while client tools work, so file building moves to infrastructure the firm runs."
+   },
+   {
+    "t": "Upload the Skills to the client's AWS account and keep the requests as they are",
+    "ok": false,
+    "why": "Agent Skills are not offered on this endpoint, so there is no such upload step that would make requests work."
+   },
+   {
+    "t": "Ask the AWS administrator to enable code execution for the client's account",
+    "ok": false,
+    "why": "This is not an account toggle. Server-side code execution is listed as unsupported on the endpoint."
+   },
+   {
+    "t": "Change only the credentials and base URL, since the request shapes are the same",
+    "ok": false,
+    "why": "A shared request shape does not mean shared features, and this design depends on two that are missing."
+   }
+  ],
+  "takeaway": "Feature parity must be checked per surface, not inferred from a shared API shape.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Server-side fallback unsupported, use client-side fallback",
+  "difficulty": "easy",
+  "stem": "A support application on the Claude API retried refused requests on another model by using the fallbacks parameter. After a move to Claude in Microsoft Foundry, requests fail as shown. The behavior is still required. What should the team do?",
+  "options": [
+   {
+    "t": "Implement the retry on the client side, using SDK fallback support or own logic",
+    "ok": true,
+    "why": "Server-side fallback is not supported in Foundry, and client-side fallback is the documented replacement."
+   },
+   {
+    "t": "Retry the same request to the same model with exponential backoff until accepted",
+    "ok": false,
+    "why": "A refusal is not a transient fault. The same model will generally refuse the same request again."
+   },
+   {
+    "t": "Keep the fallbacks parameter and switch the deployment to Hosted on Anthropic",
+    "ok": false,
+    "why": "Server-side fallback is unsupported in Foundry altogether, whichever hosting option is used."
+   },
+   {
+    "t": "Remove the fallback and show users the raw error whenever a request is declined",
+    "ok": false,
+    "why": "This drops a stated requirement, although a client-side replacement is available."
+   }
+  ],
+  "takeaway": "Where server-side fallback is missing, move the fallback into the client.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry",
+  "exhibit": {
+   "title": "Error after migration",
+   "lang": "text",
+   "code": "surface: Claude in Microsoft Foundry\nrequest: messages.create(..., fallbacks=[...])\nresult:  request rejected: fallbacks not supported\nrequirement: refused requests retried on another model"
+  }
+ },
+ {
+  "objective": "1.6",
+  "angle": "Model served only on Bedrock runtime endpoint",
+  "difficulty": "hard",
+  "stem": "An AWS-bound team has built on Claude in Amazon Bedrock's Messages endpoint (bedrock-mantle). Evals now show that only Claude Fable 5.2 meets the quality bar for one workflow, and requests to it on that endpoint fail. What should the architect do?",
+  "options": [
+   {
+    "t": "Serve that workflow through the bedrock-runtime endpoint and test its API differences",
+    "ok": true,
+    "why": "Bedrock serves this model on the runtime endpoint only. It stays within AWS, with an integration that needs its own testing."
+   },
+   {
+    "t": "Move the workflow to the first-party Claude API, which lists the model for all",
+    "ok": false,
+    "why": "This leaves the AWS boundary the team is bound to, although the model is available within Bedrock."
+   },
+   {
+    "t": "Retry on the Messages endpoint until capacity for the model opens up there",
+    "ok": false,
+    "why": "The model is not served on that endpoint, so this is not a capacity problem that retries can solve."
+   },
+   {
+    "t": "Request a higher tokens-per-minute quota for the model on the Messages endpoint",
+    "ok": false,
+    "why": "A quota raises limits for models an endpoint serves. It does not add a model to the endpoint."
+   }
+  ],
+  "takeaway": "Model availability varies by endpoint, not just by cloud provider.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Foundry model hosting conflicts with US Data Zone",
+  "difficulty": "hard",
+  "stem": "A US government supplier uses Claude in Microsoft Foundry. Contract terms require a US Data Zone deployment. A developer asks to use Claude Opus 5.6 for a hard analysis task. Using the excerpt, what should the architect answer?",
+  "exhibit": {
+   "title": "Foundry model and hosting options",
+   "lang": "text",
+   "code": "model               hosted on Azure   hosted on Anthropic\nClaude Opus 5.6     -                 yes\nClaude Opus 5.5     yes               yes\nClaude Sonnet 5.6   yes               yes\n\nUS Data Zone deployment: Azure-hosted only"
+  },
+  "options": [
+   {
+    "t": "Opus 5.6 cannot meet the term here, so evaluate an Azure-hosted model in the US zone",
+    "ok": true,
+    "why": "Data Zone requires Azure hosting, which Opus 5.6 lacks. Testing Opus 5.5 or Sonnet 5.6 keeps the contract intact."
+   },
+   {
+    "t": "Deploy Opus 5.6 as Global Standard and set the request region to the US in code",
+    "ok": false,
+    "why": "A global deployment is not the required Data Zone deployment, so the contract term is still unmet."
+   },
+   {
+    "t": "Deploy Opus 5.6 hosted on Azure in the US Data Zone under a custom deployment name",
+    "ok": false,
+    "why": "A custom name changes nothing about availability. The model is not offered as Azure-hosted."
+   },
+   {
+    "t": "Deploy Opus 5.6 hosted on Anthropic and choose the US Data Zone type for it",
+    "ok": false,
+    "why": "Data Zone is available only for Azure-hosted deployments, so this combination cannot be created."
+   }
+  ],
+  "takeaway": "A residency term can rule out a model; verify model, hosting and deployment type together.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Hosted runtime missing in Foundry, so own the loop",
+  "difficulty": "easy",
+  "stem": "A manufacturer's policy requires all Claude usage to go through Microsoft Foundry. The team wants a long-running agent and had planned on Claude Managed Agents to avoid running the loop. Which plan is correct?",
+  "options": [
+   {
+    "t": "Run the loop yourselves, for example with the Agent SDK, pointed at Foundry",
+    "ok": true,
+    "why": "Managed Agents is not supported in Foundry, so the team must take on the loop, state and sandboxing."
+   },
+   {
+    "t": "Create the Managed Agents session inside the Foundry resource and bill it to Azure",
+    "ok": false,
+    "why": "Managed Agents is listed as unsupported in Foundry, so no such session can be created."
+   },
+   {
+    "t": "Use Message Batches in Foundry to run each long agent task without any loop",
+    "ok": false,
+    "why": "Batches are not supported in Foundry, and a batch request cannot run a client-side tool loop."
+   },
+   {
+    "t": "Call Managed Agents on the first-party API and record the spend under Azure",
+    "ok": false,
+    "why": "This routes usage outside Foundry, which the policy forbids, and accounting does not change that."
+   }
+  ],
+  "takeaway": "When the surface lacks a hosted runtime, operational ownership moves to you.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Capacity planning for subprocess-per-session Agent SDK",
+  "difficulty": "medium",
+  "stem": "A team hosts the Agent SDK in one 8 GiB container, sized as if it were a stateless API proxy. It expects 40 concurrent sessions of 30 minutes each. Load tests crash with out-of-memory errors. Which explanation and fix are correct?",
+  "exhibit": {
+   "title": "Load test",
+   "lang": "text",
+   "code": "sessions   container memory   result\n5          4.1 GiB            ok\n8          6.9 GiB            ok\n11         8.0 GiB            OOM killed\nprocess list: one claude subprocess per session"
+  },
+  "options": [
+   {
+    "t": "Each session is its own process that grows, so size per session and scale out",
+    "ok": true,
+    "why": "Memory rises roughly with session count. Forty sessions need far more than one 8 GiB container provides."
+   },
+   {
+    "t": "The SDK leaks memory in one shared process, so restart the container each hour",
+    "ok": false,
+    "why": "The process list shows separate subprocesses, and hourly restarts would kill live 30 minute sessions."
+   },
+   {
+    "t": "Prompt history is billed twice, so enable prompt caching to reduce the memory use",
+    "ok": false,
+    "why": "Caching lowers API cost and latency. It does not reduce the memory held by local subprocesses."
+   },
+   {
+    "t": "The model tier is too large for the host, so move the sessions to a smaller tier",
+    "ok": false,
+    "why": "Inference runs on the provider's side, so model size does not consume the container's memory."
+   }
+  ],
+  "takeaway": "Plan Agent SDK capacity per concurrent session, not per request.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Tenant isolation settings for shared Agent SDK container",
+  "difficulty": "hard",
+  "stem": "A SaaS vendor runs Agent SDK sessions for many customers in shared containers with default settings. One customer's project notes appeared in another customer's answer. The vendor must keep shared containers. Which two changes belong in the fix? (Select TWO.)",
+  "options": [
+   {
+    "t": "Skip filesystem settings with an empty setting sources list and disable auto memory",
+    "ok": true,
+    "why": "Defaults load settings and memory files from disk, which is how one tenant's notes reach another's context."
+   },
+   {
+    "t": "Give each tenant its own working directory, config directory and session storage",
+    "ok": true,
+    "why": "Separate paths keep transcripts, configuration and artifacts from being read across tenants."
+   },
+   {
+    "t": "Add a system prompt rule that forbids mentioning other customers' information",
+    "ok": false,
+    "why": "The other tenant's data would still be loaded into context, where an instruction cannot reliably contain it."
+   },
+   {
+    "t": "Switch on prompt caching so that each tenant's prefix is stored on its own",
+    "ok": false,
+    "why": "Caching affects cost and latency. It does not control which local files are loaded into a session."
+   },
+   {
+    "t": "Lower the maximum turns so that sessions have less chance to read other files",
+    "ok": false,
+    "why": "A shorter session can still load a leaked memory file at startup, before any turn is taken."
+   }
+  ],
+  "takeaway": "Shared hosting of the Agent SDK requires explicit isolation of settings, memory and storage.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Small team without constraints picks managed sandbox",
+  "difficulty": "easy",
+  "stem": "A two-person analytics startup needs an agent that runs generated Python on uploaded datasets. It has no residency or zero-retention duty, no private network to reach, and no wish to operate sandboxes. Which runtime fits?",
+  "options": [
+   {
+    "t": "Claude Managed Agents with an Anthropic-managed cloud environment for execution",
+    "ok": true,
+    "why": "Anthropic runs the loop, state and sandbox, which matches a tiny team with no constraint that forces self-hosting."
+   },
+   {
+    "t": "The Agent SDK in the startup's own containers, hardened for untrusted code",
+    "ok": false,
+    "why": "It works, but the team would operate isolation, scaling and session storage it wants to avoid."
+   },
+   {
+    "t": "A Messages API loop that runs the generated Python inside the web server process",
+    "ok": false,
+    "why": "Executing generated code in the web server is unsafe, and the team would still own the whole loop."
+   },
+   {
+    "t": "Claude Managed Agents with a self-hosted sandbox on a server the founders run",
+    "ok": false,
+    "why": "This reintroduces the sandbox operations they want to avoid, with no requirement that calls for it."
+   }
+  ],
+  "takeaway": "Without a reason to self-host, a managed runtime minimizes operational ownership.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Long asynchronous tasks need server-side session persistence",
+  "difficulty": "medium",
+  "stem": "An engineering firm's agent performs multi-hour simulation reviews. Today the loop runs inside a web request, so a closed laptop or a redeploy loses the work. Retention rules permit provider-held state, and the team prefers not to build job infrastructure. What should change?",
+  "options": [
+   {
+    "t": "Move to Claude Managed Agents, where sessions persist and clients reconnect to events",
+    "ok": true,
+    "why": "The session and its event history live server-side, so work does not depend on the browser or the web process."
+   },
+   {
+    "t": "Raise the web server's request timeout to several hours and ask users to stay online",
+    "ok": false,
+    "why": "Redeploys and network drops would still lose the work, and it depends on user behavior."
+   },
+   {
+    "t": "Stream responses to the browser so that the connection is kept active throughout",
+    "ok": false,
+    "why": "Streaming shows progress but the loop still dies with the request or the redeploy."
+   },
+   {
+    "t": "Submit each review as a single Message Batches request and poll until it is finished",
+    "ok": false,
+    "why": "One batch request cannot carry a multi-turn client tool loop, which agent reviews need."
+   }
+  ],
+  "takeaway": "Long-running work should not be tied to the lifetime of a client request.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.6",
+  "angle": "MCP tunnels reach private servers without inbound ports",
+  "difficulty": "hard",
+  "stem": "A hospital wants Claude Managed Agents to query an MCP server inside its network. Security approves managed session storage but forbids opening any inbound port or publishing the server. The team can request preview access. Which approach fits?",
+  "options": [
+   {
+    "t": "Use MCP tunnels, which connect to the private server over an outbound-only link",
+    "ok": true,
+    "why": "The hospital's side initiates the connection, so no inbound port or public endpoint is needed. It is a limited preview."
+   },
+   {
+    "t": "Publish the MCP server on a public address protected by a long random token",
+    "ok": false,
+    "why": "This exposes the server and opens inbound access, both of which security has ruled out."
+   },
+   {
+    "t": "Allow the server's internal hostname in a cloud environment's network settings",
+    "ok": false,
+    "why": "An allow list governs outbound requests but gives a cloud service no route into a private network."
+   },
+   {
+    "t": "Configure the server as a local stdio server inside the cloud environment",
+    "ok": false,
+    "why": "The server and its data are inside the hospital network, so it cannot be launched in Anthropic's cloud."
+   }
+  ],
+  "takeaway": "To reach private tools from a hosted agent without inbound exposure, use an outbound tunnel.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Embedded product needs SDK approval callbacks over CLI",
+  "difficulty": "medium",
+  "stem": "A software vendor is embedding a coding agent in its own web product. Each risky tool call must pause and show an approval dialog in the product, with typed message objects for the UI and custom in-process tools. Which runtime approach is the best fit?",
+  "options": [
+   {
+    "t": "Use the Agent SDK library and handle approvals in its tool permission callback",
+    "ok": true,
+    "why": "The library provides approval callbacks, native message objects and in-process tools, which map directly to the product needs."
+   },
+   {
+    "t": "Shell out to claude -p for each user turn and parse its JSON output in the server",
+    "ok": false,
+    "why": "This suits scripts and CI. Interactive approvals and in-process tools would have to be bolted on."
+   },
+   {
+    "t": "Run claude -p in bypassPermissions mode and show a log of actions afterwards",
+    "ok": false,
+    "why": "Bypass mode removes the pause, so users cannot approve risky calls before they happen."
+   },
+   {
+    "t": "Build on Message Batches and ask users to approve the results of each batch",
+    "ok": false,
+    "why": "Batches are asynchronous and cannot pause mid-task for a tool approval."
+   }
+  ],
+  "takeaway": "Use the SDK library when your application must take part in the agent's decisions.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Bedrock authentication without long-lived API keys",
+  "difficulty": "easy",
+  "stem": "A bank is adopting Claude in Amazon Bedrock. Its security standard forbids long-lived secrets in applications, requires access tied to the corporate identity provider, and limits each application to approved models. Which two measures should the architect specify? (Select TWO.)",
+  "options": [
+   {
+    "t": "Have applications assume IAM roles through federation and use temporary credentials",
+    "ok": true,
+    "why": "This ties access to the corporate identity provider and leaves no long-lived secret in the application."
+   },
+   {
+    "t": "Write the role policy to allow inference only on the approved model resources",
+    "ok": true,
+    "why": "A policy scoped to specific model ARNs enforces the approved list, whatever the application requests."
+   },
+   {
+    "t": "Store a long-term Bedrock API key in the secrets manager and rotate it yearly",
+    "ok": false,
+    "why": "It remains a long-lived secret held by the application, which the standard forbids."
+   },
+   {
+    "t": "List the approved model IDs in each application's configuration file",
+    "ok": false,
+    "why": "Configuration can be edited or bypassed. It documents the rule without enforcing it on access."
+   },
+   {
+    "t": "Share one IAM user's access keys among teams and audit its activity monthly",
+    "ok": false,
+    "why": "Shared static keys are long-lived and cannot attribute access to corporate identities."
+   }
+  ],
+  "takeaway": "Prefer temporary, federated, least-privilege cloud credentials.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Usage and cost API missing, plan chargeback differently",
+  "difficulty": "medium",
+  "stem": "A company's internal chargeback job reads Claude's Usage and Cost API nightly. The platform is moving to Claude in Amazon Bedrock. Finance still needs spend per business unit. Which two measures should the architect plan? (Select TWO.)",
+  "options": [
+   {
+    "t": "Take the billed amounts from AWS billing and cost data for the new platform",
+    "ok": true,
+    "why": "Bedrock usage is billed by AWS, so AWS billing data is the authoritative source for what was spent."
+   },
+   {
+    "t": "Log each response's usage fields with the business unit that made the request",
+    "ok": true,
+    "why": "Per-request token counts tagged by unit let finance allocate the billed total to the teams that used it."
+   },
+   {
+    "t": "Point the existing job at the Bedrock endpoint, which serves the same usage API",
+    "ok": false,
+    "why": "The Usage and Cost API endpoints are listed as unavailable on this surface."
+   },
+   {
+    "t": "Keep the job on the first-party API, which will report the Bedrock traffic too",
+    "ok": false,
+    "why": "Bedrock traffic is run and billed by AWS, so a first-party organization does not see it."
+   },
+   {
+    "t": "Split the AWS invoice between business units in proportion to their headcount",
+    "ok": false,
+    "why": "Headcount does not reflect actual use, so finance would not get true spend per unit."
+   }
+  ],
+  "takeaway": "Surface changes move operational reporting as well as inference.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Zero retention may not apply to newest model",
+  "difficulty": "hard",
+  "stem": "A clinic on Claude Platform on AWS has a zero data retention arrangement. Developers want to switch to Claude Opus 5.6. The documentation notes it is a Covered Model, and the clinic has not qualified to use such models under ZDR. What should the architect advise?",
+  "options": [
+   {
+    "t": "Keep ZDR workloads on an eligible model until the account team confirms qualification",
+    "ok": true,
+    "why": "Covered Models require 30-day retention unless the organization qualifies, so switching now would break the retention commitment."
+   },
+   {
+    "t": "Switch now, because an organization's ZDR arrangement automatically covers every model",
+    "ok": false,
+    "why": "Coverage is not automatic. The documentation says ZDR might not apply to every model."
+   },
+   {
+    "t": "Switch now and delete each response from the application's logs after it is used",
+    "ok": false,
+    "why": "Deleting local logs does not change how long the provider retains the data."
+   },
+   {
+    "t": "Move to Claude Models on Google Cloud, which removes every model's retention rules",
+    "ok": false,
+    "why": "Changing clouds does not remove model-specific retention requirements, and it adds a migration."
+   }
+  ],
+  "takeaway": "Check retention eligibility per model before upgrading.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws"
+ },
+ {
+  "objective": "1.6",
+  "angle": "Pre-warming subprocesses to cut cold start latency",
+  "difficulty": "medium",
+  "stem": "A self-hosted TypeScript Agent SDK chat service runs in long-lived containers. Traces show several seconds pass before each new conversation's first model request, spent starting the agent process. Model latency is within target. What should the team change?",
+  "options": [
+   {
+    "t": "Pre-warm subprocesses ahead of traffic so new conversations start on a ready one",
+    "ok": true,
+    "why": "The delay is process startup, and the TypeScript SDK supports pre-warming to move that work off the user's path."
+   },
+   {
+    "t": "Switch to a faster model tier so that the first response arrives much sooner",
+    "ok": false,
+    "why": "Model latency is already within target. The delay happens before the model is called."
+   },
+   {
+    "t": "Destroy the container after every conversation so that each one starts clean",
+    "ok": false,
+    "why": "This adds container startup on top of process startup and makes the first request slower."
+   },
+   {
+    "t": "Enable prompt caching on the system prompt to shorten the startup of the process",
+    "ok": false,
+    "why": "Caching speeds API processing of repeated input, not the launch of a local subprocess."
+   }
+  ],
+  "takeaway": "Fix startup latency where it occurs, with warm processes rather than model changes.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ }
+]

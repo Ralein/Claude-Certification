@@ -1,0 +1,807 @@
+[
+ {
+  "objective": "1.2",
+  "angle": "canUseTool never consulted for pre-approved tools",
+  "difficulty": "medium",
+  "stem": "A developer put a spending check inside the canUseTool callback. The issue_credit tool is also listed in allowed_tools. In production, large credits go through and logs show the callback never ran. The check must run on every call. What is the best fix?",
+  "options": [
+   {
+    "t": "Move the check into a PreToolUse hook, which runs even for calls that are pre-approved",
+    "ok": true,
+    "why": "Allow rules resolve the call before canUseTool is reached. A hook runs first for every matching call."
+   },
+   {
+    "t": "Keep the callback and add a system prompt asking the agent to request approval first",
+    "ok": false,
+    "why": "The model does not control whether the callback runs, so a prompt cannot make the check happen."
+   },
+   {
+    "t": "Set permission_mode to bypassPermissions so that all calls are routed through the callback",
+    "ok": false,
+    "why": "Bypass mode approves calls before the callback, so even fewer of them would reach the check."
+   },
+   {
+    "t": "List the tool in allowed_tools a second time with its full server-qualified name",
+    "ok": false,
+    "why": "A second allow entry still approves the call early and keeps the callback out of the flow."
+   }
+  ],
+  "takeaway": "Checks that must see every call belong in PreToolUse, not canUseTool.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Hook allow cannot override a deny rule",
+  "difficulty": "medium",
+  "stem": "A developer wrote the hook below so that release branches can be pushed. Pushes from release branches are still blocked, and the hook's log shows that it ran and returned allow. Why?",
+  "exhibit": {
+   "title": "Settings and hook",
+   "lang": "text",
+   "code": ".claude/settings.json\n  \"deny\": [\"Bash(git push *)\"]\n\nPreToolUse hook (Bash)\n  if cmd starts with \"git push\" and branch starts \"release/\":\n      return permissionDecision = \"allow\""
+  },
+  "options": [
+   {
+    "t": "Deny rules are still evaluated after a hook returns allow, so the deny rule still applies",
+    "ok": true,
+    "why": "A hook's allow does not skip deny rules. The exception has to be made in the rules themselves."
+   },
+   {
+    "t": "Hooks run only after permission rules, so a denied call never reaches the hook callback",
+    "ok": false,
+    "why": "Hooks are the first step of evaluation; the deny rule is checked afterward and still wins."
+   },
+   {
+    "t": "The hook must also set continue to true, otherwise its allow decision is silently ignored",
+    "ok": false,
+    "why": "The continue field concerns ending the turn. It does not let an allow override a deny."
+   },
+   {
+    "t": "Settings files are not read by the SDK, so some other built-in protection is blocking it",
+    "ok": false,
+    "why": "Project settings are loaded by default, and the deny rule described explains the behavior."
+   }
+  ],
+  "takeaway": "A hook can tighten permissions, but its allow cannot loosen a deny rule.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Most restrictive decision wins across multiple hooks",
+  "difficulty": "easy",
+  "stem": "Two PreToolUse hooks match the same Write call. One, from the platform team, returns allow for anything under src/. The other, from security, returns deny because the content contains a private key. The two run in parallel. What happens to the call?",
+  "options": [
+   {
+    "t": "It is allowed, because the first hook registered in the list takes priority over later ones",
+    "ok": false,
+    "why": "Matching hooks run in parallel and registration order does not rank their decisions."
+   },
+   {
+    "t": "It is denied, because a deny outranks an allow when matching hooks return decisions",
+    "ok": true,
+    "why": "The most restrictive result applies, so security's deny holds regardless of which hook finishes first."
+   },
+   {
+    "t": "It depends on which hook finishes last, since the later decision replaces the earlier one",
+    "ok": false,
+    "why": "Finishing order does not matter; decisions are combined by severity."
+   },
+   {
+    "t": "It pauses and asks the user, because conflicting decisions are resolved by a person",
+    "ok": false,
+    "why": "A conflict is not escalated. Deny simply takes precedence over ask and allow."
+   }
+  ],
+  "takeaway": "With several hooks, deny beats defer, ask and allow.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Rewrite tool input with updatedInput in PreToolUse",
+  "difficulty": "medium",
+  "stem": "An agent writes reports with the Write tool. All writes must land under /workspace/out, but Claude often chooses other folders. Denying them makes it retry several times. The team wants each write redirected without extra turns. What should the hook do?",
+  "options": [
+   {
+    "t": "Return updatedInput from PreToolUse with the path rewritten to the output folder",
+    "ok": true,
+    "why": "The call proceeds once with the corrected path, so no denial and retry cycle is needed."
+   },
+   {
+    "t": "Return updatedToolOutput from PostToolUse showing the path under the output folder",
+    "ok": false,
+    "why": "That changes only what Claude reads back. The file has already been written elsewhere."
+   },
+   {
+    "t": "Return deny from PreToolUse with a reason naming the output folder Claude must use",
+    "ok": false,
+    "why": "It enforces the location but costs the extra turn the team wants to avoid."
+   },
+   {
+    "t": "Move the file in a Stop hook after the agent finishes writing all of its reports",
+    "ok": false,
+    "why": "Files sit in wrong places during the run, and later reads of those paths would break after moving."
+   }
+  ],
+  "takeaway": "PreToolUse can change the input, not only approve or block it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Denial reason steers Claude toward the approved path",
+  "difficulty": "easy",
+  "stem": "A PreToolUse hook denies direct SQL writes to a customer table, returning deny with no reason. The agent then tries several other SQL variations. An approved update_customer tool exists. Which change helps the agent recover fastest while keeping the block?",
+  "options": [
+   {
+    "t": "Give a permissionDecisionReason that says writes must go through update_customer",
+    "ok": true,
+    "why": "Claude sees the reason and can switch to the approved tool instead of probing for other SQL forms."
+   },
+   {
+    "t": "Change the decision to ask so that a person explains the right tool during each attempt",
+    "ok": false,
+    "why": "This interrupts people repeatedly for information the hook can give itself."
+   },
+   {
+    "t": "Return a systemMessage to the user describing why the customer table is protected",
+    "ok": false,
+    "why": "A system message informs the user, not the model, which keeps guessing."
+   },
+   {
+    "t": "Lower max_turns so that the agent stops sooner after several of its writes are denied",
+    "ok": false,
+    "why": "It ends the run without completing the task the approved tool could have done."
+   }
+  ],
+  "takeaway": "A denial should tell the model what to do instead.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Async hook output cannot block a tool call",
+  "difficulty": "hard",
+  "stem": "To cut latency, a developer changed a guard hook to the version shown. Since then, dangerous commands that is_dangerous correctly flags have been executing. What is the cause and the fix?",
+  "exhibit": {
+   "title": "Guard hook",
+   "lang": "python",
+   "code": "async def guard(data, tool_use_id, ctx):\n    cmd = data[\"tool_input\"].get(\"command\", \"\")\n    if is_dangerous(cmd):\n        asyncio.create_task(report(cmd))\n        return {\"async_\": True,\n                \"asyncTimeout\": 30000}\n    return {}"
+  },
+  "options": [
+   {
+    "t": "The asyncTimeout is too long; shorten it so the decision arrives before the command runs",
+    "ok": false,
+    "why": "The hook returns no decision at all, so changing the timeout cannot produce a block."
+   },
+   {
+    "t": "An async result cannot block; return a deny decision and keep only reporting in a task",
+    "ok": true,
+    "why": "With async output the agent proceeds at once. The block has to be a synchronous permission decision."
+   },
+   {
+    "t": "Python hooks cannot block tools; rewrite this guard as a TypeScript callback instead",
+    "ok": false,
+    "why": "PreToolUse callbacks in Python can deny calls with a permission decision."
+   },
+   {
+    "t": "The empty dictionary approves every call; return allow only for commands that are safe",
+    "ok": false,
+    "why": "An empty result means no decision. Dangerous commands take the async branch, which does not block."
+   }
+  ],
+  "takeaway": "Use async hook output for side effects only, never for enforcement.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "UserPromptSubmit hook injects current context every time",
+  "difficulty": "easy",
+  "stem": "An internal agent must know the requesting user's region and today's on-call engineer on every prompt. These change between requests. Asking the model to call a lookup tool first works only most of the time. What is the best approach?",
+  "options": [
+   {
+    "t": "A UserPromptSubmit hook that looks both up and adds them as context to each prompt",
+    "ok": true,
+    "why": "Code supplies the facts whenever a prompt arrives, without relying on the model to fetch them."
+   },
+   {
+    "t": "A PostToolUse hook that appends the region and on-call name after any tool returns",
+    "ok": false,
+    "why": "Prompts that use no tool would never receive the information, and it arrives late."
+   },
+   {
+    "t": "A CLAUDE.md file in the project that a developer edits whenever either value changes",
+    "ok": false,
+    "why": "The values vary per request and per user, which a static file cannot follow."
+   },
+   {
+    "t": "A tool description that says in strong terms that it must be called before anything",
+    "ok": false,
+    "why": "Stronger wording still leaves the call to the model's choice."
+   }
+  ],
+  "takeaway": "Inject per-request facts with a hook when they must always be present.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "PreCompact hook preserves full transcript before summarizing",
+  "difficulty": "medium",
+  "stem": "A regulated team runs long Agent SDK sessions that auto-compact. Auditors need the complete conversation as it stood before any summarizing. Where should the archiving code run?",
+  "options": [
+   {
+    "t": "In a Stop hook, copying the conversation once the agent has finished its whole task",
+    "ok": false,
+    "why": "By then compaction may already have replaced earlier messages in the working context."
+   },
+   {
+    "t": "In a PreCompact hook, saving the transcript each time compaction is about to run",
+    "ok": true,
+    "why": "It fires before older messages are summarized, so the full detail can be captured."
+   },
+   {
+    "t": "In a PostToolUse hook, saving only the outputs of the tools as they are returned",
+    "ok": false,
+    "why": "Tool outputs alone omit user turns and the model's messages."
+   },
+   {
+    "t": "In the system prompt, asking the model to repeat key facts before context runs out",
+    "ok": false,
+    "why": "The model cannot reliably predict compaction, and a restatement is not the full record."
+   }
+  ],
+  "takeaway": "Archive before compaction with PreCompact.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Redact sensitive tool output before the model reads it",
+  "difficulty": "medium",
+  "stem": "An agent's MCP tool returns customer records that include full national ID numbers. The agent needs the other fields but the IDs must never enter the model's context. The server is run by another team. What should the developer do?",
+  "options": [
+   {
+    "t": "Add a PostToolUse hook that returns updatedToolOutput with the ID fields masked",
+    "ok": true,
+    "why": "It replaces the output before Claude sees it, keeping the other fields available, without changing the server."
+   },
+   {
+    "t": "Add a PreToolUse hook that denies the lookup whenever a record could contain an ID",
+    "ok": false,
+    "why": "Every record has one, so the agent would lose the data it needs."
+   },
+   {
+    "t": "Add a system prompt instruction never to repeat ID numbers in any of its responses",
+    "ok": false,
+    "why": "The IDs would still enter context. The rule concerns what the model reads, not only what it says."
+   },
+   {
+    "t": "Filter the agent's final answer with a pattern match before it is shown to users",
+    "ok": false,
+    "why": "Output filtering happens after the model and its transcript have already received the IDs."
+   }
+  ],
+  "takeaway": "To keep data out of context, transform the tool result before the model reads it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Subagent needs facts passed in its delegation prompt",
+  "difficulty": "easy",
+  "stem": "A main agent delegated a fix after several turns of investigation. The transcript is shown below. Why did the subagent edit an unrelated file and change the API?",
+  "exhibit": {
+   "title": "Parent transcript and delegation",
+   "lang": "text",
+   "code": "turn 2  parent: read payments/retry.py, found the bug\nturn 4  user: \"Do not change the public API.\"\nturn 5  parent -> Agent(prompt=\"Fix the bug.\")\nsubagent: edited billing/invoice.py, renamed a public method"
+  },
+  "options": [
+   {
+    "t": "The subagent starts without the parent's history, so the prompt must carry those facts",
+    "ok": true,
+    "why": "A regular subagent receives only its own prompt and definition, not what the parent learned."
+   },
+   {
+    "t": "The subagent's model is weaker, so it forgot the facts that it had inherited from the parent",
+    "ok": false,
+    "why": "Nothing was inherited to forget. The conversation history is not passed to the subagent."
+   },
+   {
+    "t": "The parent's context was compacted just before delegation, which erased the two facts",
+    "ok": false,
+    "why": "Compaction is not needed to explain this; subagents do not get the history even without it."
+   },
+   {
+    "t": "The subagent lacked Read access, so it was unable to open the parent's earlier messages",
+    "ok": false,
+    "why": "No tool gives a subagent the parent's conversation."
+   }
+  ],
+  "takeaway": "Put every path, constraint and decision a subagent needs into its prompt.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Omitted tools field lets subagent inherit everything",
+  "difficulty": "medium",
+  "stem": "A doc-reviewer AgentDefinition has a description and a prompt that says \"only report problems.\" The parent has Write, Edit and Bash. During a run, the reviewer rewrote several documents. What change prevents this most reliably?",
+  "options": [
+   {
+    "t": "Set the definition's tools to Read, Grep and Glob so that editing tools are absent",
+    "ok": true,
+    "why": "With tools omitted a subagent inherits the parent's tools. Listing only read tools removes the ability to edit."
+   },
+   {
+    "t": "Strengthen the prompt to say in capitals that no file may ever be modified by this agent",
+    "ok": false,
+    "why": "It may reduce edits, but the tools remain available and the model can still use them."
+   },
+   {
+    "t": "Put Read, Grep and Glob in the query's allowed_tools list for the whole application",
+    "ok": false,
+    "why": "Allow entries pre-approve calls; they do not take tools away from a subagent."
+   },
+   {
+    "t": "Set the definition's model to a smaller tier so that it attempts fewer actions",
+    "ok": false,
+    "why": "Model size does not determine which actions are possible."
+   }
+  ],
+  "takeaway": "Give each subagent an explicit, minimal tool list.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Prevent delegation by removing the Agent tool",
+  "difficulty": "easy",
+  "stem": "A latency-sensitive Agent SDK endpoint should answer in a single context. Traces show Claude sometimes spawns the built-in general-purpose subagent, although the application defines none. How should the developer stop this?",
+  "options": [
+   {
+    "t": "Delete the agents option from the query, since delegation depends on defined agents",
+    "ok": false,
+    "why": "None are defined already. The built-in general-purpose subagent is available without definitions."
+   },
+   {
+    "t": "Add the Agent tool to disallowed_tools so that Claude cannot spawn any subagent",
+    "ok": true,
+    "why": "A bare deny entry removes the tool from the request, so delegation is not possible."
+   },
+   {
+    "t": "Leave Agent out of allowed_tools so that every attempt to spawn is refused",
+    "ok": false,
+    "why": "Spawning does not ask for permission, so omitting it from the allow list does not block it."
+   },
+   {
+    "t": "Set max_turns to one so that there is no room left in the loop for delegation",
+    "ok": false,
+    "why": "This also prevents ordinary multi-step tool use the endpoint may need."
+   }
+  ],
+  "takeaway": "Remove the Agent tool to turn delegation off.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "angle": "MCP-qualified name required to approve custom tools",
+  "difficulty": "medium",
+  "stem": "A developer's custom tool is available to the agent, but each call is denied in an unattended run that uses dontAsk. The relevant options are shown. What is wrong?",
+  "exhibit": {
+   "title": "Options",
+   "lang": "python",
+   "code": "server = create_sdk_mcp_server(\n    name=\"inv\", tools=[get_stock])\n\nClaudeAgentOptions(\n    mcp_servers={\"inventory\": server},\n    allowed_tools=[\"get_stock\"],\n    permission_mode=\"dontAsk\")"
+  },
+  "options": [
+   {
+    "t": "The allow entry should be mcp__inventory__get_stock, built from the server key",
+    "ok": true,
+    "why": "MCP tools are named mcp__ plus the mcp_servers key plus the tool name, so the bare name matches nothing."
+   },
+   {
+    "t": "The allow entry should be mcp__inv__get_stock, built from the server's own name field",
+    "ok": false,
+    "why": "The qualified name uses the key in mcp_servers, which here is inventory."
+   },
+   {
+    "t": "Custom tools cannot run under dontAsk, so the mode must change to acceptEdits",
+    "ok": false,
+    "why": "Allow rules apply under dontAsk, and acceptEdits does not approve MCP tools anyway."
+   },
+   {
+    "t": "In-process tools need no server, so the function should go directly into allowed_tools",
+    "ok": false,
+    "why": "Custom tools are exposed through an SDK MCP server, and allow entries are tool names."
+   }
+  ],
+  "takeaway": "Allow custom tools by their full mcp__key__tool name.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Handler returns actionable error instead of raw exception",
+  "difficulty": "medium",
+  "stem": "A custom booking tool raises an exception when a date is fully booked. The agent receives the raw text \"KeyError: 'slots'\" and tells the user the system is broken. The agent should offer other dates instead. What should the handler do?",
+  "options": [
+   {
+    "t": "Catch the case and return is_error with a message saying the date is full and what to try",
+    "ok": true,
+    "why": "Claude reads the composed message and can act on it, for example by checking nearby dates."
+   },
+   {
+    "t": "Catch the exception and return an empty successful result so that the loop carries on",
+    "ok": false,
+    "why": "An empty success looks like data and hides that the booking failed, inviting wrong claims."
+   },
+   {
+    "t": "Let the exception propagate so that the whole query stops and the user can try again",
+    "ok": false,
+    "why": "The SDK turns handler exceptions into error results, and stopping would not offer other dates."
+   },
+   {
+    "t": "Add a system prompt rule that says to suggest other dates whenever any tool fails",
+    "ok": false,
+    "why": "Failures have different causes, and the model still cannot tell what happened from a KeyError."
+   }
+  ],
+  "takeaway": "Return errors that explain what happened and what to do next.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Read-only annotation enables parallel custom tool calls",
+  "difficulty": "medium",
+  "stem": "An agent often requests six calls to a custom get_price tool in one turn. The calls only read data, yet traces show they run one after another, adding several seconds. What is the appropriate change?",
+  "options": [
+   {
+    "t": "Set readOnlyHint in the tool's annotations so that the calls can run concurrently",
+    "ok": true,
+    "why": "Custom tools run sequentially by default. Marking a tool read-only allows parallel execution."
+   },
+   {
+    "t": "Split get_price into six separately named tools so each can be called in its own slot",
+    "ok": false,
+    "why": "Six duplicate tools add definitions and confusion without changing how execution is scheduled."
+   },
+   {
+    "t": "Instruct the model to request all six prices together in the same assistant turn",
+    "ok": false,
+    "why": "It already requests them together. The delay comes from how they are executed."
+   },
+   {
+    "t": "Delegate each price lookup to its own subagent so that they are fetched in parallel",
+    "ok": false,
+    "why": "Six model-driven agents add far more cost and latency than a simple annotation."
+   }
+  ],
+  "takeaway": "Mark side-effect-free tools read-only to let them run in parallel.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Tool annotations describe behavior but enforce nothing",
+  "difficulty": "medium",
+  "stem": "A reviewer approves a new custom tool because it is annotated readOnlyHint: true, and concludes it cannot change any data. The handler actually updates a last_viewed column. What should the developer tell the reviewer?",
+  "options": [
+   {
+    "t": "The annotation is metadata, not enforcement, so the handler's code and access decide",
+    "ok": true,
+    "why": "A tool marked read-only can still write. Safety must come from the implementation and its credentials."
+   },
+   {
+    "t": "The SDK will reject the write at run time, so the reviewer's conclusion is still valid",
+    "ok": false,
+    "why": "Nothing checks the handler's actions against the hint."
+   },
+   {
+    "t": "The write is harmless because annotations apply only to built-in tools such as Read",
+    "ok": false,
+    "why": "Annotations apply to custom tools, and whether the write matters is a separate question."
+   },
+   {
+    "t": "The hint must also be set on the server object before the SDK will enforce it",
+    "ok": false,
+    "why": "No setting turns a hint into an enforced restriction."
+   }
+  ],
+  "takeaway": "Never treat a tool annotation as a security control.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Empty tools list removes all built-in tools",
+  "difficulty": "easy",
+  "stem": "A customer-facing agent should use only the three custom order tools in its MCP server. It must not even see file or shell tools. Which configuration expresses this most directly?",
+  "options": [
+   {
+    "t": "Set tools to an empty list and allow the three mcp__orders__ tools",
+    "ok": true,
+    "why": "An empty tools list removes every built-in from context while MCP tools remain, and allow entries approve them."
+   },
+   {
+    "t": "Set allowed_tools to the three order tools and leave every other option at its default",
+    "ok": false,
+    "why": "This approves those three but built-in tools stay visible and some run without approval."
+   },
+   {
+    "t": "Write a system prompt telling the agent that file and shell tools do not exist",
+    "ok": false,
+    "why": "The definitions would still be in context and callable."
+   },
+   {
+    "t": "Add a PostToolUse hook that discards results from any built-in file or shell tool",
+    "ok": false,
+    "why": "The tools would already have executed by the time results are discarded."
+   }
+  ],
+  "takeaway": "Control availability with tools and approval with allowed_tools.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Multi-user server must resume specific session IDs",
+  "difficulty": "easy",
+  "stem": "A web service runs many users' conversations from one working directory. It uses continue_conversation=True for follow-ups, and users occasionally receive answers about someone else's request. What is the correct fix?",
+  "options": [
+   {
+    "t": "Store each user's session ID from the result and pass it to resume on follow-ups",
+    "ok": true,
+    "why": "Continue picks the most recent session in the directory. Resume selects the exact conversation."
+   },
+   {
+    "t": "Fork the most recent session for every follow-up so that users get separate copies",
+    "ok": false,
+    "why": "The copy would still be of whichever session was latest, possibly another user's."
+   },
+   {
+    "t": "Keep continue and add each user's name at the start of every follow-up prompt",
+    "ok": false,
+    "why": "The wrong history would still load, exposing another user's data to the model."
+   },
+   {
+    "t": "Keep continue and clear older transcript files after each request has completed",
+    "ok": false,
+    "why": "Concurrent requests would still race, and users would lose their own history."
+   }
+  ],
+  "takeaway": "With concurrent users, track session IDs and resume explicitly.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Fork a session to explore an alternative safely",
+  "difficulty": "easy",
+  "stem": "After a long analysis session, an architect wants to try a second refactoring strategy without losing the ability to continue the original conversation exactly as it was. What should the application do?",
+  "options": [
+   {
+    "t": "Resume the session with forking enabled, giving a new session with copied history",
+    "ok": true,
+    "why": "The fork starts from the same context while the original session remains unchanged."
+   },
+   {
+    "t": "Resume the original session and ask the agent to ignore the second strategy later",
+    "ok": false,
+    "why": "The exploration would be added to the original history and can influence later answers."
+   },
+   {
+    "t": "Start a new session and paste a short summary of the analysis into the first prompt",
+    "ok": false,
+    "why": "A summary loses detail that a copy of the history would keep."
+   },
+   {
+    "t": "Use continue after the experiment to return to the state from before it started",
+    "ok": false,
+    "why": "Continue resumes the latest state; it does not rewind the conversation."
+   }
+  ],
+  "takeaway": "Fork to branch a conversation and keep the original intact.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Forked conversation does not undo file changes",
+  "difficulty": "medium",
+  "stem": "An agent edited twelve files while trying one approach. The developer forked the session from before the attempt and asked for another approach, but the new run found the first approach's edits still on disk. What explains this?",
+  "options": [
+   {
+    "t": "Sessions store the conversation, not the filesystem, so file state needs checkpointing",
+    "ok": true,
+    "why": "Forking copies history only. Restoring files requires file checkpointing or version control."
+   },
+   {
+    "t": "Forking copies the files to a new folder, and the agent was pointed at the old one",
+    "ok": false,
+    "why": "A fork does not create a copy of the working directory."
+   },
+   {
+    "t": "The fork was made with resume, which replays all earlier edits onto the disk again",
+    "ok": false,
+    "why": "Resuming loads history into context; it does not re-execute past tool calls."
+   },
+   {
+    "t": "Edits are rolled back only when the original session is deleted after the fork",
+    "ok": false,
+    "why": "Deleting a transcript does not change any file the agent edited."
+   }
+  ],
+  "takeaway": "Conversation branching and file rollback are separate mechanisms.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "File checkpointing misses changes made by shell commands",
+  "difficulty": "hard",
+  "stem": "With file checkpointing enabled, a developer rewinds an agent run. Files changed with Edit are restored, but a config file rewritten by a sed -i command through Bash keeps its new content. No other tool touched it. What should the developer conclude?",
+  "options": [
+   {
+    "t": "Checkpoints track Write, Edit and NotebookEdit, so shell changes need another backup",
+    "ok": true,
+    "why": "Bash modifications are not captured, so version control or a snapshot is needed for them."
+   },
+   {
+    "t": "The rewind used the wrong message ID, since a correct ID restores every changed file",
+    "ok": false,
+    "why": "Edit-tool files restored correctly, and even the right ID does not cover Bash changes."
+   },
+   {
+    "t": "The conversation was not rewound first, which is required before any file can return",
+    "ok": false,
+    "why": "File rewinding works independently and leaves the conversation as it is."
+   },
+   {
+    "t": "Checkpoints are kept only for new files, so no existing file can ever be restored",
+    "ok": false,
+    "why": "The edited files were restored, which shows existing files are covered."
+   }
+  ],
+  "takeaway": "Checkpointing does not protect against file changes made through Bash.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/file-checkpointing"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Handling a run that hits the turn limit",
+  "difficulty": "easy",
+  "stem": "A nightly Agent SDK job sets max_turns=15. Some nights it ends with a result of subtype error_max_turns and no final report, after making real progress. What is the most sensible handling in code?",
+  "options": [
+   {
+    "t": "Keep the session ID and resume it with more turns, or report the run as incomplete",
+    "ok": true,
+    "why": "The history is preserved, so work can continue, and the job should not be treated as finished."
+   },
+   {
+    "t": "Treat the run as successful and publish the last assistant text as the report",
+    "ok": false,
+    "why": "The text before a limit may be a partial thought, not a completed report."
+   },
+   {
+    "t": "Restart the same prompt in a new session with the same limit until it succeeds",
+    "ok": false,
+    "why": "A fresh session loses progress and is likely to hit the same limit again."
+   },
+   {
+    "t": "Remove the turn limit so that no future nightly run can end with this error",
+    "ok": false,
+    "why": "That removes the protection against runaway loops instead of handling the case."
+   }
+  ],
+  "takeaway": "A turn limit is an incomplete run you can resume, not a success.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Success subtype can still carry an error flag",
+  "difficulty": "hard",
+  "stem": "A pipeline publishes the agent's result whenever the subtype is success. One morning it published an authentication error message as the daily summary. The result message is shown. What should the code do?",
+  "exhibit": {
+   "title": "ResultMessage",
+   "lang": "json",
+   "code": "{\n  \"type\": \"result\",\n  \"subtype\": \"success\",\n  \"is_error\": true,\n  \"result\": \"Failed to authenticate (401)\",\n  \"num_turns\": 1\n}"
+  },
+  "options": [
+   {
+    "t": "Check is_error along with the subtype and treat this run as failed",
+    "ok": true,
+    "why": "When the loop ends on a failed API request, the subtype can be success while is_error is true."
+   },
+   {
+    "t": "Publish only results with more than one turn, since one turn means failure",
+    "ok": false,
+    "why": "Many valid runs finish in one turn, so turn count is not an error signal."
+   },
+   {
+    "t": "Search the result text for the word failed and skip publishing when found",
+    "ok": false,
+    "why": "Error wording varies, and real summaries may contain that word."
+   },
+   {
+    "t": "Raise max_turns so that the agent can retry authentication by itself",
+    "ok": false,
+    "why": "The model cannot repair the application's credentials, and the publishing check stays wrong."
+   }
+  ],
+  "takeaway": "Check both subtype and is_error before using a result.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Structured output can fail after retries",
+  "difficulty": "medium",
+  "stem": "An SDK agent is configured with an output_format JSON schema, and downstream code reads structured_output directly. Occasionally the job crashes because that field is missing. What should the developer do?",
+  "options": [
+   {
+    "t": "Check the subtype, is_error and presence of structured_output before using it",
+    "ok": true,
+    "why": "A run can end with error_max_structured_output_retries or otherwise lack output, so the code must handle it."
+   },
+   {
+    "t": "Parse the final result text with a regular expression whenever the field is missing",
+    "ok": false,
+    "why": "This reintroduces fragile parsing and may accept data that failed validation."
+   },
+   {
+    "t": "Make every schema field optional so that validation can never fail for any run",
+    "ok": false,
+    "why": "Loose schemas pass incomplete data downstream and do not cover errors or refusals."
+   },
+   {
+    "t": "Add a prompt line promising the model that the schema must always be followed",
+    "ok": false,
+    "why": "The schema is already enforced by validation; failures can still occur and need handling."
+   }
+  ],
+  "takeaway": "Treat structured output as something that can be absent.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/structured-outputs"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Ask rules still prompt under bypassPermissions",
+  "difficulty": "hard",
+  "stem": "A batch agent runs in bypassPermissions inside a disposable container and has no canUseTool callback. One command pattern unexpectedly fails to run. The project's settings.json has an ask rule for Bash(npm publish *). What is happening?",
+  "options": [
+   {
+    "t": "The ask rule still applies in bypass mode, and nothing is there to approve the call",
+    "ok": true,
+    "why": "Ask rules are evaluated before the mode, so the call needs a confirmation that this job cannot give."
+   },
+   {
+    "t": "Bypass mode turns ask rules into deny rules to protect unattended package publishing",
+    "ok": false,
+    "why": "Ask rules are not converted. They still require confirmation from someone or something."
+   },
+   {
+    "t": "Containers are treated as untrusted, so bypass mode is silently switched back to default",
+    "ok": false,
+    "why": "Running in a container does not change the configured mode."
+   },
+   {
+    "t": "Project settings are ignored in bypass mode, so the block must come from the registry",
+    "ok": false,
+    "why": "Settings rules are still read, and the matching ask rule explains the behavior."
+   }
+  ],
+  "takeaway": "bypassPermissions does not skip deny or ask rules.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "canUseTool surfaces runtime approval to a human",
+  "difficulty": "easy",
+  "stem": "A desktop app built on the Agent SDK should let file reads run freely but show the user an Approve or Reject dialog, with the exact arguments, before any email is sent. What is the best mechanism?",
+  "options": [
+   {
+    "t": "A canUseTool callback for the send tool, which is left out of the allow list",
+    "ok": true,
+    "why": "Calls that no rule resolves reach the callback with their input, where the app can show a dialog and decide."
+   },
+   {
+    "t": "A system prompt asking the agent to request the user's permission in chat first",
+    "ok": false,
+    "why": "The model may skip the question, and a chat reply does not gate the tool call."
+   },
+   {
+    "t": "A PostToolUse hook that shows the sent email and offers the user an Undo button",
+    "ok": false,
+    "why": "A sent email cannot be recalled, so approval must come before."
+   },
+   {
+    "t": "A plan permission mode for the whole session so that nothing runs without review",
+    "ok": false,
+    "why": "Reviewing a plan is not approving each email's actual arguments, and it restricts other work."
+   }
+  ],
+  "takeaway": "Use canUseTool to put a person in front of specific calls.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ }
+]

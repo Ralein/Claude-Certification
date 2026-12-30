@@ -1,94 +1,317 @@
 [
-{"objective":"1.1","angle":"Keep accountable adverse decisions with a human","difficulty":"easy",
-"stem":"An insurer maps its claims process for automation. Claude would read the claim, extract facts, check them against the policy text, and prepare a recommendation. State regulation requires a licensed adjuster to be accountable for any denial, and a wrong denial can leave a family without repair money for months. How should the denial step be assigned?",
-"options":[
-{"t":"Claude prepares the evidence and a recommendation; an adjuster decides and signs","ok":true,"why":"The adverse, high-stakes decision stays with the person the regulation holds accountable, while Claude still removes most of the reading and checking work."},
-{"t":"Claude issues denials when its recommendation cites a specific policy clause","ok":false,"why":"A cited clause can still be misapplied to the facts, and a citation does not make anyone accountable for the denial as regulation requires."},
-{"t":"Claude issues denials, and adjusters review any that customers later appeal","ok":false,"why":"Review after appeal comes after the harm, misses families who never appeal, and leaves no licensed adjuster accountable at the time of decision."},
-{"t":"Adjusters handle every claim by hand until Claude shows no errors in testing","ok":false,"why":"Zero observed errors is not an achievable bar, and it blocks safe help with extraction and checking where a human still decides."}],
-"takeaway":"Delegate the preparation; keep high-stakes adverse decisions with the accountable human.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Fully delegate reversible low-stakes work, audit by sample","difficulty":"easy",
-"stem":"A retailer uses Claude to write alt text for 40,000 catalog images. An editor approves each one before publishing, and the backlog is now six weeks. Over 5,000 reviewed items, the editor changed 1.5 percent, all minor wording. Alt text can be corrected on the live site in seconds. What is the best change?",
-"options":[
-{"t":"Keep per-item approval and hire two more editors to clear the six-week backlog","ok":false,"why":"This pays for a gate that rarely changes anything and protects against errors that are minor and fixed in seconds."},
-{"t":"Publish directly, audit a random sample weekly, and give users a way to report errors","ok":true,"why":"Low stakes, easy reversal and a low measured change rate support autonomy, and sampling plus reports will show if quality drifts."},
-{"t":"Publish directly and drop all review, since the measured change rate is very low","ok":false,"why":"Removing all checks leaves no signal if a new product category or a prompt change makes the descriptions worse later."},
-{"t":"Have a second Claude instance approve every item before an editor sees it","ok":false,"why":"A second model pass adds cost to every item and keeps the human queue, so the backlog problem remains."}],
-"takeaway":"When errors are cheap, reversible and rare, replace per-item approval with sampling.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Code, not Claude or human, for exact rules","difficulty":"medium",
-"stem":"A payroll provider describes its monthly run: read free-text change requests from managers, convert them to structured adjustments, calculate tax withholding from published tables, and approve the final file for payment. The team proposes that Claude perform the first three steps. Which assignment should the architect change?",
-"options":[
-{"t":"Move the reading of free-text requests to clerks, since wording varies widely","ok":false,"why":"Interpreting varied language is what Claude does well, and structured output can be validated and reviewed before it affects pay."},
-{"t":"Move the withholding calculation to deterministic code that Claude can call","ok":true,"why":"Tax tables are exact rules with one right answer, so tested code gives repeatable, auditable results that a generated calculation cannot guarantee."},
-{"t":"Move final approval to Claude, since it has already seen every adjustment","ok":false,"why":"Releasing money is consequential and needs an accountable person. Seeing the inputs does not give Claude that accountability."},
-{"t":"Keep all three with Claude and add instructions to double-check the arithmetic","ok":false,"why":"Self-checking may lower the error rate but still gives no guarantee or clean audit trail for a calculation with fixed rules."}],
-"takeaway":"Give exact rule-based computation to code, language interpretation to Claude, and accountability to people.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Threshold-based split using refund risk data","difficulty":"medium",
-"stem":"A travel company wants Claude to handle refund requests. Finance accepts automated mistakes on small refunds, which can be netted against future bookings, but large ones are paid to cards and cannot be recovered. Agent capacity allows about 600 reviews per month. Based on the data, which design fits best?",
-"exhibit":{"title":"Monthly refunds","lang":"text","code":"band          requests   total value\nunder $50        7,900      $190,000\n$50 - $500       1,600      $350,000\nover $500          450      $610,000"},
-"options":[
-{"t":"Claude pays refunds under $500; agents review the 450 above that amount","ok":false,"why":"Capacity allows 600, but refunds between $50 and $500 are not described as recoverable small ones, so this exposes $350,000 without a stated basis."},
-{"t":"Claude pays refunds under $50; agents decide the rest with Claude's draft","ok":false,"why":"This sends about 2,050 cases a month to agents who can review 600, so a backlog would grow from the first week."},
-{"t":"Claude pays under $50 and, within checks in code, up to $500; agents decide over $500","ok":true,"why":"Agents get the 450 irreversible high-value cases, within capacity, while the middle band is bounded by enforceable eligibility checks rather than judgment alone."},
-{"t":"Agents review a random 600 of all requests, and Claude pays the remainder","ok":false,"why":"Random sampling leaves most large, unrecoverable refunds unreviewed while spending most reviews on small ones that can be netted later."}],
-"takeaway":"Set the human boundary by loss that cannot be undone, then check it fits reviewer capacity.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Rubber-stamp review is not a working control","difficulty":"medium",
-"stem":"A lender requires staff to approve each Claude-drafted credit limit increase. An auditor asks whether this control is effective. The team's manager says yes, because no increase goes out without a named approver. Given the review log, what should the architect recommend?",
-"exhibit":{"title":"Approval log, last 30 days","lang":"text","code":"items reviewed:        11,420\napproved unchanged:    99.8%\nmedian time on screen: 4 s\nfields shown:          name, proposed limit\nseeded bad drafts:     20 inserted, 17 approved"},
-"options":[
-{"t":"Keep the gate as it is, because every decision has a named human approver","ok":false,"why":"A name on a record is not oversight when reviewers approved 17 of 20 seeded bad drafts after seeing almost no evidence."},
-{"t":"Remove the gate, because reviewers agree with Claude on nearly every draft","ok":false,"why":"The agreement reflects rushed approval, not accuracy. The seeded results show the gate misses errors, not that there are none."},
-{"t":"Redesign review to show the evidence and route fewer, riskier cases to people","ok":true,"why":"Reviewers need the income, history and reasons, and enough time per case, which is possible only if low-risk items leave the queue."},
-{"t":"Require a second approver for every increase to catch what the first one misses","ok":false,"why":"Two people looking at a name and a number for four seconds repeat the same weakness and double the cost."}],
-"takeaway":"A human gate counts only if the reviewer has the evidence, time and ability to reject.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Severity of errors matters more than average accuracy","difficulty":"hard",
-"stem":"A pharmacy chain tests Claude on 2,000 past prescription-interaction flags. A director says, 'It matches pharmacists 97 percent of the time, so it can clear flags on its own.' The architect has not yet seen any breakdown of the 3 percent. What should the architect ask for before deciding on delegation?",
-"options":[
-{"t":"A larger test set, so that the 97 percent figure has a tighter margin of error","ok":false,"why":"A more precise average still hides whether the misses are trivial wording differences or dangerous interactions cleared as safe."},
-{"t":"The direction and severity of disagreements, especially risky flags it cleared","ok":true,"why":"Delegation depends on what goes wrong when it is wrong. A few missed severe interactions can outweigh a high overall match rate."},
-{"t":"A comparison of the match rate across the model tiers the company could use","ok":false,"why":"Choosing a tier comes later. It does not tell anyone whether clearing flags without a pharmacist is acceptable."},
-{"t":"The average confidence score Claude reports on the flags it matched correctly","ok":false,"why":"Self-reported confidence on the successes says nothing about how harmful the failures are, and it is not a calibrated measure."}],
-"takeaway":"Judge delegation by the cost of the errors, not only their frequency.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Place the gate right before the irreversible step","difficulty":"medium",
-"stem":"A law firm's agent researches case law, drafts a court filing, checks citations against a legal database, formats the document, and submits it through the court portal. A submitted filing cannot be withdrawn without a formal motion. Partners want one human checkpoint that protects them without slowing early work. Where should it go?",
-"options":[
-{"t":"Before research starts, so a partner can approve the plan and the issues","ok":false,"why":"Approving a plan helps direction but cannot catch a wrong citation or argument that appears later in the finished draft."},
-{"t":"After the first draft, so a partner can correct the argument while it is rough","ok":false,"why":"Changes made by the agent after this point, including citation fixes, would reach the court without any human having seen them."},
-{"t":"After submission, so a partner reviews the exact document the court received","ok":false,"why":"Review after an action that is hard to reverse can only discover problems, not prevent them."},
-{"t":"Just before submission, on the final document with its citation check results","ok":true,"why":"The attorney sees exactly what will be filed, with supporting evidence, while research and drafting stay unblocked and reversible."}],
-"takeaway":"Gate the irreversible action, showing the exact thing that will be executed.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Collaborative drafting for clinical documents","difficulty":"easy",
-"stem":"A hospital wants to cut the time doctors spend writing discharge summaries. Claude can read the chart, but charts often contain outdated medication lists, and the discharging doctor is legally responsible for the summary. A pilot shows drafts are good but sometimes repeat a stopped medicine. Which arrangement is most appropriate?",
-"options":[
-{"t":"Claude drafts with source links for each medicine; the doctor checks and signs","ok":true,"why":"Claude saves the writing time, source links make stale entries quick to spot, and responsibility stays with the doctor who signs."},
-{"t":"Claude files summaries directly unless the chart shows conflicting medicine lists","ok":false,"why":"A stale list may show no conflict at all, so the known failure would pass straight into the patient record."},
-{"t":"Doctors keep writing summaries, and Claude proofreads them for missing sections","ok":false,"why":"This is safe but leaves the writing time almost unchanged, which was the problem the hospital set out to solve."},
-{"t":"Claude drafts and a ward clerk approves the summaries to spare the doctors' time","ok":false,"why":"A clerk cannot judge clinical accuracy and does not carry the legal responsibility, so the review adds little protection."}],
-"takeaway":"Collaborate when Claude can do the work but an expert must verify and own it.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Split hiring process by judgment and accountability","difficulty":"hard",
-"stem":"A company receives 3,000 applications per opening. It proposes that Claude score each resume and automatically reject the bottom 70 percent, so recruiters can focus on the rest. Legal notes that the company must be able to explain and defend each rejection, and past hiring data may carry bias. Which design is most defensible?",
-"options":[
-{"t":"Claude auto-rejects the bottom 70 percent and records a written reason for each","ok":false,"why":"A generated reason does not make a biased or wrong rejection defensible, and no person has taken responsibility for the decision."},
-{"t":"Claude ranks applicants against past hires, and recruiters read the top third","ok":false,"why":"Ranking against past hires can reproduce the bias legal warned about, and applicants below the cut are effectively rejected unseen."},
-{"t":"Claude maps each resume to stated job criteria with quotes; recruiters decide","ok":true,"why":"Evidence tied to explicit criteria speeds review and can be explained and audited, while people make and own each rejection."},
-{"t":"Recruiters screen all resumes by hand, and Claude only schedules the interviews","ok":false,"why":"This removes the model risk but gives up the large, low-risk help of organizing evidence that recruiters can verify."}],
-"takeaway":"Where rejections must be defended, let Claude organize evidence against explicit criteria and people decide.","source":"Exam guide"},
-
-{"objective":"1.1","angle":"Conditions that justify acting without approval","difficulty":"medium",
-"stem":"A logistics firm is listing which warehouse tasks Claude may carry out without prior human approval. The operations lead asks for the properties of a task that most support this, assuming testing already shows acceptable accuracy. Which two properties support autonomy? (Select TWO.)",
-"options":[
-{"t":"A wrong action can be undone quickly and at little cost before it causes harm","ok":true,"why":"Cheap, timely reversal limits the damage of any single mistake, which is the main reason an approval step would exist."},
-{"t":"A result can be checked automatically against system records after each action","ok":true,"why":"Reliable automatic verification catches errors without a person, so problems surface and can be corrected quickly."},
-{"t":"The task is performed very often, so approvals would take many staff hours","ok":false,"why":"High volume raises the value of automating but says nothing about how safe a mistake is."},
-{"t":"Claude explains its reasoning clearly each time it chooses what to do","ok":false,"why":"A clear explanation can accompany a wrong action and does not limit the harm or detect the error."},
-{"t":"Staff find the task tedious and tend to make mistakes when doing it by hand","ok":false,"why":"This is a good reason to seek help, but it does not show that unreviewed automated errors are tolerable."}],
-"takeaway":"Autonomy rests on reversibility and verifiability, not on volume or fluent explanations.","source":"Exam guide"}
+ {
+  "objective": "1.1",
+  "angle": "Keep accountable adverse decisions with a human",
+  "difficulty": "easy",
+  "stem": "An insurer maps its claims process for automation. Claude would read the claim, extract facts, check them against the policy text, and prepare a recommendation. State regulation requires a licensed adjuster to be accountable for any denial, and a wrong denial can leave a family without repair money for months. How should the denial step be assigned?",
+  "options": [
+   {
+    "t": "Claude prepares the evidence and a recommendation; an adjuster decides and signs",
+    "ok": true,
+    "why": "The adverse, high-stakes decision stays with the person the regulation holds accountable, while Claude still removes most of the reading and checking work."
+   },
+   {
+    "t": "Claude issues denials when its recommendation cites a specific policy clause",
+    "ok": false,
+    "why": "A cited clause can still be misapplied to the facts, and a citation does not make anyone accountable for the denial as regulation requires."
+   },
+   {
+    "t": "Claude issues denials, and adjusters review any that customers later appeal",
+    "ok": false,
+    "why": "Review after appeal comes after the harm, misses families who never appeal, and leaves no licensed adjuster accountable at the time of decision."
+   },
+   {
+    "t": "Adjusters handle every claim by hand until Claude shows no errors in testing",
+    "ok": false,
+    "why": "Zero observed errors is not an achievable bar, and it blocks safe help with extraction and checking where a human still decides."
+   }
+  ],
+  "takeaway": "Delegate the preparation; keep high-stakes adverse decisions with the accountable human.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Fully delegate reversible low-stakes work, audit by sample",
+  "difficulty": "easy",
+  "stem": "A retailer uses Claude to write alt text for 40,000 catalog images. An editor approves each one before publishing, and the backlog is now six weeks. Over 5,000 reviewed items, the editor changed 1.5 percent, all minor wording. Alt text can be corrected on the live site in seconds. What is the best change?",
+  "options": [
+   {
+    "t": "Keep per-item approval and hire two more editors to clear the six-week backlog",
+    "ok": false,
+    "why": "This pays for a gate that rarely changes anything and protects against errors that are minor and fixed in seconds."
+   },
+   {
+    "t": "Publish directly, audit a random sample weekly, and give users a way to report errors",
+    "ok": true,
+    "why": "Low stakes, easy reversal and a low measured change rate support autonomy, and sampling plus reports will show if quality drifts."
+   },
+   {
+    "t": "Publish directly and drop all review, since the measured change rate is very low",
+    "ok": false,
+    "why": "Removing all checks leaves no signal if a new product category or a prompt change makes the descriptions worse later."
+   },
+   {
+    "t": "Have a second Claude instance approve every item before an editor sees it",
+    "ok": false,
+    "why": "A second model pass adds cost to every item and keeps the human queue, so the backlog problem remains."
+   }
+  ],
+  "takeaway": "When errors are cheap, reversible and rare, replace per-item approval with sampling.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Code, not Claude or human, for exact rules",
+  "difficulty": "medium",
+  "stem": "A payroll provider describes its monthly run: read free-text change requests from managers, convert them to structured adjustments, calculate tax withholding from published tables, and approve the final file for payment. The team proposes that Claude perform the first three steps. Which assignment should the architect change?",
+  "options": [
+   {
+    "t": "Move the reading of free-text requests to clerks, since wording varies widely",
+    "ok": false,
+    "why": "Interpreting varied language is what Claude does well, and structured output can be validated and reviewed before it affects pay."
+   },
+   {
+    "t": "Move the withholding calculation to deterministic code that Claude can call",
+    "ok": true,
+    "why": "Tax tables are exact rules with one right answer, so tested code gives repeatable, auditable results that a generated calculation cannot guarantee."
+   },
+   {
+    "t": "Move final approval to Claude, since it has already seen every adjustment",
+    "ok": false,
+    "why": "Releasing money is consequential and needs an accountable person. Seeing the inputs does not give Claude that accountability."
+   },
+   {
+    "t": "Keep all three with Claude and add instructions to double-check the arithmetic",
+    "ok": false,
+    "why": "Self-checking may lower the error rate but still gives no guarantee or clean audit trail for a calculation with fixed rules."
+   }
+  ],
+  "takeaway": "Give exact rule-based computation to code, language interpretation to Claude, and accountability to people.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Threshold-based split using refund risk data",
+  "difficulty": "medium",
+  "stem": "A travel company wants Claude to handle refund requests. Finance accepts automated mistakes on small refunds, which can be netted against future bookings, but large ones are paid to cards and cannot be recovered. Agent capacity allows about 600 reviews per month. Based on the data, which design fits best?",
+  "exhibit": {
+   "title": "Monthly refunds",
+   "lang": "text",
+   "code": "band          requests   total value\nunder $50        7,900      $190,000\n$50 - $500       1,600      $350,000\nover $500          450      $610,000"
+  },
+  "options": [
+   {
+    "t": "Claude pays refunds under $500; agents review the 450 above that amount",
+    "ok": false,
+    "why": "This pays the middle band with no eligibility checks, so $350,000 a month rests on model judgment alone, including refunds that cannot be recovered."
+   },
+   {
+    "t": "Claude pays refunds under $50; agents decide the rest with Claude's draft",
+    "ok": false,
+    "why": "This sends about 2,050 cases a month to agents who can review 600, so a backlog would grow from the first week."
+   },
+   {
+    "t": "Claude pays under $50 and, within checks in code, up to $500; agents decide over $500",
+    "ok": true,
+    "why": "Agents get the 450 irreversible high-value cases, within capacity, while the middle band is bounded by enforceable eligibility checks rather than judgment alone."
+   },
+   {
+    "t": "Agents review a random 600 of all requests, and Claude pays the remainder",
+    "ok": false,
+    "why": "Random sampling leaves most large, unrecoverable refunds unreviewed while spending most reviews on small ones that can be netted later."
+   }
+  ],
+  "takeaway": "Set the human boundary by loss that cannot be undone, then check it fits reviewer capacity.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Rubber-stamp review is not a working control",
+  "difficulty": "medium",
+  "stem": "A lender requires staff to approve each Claude-drafted credit limit increase. An auditor asks whether this control is effective. The team's manager says yes, because no increase goes out without a named approver. Given the review log, what should the architect recommend?",
+  "exhibit": {
+   "title": "Approval log, last 30 days",
+   "lang": "text",
+   "code": "items reviewed:        11,420\napproved unchanged:    99.8%\nmedian time on screen: 4 s\nfields shown:          name, proposed limit\nseeded bad drafts:     20 inserted, 17 approved"
+  },
+  "options": [
+   {
+    "t": "Keep the gate as it is, because every decision has a named human approver",
+    "ok": false,
+    "why": "A name on a record is not oversight when reviewers approved 17 of 20 seeded bad drafts after seeing almost no evidence."
+   },
+   {
+    "t": "Remove the gate, because reviewers agree with Claude on nearly every draft",
+    "ok": false,
+    "why": "The agreement reflects rushed approval, not accuracy. The seeded results show the gate misses errors, not that there are none."
+   },
+   {
+    "t": "Redesign review to show the evidence and route fewer, riskier cases to people",
+    "ok": true,
+    "why": "Reviewers need the income, history and reasons, and enough time per case, which is possible only if low-risk items leave the queue."
+   },
+   {
+    "t": "Require a second approver for every increase to catch what the first one misses",
+    "ok": false,
+    "why": "Two people looking at a name and a number for four seconds repeat the same weakness and double the cost."
+   }
+  ],
+  "takeaway": "A human gate counts only if the reviewer has the evidence, time and ability to reject.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Severity of errors matters more than average accuracy",
+  "difficulty": "hard",
+  "stem": "A pharmacy chain tests Claude on 2,000 past prescription-interaction flags. A director says, 'It matches pharmacists 97 percent of the time, so it can clear flags on its own.' The architect has not yet seen any breakdown of the 3 percent. What should the architect ask for before deciding on delegation?",
+  "options": [
+   {
+    "t": "A larger test set, so that the 97 percent figure has a tighter margin of error",
+    "ok": false,
+    "why": "A more precise average still hides whether the misses are trivial wording differences or dangerous interactions cleared as safe."
+   },
+   {
+    "t": "The direction and severity of disagreements, especially risky flags it cleared",
+    "ok": true,
+    "why": "Delegation depends on what goes wrong when it is wrong. A few missed severe interactions can outweigh a high overall match rate."
+   },
+   {
+    "t": "A comparison of the match rate across the model tiers the company could use",
+    "ok": false,
+    "why": "Choosing a tier comes later. It does not tell anyone whether clearing flags without a pharmacist is acceptable."
+   },
+   {
+    "t": "The average confidence score Claude reports on the flags it matched correctly",
+    "ok": false,
+    "why": "Self-reported confidence on the successes says nothing about how harmful the failures are, and it is not a calibrated measure."
+   }
+  ],
+  "takeaway": "Judge delegation by the cost of the errors, not only their frequency.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Place the gate right before the irreversible step",
+  "difficulty": "medium",
+  "stem": "A law firm's agent researches case law, drafts a court filing, checks citations against a legal database, formats the document, and submits it through the court portal. A submitted filing cannot be withdrawn without a formal motion. Partners want one human checkpoint that protects them without slowing early work. Where should it go?",
+  "options": [
+   {
+    "t": "Before research starts, so a partner can approve the plan and the issues",
+    "ok": false,
+    "why": "Approving a plan helps direction but cannot catch a wrong citation or argument that appears later in the finished draft."
+   },
+   {
+    "t": "After the first draft, so a partner can correct the argument while it is rough",
+    "ok": false,
+    "why": "Changes made by the agent after this point, including citation fixes, would reach the court without any human having seen them."
+   },
+   {
+    "t": "After submission, so a partner reviews the exact document the court received",
+    "ok": false,
+    "why": "Review after an action that is hard to reverse can only discover problems, not prevent them."
+   },
+   {
+    "t": "Just before submission, on the final document with its citation check results",
+    "ok": true,
+    "why": "The attorney sees exactly what will be filed, with supporting evidence, while research and drafting stay unblocked and reversible."
+   }
+  ],
+  "takeaway": "Gate the irreversible action, showing the exact thing that will be executed.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Collaborative drafting for clinical documents",
+  "difficulty": "easy",
+  "stem": "A hospital wants to cut the time doctors spend writing discharge summaries. Claude can read the chart, but charts often contain outdated medication lists, and the discharging doctor is legally responsible for the summary. A pilot shows drafts are good but sometimes repeat a stopped medicine. Which arrangement is most appropriate?",
+  "options": [
+   {
+    "t": "Claude drafts with source links for each medicine; the doctor checks and signs",
+    "ok": true,
+    "why": "Claude saves the writing time, source links make stale entries quick to spot, and responsibility stays with the doctor who signs."
+   },
+   {
+    "t": "Claude files summaries directly unless the chart shows conflicting medicine lists",
+    "ok": false,
+    "why": "A stale list may show no conflict at all, so the known failure would pass straight into the patient record."
+   },
+   {
+    "t": "Doctors keep writing summaries, and Claude proofreads them for missing sections",
+    "ok": false,
+    "why": "This is safe but leaves the writing time almost unchanged, which was the problem the hospital set out to solve."
+   },
+   {
+    "t": "Claude drafts and a ward clerk approves the summaries to spare the doctors' time",
+    "ok": false,
+    "why": "A clerk cannot judge clinical accuracy and does not carry the legal responsibility, so the review adds little protection."
+   }
+  ],
+  "takeaway": "Collaborate when Claude can do the work but an expert must verify and own it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Split hiring process by judgment and accountability",
+  "difficulty": "hard",
+  "stem": "A company receives 3,000 applications per opening. It proposes that Claude score each resume and automatically reject the bottom 70 percent, so recruiters can focus on the rest. Legal notes that the company must be able to explain and defend each rejection, and past hiring data may carry bias. Which design is most defensible?",
+  "options": [
+   {
+    "t": "Claude auto-rejects the bottom 70 percent and records a written reason for each",
+    "ok": false,
+    "why": "A generated reason does not make a biased or wrong rejection defensible, and no person has taken responsibility for the decision."
+   },
+   {
+    "t": "Claude ranks applicants against past hires, and recruiters read the top third",
+    "ok": false,
+    "why": "Ranking against past hires can reproduce the bias legal warned about, and applicants below the cut are effectively rejected unseen."
+   },
+   {
+    "t": "Claude maps each resume to stated job criteria with quotes; recruiters decide",
+    "ok": true,
+    "why": "Evidence tied to explicit criteria speeds review and can be explained and audited, while people make and own each rejection."
+   },
+   {
+    "t": "Recruiters screen all resumes by hand, and Claude only schedules the interviews",
+    "ok": false,
+    "why": "This removes the model risk but gives up the large, low-risk help of organizing evidence that recruiters can verify."
+   }
+  ],
+  "takeaway": "Where rejections must be defended, let Claude organize evidence against explicit criteria and people decide.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Conditions that justify acting without approval",
+  "difficulty": "medium",
+  "stem": "A logistics firm is listing which warehouse tasks Claude may carry out without prior human approval. The operations lead asks for the properties of a task that most support this, assuming testing already shows acceptable accuracy. Which two properties support autonomy? (Select TWO.)",
+  "options": [
+   {
+    "t": "A wrong action can be undone quickly and at little cost before it causes harm",
+    "ok": true,
+    "why": "Cheap, timely reversal limits the damage of any single mistake, which is the main reason an approval step would exist."
+   },
+   {
+    "t": "A result can be checked automatically against system records after each action",
+    "ok": true,
+    "why": "Reliable automatic verification catches errors without a person, so problems surface and can be corrected quickly."
+   },
+   {
+    "t": "The task is performed very often, so approvals would take many staff hours",
+    "ok": false,
+    "why": "High volume raises the value of automating but says nothing about how safe a mistake is."
+   },
+   {
+    "t": "Claude explains its reasoning clearly each time it chooses what to do",
+    "ok": false,
+    "why": "A clear explanation can accompany a wrong action and does not limit the harm or detect the error."
+   },
+   {
+    "t": "Staff find the task tedious and tend to make mistakes when doing it by hand",
+    "ok": false,
+    "why": "This is a good reason to seek help, but it does not show that unreviewed automated errors are tolerable."
+   }
+  ],
+  "takeaway": "Autonomy rests on reversibility and verifiability, not on volume or fluent explanations.",
+  "source": "Exam guide"
+ }
 ]

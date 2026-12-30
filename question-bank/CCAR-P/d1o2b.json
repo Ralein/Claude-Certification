@@ -1,39 +1,44 @@
 [
  {
   "objective": "1.2",
-  "angle": "Injected email can drive send and read tools",
+  "angle": "Constrain what injected email can read and send",
   "difficulty": "medium",
-  "stem": "A broker's agent reads inbound customer emails, looks up accounts in the CRM, and sends replies on its own. Anyone on the internet can email the inbox. The design review says the system prompt tells Claude to ignore instructions inside emails. Which trust condition is most likely to break the system?",
+  "stem": "A broker's agent reads emails from anyone on the internet, looks up accounts in the CRM and sends replies on its own. The team's only defense is a system prompt line telling Claude to ignore instructions inside emails. Which two changes most reduce the risk of data leaking? (Select TWO.)",
   "options": [
    {
-    "t": "A crafted email steers the agent to read other accounts and send that data out",
+    "t": "Limit CRM lookups in the tool to the account of the verified sender",
     "ok": true,
-    "why": "Untrusted text, broad read access and an outbound channel together allow exfiltration; a prompt instruction cannot be relied on to stop it."
+    "why": "Even a fully hijacked agent then cannot read other customers' records, because the tool refuses them."
    },
    {
-    "t": "A customer writes in another language and receives a reply that is less accurate",
-    "ok": false,
-    "why": "This is a quality problem that evaluation can find, and it does not let an outsider reach other customers' data."
+    "t": "Restrict the send tool in code to reply only to the original sender",
+    "ok": true,
+    "why": "An injected instruction cannot direct data to an attacker's chosen address if the tool cannot send there."
    },
    {
-    "t": "A very long email thread fills the context window and the reply gets cut off",
+    "t": "Strengthen the prompt line with several examples of malicious emails",
     "ok": false,
-    "why": "A truncated reply is a reliability issue with a simple guard, far less severe than leaking account data."
+    "why": "This may lower the success rate but leaves broad access and open sending if one attack works."
    },
    {
-    "t": "Two emails from one customer arrive together and receive two separate replies",
+    "t": "Move the agent to the most capable tier so that it resists more tricks",
     "ok": false,
-    "why": "Duplicate replies are annoying and fixable, but no untrusted party gains any new access from them."
+    "why": "A stronger model may resist better, but it is still no guarantee against a determined outsider."
+   },
+   {
+    "t": "Store every outgoing reply so that the team can review them weekly",
+    "ok": false,
+    "why": "A weekly review can reveal a leak after the data has already left, but it cannot prevent one from happening."
    }
   ],
-  "takeaway": "Untrusted input plus private data plus an outbound action is where an agent fails first.",
+  "takeaway": "Against injection, limit what tools can read and where they can send.",
   "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
  },
  {
   "objective": "1.2",
   "angle": "Immediate retries without jitter amplify overload",
   "difficulty": "medium",
-  "stem": "A news app's design sends every reader question straight to Claude, and traffic triples within seconds during breaking news. The client code below runs on each web server. What happens first under that spike, and what should change?",
+  "stem": "A news app's design sends every reader question straight to Claude, and traffic triples within seconds during breaking news. The client code below runs on each of the web servers. What happens first under that kind of spike, and what should change?",
   "options": [
    {
     "t": "Context grows too large, so trim articles before each request to the model",
@@ -223,7 +228,7 @@
   "objective": "1.2",
   "angle": "Index refresh schedule violates freshness requirement",
   "difficulty": "easy",
-  "stem": "A retailer requires that a changed return policy appear in assistant answers within one hour. The design loads policy pages into a search index with a job that runs each Sunday night, and Claude answers only from retrieved passages. Which change meets the requirement?",
+  "stem": "A retailer requires that a changed return policy appear in assistant answers within one hour. The design loads policy pages into a search index with a job that runs each Sunday night, and Claude answers only from the passages retrieved from that index. Which change meets the requirement?",
   "options": [
    {
     "t": "Tell Claude in the system prompt to prefer the most recent version of any policy that it knows about",
@@ -253,7 +258,7 @@
   "objective": "1.2",
   "angle": "Legacy database is the first bottleneck",
   "difficulty": "hard",
-  "stem": "A logistics agent will serve 200 concurrent dispatchers. The pilot with five users worked well. Based on the trace of a typical request, which component is likely to fail first at full load?",
+  "stem": "A logistics agent will serve 200 concurrent dispatchers, up from a pilot with five users that worked well. No component has been load tested beyond the pilot. Based on the trace of a typical request, which component is likely to fail first at full load?",
   "exhibit": {
    "title": "Typical request trace",
    "lang": "text",
@@ -288,7 +293,7 @@
   "objective": "1.2",
   "angle": "API key shipped to browser clients",
   "difficulty": "easy",
-  "stem": "A startup's mockup has its single-page web app call the Claude API directly, with the API key in an environment variable that the build tool bundles into the JavaScript. The team says this is fine because the app is only for signed-in customers. What is the problem?",
+  "stem": "A startup's mockup has its single-page web app call the Claude API directly, with the API key in an environment variable that the build tool bundles into the JavaScript. The team says this is fine because the app is available only to signed-in customers. What is the problem?",
   "options": [
    {
     "t": "Browser calls add noticeable latency, because every request now bypasses the company's own servers",
@@ -316,29 +321,34 @@
  },
  {
   "objective": "1.2",
-  "angle": "Debug logs expose sensitive prompts broadly",
+  "angle": "Separate broad telemetry from restricted patient content",
   "difficulty": "medium",
-  "stem": "A health app logs complete prompts and responses, including patient notes, to the company's general log platform, readable by all 300 engineers. Policy limits patient data to the care-support team. Engineers need to debug quality and latency. Which design satisfies both?",
+  "stem": "A health app logs complete prompts and responses, including patient notes, to a general log platform open to all 300 engineers. Policy limits patient data to the care-support team. Engineers need latency trends, and care support must debug bad answers. Which two changes together satisfy this? (Select TWO.)",
   "options": [
    {
-    "t": "Stop logging prompts and responses entirely and keep only error counts",
-    "ok": false,
-    "why": "This meets the access rule but leaves engineers unable to debug quality problems."
+    "t": "Send only metadata such as latency and tokens to the general platform",
+    "ok": true,
+    "why": "All engineers keep the operational view they need without seeing any patient content."
    },
    {
-    "t": "Keep full logging as it is and have every engineer sign a yearly confidentiality agreement about it",
+    "t": "Keep content in a restricted store for care support, with access audit",
+    "ok": true,
+    "why": "The permitted team can debug answers, and every access to patient data leaves a record."
+   },
+   {
+    "t": "Stop logging prompts and responses anywhere and keep only error counts",
+    "ok": false,
+    "why": "This meets the access rule but leaves care support unable to debug bad answers."
+   },
+   {
+    "t": "Keep full logging and have every engineer sign a yearly confidentiality form",
     "ok": false,
     "why": "A form does not limit access, and policy restricts who may see patient data."
    },
    {
-    "t": "Log metadata broadly, and keep content in a restricted store with access audit",
-    "ok": true,
-    "why": "Everyone can debug latency and volume, while patient content is visible only to the permitted team with a record of access."
-   },
-   {
-    "t": "Ask Claude to leave patient names out of its responses before they are logged",
+    "t": "Ask Claude to leave patient names out of responses before they are logged",
     "ok": false,
-    "why": "Prompts still carry the notes, and notes identify patients through more than names."
+    "why": "Prompts still carry the notes, and notes identify patients through much more than names."
    }
   ],
   "takeaway": "Separate operational metadata from sensitive content and apply access control to the content.",
@@ -348,7 +358,7 @@
   "objective": "1.2",
   "angle": "Human review queue becomes throughput bottleneck",
   "difficulty": "medium",
-  "stem": "A translation firm's new pipeline has Claude translate 5,000 documents per day, and then a certified linguist signs off on each. The three linguists can sign off about 600 a day in total. The contract requires certification only for legal and medical documents, about 500 a day. What should the architect change?",
+  "stem": "A translation firm's new pipeline has Claude translate documents and then a certified linguist sign off on each one. The contract requires certification only for legal and medical documents, and delivery is due the same day. Given the plan, what should the architect change?",
   "options": [
    {
     "t": "Route only the legal and medical documents to the linguists' queue",
@@ -372,7 +382,12 @@
    }
   ],
   "takeaway": "Under load the slowest mandatory stage binds; send it only what truly needs it.",
-  "source": "Exam guide"
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Daily capacity plan",
+   "lang": "text",
+   "code": "documents translated by Claude       5,000\n  of which legal or medical            500\nlinguist sign-off capacity (total)     600\ndocuments sent to sign-off           5,000"
+  }
  },
  {
   "objective": "1.2",
@@ -438,7 +453,7 @@
   "objective": "1.2",
   "angle": "Model-supplied tenant ID breaks isolation",
   "difficulty": "hard",
-  "stem": "A SaaS analytics product runs one MCP server for all customers. The excerpt shows a tool definition. The server runs the query for whatever tenant_id arrives. What is wrong with this design under an adversarial user?",
+  "stem": "A SaaS analytics product runs one MCP server for all of its customers. The excerpt shows one tool definition, and the server runs the query for whatever tenant_id arrives. What is wrong with this design when a user is adversarial?",
   "exhibit": {
    "title": "Tool definition",
    "lang": "json",
@@ -533,7 +548,7 @@
   "objective": "1.2",
   "angle": "Batch jobs starve interactive traffic sharing limits",
   "difficulty": "hard",
-  "stem": "A bank runs its customer chat and a document reprocessing job in one workspace with the same model. Every night at 2 a.m. the job starts thousands of synchronous calls, and overseas customers then see chat failures with 429 errors. The job must finish by 7 a.m. What is the best change?",
+  "stem": "A bank runs its customer chat and a document reprocessing job in one workspace with the same model. Overseas customers report chat failures at night. The job must finish by 7 a.m. Based on the log, what is the best change?",
   "options": [
    {
     "t": "Move the job to Message Batches, keeping chat on synchronous requests",
@@ -557,7 +572,12 @@
    }
   ],
   "takeaway": "Isolate bulk work from interactive traffic so it cannot consume the same capacity.",
-  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+  "exhibit": {
+   "title": "Error log, one night",
+   "lang": "text",
+   "code": "time   source        synchronous calls/min  429s\n01:55  chat                    300      0%\n02:00  reprocessing          4,000       0%\n02:05  chat                    310      41%\n02:05  reprocessing          4,000      38%"
+  }
  },
  {
   "objective": "1.2",

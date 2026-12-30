@@ -1,0 +1,167 @@
+[
+{"objective":"1.5","scenario":1,"angle":"Fix owned server instead of hooking every client","difficulty":"medium",
+"stem":"Your team owns the MCP server behind lookup_order. It returns prices in cents and dates as Unix seconds. Four separate applications use it, and each team is starting to write its own PostToolUse hook to convert the values. No client needs the raw form. What should you recommend?",
+"options":[
+{"t":"Change the server itself to return clearly labeled currency amounts and ISO 8601 dates to every client","ok":true,"why":"You control the source and no client wants raw values, so one change there fixes all four and prevents diverging conversions."},
+{"t":"Publish one shared PostToolUse hook that all four application teams install and keep up to date","ok":false,"why":"This removes duplication of code but still requires every client to adopt and update a workaround."},
+{"t":"Document the cents and Unix formats in the tool description so that models convert them","ok":false,"why":"It leaves the arithmetic to each model call, which is the unreliable step the teams want to avoid."},
+{"t":"Add a second tool that converts a raw lookup result into readable values on request","ok":false,"why":"The agent must remember to call it, adding a turn and an opportunity to skip the conversion."}
+],
+"takeaway":"Hooks are for adapting tools you cannot or should not change; fix your own source when you can.","source":"Exam guide"},
+
+{"objective":"1.5","scenario":1,"angle":"Hook verification state must be keyed per session","difficulty":"hard",
+"stem":"One server process handles many support chats at once, sharing the same hook functions. An incident shows a refund allowed for a customer who was never verified, seconds after a different chat verified theirs. The hook code is shown. What is the fix?",
+"exhibit":{"title":"Hook code","lang":"python","code":"verified = False\n\nasync def after_get_customer(data, tid, ctx):\n    global verified\n    verified = is_verified(data[\"tool_response\"])\n    return {}\n\nasync def before_refund(data, tid, ctx):\n    return {} if verified else DENY"},
+"options":[
+{"t":"Store the verified customer under each session_id and check that entry","ok":true,"why":"A single global is shared by every chat. Keying by session, which all hook inputs carry, isolates each customer's state."},
+{"t":"Reset the global flag to False inside a Stop hook when any conversation ends","ok":false,"why":"Chats overlap, so another session can still read the flag as true before any reset happens."},
+{"t":"Guard reads and writes of the global flag with a lock so updates cannot collide","ok":false,"why":"A lock makes access orderly but one value still stands for every customer."},
+{"t":"Tell the agent in its prompt to verify each customer again right before refunding","ok":false,"why":"The gate would still accept another chat's flag whenever the model skipped that step."}
+],
+"takeaway":"Any state a hook keeps must be scoped to the session it belongs to.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":1,"angle":"Trim verbose tool output to relevant fields","difficulty":"easy",
+"stem":"Each lookup_order call returns 40 fields, including warehouse codes and internal audit data, while the agent needs five. In long chats with several lookups, the agent starts mixing up orders. The server belongs to another company. What should you do?",
+"options":[
+{"t":"Use a PostToolUse hook that replaces each result with only the five fields the agent needs","ok":true,"why":"The irrelevant data never enters context, leaving less clutter in which to confuse one order with another."},
+{"t":"Ask Claude in the system prompt to pay attention to only the five relevant fields","ok":false,"why":"All 40 fields still accumulate in context on every call."},
+{"t":"Use a PreToolUse hook that limits how often lookup_order may be called in a chat","ok":false,"why":"Customers with several orders need several lookups, and each result would still be bloated."},
+{"t":"Move the agent to a larger context window so the extra fields fit comfortably","ok":false,"why":"More room does not reduce the noise that causes orders to be confused."}
+],
+"takeaway":"Trim tool results before they accumulate in context.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":1,"angle":"Choose which support requirements need hooks","difficulty":"medium",
+"stem":"You are deciding how to implement several support requirements. Compliance says some must hold on every single interaction, and others describe good service. Which TWO belong in hooks rather than the system prompt? (Select TWO.)",
+"options":[
+{"t":"Full card numbers from backend results must not reach the model","ok":true,"why":"This is an absolute data rule that a PostToolUse hook can enforce by masking every result."},
+{"t":"Account closures must not execute without a recorded consent flag","ok":true,"why":"A PreToolUse hook can check the flag and block the call every time, whatever the conversation says."},
+{"t":"Apologize sincerely when a customer describes a frustrating experience","ok":false,"why":"Tone depends on judgment about the situation, which prompt guidance handles well."},
+{"t":"Offer troubleshooting before a return when it seems likely to help","ok":false,"why":"The wording itself requires judgment, so a rigid check would fit it badly."},
+{"t":"Keep answers short unless the customer asks for more detail","ok":false,"why":"A length preference with exceptions is a matter for instructions, not interception."}
+],
+"takeaway":"Put absolute, checkable rules in hooks and judgment-based behavior in the prompt.","source":"Exam guide"},
+
+{"objective":"1.5","scenario":2,"angle":"Filter file paths inside the hook callback","difficulty":"medium",
+"stem":"You want to deny edits to anything under migrations/ and allow all other edits. A colleague's hook, shown here, never denies anything. What is wrong?",
+"exhibit":{"title":"Hook registration","lang":"python","code":"HookMatcher(\n  matcher=\"migrations/\",\n  hooks=[deny_edit])\n\nasync def deny_edit(data, tid, ctx):\n    return DENY"},
+"options":[
+{"t":"The matcher tests tool names, so the path check must use tool_input.file_path","ok":true,"why":"No tool name contains migrations/, so the hook never fires. Match Edit and Write, then inspect the path in the callback."},
+{"t":"The matcher needs a glob such as migrations/** so that nested files are included","ok":false,"why":"Changing the path pattern does not help, because tool hook matchers never see paths."},
+{"t":"The callback must be registered on PostToolUse to know which file was edited","ok":false,"why":"PreToolUse already receives the file path, and PostToolUse is too late to deny."},
+{"t":"The directory must be given as an absolute path for the matcher to compare it","ok":false,"why":"An absolute path would still be compared with the tool name and never match."}
+],
+"takeaway":"Matchers select tools; check arguments such as file paths inside the hook.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":2,"angle":"Share team hooks through project settings","difficulty":"easy",
+"stem":"One developer built a PreToolUse hook that blocks edits to generated files. It works well, and the team wants everyone who clones the repository to get it. It currently lives in that developer's user settings. Where should it go?",
+"options":[
+{"t":"In .claude/settings.json in the repository, with the script committed","ok":true,"why":"Project settings are version-controlled, so every clone gets both the registration and the script."},
+{"t":"In .claude/settings.local.json in the repository, next to the script","ok":false,"why":"Local settings are meant for one person's machine and are normally left out of version control."},
+{"t":"In CLAUDE.md, with the script path and a request that Claude run it","ok":false,"why":"CLAUDE.md gives instructions to the model and does not register any hook."},
+{"t":"In each developer's ~/.claude/settings.json, following a setup guide","ok":false,"why":"Manual copies are easy to miss or let drift, and new clones get nothing automatically."}
+],
+"takeaway":"Commit shared hooks in project settings.","source":"https://code.claude.com/docs/en/settings"},
+
+{"objective":"1.5","scenario":3,"angle":"PreToolUse timeout blocks the pending call","difficulty":"medium",
+"stem":"A PreToolUse callback asks a policy service whether each fetch is permitted and has a 10-second timeout. The service stalls for a minute. No other hook denies the call. What happens to a fetch requested during the stall?",
+"options":[
+{"t":"The call is blocked, Claude is told the hook did not respond, and the turn goes on","ok":true,"why":"A timed-out PreToolUse callback blocks the tool call, and the agent can react to that result."},
+{"t":"The call proceeds after ten seconds, since a silent hook counts as giving no objection","ok":false,"why":"That is how some other events behave, but a PreToolUse timeout blocks the call."},
+{"t":"The subagent waits for the full minute until the policy service finally answers","ok":false,"why":"The timeout cancels the callback, so the agent does not wait beyond it."},
+{"t":"The whole research run ends at once with an error reported to the coordinator","ok":false,"why":"Only that tool call is blocked. The session continues."}
+],
+"takeaway":"A PreToolUse hook that times out blocks the call rather than letting it through.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":3,"angle":"Do not rely on Stop hook after turn limit","difficulty":"hard",
+"stem":"Your application saves each subagent run's partial findings from a Stop hook. Monitoring shows that nothing is saved for exactly the runs that hit max_turns, which are the ones you most need to inspect. What should you change?",
+"options":[
+{"t":"Handle the error_max_turns result in application code and save what was collected","ok":true,"why":"Hooks may not fire when the turn limit is reached, while the result message reports that outcome to your code."},
+{"t":"Raise max_turns high enough that no research run could ever reach the limit","ok":false,"why":"This removes a safety bound and still leaves saving dependent on a hook for any run that does."},
+{"t":"Add a second Stop hook with the same logic as a backup for the first one","ok":false,"why":"If the event does not fire at the limit, a second callback on it will not fire either."},
+{"t":"Tell each subagent in its prompt to save its findings shortly before the limit","ok":false,"why":"The model does not reliably track its remaining turns, so the save may never happen."}
+],
+"takeaway":"Put must-run cleanup where every outcome passes, including limit errors.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"Setting sources omit project file hooks","difficulty":"hard",
+"stem":"A shell hook in the repository's .claude/settings.json works when engineers use Claude Code, but never runs in your SDK-based tool on the same repository. The options are shown. What explains this?",
+"exhibit":{"title":"SDK options","lang":"python","code":"options = ClaudeAgentOptions(\n    cwd=\"/work/repo\",\n    setting_sources=[\"user\"],\n    allowed_tools=[\"Read\", \"Grep\", \"Edit\"],\n)"},
+"options":[
+{"t":"The project source is left out, so the repository's settings and hooks are not loaded","ok":true,"why":"Once setting_sources is set explicitly, only the listed sources load. Adding project restores the hook."},
+{"t":"SDK applications run only callback hooks and ignore shell hooks from settings files","ok":false,"why":"The SDK does load shell command hooks from settings files when their source is included."},
+{"t":"Tools listed in allowed_tools are pre-approved, which skips every hook on those calls","ok":false,"why":"Hooks run before allow rules are consulted, so pre-approval does not skip them."},
+{"t":"Settings hooks fire only in interactive sessions where a person can see their output","ok":false,"why":"Hooks run in non-interactive use too. The configuration simply was not loaded."}
+],
+"takeaway":"If you set setting sources, include project to keep repository hooks.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"Allow-listed tools skip canUseTool, not PreToolUse","difficulty":"hard",
+"stem":"Your canUseTool callback rejects Bash commands that reach outside the project. Bash is also listed by name in allowed_tools. A log shows an outside command ran and the callback was never invoked. Where should the check move?",
+"options":[
+{"t":"Into a PreToolUse hook, which also runs for the Bash calls that an allow rule has already approved","ok":true,"why":"A bare allow entry approves calls before canUseTool is reached. PreToolUse sees every call first."},
+{"t":"Into a PostToolUse hook, which is guaranteed to run for every approved command","ok":false,"why":"It runs after the command, so it can report the violation but not prevent it."},
+{"t":"Into the tool description, telling Claude which directories commands may touch","ok":false,"why":"A description informs the model but does not check any call."},
+{"t":"Into a Stop hook that reviews the session's commands before the run finishes","ok":false,"why":"The outside command would already have executed."}
+],
+"takeaway":"Checks that must see every call belong in PreToolUse, not canUseTool.","source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"1.5","scenario":4,"angle":"Measure with logging hook before blocking","difficulty":"medium",
+"stem":"A manager worries that the agent might run risky cleanup commands and asks for a hook that blocks anything containing \"rm\". The agent runs in disposable containers, no incident has occurred, and nobody knows which commands it actually uses. What should you do first?",
+"options":[
+{"t":"Add a logging hook on Bash and review real commands before writing block rules","ok":true,"why":"With low immediate risk, evidence shows what needs blocking and avoids a crude text rule that breaks normal work."},
+{"t":"Deny every Bash command containing rm, then relax the rule when engineers complain","ok":false,"why":"The substring also appears in harmless words and commands, so this disrupts work without knowing the real risk."},
+{"t":"Remove the Bash tool from the agent so that no cleanup command can ever be run","ok":false,"why":"This cripples build and test automation to address a risk not yet observed."},
+{"t":"Add a system prompt warning about deletion and consider the concern fully handled","ok":false,"why":"A warning gives no visibility, so nobody would learn whether risky commands occur."}
+],
+"takeaway":"When risk is low and unknown, observe actual calls before choosing what to block.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"Redirect writes to scratch directory with updatedInput","difficulty":"medium",
+"stem":"During exploration of a legacy system, engineers want the agent's generated notes and stubs to land in a scratch folder, whatever path it chooses for new files. Denying the writes caused repeated retries. What should the hook do?",
+"options":[
+{"t":"Rewrite the Write path to the scratch folder through updatedInput in PreToolUse","ok":true,"why":"The call succeeds at the safe location without retries, and the tool result shows Claude where the file went."},
+{"t":"Deny the write with a longer reason that describes where scratch files should go","ok":false,"why":"A clearer reason reduces retries but still costs a turn and depends on the model complying."},
+{"t":"Move each new file to the scratch folder from a PostToolUse hook after writing","ok":false,"why":"The file briefly lands in the source tree, and Claude would still believe it is at the old path."},
+{"t":"Ask in the system prompt that all new notes and stubs go to the scratch folder","ok":false,"why":"This works often, but the requirement is for every new file regardless of the chosen path."}
+],
+"takeaway":"Rewriting the input can be smoother than denying when a safe alternative exists.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":5,"angle":"Feed lint errors back after each edit","difficulty":"easy",
+"stem":"In your pipeline, Claude edits files to fix review findings. Lint errors it introduces show up only when the final job fails, and the run must be repeated. You want Claude to learn of them while it is still working. What should you add?",
+"options":[
+{"t":"A PostToolUse hook on edits that lints the file and returns errors to Claude","ok":true,"why":"Feedback arrives right after the change, so Claude can fix it within the same run."},
+{"t":"A PreToolUse hook on edits that lints the current file before it is changed","ok":false,"why":"It reports the old file's problems and cannot see what the edit will introduce."},
+{"t":"A SessionStart hook that runs the linter across the repository before work begins","ok":false,"why":"This shows existing errors, not the ones introduced by later edits."},
+{"t":"A PostToolUse hook that lints edited files and writes results to a CI artifact","ok":false,"why":"Claude never sees an artifact, so it cannot act on the errors during the run."}
+],
+"takeaway":"Use PostToolUse feedback to let Claude correct problems as it creates them.","source":"https://code.claude.com/docs/en/hooks-guide"},
+
+{"objective":"1.5","scenario":5,"angle":"Hook deny still applies under bypassPermissions","difficulty":"medium",
+"stem":"A containerized CI agent runs in bypassPermissions mode. It also has a PreToolUse hook that denies git push. A generated plan includes pushing a fix to the pull request branch. What happens when Claude attempts the push?",
+"options":[
+{"t":"The hook denies it, and Claude receives the denial and can continue","ok":true,"why":"Hooks are evaluated before the permission mode, and a hook deny applies even when permissions are bypassed."},
+{"t":"The push runs, since bypassPermissions skips both hooks and permission rules","ok":false,"why":"The mode approves calls that reach it, but hooks run earlier and deny rules still apply."},
+{"t":"The pipeline pauses and waits for a person to choose between hook and mode","ok":false,"why":"A deny is final. No approval prompt is raised to resolve it."},
+{"t":"The hook is logged as a warning, and the push runs with a note to Claude","ok":false,"why":"A deny decision blocks the call rather than just recording a warning."}
+],
+"takeaway":"bypassPermissions does not switch off PreToolUse denials.","source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"1.5","scenario":6,"angle":"Overbroad normalization hook corrupts unrelated values","difficulty":"medium",
+"stem":"A PostToolUse hook converts Unix timestamps to dates. After launch, some extracted account numbers appear as dates from 1970 and later. The hook runs on every tool, as shown. What is the best fix?",
+"exhibit":{"title":"Normalization hook","lang":"python","code":"HookMatcher(hooks=[to_iso])   # no matcher\n\ndef convert(value):\n    if isinstance(value, int):\n        return iso_date(value)\n    return value"},
+"options":[
+{"t":"Scope it to the tools and named fields that are known to hold timestamps","ok":true,"why":"An integer type says nothing about meaning. Explicit tools and fields convert only real timestamps."},
+{"t":"Convert only integers above a threshold that is typical of recent timestamps","ok":false,"why":"Large account numbers can exceed any threshold, so a value test still guesses."},
+{"t":"Tell Claude that some account numbers may have been turned into dates by mistake","ok":false,"why":"The original numbers are already gone from context, so Claude cannot recover them."},
+{"t":"Move the conversion to PreToolUse so that the values are changed only once","ok":false,"why":"PreToolUse sees inputs, not the returned data that needs converting."}
+],
+"takeaway":"Normalize by known tool and field, never by guessing from the value's type.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":6,"angle":"Audit trail needs attempts and outcomes","difficulty":"hard",
+"stem":"Auditors require a record of every attempted write to the downstream system, including blocked and failed ones, plus how each permitted write ended. The current PostToolUse logger records only successful writes. Which TWO additions close the gap? (Select TWO.)",
+"options":[
+{"t":"Log each request in a PreToolUse hook before any decision is applied","ok":true,"why":"Hooks see the request first, so attempts that are later denied are still recorded."},
+{"t":"Log errors in a PostToolUseFailure hook for writes that ran and failed","ok":true,"why":"Failed executions do not fire PostToolUse, so their outcomes need the failure event."},
+{"t":"Ask Claude to report each failed or blocked write in its final answer","ok":false,"why":"A model summary can omit events and is not an audit record."},
+{"t":"Add a second PostToolUse hook that logs the same calls to another store","ok":false,"why":"A duplicate logger sees the same successes and misses the same blocked and failed calls."},
+{"t":"Log from a Stop hook by asking it to list the tools used during the run","ok":false,"why":"It runs late, may not fire at a turn limit, and is not a per-call record."}
+],
+"takeaway":"Success hooks miss blocked and failed calls; log at request and failure events too.","source":"https://code.claude.com/docs/en/hooks"}
+]

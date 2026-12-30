@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "2.1",
+  "angle": "High-volume simple classification with tight latency",
+  "difficulty": "easy",
+  "stem": "A telecom must tag 3 million incoming chat messages a day into eight intents before routing them. The budget is tight, routing must feel instant, and intents are clearly defined. Which starting choice satisfies the constraints?",
+  "options": [
+   {
+    "t": "Start with the Haiku tier and confirm accuracy on a labeled sample of real messages",
+    "ok": true,
+    "why": "A clear, high-volume, latency-sensitive task is what the smallest tier is for, and testing confirms it meets the accuracy need."
+   },
+   {
+    "t": "Start with the Opus tier, since a routing mistake sends customers to the wrong team",
+    "ok": false,
+    "why": "Mistakes matter, but nothing shows the small tier fails, and this adds cost and latency at three million calls."
+   },
+   {
+    "t": "Start with the Sonnet tier at high effort as a balanced choice for both needs",
+    "ok": false,
+    "why": "High effort adds thinking time and tokens to a simple task, working against both the latency and cost limits."
+   },
+   {
+    "t": "Start with the Fable tier and step down once the intents are proven to be stable",
+    "ok": false,
+    "why": "The most capable tier is far too slow and expensive to start a simple tagging job at this volume."
+   }
+  ],
+  "takeaway": "For clear, high-volume, fast tasks, start small and verify.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Complex long refactoring justifies stronger starting tier",
+  "difficulty": "easy",
+  "stem": "A fintech wants an agent to refactor a payment engine across 200 files over several hours. A defect could cost far more than the model bill, and no one is waiting on individual responses. Which starting point is most appropriate?",
+  "options": [
+   {
+    "t": "Start with the Opus tier and test lower effort or cheaper tiers once evals pass",
+    "ok": true,
+    "why": "Complex, long agentic coding with costly errors calls for capability first, followed by optimization backed by evaluation."
+   },
+   {
+    "t": "Start with the Haiku tier and move up each time the agent produces a defect",
+    "ok": false,
+    "why": "Learning the limit through defects in a payment engine is expensive, and the stem puts error cost above model cost."
+   },
+   {
+    "t": "Start with the Haiku tier and run several attempts to pick whichever passes the tests",
+    "ok": false,
+    "why": "Passing tests does not prove a multi-file refactor is sound, and repeated weak attempts need not converge."
+   },
+   {
+    "t": "Split the refactor into one small request per file and send each to the smallest tier",
+    "ok": false,
+    "why": "A cross-file refactor depends on shared understanding, which isolated per-file requests would lose."
+   }
+  ],
+  "takeaway": "When errors are costly and tasks are complex, start capable and optimize later.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Pick cheapest configuration meeting every binding constraint",
+  "difficulty": "medium",
+  "stem": "A claims triage service needs at least 92% accuracy, p95 latency under 4 seconds and at most $6,000 a month. The evaluation on production samples is shown. Which tier should be selected?",
+  "exhibit": {
+   "title": "Evaluation results",
+   "lang": "text",
+   "code": "tier     accuracy   p95     monthly cost\nHaiku    89%        1.2 s   $600\nSonnet   94%        2.8 s   $5,200\nOpus     96%        3.7 s   $10,400\nFable    97%        8.5 s   $20,800"
+  },
+  "options": [
+   {
+    "t": "Sonnet, the one tier that satisfies the accuracy, latency and cost limits together",
+    "ok": true,
+    "why": "Haiku misses accuracy, Opus breaks the budget, and Fable breaks both latency and budget."
+   },
+   {
+    "t": "Haiku, because it is fastest and leaves the most budget, at only three points under",
+    "ok": false,
+    "why": "92% is a floor. Speed and savings cannot compensate for missing it."
+   },
+   {
+    "t": "Opus, because it meets latency and gives a two point accuracy margin over Sonnet",
+    "ok": false,
+    "why": "Its $10,400 monthly cost exceeds the $6,000 ceiling, and extra margin was not requested."
+   },
+   {
+    "t": "Fable, because claims errors are serious and it has the highest measured accuracy",
+    "ok": false,
+    "why": "At 8.5 seconds and $20,800 it fails two hard limits, whatever its accuracy."
+   }
+  ],
+  "takeaway": "Eliminate on hard constraints, then take the cheapest survivor.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Haiku long-prompt price step changes workload design",
+  "difficulty": "hard",
+  "stem": "A firm processes 10,000 filings a month on the Haiku tier. Each filing has two parts that can be analyzed independently. Quality is fine, but finance wants the bill reduced. Using the figures below, what is the best change?",
+  "options": [
+   {
+    "t": "Send each part as its own request, cutting cost from about $800 to $160",
+    "ok": true,
+    "why": "Whole filings cost $0.08 each at the higher rate. Two requests under 100,000 tokens cost $0.016 in total."
+   },
+   {
+    "t": "Keep one request per filing, since token totals are identical either way",
+    "ok": false,
+    "why": "Totals match, but the price per token depends on each request's prompt length, so costs differ fivefold."
+   },
+   {
+    "t": "Move the work to Sonnet, which has no higher price for long prompts",
+    "ok": false,
+    "why": "At $2 and $10 per million, Sonnet would cost about $3,200, far above what Haiku costs now."
+   },
+   {
+    "t": "Add prompt caching to the filing text so that repeated input costs less",
+    "ok": false,
+    "why": "Each filing is processed once, so there is no reuse to pay back the cache write."
+   }
+  ],
+  "takeaway": "Haiku's price depends on prompt length per request; split independent content below the step.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "exhibit": {
+   "title": "Workload and price list",
+   "lang": "text",
+   "code": "per filing: 2 independent parts, each 75,000 input / 1,000 output tokens\ntoday:      one request per filing (150,000 in, 2,000 out)\n\nHaiku, price per million tokens   input    output\nprompt up to 100,000 tokens       $0.10    $0.50\nprompt over 100,000 tokens        $0.50    $2.50"
+  }
+ },
+ {
+  "objective": "2.1",
+  "angle": "Tune effort on current tier before switching models",
+  "difficulty": "medium",
+  "stem": "A legal summarizer on Opus meets its quality bar with room to spare, but cost is 25% over target. It currently runs at high effort. Its prompts are tuned to this model. What should the architect try first?",
+  "options": [
+   {
+    "t": "Lower the effort level and rerun the evals to see whether quality still passes",
+    "ok": true,
+    "why": "It is a one-setting change that reduces tokens, keeps the tuned prompts, and has quality headroom to absorb it."
+   },
+   {
+    "t": "Move to the Haiku tier and rewrite the prompts until quality is restored",
+    "ok": false,
+    "why": "This may save more but requires prompt rework and carries higher quality risk, so it is not the first step."
+   },
+   {
+    "t": "Cut max_tokens by 25% so that each response is billed for less output",
+    "ok": false,
+    "why": "A hard cap truncates summaries and does not ask the model to work more economically."
+   },
+   {
+    "t": "Summarize only every fourth document and reuse it for the other three",
+    "ok": false,
+    "why": "This removes required output and would fail the business purpose of the service."
+   }
+  ],
+  "takeaway": "Effort is often the cheaper lever to pull before a model change.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Cheaper per token can cost more per task",
+  "difficulty": "medium",
+  "stem": "A team wants to cut the cost of a coding agent by moving from Opus to Sonnet. Input is $4 per million tokens for Opus and $2 for Sonnet; output is negligible here. Both pass the same tasks. What does the trace show the team should do?",
+  "exhibit": {
+   "title": "Averages per completed task",
+   "lang": "text",
+   "code": "tier     turns   input tokens   pass rate\nOpus     12      500,000        91%\nSonnet   40      2,000,000      91%"
+  },
+  "options": [
+   {
+    "t": "Keep Opus, since it costs about $2 a task against about $4 on Sonnet",
+    "ok": true,
+    "why": "Sonnet's lower rate is outweighed by four times the tokens over many more turns, at the same pass rate."
+   },
+   {
+    "t": "Move to Sonnet, since its input price is half and the pass rate is the same",
+    "ok": false,
+    "why": "Price per token is not cost per task. Sonnet consumes four times the input here."
+   },
+   {
+    "t": "Move to Sonnet and cap turns at 12 so that it matches the Opus token use",
+    "ok": false,
+    "why": "Sonnet needs about 40 turns to pass, so a 12 turn cap would likely end tasks unfinished."
+   },
+   {
+    "t": "Move to Haiku, since an even lower price will offset any extra turns it needs",
+    "ok": false,
+    "why": "No Haiku data is given, and the Sonnet result shows that a lower rate can raise total cost."
+   }
+  ],
+  "takeaway": "Compare tiers on cost per completed task.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Capability-first prototype proves feasibility before optimizing",
+  "difficulty": "medium",
+  "stem": "A research lab is unsure whether Claude can reconcile conflicting findings across technical papers at expert level. An early prototype on the smallest tier fails, and leadership is about to cancel. Volume would be low. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Retest with a top capability tier to learn whether the task is feasible at all",
+    "ok": true,
+    "why": "A failure on the smallest tier does not show infeasibility. For complex work, establish the ceiling first, then optimize."
+   },
+   {
+    "t": "Cancel the project, since a failed prototype shows that the task cannot be done",
+    "ok": false,
+    "why": "Only one small tier was tried on a demanding reasoning task, which is weak evidence of infeasibility."
+   },
+   {
+    "t": "Keep the small tier and add many examples until the failures stop appearing",
+    "ok": false,
+    "why": "Examples help format and edge cases but may not close a deep reasoning gap, and feasibility stays unknown."
+   },
+   {
+    "t": "Keep the small tier and run each question ten times, taking the common answer",
+    "ok": false,
+    "why": "Voting reduces random variation, not a consistent lack of capability on hard reconciliation."
+   }
+  ],
+  "takeaway": "Do not judge feasibility from the weakest tier on a hard task.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Task-specific eval set precedes tier decision",
+  "difficulty": "easy",
+  "stem": "A steering group wants to choose between Sonnet and Opus for contract review. One member cites public benchmarks, another a demo that went well. There is no test set for the firm's contracts. Which two actions should the architect take before deciding? (Select TWO.)",
+  "options": [
+   {
+    "t": "Build a test set from representative contracts, with agreed pass criteria",
+    "ok": true,
+    "why": "Only cases from the firm's own work, judged by its own criteria, show whether a tier meets its needs."
+   },
+   {
+    "t": "Run both tiers with the real prompts and compare quality, latency and cost",
+    "ok": true,
+    "why": "A side-by-side measurement on the same inputs exposes the trade-off that the decision actually depends on."
+   },
+   {
+    "t": "Select whichever tier ranks higher on the public benchmarks the group cites",
+    "ok": false,
+    "why": "Public benchmarks measure other tasks and may not reflect performance on this firm's contracts."
+   },
+   {
+    "t": "Select Opus, since a successful demo shows stronger models suit legal work",
+    "ok": false,
+    "why": "A single demo is an anecdote and does not compare the two tiers on representative cases."
+   },
+   {
+    "t": "Ask each tier which of the two is better suited to reviewing contracts",
+    "ok": false,
+    "why": "A model's self-assessment is not a measurement of its accuracy on the firm's documents."
+   }
+  ],
+  "takeaway": "A good task-specific eval set is the first step in choosing a model.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Route mixed-difficulty traffic to different tiers",
+  "difficulty": "medium",
+  "stem": "A benefits helpline has 85% routine questions that the Haiku tier answers well, and 15% complex eligibility cases that it gets wrong but Opus handles. Requests show clear signals of which kind they are. All-Opus exceeds budget. Which design fits?",
+  "options": [
+   {
+    "t": "Route by request signals, sending complex cases to Opus and the rest to Haiku",
+    "ok": true,
+    "why": "Each tier serves the traffic it handles well, meeting quality on hard cases without paying Opus prices for routine ones."
+   },
+   {
+    "t": "Use Sonnet for all traffic as a compromise between quality and monthly cost",
+    "ok": false,
+    "why": "Nothing shows Sonnet handles the complex cases, and it costs more than needed on the routine majority."
+   },
+   {
+    "t": "Use Haiku for all traffic and add a disclaimer to answers about eligibility",
+    "ok": false,
+    "why": "A disclaimer leaves the 15% of complex answers wrong."
+   },
+   {
+    "t": "Call both tiers on every request and show whichever answer is the longer one",
+    "ok": false,
+    "why": "This costs more than all-Opus, and length is no measure of correctness."
+   }
+  ],
+  "takeaway": "Mixed workloads often call for a mix of tiers behind a simple router.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Restore lowered effort before upgrading the tier",
+  "difficulty": "medium",
+  "stem": "To save money, a team lowered Sonnet's effort from medium to low. Accuracy on multi-step refund calculations then fell below target, while cost dropped 20%. A developer proposes moving to Opus. What should the architect try first?",
+  "options": [
+   {
+    "t": "Return Sonnet to medium effort and confirm on evals that accuracy recovers",
+    "ok": true,
+    "why": "The regression began with the effort change, so reversing it is the direct, cheaper fix before paying for a higher tier."
+   },
+   {
+    "t": "Move to Opus at once, since the failures involve multi-step reasoning",
+    "ok": false,
+    "why": "Sonnet met the target at medium, so a more expensive tier solves a problem the earlier setting did not have."
+   },
+   {
+    "t": "Keep low effort and add a second pass that rechecks every calculation",
+    "ok": false,
+    "why": "A second call adds cost and latency and may share the same shallow reasoning."
+   },
+   {
+    "t": "Keep low effort and raise max_tokens so that answers have more room",
+    "ok": false,
+    "why": "Nothing shows truncation. Room for output does not restore the effort spent on reasoning."
+   }
+  ],
+  "takeaway": "When quality drops after lowering effort, restore it before changing tiers.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ }
+]

@@ -239,7 +239,7 @@
     "why": "Compiler output returns as a tool result, so the loop can see the breakage and keep working until the build passes."
    },
    {
-    "t": "Add to CLAUDE.md that Claude must be certain the code compiles before finishing",
+    "t": "Add to CLAUDE.md that Claude must be certain the code compiles before it finishes",
     "ok": false,
     "why": "Without a way to compile, Claude can only reread the code and guess."
    },
@@ -293,7 +293,7 @@
   "scenario": 3,
   "angle": "mixed client and pending server tool calls",
   "difficulty": "hard",
-  "stem": "Your search subagent has a client tool, save_note, and also uses the server tool web_search. Its loop received the response summarized below. What should the loop send next?",
+  "stem": "Your search subagent has a client tool, save_note, and also uses the server tool web_search. Its loop received the response summarized below. What should the next request contain? (Select TWO.)",
   "exhibit": {
    "title": "Response summary",
    "lang": "text",
@@ -301,22 +301,27 @@
   },
   "options": [
    {
-    "t": "A user message with only the save_note result, keeping the same tools",
+    "t": "A user message holding just the tool_result for save_note",
     "ok": true,
-    "why": "The API runs the pending server search after it receives the client result. Extra text or missing tools would break the turn."
+    "why": "Text or extra results would end the turn early or fail. Only the client call is yours to answer."
    },
    {
-    "t": "A user message with results for both save_note and the web search call",
+    "t": "The same tools array that the previous request declared",
+    "ok": true,
+    "why": "The API runs the pending search on this request, so the server tool must still be declared."
+   },
+   {
+    "t": "A tool_result for the web_search call, filled in by your own code",
     "ok": false,
     "why": "Your application never supplies results for server tools. The API produces that block itself."
    },
    {
-    "t": "A user message with the save_note result plus a note to search later",
+    "t": "A text block after the result, asking Claude to run the search",
     "ok": false,
     "why": "Text after the results ends the turn early and can fail while a server call is unresolved."
    },
    {
-    "t": "A request with the assistant content only, as for a paused server turn",
+    "t": "The assistant content alone, as is done for a paused server turn",
     "ok": false,
     "why": "save_note still needs a result. Sending only assistant content leaves that client call unanswered."
    }
@@ -409,7 +414,7 @@
     "why": "The search succeeded and simply matched nothing, so repeating it gives the same answer."
    },
    {
-    "t": "Have the code append a fixed list of synonyms and search once more",
+    "t": "Have the code append a fixed list of synonyms and then search once more",
     "ok": false,
     "why": "A fixed list cannot cover unusual terminology that varies by topic."
    },
@@ -458,25 +463,30 @@
   "scenario": 1,
   "angle": "end_turn ends the turn, not the case",
   "difficulty": "medium",
-  "stem": "Your dashboard counts a case as resolved as soon as the agent loop exits on end_turn. Many of those replies are questions such as \"Which of the two charges do you mean?\" and customers are being closed out. How should the application treat end_turn?",
+  "stem": "Your dashboard counts a case as resolved as soon as the agent loop exits on end_turn. Many of those replies are questions such as \"Which of the two charges do you mean?\" and customers are being closed out. Which changes are right? (Select TWO.)",
   "options": [
    {
-    "t": "As the turn handed back to the customer, with case status tracked separately",
+    "t": "Treat end_turn as handing the turn back, and keep the conversation open",
     "ok": true,
-    "why": "end_turn says Claude finished this response. Whether the problem is solved depends on the conversation's outcome."
+    "why": "end_turn says Claude finished this response. A clarifying question needs the customer's reply before anything is resolved."
    },
    {
-    "t": "As resolved, unless the final sentence of the reply ends with a question mark",
+    "t": "Decide resolution from case evidence, such as the action or confirmation",
+    "ok": true,
+    "why": "Whether the problem is solved depends on the outcome, which the application can track separately from the loop."
+   },
+   {
+    "t": "Mark it resolved unless the reply's last sentence ends with a question mark",
     "ok": false,
     "why": "Punctuation is a weak signal. Many unresolved replies contain no question."
    },
    {
-    "t": "As unfinished, and call the API again until Claude stops asking questions",
+    "t": "Call the API again with no new input until Claude stops asking questions",
     "ok": false,
     "why": "Claude needs the customer's answer. Calling again without it cannot supply the missing choice."
    },
    {
-    "t": "As a failure, and escalate each case where the agent needed more detail",
+    "t": "Escalate every case in which the agent had to ask for a missing detail",
     "ok": false,
     "why": "Asking to disambiguate is normal support work, and escalating it would hurt first-contact resolution."
    }

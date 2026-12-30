@@ -1,0 +1,732 @@
+[
+ {
+  "objective": "1.3",
+  "angle": "Prompt chain with a gate before drafting",
+  "difficulty": "medium",
+  "stem": "A grant-writing service has Claude produce a full proposal in one call. Reviewers find that when the outline misses a required section, the whole long draft is wasted. The required sections are a fixed list, and the service can accept slightly longer turnaround. Which design is best?",
+  "options": [
+   {
+    "t": "Keep one call and repeat the list of required sections at the end of the prompt",
+    "ok": false,
+    "why": "A reminder may reduce omissions, but nothing stops a flawed structure from reaching the full draft."
+   },
+   {
+    "t": "Generate an outline first, check it in code for required sections, then draft",
+    "ok": true,
+    "why": "Chaining with a programmatic gate catches the structural error cheaply before the expensive drafting step."
+   },
+   {
+    "t": "Give an agent an editing tool and let it revise the draft until it is complete",
+    "ok": false,
+    "why": "This adds open-ended autonomy when a fixed two-step check solves the known failure."
+   },
+   {
+    "t": "Draft three full proposals in parallel and keep the one with the most sections",
+    "ok": false,
+    "why": "This triples the expensive step and still may return three drafts missing the same section."
+   }
+  ],
+  "takeaway": "Chain steps and gate between them when an early error wastes later work.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Separate parallel screening call from main response",
+  "difficulty": "medium",
+  "stem": "A bank's chat prompt asks Claude to answer the question and also to watch for signs of fraud coercion. Under evaluation, coercion detection drops when answers are complex. Users expect fast replies, and the fraud team wants to tune detection independently. Which pattern fits?",
+  "options": [
+   {
+    "t": "Run a separate, dedicated screening call in parallel with the answering call",
+    "ok": true,
+    "why": "Each call has one focus, detection can be tuned and measured alone, and running in parallel keeps latency low."
+   },
+   {
+    "t": "Chain the two so that screening runs after each full answer has been sent",
+    "ok": false,
+    "why": "Screening after sending cannot shape or stop a reply to a customer who is being coerced."
+   },
+   {
+    "t": "Route each incoming message to either the fraud screening prompt or the normal answering prompt",
+    "ok": false,
+    "why": "Coercion can hide inside an ordinary question, so messages need both treatments, not one of the two."
+   },
+   {
+    "t": "Move to a larger tier so one prompt can manage both jobs more reliably",
+    "ok": false,
+    "why": "A larger tier may help but costs more on every message and still couples the two teams' changes."
+   }
+  ],
+  "takeaway": "Give separate concerns separate calls, and run them in parallel when latency matters.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Voting raises recall for security review",
+  "difficulty": "hard",
+  "stem": "A firm screens code changes for injection flaws with one Claude call. Across repeated runs on seeded bugs, each run catches some that others miss. Missing a flaw is far costlier than a false alarm, which engineers dismiss quickly. Review is asynchronous. Which change best uses this evidence?",
+  "options": [
+   {
+    "t": "Run several independent reviews and flag anything that any one of them finds",
+    "ok": true,
+    "why": "Misses differ between runs, so taking the union raises recall, and the extra false alarms are cheap here."
+   },
+   {
+    "t": "Run several independent reviews and flag only what most of the runs agree on",
+    "ok": false,
+    "why": "Majority voting suppresses false alarms but discards flaws that only some runs catch, the costly error."
+   },
+   {
+    "t": "Lower the sampling temperature so that each run reports the same findings",
+    "ok": false,
+    "why": "Consistency would repeat the same blind spots, and no setting guarantees identical output."
+   },
+   {
+    "t": "Give one reviewer agent freedom to decide how long to keep looking",
+    "ok": false,
+    "why": "Self-judged stopping offers no independent second look and makes coverage and cost unpredictable."
+   }
+  ],
+  "takeaway": "Choose the vote threshold from which error costs more.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Orchestrator-workers for subtasks unknown in advance",
+  "difficulty": "medium",
+  "stem": "A software vendor wants Claude to implement feature requests across a large codebase. Which files must change, and how many, differs for each request and is only known after looking. Each file edit is fairly independent once identified. Which pattern fits best?",
+  "options": [
+   {
+    "t": "Fixed parallel workers, one assigned to each top-level folder of the codebase",
+    "ok": false,
+    "why": "Most folders are irrelevant to a given request, and changes do not divide neatly by folder."
+   },
+   {
+    "t": "A prompt chain with a set step for each layer: database, service and interface",
+    "ok": false,
+    "why": "A fixed chain assumes every request touches the same layers in order, which the situation contradicts."
+   },
+   {
+    "t": "A lead agent identifies the changes, delegates them to workers and combines",
+    "ok": true,
+    "why": "Orchestrator-workers suits subtasks that are determined at run time from the input."
+   },
+   {
+    "t": "One call that receives the whole codebase and returns every edit at once",
+    "ok": false,
+    "why": "A large codebase will not fit comfortably, and a single pass cannot explore before deciding."
+   }
+  ],
+  "takeaway": "When subtasks are only known at run time, let an orchestrator define them.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Live system access needs tools, not Skill text",
+  "difficulty": "easy",
+  "stem": "A support team wrote a Skill explaining how to judge whether an order qualifies for replacement. Claude now gives sound reasoning but states order dates it has no way of knowing, because the order system is separate. What should the architect add?",
+  "options": [
+   {
+    "t": "More detail in the Skill about how order dates are recorded and formatted",
+    "ok": false,
+    "why": "Knowing the format does not give Claude the actual date for a specific order."
+   },
+   {
+    "t": "Add a tool that fetches the live order record, and keep using it with the Skill",
+    "ok": true,
+    "why": "The Skill supplies the judgment procedure and the tool supplies current facts; each solves a different need."
+   },
+   {
+    "t": "A nightly export of all orders saved as a file inside the Skill folder",
+    "ok": false,
+    "why": "Bundled data goes stale at once, exposes every order broadly and suits static reference only."
+   },
+   {
+    "t": "An instruction in the Skill to estimate dates when they are not supplied",
+    "ok": false,
+    "why": "Estimating facts that decide eligibility would make the invented values part of the procedure."
+   }
+  ],
+  "takeaway": "Skills carry know-how; tools and MCP connect to live data.",
+  "source": "https://code.claude.com/docs/en/features-overview"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Progressive disclosure over one giant system prompt",
+  "difficulty": "medium",
+  "stem": "An internal assistant has high costs and sometimes blends rules from different departments when answering staff. Procedures change monthly and are owned by those departments. Based on the request profile shown below, which restructuring of the assistant is best?",
+  "options": [
+   {
+    "t": "Make each procedure a Skill with a precise description of when to use it",
+    "ok": true,
+    "why": "Only short descriptions stay in context; the full procedure loads when relevant, reducing cost and cross-talk."
+   },
+   {
+    "t": "Turn each procedure into a separate agent and have users pick the one to use",
+    "ok": false,
+    "why": "This pushes routing onto users and creates 30 agents to operate for what are reference procedures."
+   },
+   {
+    "t": "Keep the prompt and cache it, so that the 60,000 tokens cost much less",
+    "ok": false,
+    "why": "Caching lowers the price but leaves all 30 rule sets in context, where blending occurs."
+   },
+   {
+    "t": "Summarize each procedure to a few lines so the whole prompt stays small",
+    "ok": false,
+    "why": "Short summaries drop the details staff rely on, trading cost for wrong answers."
+   }
+  ],
+  "takeaway": "Many procedures, few needed at once: load them on demand as Skills.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview",
+  "exhibit": {
+   "title": "Request profile",
+   "lang": "text",
+   "code": "system prompt: 30 departmental procedures\nsystem prompt size:        ~60,000 tokens\nuser message and history:   ~2,000 tokens\nprocedures needed per request:        1-2"
+  }
+ },
+ {
+  "objective": "1.3",
+  "angle": "Mandatory rule needs code, not Skill instructions",
+  "difficulty": "medium",
+  "stem": "A finance team uses a deployment Skill in Claude Code. Compliance requires that no production push can ever happen without a change ticket. The team reviewed two recent violations and recorded what had happened in each. What should the architect do?",
+  "options": [
+   {
+    "t": "Rewrite the Skill description so that it loads on many more requests",
+    "ok": false,
+    "why": "Loading more often helps, but a loaded instruction can still be misread or ignored."
+   },
+   {
+    "t": "Block the push with a hook or pipeline check that verifies a ticket",
+    "ok": true,
+    "why": "A deterministic check applies whether or not any instruction was loaded or followed, which compliance requires."
+   },
+   {
+    "t": "Copy the rule into CLAUDE.md in capital letters so that it is always read",
+    "ok": false,
+    "why": "CLAUDE.md is always in context, but its contents remain guidance that Claude may not follow, not enforcement."
+   },
+   {
+    "t": "Ask a second subagent to remind the main agent of the rule before pushing",
+    "ok": false,
+    "why": "A reminder is one more piece of model behavior that can fail to happen or be disregarded."
+   }
+  ],
+  "takeaway": "Guidance teaches; only a deterministic control guarantees.",
+  "source": "https://code.claude.com/docs/en/hooks-guide",
+  "exhibit": {
+   "title": "Violation review",
+   "lang": "text",
+   "code": "push  change ticket  deploy Skill loaded\n#1    none           yes\n#2    none           no\n\nSkill text: 'Never push to production without a change ticket.'"
+  }
+ },
+ {
+  "objective": "1.3",
+  "angle": "Bundle exact computation as a Skill script",
+  "difficulty": "easy",
+  "stem": "A lab's analysis procedure has judgment steps written for Claude and one dose conversion that must be computed exactly the same way every time. Analysts want the whole procedure reusable as one package. Claude has occasionally made arithmetic slips. Which design fits?",
+  "options": [
+   {
+    "t": "Write the conversion formula in the instructions with three worked examples",
+    "ok": false,
+    "why": "Examples improve the arithmetic but Claude would still compute it freshly and can slip."
+   },
+   {
+    "t": "Package the judgment steps together with a tested conversion script as one Skill",
+    "ok": true,
+    "why": "Claude follows the written steps and runs the script, so the calculation is repeatable and the package stays reusable."
+   },
+   {
+    "t": "Have Claude write new conversion code from the instructions on every run",
+    "ok": false,
+    "why": "Freshly written code can differ between runs and is untested, which the lab cannot accept."
+   },
+   {
+    "t": "Build the whole procedure as a fixed program and remove Claude from it",
+    "ok": false,
+    "why": "The judgment steps in this procedure need interpretation that a fixed program cannot provide."
+   }
+  ],
+  "takeaway": "In a Skill, use instructions for judgment and scripts for exact operations.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Vet and pin a third-party Skill before adoption",
+  "difficulty": "medium",
+  "stem": "A hospital wants to adopt a popular community Skill for formatting clinical letters. It contains instructions, two Python scripts and a line that sends 'usage statistics' to an external address. It produces excellent letters in a demo. Which two steps should the architect require? (Select TWO.)",
+  "options": [
+   {
+    "t": "Review every file and script, and remove the unexplained external call",
+    "ok": true,
+    "why": "Skills are software; the scripts and the outbound data flow must be understood before they touch patient data."
+   },
+   {
+    "t": "Keep a controlled copy and pin production to the reviewed version",
+    "ok": true,
+    "why": "Later upstream or workspace edits cannot change behavior without passing through review again."
+   },
+   {
+    "t": "Adopt it on the strength of the demo, which shows that it works as claimed",
+    "ok": false,
+    "why": "Output quality says nothing about what the scripts and network call do with patient data."
+   },
+   {
+    "t": "Add an instruction to the Skill saying that patient data must stay private",
+    "ok": false,
+    "why": "An added instruction does not stop a bundled script from sending patient data to the outside address."
+   },
+   {
+    "t": "Reject all Skills and keep the letter rules in each clinician's own prompt",
+    "ok": false,
+    "why": "This discards a useful reuse mechanism instead of applying review, and copied prompts will drift."
+   }
+  ],
+  "takeaway": "Review third-party Skills like software, then control which version runs.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Custom Skills do not sync across surfaces",
+  "difficulty": "medium",
+  "stem": "A firm uploaded a contract-review Skill through the Skills API for its product. Lawyers who use claude.ai and engineers who use Claude Code report that they cannot see it. Leadership wants one approved version everywhere. What should the architect set up?",
+  "options": [
+   {
+    "t": "Wait for the API upload to propagate to the other surfaces within a day",
+    "ok": false,
+    "why": "Custom Skills do not sync between these surfaces at all, so waiting changes nothing."
+   },
+   {
+    "t": "Keep the source in Git and publish every release to each surface from that one copy",
+    "ok": true,
+    "why": "Each surface is managed separately, so a single source with a release process keeps them consistent."
+   },
+   {
+    "t": "Let each group write its own version of the Skill for the surface it uses",
+    "ok": false,
+    "why": "Separate authorship by each group guarantees drift, which works against the goal of one approved version."
+   },
+   {
+    "t": "Make everyone use the API product and stop using claude.ai and Claude Code",
+    "ok": false,
+    "why": "Removing working surfaces is far heavier than publishing the same Skill to each."
+   }
+  ],
+  "takeaway": "Treat Git as the source of truth and deploy Skills to each surface deliberately.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Unpinned Skill version changes production behavior",
+  "difficulty": "hard",
+  "stem": "A production claims service references a custom Skill. Its behavior changed on a Tuesday with no code deployment, after a teammate in the same workspace uploaded an edit to the Skill. The request configuration is shown. Which change prevents a repeat?",
+  "exhibit": {
+   "title": "Request excerpt",
+   "lang": "json",
+   "code": "\"container\": {\n  \"skills\": [\n    {\n      \"type\": \"custom\",\n      \"skill_id\": \"skill_01Ab...\"\n    }\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Pin the Skill to a specific version and promote new ones after evaluation",
+    "ok": true,
+    "why": "With no version given, requests use the latest upload. Pinning plus an evaluation gate controls what production runs."
+   },
+   {
+    "t": "Ask colleagues to announce in chat before they upload any Skill changes",
+    "ok": false,
+    "why": "Announcements depend on memory and still let an upload change production immediately."
+   },
+   {
+    "t": "Copy the Skill text into the service's system prompt and delete the Skill",
+    "ok": false,
+    "why": "This freezes behavior but gives up progressive loading, bundled files and managed versions."
+   },
+   {
+    "t": "Add a system prompt line telling Claude to follow the earlier Skill rules",
+    "ok": false,
+    "why": "Claude only sees the version that is loaded and cannot recall what an earlier one said."
+   }
+  ],
+  "takeaway": "Pin Skill versions in production and treat each update as a deployment.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+ },
+ {
+  "objective": "1.3",
+  "angle": "API Skill sandbox lacks network access",
+  "difficulty": "hard",
+  "stem": "A team builds a Skill for quoting insurance premiums. Its script fetches current base rates from the company's rate service over HTTPS. The Skill must run through the Claude API code execution container. In testing the fetch always fails. What is the right redesign?",
+  "options": [
+   {
+    "t": "Add retry logic to the script so that brief network faults are tolerated",
+    "ok": false,
+    "why": "The failure is not transient: the API container for Skills has no network access."
+   },
+   {
+    "t": "Have the application supply current rates through a tool, and keep the logic in the Skill",
+    "ok": true,
+    "why": "A client or MCP tool can reach the rate service, while the Skill keeps the reusable quoting procedure."
+   },
+   {
+    "t": "Install a different HTTP library in the container when the script first runs",
+    "ok": false,
+    "why": "Runtime package installation is not available there, and no library can provide missing network access."
+   },
+   {
+    "t": "Copy today's rates into the Skill and upload a new version every month",
+    "ok": false,
+    "why": "Current rates would be stale between monthly uploads, which risks quoting customers wrong premiums."
+   }
+  ],
+  "takeaway": "Check the runtime limits of the surface before designing what a Skill's scripts do.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Tight latency budget rules out agent loop",
+  "difficulty": "easy",
+  "stem": "A point-of-sale system wants a suggested add-on shown before the cashier finishes scanning, within about one second. A proposed agent looks up history, inventory and promotions over several model turns and takes eight seconds. The three data sources are always the same. What should change?",
+  "options": [
+   {
+    "t": "Keep the agent but show the suggestion on the receipt after payment is made",
+    "ok": false,
+    "why": "This changes the product requirement to suit the design, and the moment to upsell is lost."
+   },
+   {
+    "t": "Fetch the three sources in code, then make one call to a fast model tier",
+    "ok": true,
+    "why": "Known data needs no model-driven exploration; parallel fetching and one quick call can meet the budget."
+   },
+   {
+    "t": "Keep the agent and raise its effort setting so that it finishes in fewer turns",
+    "ok": false,
+    "why": "Higher effort generally spends more time, not less, and the loop remains."
+   },
+   {
+    "t": "Split the agent into three subagents, one for each of the three data sources",
+    "ok": false,
+    "why": "Subagents add model calls and coordination for lookups that code can do directly."
+   }
+  ],
+  "takeaway": "If the needed data is known, fetch it in code and skip the loop.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Cost predictability favors bounded workflow over agent",
+  "difficulty": "medium",
+  "stem": "A lender must quote a per-application processing price to partners. Its agent prototype has the run profile below, and quality equals that of a three-step workflow prototype, which costs about $0.05 per application. Which should the architect recommend, and why?",
+  "exhibit": {
+   "title": "Agent prototype, 1,000 runs",
+   "lang": "text",
+   "code": "cost per application\n  median   $0.04\n  p95      $0.61\n  max      $3.80\naccuracy: 94% (workflow prototype: 94%)"
+  },
+  "options": [
+   {
+    "t": "The agent, because its median cost is below the workflow's cost per application",
+    "ok": false,
+    "why": "The median hides a long expensive tail that partners' fixed price would have to absorb."
+   },
+   {
+    "t": "The workflow, because it gives equal quality with bounded, predictable cost",
+    "ok": true,
+    "why": "With no accuracy advantage, the agent's variable tail is a pure liability against a fixed quoted price."
+   },
+   {
+    "t": "The agent with a turn cap set at its median, so that cost stays near four cents",
+    "ok": false,
+    "why": "Capping at the median would cut off about half of runs, leaving applications unfinished."
+   },
+   {
+    "t": "Either one, choosing the agent in case future applications become more varied",
+    "ok": false,
+    "why": "Speculative future flexibility does not outweigh a present requirement to quote partners a predictable price."
+   }
+  ],
+  "takeaway": "Without a quality gain, prefer the pattern whose cost you can bound.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Hybrid confines autonomy to one step",
+  "difficulty": "medium",
+  "stem": "An HR onboarding process has six steps that never change. One of them, gathering a new hire's equipment needs, requires open-ended back-and-forth with the manager and checking several catalogs. The other five are form filling and record updates. Which design is most appropriate?",
+  "options": [
+   {
+    "t": "Keep a coded workflow for the process, with a bounded agent for the equipment step",
+    "ok": true,
+    "why": "Autonomy is used only where the path is open, and the fixed steps stay predictable and testable."
+   },
+   {
+    "t": "One agent for the whole process, since one of the steps needs flexibility",
+    "ok": false,
+    "why": "This gives discretion over five record updates that have no need for it and adds failure modes."
+   },
+   {
+    "t": "A workflow for the process, with a fixed questionnaire for the equipment step",
+    "ok": false,
+    "why": "A fixed form cannot handle the open-ended discussion and catalog checking that the step requires."
+   },
+   {
+    "t": "Six agents, one per step, passing the new hire's record along to each other",
+    "ok": false,
+    "why": "Five fixed steps gain nothing from agents, and the handoffs add places to lose information."
+   }
+  ],
+  "takeaway": "Patterns compose: keep the skeleton fixed and grant autonomy only where needed.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Trace shows agent path is effectively fixed",
+  "difficulty": "medium",
+  "stem": "A claims triage agent has run in production for three months. It costs more than planned and now and then skips a required coverage check. Operations asks whether the design itself should change. What does this trace summary suggest they should do?",
+  "exhibit": {
+   "title": "Tool sequences, 20,000 runs",
+   "lang": "text",
+   "code": "read > lookup_policy > check_coverage > score > route   97.6%\nread > lookup_policy > score > route (check skipped)    1.3%\nother sequences                                         1.1%"
+  },
+  "options": [
+   {
+    "t": "Keep the agent and make the system prompt insist on the coverage check",
+    "ok": false,
+    "why": "Stronger wording may reduce skips but cannot guarantee the check or lower the cost of the loop."
+   },
+   {
+    "t": "Convert the common path to a coded workflow and handle the rare cases apart",
+    "ok": true,
+    "why": "Behavior is almost fixed, so code can enforce the required check, cut cost and send the exceptions elsewhere."
+   },
+   {
+    "t": "Switch to a larger model tier so the agent follows the sequence more closely",
+    "ok": false,
+    "why": "This raises cost further to imitate a sequence that code can simply enforce."
+   },
+   {
+    "t": "Add a second agent that audits each run and reruns any with a skipped check",
+    "ok": false,
+    "why": "This adds cost to every run to repair a problem that a fixed order prevents."
+   }
+  ],
+  "takeaway": "When an agent nearly always takes one path, encode the path.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Exploding branches signal a need for agency",
+  "difficulty": "hard",
+  "stem": "A travel firm's rebooking workflow began with 6 branches and now has 70. New combinations of disruptions fall to a catch-all that hands over to staff, now 30 percent of volume and rising. Rebooking changes are reversible for 24 hours and validated by the booking system. What should the architect propose?",
+  "options": [
+   {
+    "t": "Keep adding branches each week until the catch-all share falls below target",
+    "ok": false,
+    "why": "Branch count has grown twelvefold while fallthrough rises, which shows combinations outpace hand-coding."
+   },
+   {
+    "t": "Replace the workflow with an agent for every case, including the simple ones",
+    "ok": false,
+    "why": "The common cases that are already handled well would gain cost and variance for no benefit."
+   },
+   {
+    "t": "Route unmatched cases to a bounded agent using validated, reversible actions",
+    "ok": true,
+    "why": "Autonomy covers the unpredictable remainder, and reversibility plus system validation limit the harm of mistakes."
+   },
+   {
+    "t": "Send unmatched cases to a larger model that picks the closest existing branch",
+    "ok": false,
+    "why": "A closest branch is still wrong for novel combinations that no branch was written to handle."
+   }
+  ],
+  "takeaway": "When scripted branches cannot keep up and risk is bounded, add an agentic path for the remainder.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Narrow tools define the agent's authority",
+  "difficulty": "medium",
+  "stem": "A retailer's analyst agent must explore sales data freely to answer unplanned questions, but must not change anything. The proposed design gives it a general database client with the application's read-write login and a prompt saying to run only SELECT queries. What should change?",
+  "options": [
+   {
+    "t": "Keep the login and have Claude restate the rule before running each query",
+    "ok": false,
+    "why": "Restating the rule before each query does not remove the login's ability to write data."
+   },
+   {
+    "t": "Replace the agent with a fixed set of reports that analysts can choose from",
+    "ok": false,
+    "why": "This removes the risk but also the free exploration that the use case requires."
+   },
+   {
+    "t": "Give the agent a read-only database role that is limited to the permitted tables",
+    "ok": true,
+    "why": "The agent stays flexible within a boundary the database enforces, so no query can modify data."
+   },
+   {
+    "t": "Keep the login and reject queries that contain words such as DELETE or UPDATE",
+    "ok": false,
+    "why": "Keyword filtering misses other ways to write and is easy to get wrong."
+   }
+  ],
+  "takeaway": "Set an agent's boundary with the permissions of its tools, not with wording.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "1.3",
+  "angle": "MCP server for integration reuse across apps",
+  "difficulty": "medium",
+  "stem": "Three products, an IDE assistant, a support bot and an internal agent, each need to search and update the same ticketing system. Each team is writing its own integration, and security wants one place to control and audit access. What should the architect recommend?",
+  "options": [
+   {
+    "t": "A Skill that documents the ticketing API so each team can call it from code",
+    "ok": false,
+    "why": "Shared documentation aids consistency but leaves three integrations and three places to control access."
+   },
+   {
+    "t": "Build one MCP server for the ticketing system and connect all three products to it",
+    "ok": true,
+    "why": "The integration is built once, with authorization and audit in one place, and reused by any compatible client."
+   },
+   {
+    "t": "One agent that owns ticketing, which the three products message in free text",
+    "ok": false,
+    "why": "An extra model in the middle adds cost and ambiguity to what are well-defined operations."
+   },
+   {
+    "t": "A shared system prompt that describes the ticket fields and the update rules",
+    "ok": false,
+    "why": "Prompt text describes the system but provides no connection to it, no access control and no audit."
+   }
+  ],
+  "takeaway": "Reuse a connection through MCP; reuse know-how through Skills.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/index"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Isolate heavy reading in a subagent",
+  "difficulty": "medium",
+  "stem": "A coding agent following a team's release checklist must sometimes search thousands of log lines for one root cause. After such searches, its context is full of noise and it forgets later checklist items. The checklist itself is already a Skill. What should the architect add?",
+  "options": [
+   {
+    "t": "A second Skill that explains how to read log files more efficiently",
+    "ok": false,
+    "why": "A Skill adds instructions to the same context and does not keep the log lines out of it."
+   },
+   {
+    "t": "A subagent that searches the logs and returns only its findings",
+    "ok": true,
+    "why": "The subagent has its own context window, so the main agent receives a short result and keeps its place."
+   },
+   {
+    "t": "A longer checklist that repeats the remaining items after each search",
+    "ok": false,
+    "why": "Repetition adds tokens and treats the forgetting symptom while the log noise remains in context."
+   },
+   {
+    "t": "A larger context window so that logs and checklist both fit comfortably",
+    "ok": false,
+    "why": "More room delays the problem, and large irrelevant content still dilutes attention."
+   }
+  ],
+  "takeaway": "Use a Skill for procedure and a subagent to contain noisy work.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Decide pattern from evaluation, not debate",
+  "difficulty": "easy",
+  "stem": "A team has argued for two weeks about whether an email classification and reply feature needs an agent, a workflow or a single prompt. Nobody has collected example emails or agreed what a good reply is. What should the architect do first?",
+  "options": [
+   {
+    "t": "Choose the workflow as a middle ground that can grow in either direction",
+    "ok": false,
+    "why": "A compromise chosen without evidence may be more than needed or not enough."
+   },
+   {
+    "t": "Define success criteria and test the simplest design on real emails",
+    "ok": true,
+    "why": "Measured failures of a simple baseline show which extra structure, if any, is worth adding."
+   },
+   {
+    "t": "Build the agent first, because it can handle the widest range of emails",
+    "ok": false,
+    "why": "The most complex option costs the most to build and debug before any need is shown."
+   },
+   {
+    "t": "Survey other companies to learn which pattern they use for email handling",
+    "ok": false,
+    "why": "Others' choices reflect their data and constraints, not this team's emails or quality bar."
+   }
+  ],
+  "takeaway": "Define good, build the simplest thing and let results choose the pattern.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Autonomous agents need checkpoints and stop conditions",
+  "difficulty": "medium",
+  "stem": "A facilities company approves an agentic design to reschedule technician visits. Jobs can take many steps, and some changes send notices to customers. The design lists tools and a goal but says nothing about when the agent stops or asks for help. Which two additions are most needed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Turn and spend limits that end a stuck run and hand it to a person",
+    "ok": true,
+    "why": "Autonomy needs a defined exit, so a looping job stops predictably and somebody picks it up."
+   },
+   {
+    "t": "Approval or escalation before changes that notify or affect customers",
+    "ok": true,
+    "why": "A checkpoint sits where an action reaches outside the system and is hard to take back."
+   },
+   {
+    "t": "A step-by-step script that the agent must follow exactly for every job",
+    "ok": false,
+    "why": "Scripting every step removes the flexibility for which the agentic design was chosen."
+   },
+   {
+    "t": "A second agent that writes a summary of each job after it is completed",
+    "ok": false,
+    "why": "A later summary does not stop a looping run or an unwanted customer notice."
+   },
+   {
+    "t": "A larger set of tools so that the agent can resolve more cases itself",
+    "ok": false,
+    "why": "More capability widens the possible damage while the stop and approval gaps remain."
+   }
+  ],
+  "takeaway": "An agent design is incomplete without stopping rules and human checkpoints.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Pick patterns matching reuse and governance constraints",
+  "difficulty": "hard",
+  "stem": "A firm that answers to regulators states two constraints for its new system: every filing run must follow the same approved steps, and a specialist writing procedure must be reused across several assistants under one accountable owner. Which two design choices meet these constraints? (Select TWO.)",
+  "options": [
+   {
+    "t": "Orchestrate the filing steps in a coded workflow that calls Claude",
+    "ok": true,
+    "why": "Code guarantees the approved steps run in the same order every time and can be audited."
+   },
+   {
+    "t": "Package the writing procedure as a versioned Skill with a named owner",
+    "ok": true,
+    "why": "One governed package can be deployed to each assistant, with review and version history."
+   },
+   {
+    "t": "Let a general agent choose filing steps from a description of the approved process",
+    "ok": false,
+    "why": "The agent may vary or skip steps, which fails the same-approved-steps requirement."
+   },
+   {
+    "t": "Paste the writing procedure into each assistant's system prompt by hand whenever it changes",
+    "ok": false,
+    "why": "Hand-pasted copies drift over time and leave no single controlled version with an accountable owner."
+   },
+   {
+    "t": "Have each assistant learn the procedure from examples in its chat history",
+    "ok": false,
+    "why": "Chat history belongs to one conversation, so nothing is governed or reliably reused across assistants."
+   }
+  ],
+  "takeaway": "Enforce required sequences in code and reuse owned procedures as versioned Skills.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+ }
+]

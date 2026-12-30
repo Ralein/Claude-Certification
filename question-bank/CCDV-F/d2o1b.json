@@ -1,0 +1,737 @@
+[
+ {
+  "objective": "2.1",
+  "angle": "System instructions belong in the top-level system field",
+  "difficulty": "easy",
+  "stem": "A developer moving a chatbot to the Messages API puts the company's standing instructions as the first entry of the messages array, with the role \"system\". The request is rejected with a 400 error. The instructions should apply to the whole conversation. Where should they go?",
+  "options": [
+   {
+    "t": "In the top-level system parameter of the request, outside messages",
+    "ok": true,
+    "why": "Instructions that apply from the start belong in the system field. A system message carrying content cannot be the first entry."
+   },
+   {
+    "t": "In the first user message, placed ahead of the customer's own question",
+    "ok": false,
+    "why": "Claude would likely follow them, but they carry user-level priority rather than operator priority for the whole conversation."
+   },
+   {
+    "t": "In an assistant message at the start of the array as a first turn",
+    "ok": false,
+    "why": "That presents the rules as something Claude said, not as operator instructions that govern the conversation."
+   },
+   {
+    "t": "In the description of a placeholder tool that is sent with the request",
+    "ok": false,
+    "why": "Tool descriptions guide tool use. They are not the place for the application's standing behavior rules."
+   }
+  ],
+  "takeaway": "Put conversation-wide instructions in the top-level system parameter.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Add a late operator rule without breaking the cache",
+  "difficulty": "hard",
+  "stem": "A coding assistant has a long cached conversation. Halfway through, the application learns the user is now on a read-only branch and must tell Claude with operator authority. The model supports mid-conversation system messages. What is the best way to add this?",
+  "options": [
+   {
+    "t": "Append a system role message after the latest user turn in messages",
+    "ok": true,
+    "why": "It carries operator priority and leaves the earlier prefix unchanged, so the cached history can still be reused."
+   },
+   {
+    "t": "Append a sentence about the branch to the top-level system prompt",
+    "ok": false,
+    "why": "This has operator priority, but changing system alters the prefix and reprocesses the whole cached history."
+   },
+   {
+    "t": "Add the fact to the text of the next user message from the person",
+    "ok": false,
+    "why": "The cache survives, but Claude treats the text as coming from the end user rather than the operator."
+   },
+   {
+    "t": "Edit the first user message so that it states the branch is read-only",
+    "ok": false,
+    "why": "Rewriting early history breaks the cached prefix and still gives the fact only user-level priority."
+   }
+  ],
+  "takeaway": "A mid-conversation system message adds operator instructions while keeping the cached prefix.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Text placed before tool results causes a 400",
+  "difficulty": "medium",
+  "stem": "A logistics assistant runs a tool and sends back the user message shown below, directly after the assistant turn that requested the tool. The API returns a 400 error. The tool call ID is correct. What should the developer change?",
+  "exhibit": {
+   "title": "Follow-up user message",
+   "lang": "json",
+   "code": "{\n  \"role\": \"user\",\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Here is what the system returned:\"},\n    {\"type\": \"tool_result\",\n     \"tool_use_id\": \"toolu_01\",\n     \"content\": \"Shipment 88 delayed 2 days\"}\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Put the tool_result block first, with any text after it",
+    "ok": true,
+    "why": "Tool results must come first in the content array. Text ahead of them makes the request invalid."
+   },
+   {
+    "t": "Change the message role from user to tool for this kind of reply",
+    "ok": false,
+    "why": "The Messages API has no tool role. Results are sent inside a user message."
+   },
+   {
+    "t": "Send the text and the tool result as two separate user messages",
+    "ok": false,
+    "why": "The result must immediately follow the tool call, so a text message placed before it still breaks the rule."
+   },
+   {
+    "t": "Wrap the result string in an object with a status and a data field",
+    "ok": false,
+    "why": "The content may be a plain string. Its shape is not what the request is rejected for."
+   }
+  ],
+  "takeaway": "In a tool result message, tool_result blocks come first.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Parallel tool results belong in one user message",
+  "difficulty": "medium",
+  "stem": "Claude used to request several lookups at once in a dashboard app, but lately it asks for one per turn. The harness runs parallel calls concurrently and correctly. The history it builds looks like the excerpt below. What is the right fix?",
+  "exhibit": {
+   "title": "History excerpt",
+   "lang": "text",
+   "code": "assistant: tool_use(id=a, get_sales)  tool_use(id=b, get_returns)\nuser:      tool_result(a)\nuser:      tool_result(b)"
+  },
+  "options": [
+   {
+    "t": "Send all results from one assistant turn together in one user message",
+    "ok": true,
+    "why": "Splitting results misformats the history and teaches Claude to stop making parallel calls."
+   },
+   {
+    "t": "Set disable_parallel_tool_use to false in every tool_choice object",
+    "ok": false,
+    "why": "Parallel use is already on by default, so this changes nothing about the badly formed history."
+   },
+   {
+    "t": "Force tool use with tool_choice any so several tools are requested",
+    "ok": false,
+    "why": "Forcing a call does not require several calls, and it removes the option of answering in text."
+   },
+   {
+    "t": "Merge the separate lookups into one tool that returns every value",
+    "ok": false,
+    "why": "This avoids the need for parallel calls but leaves the formatting defect and reduces flexibility."
+   }
+  ],
+  "takeaway": "One assistant turn with several calls gets one user message with all the results.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Calls the harness skips still need a result",
+  "difficulty": "hard",
+  "stem": "In a release assistant used by a platform team, the harness runs Claude's calls in order. The first failed, so it rightly skipped the second. The API then rejected the next request, built as shown. What should the harness send?",
+  "exhibit": {
+   "title": "Turn and reply",
+   "lang": "text",
+   "code": "assistant: tool_use(id=a, write_file)  tool_use(id=b, run_deploy)\nuser:      tool_result(a, is_error=true, \"disk full\")\n\n400: tool_use ids were found without tool_result blocks: b"
+  },
+  "options": [
+   {
+    "t": "Both results, marking the skipped deploy as is_error with the reason",
+    "ok": true,
+    "why": "Every tool_use needs a result. An error result explains that nothing ran, so Claude can plan the next step."
+   },
+   {
+    "t": "Both results, reporting the deploy as successful with an empty body",
+    "ok": false,
+    "why": "This is accepted but tells Claude the deploy happened, which is false and could mislead later steps."
+   },
+   {
+    "t": "Only the write result, after deleting the deploy call from the history",
+    "ok": false,
+    "why": "Editing the assistant turn hides what Claude asked for and is fragile, especially when thinking is preserved."
+   },
+   {
+    "t": "A plain text message that explains why the deploy was not attempted",
+    "ok": false,
+    "why": "Text does not satisfy the requirement that each tool call be answered by a matching result block."
+   }
+  ],
+  "takeaway": "Answer every tool call, including the ones you chose not to run.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Assistant prefill rejected on current models",
+  "difficulty": "easy",
+  "stem": "An extraction service forces JSON output by ending the messages array with an assistant message containing \"{\". After upgrading to a current model, every request returns a 400 error. The team needs valid JSON matching a fixed shape. What should they use?",
+  "options": [
+   {
+    "t": "Structured outputs, with a JSON schema given in output_config.format",
+    "ok": true,
+    "why": "Current models do not accept a prefilled final assistant turn. Structured outputs constrain the response to the schema."
+   },
+   {
+    "t": "The same prefill, moved into the last lines of the system prompt",
+    "ok": false,
+    "why": "A brace in the system prompt does not start the response and gives no guarantee about the shape."
+   },
+   {
+    "t": "A stop sequence set to the closing brace of the expected object",
+    "ok": false,
+    "why": "A stop sequence only ends generation, and it would break nested objects without constraining the format."
+   },
+   {
+    "t": "A request without the prefill that retries until the reply parses",
+    "ok": false,
+    "why": "Retries add cost and delay and still do not ensure that the parsed object has the right fields."
+   }
+  ],
+  "takeaway": "Replace prefills with structured outputs or clear format instructions.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Read content blocks by type, not by position",
+  "difficulty": "medium",
+  "stem": "After a team enabled adaptive thinking, their report generator began crashing on some requests with a missing attribute error at the line shown. Simple questions still work. The request itself succeeds. The line has not changed in months. What is the correct fix?",
+  "exhibit": {
+   "title": "report.py",
+   "lang": "python",
+   "code": "response = client.messages.create(\n    model=MODEL,\n    max_tokens=16000,\n    thinking={\"type\": \"adaptive\"},\n    messages=messages,\n)\nanswer = response.content[0].text   # AttributeError"
+  },
+  "options": [
+   {
+    "t": "Select the blocks whose type is text instead of taking the first one",
+    "ok": true,
+    "why": "When Claude thinks, a thinking block comes first. Simple requests may have none, which explains the intermittent crash."
+   },
+   {
+    "t": "Take the last block in the content list, which is where answers appear",
+    "ok": false,
+    "why": "This often works but assumes a position. A response can hold several text blocks or end with a tool call."
+   },
+   {
+    "t": "Turn adaptive thinking off so that the first block is text once again",
+    "ok": false,
+    "why": "This removes a capability the team chose to enable just to protect a fragile line of parsing."
+   },
+   {
+    "t": "Catch the error and resend the request until the first block is text",
+    "ok": false,
+    "why": "Retrying wastes calls and fails often on hard questions, where thinking is most likely."
+   }
+  ],
+  "takeaway": "Iterate over content blocks and dispatch on their type.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Adaptive thinking takes effort, not a token budget",
+  "difficulty": "easy",
+  "stem": "A developer wants a current model to think more deeply on difficult tax questions. They add budget_tokens to a thinking object of type adaptive, expecting a larger budget to mean deeper reasoning. What is the supported way to influence how much Claude thinks here?",
+  "options": [
+   {
+    "t": "Raise the effort level that is set in the output_config object",
+    "ok": true,
+    "why": "Adaptive thinking has no token budget. Claude decides per request, and effort steers how deeply it reasons."
+   },
+   {
+    "t": "Raise budget_tokens to a value close to the max_tokens limit",
+    "ok": false,
+    "why": "Adaptive thinking does not take a token budget, so a larger number is not the control to use."
+   },
+   {
+    "t": "Raise max_tokens, which also sets the share spent on thinking",
+    "ok": false,
+    "why": "A higher limit leaves room for thinking but is a ceiling, not a request for deeper reasoning."
+   },
+   {
+    "t": "Raise the temperature so that Claude explores more lines of thought",
+    "ok": false,
+    "why": "Sampling randomness does not set reasoning depth and is not a substitute for effort."
+   }
+  ],
+  "takeaway": "Steer adaptive thinking with effort; there is no budget to set.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Thinking text is empty unless display is summarized",
+  "difficulty": "medium",
+  "stem": "A math tutoring app for adults shows users a \"how I worked this out\" panel. On a current model with adaptive thinking, responses contain thinking blocks with a signature but an empty thinking string. No errors appear. What should the developer change?",
+  "options": [
+   {
+    "t": "Set display to summarized inside the thinking configuration object",
+    "ok": true,
+    "why": "Current models omit thinking text by default. Requesting summaries fills the blocks with readable reasoning for the panel."
+   },
+   {
+    "t": "Decode the signature field to recover the reasoning text it holds",
+    "ok": false,
+    "why": "The signature is an encrypted value used to carry reasoning across turns. Applications cannot read it."
+   },
+   {
+    "t": "Raise the effort level so that the thinking blocks are filled with text",
+    "ok": false,
+    "why": "Effort changes how much Claude reasons, not whether the reasoning text is returned."
+   },
+   {
+    "t": "Raise max_tokens so that there is room to return the thinking text",
+    "ok": false,
+    "why": "The text is omitted by setting, not cut short by the output limit."
+   }
+  ],
+  "takeaway": "Ask for summarized display when you need to show reasoning.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Thinking consumes max_tokens and leaves no answer",
+  "difficulty": "medium",
+  "stem": "A planning feature uses adaptive thinking at high effort with max_tokens set to 2,000. Some hard requests return a thinking block and no text, with stop_reason max_tokens, and users see a blank panel. The team wants to keep the reasoning quality and never show a blank result silently. Which two changes should they make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Raise max_tokens so that the thinking and the answer both fit",
+    "ok": true,
+    "why": "Thinking counts toward max_tokens. Hard requests spend the whole limit on reasoning before the answer can start."
+   },
+   {
+    "t": "Check stop_reason and flag any truncated reply before display",
+    "ok": true,
+    "why": "Even a generous limit can be reached. Detecting truncation stops a partial or missing answer from being shown silently."
+   },
+   {
+    "t": "Add an instruction asking Claude to keep the final answer brief",
+    "ok": false,
+    "why": "In the failing cases the answer never starts, so asking for a shorter one frees none of the space thinking used."
+   },
+   {
+    "t": "Lower the effort level to low so that thinking uses fewer tokens",
+    "ok": false,
+    "why": "This would free space but trades away the reasoning quality that the team wants to keep."
+   },
+   {
+    "t": "Set the thinking display to omitted so the text is not returned",
+    "ok": false,
+    "why": "Display controls what is returned, not how many tokens thinking uses against the output limit."
+   }
+  ],
+  "takeaway": "Size max_tokens for thinking plus answer.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Forced tool choice suppresses thinking before the call",
+  "difficulty": "hard",
+  "stem": "A claims service uses tool_choice to force a submit_decision tool. Since reasoning matters, they also enabled adaptive thinking, but no thinking blocks ever appear and decisions on complex claims are poor. The model supports both features. What is the best change?",
+  "options": [
+   {
+    "t": "Use tool_choice auto and instruct Claude to finish by calling the tool",
+    "ok": true,
+    "why": "A forced call starts the response immediately with no thinking. With auto, Claude can reason first and then call."
+   },
+   {
+    "t": "Keep the forced choice and raise the effort level to the maximum",
+    "ok": false,
+    "why": "The response still begins with the tool call, so higher effort does not create a thinking step."
+   },
+   {
+    "t": "Keep the forced choice and add a larger max_tokens for thinking room",
+    "ok": false,
+    "why": "Space is not the obstacle. Forcing the call is what removes the thinking."
+   },
+   {
+    "t": "Force the tool and add a required reasoning field after the decision",
+    "ok": false,
+    "why": "A field written after the decision is a justification, not reasoning that informs the choice."
+   }
+  ],
+  "takeaway": "If you need thinking before a tool call, do not force the call.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Limit to one tool call inside tool_choice",
+  "difficulty": "medium",
+  "stem": "A payments assistant must issue at most one tool call per assistant turn because each call needs its own approval. A developer added disable_parallel_tool_use as a top-level request field, and it has no useful effect. Claude should still be free to answer without any tool.",
+  "options": [
+   {
+    "t": "Set it inside tool_choice, keeping the type as auto",
+    "ok": true,
+    "why": "The flag lives in the tool_choice object. With auto, Claude makes at most one call or none."
+   },
+   {
+    "t": "Set it inside tool_choice, changing the type to any",
+    "ok": false,
+    "why": "With any, Claude is made to call exactly one tool, which removes the freedom to answer directly."
+   },
+   {
+    "t": "Set it inside each tool definition in the tools array",
+    "ok": false,
+    "why": "It is not a tool definition field. Parallel behavior is controlled for the request through tool_choice."
+   },
+   {
+    "t": "Keep it at the top level and add a stop sequence too",
+    "ok": false,
+    "why": "A stop sequence matches generated text and does not limit how many tool calls a turn holds."
+   }
+  ],
+  "takeaway": "disable_parallel_tool_use is a property of tool_choice.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Require one of several routing tools to be called",
+  "difficulty": "medium",
+  "stem": "A router sends each email to one of three tools: refund, technical or sales. Code cannot handle a plain text reply, yet about 2 percent of requests return text. The model supports forced tool use and no thinking is needed. Which setting fits?",
+  "options": [
+   {
+    "t": "Set tool_choice to type any, so that Claude must call one of the tools",
+    "ok": true,
+    "why": "It requires a tool call while leaving Claude to pick which of the three routes fits the email."
+   },
+   {
+    "t": "tool_choice of type tool, naming the refund tool as the default",
+    "ok": false,
+    "why": "This forces the same route for every email, so technical and sales messages would be misrouted."
+   },
+   {
+    "t": "tool_choice of type auto, with a system prompt asking for a tool",
+    "ok": false,
+    "why": "A prompt usually works but still permits a text reply, which is the failure the code cannot handle."
+   },
+   {
+    "t": "tool_choice of type none, parsing the route from the reply text",
+    "ok": false,
+    "why": "This prevents tool calls entirely, so the router would depend on parsing free text for every email."
+   }
+  ],
+  "takeaway": "Use any to require a tool while letting Claude choose which.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Block further tool calls on a wrap-up turn",
+  "difficulty": "hard",
+  "stem": "In a legal research tool, after a research loop reaches its step budget, the application wants one final written summary with no further tool calls. The conversation contains many tool_use blocks, and the tools and system prompt are cached. Which request change is best?",
+  "options": [
+   {
+    "t": "Keep the same tools and set tool_choice to type none for that final turn",
+    "ok": true,
+    "why": "Claude cannot call tools, and the unchanged tools and system prompt remain reusable from the cache."
+   },
+   {
+    "t": "Remove the tools array from the request for the final turn only",
+    "ok": false,
+    "why": "Changing the tool definitions invalidates the whole cache and leaves earlier tool blocks without definitions."
+   },
+   {
+    "t": "Keep tool_choice auto and add a note asking for no more tool calls",
+    "ok": false,
+    "why": "This usually works, but it remains a request, and a tool call would break the final step."
+   },
+   {
+    "t": "Set max_tokens low enough that no tool call could fit in the reply",
+    "ok": false,
+    "why": "The summary would be cut off too, and a small tool call could still appear."
+   }
+  ],
+  "takeaway": "Use tool_choice none to stop tool calls without changing the tool list.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Identify which custom stop sequence ended output",
+  "difficulty": "easy",
+  "stem": "A game engine passes two stop sequences, </reply> and [HANDOFF], and must behave differently depending on which one ended the response. The developer currently searches the returned text for the markers and never finds them. What should the code read instead?",
+  "options": [
+   {
+    "t": "The stop_sequence field, when stop_reason is stop_sequence",
+    "ok": true,
+    "why": "The matched sequence is reported in that field, so the text does not need to contain the marker."
+   },
+   {
+    "t": "The last content block, which holds the matched sequence text",
+    "ok": false,
+    "why": "The matched marker is not something to look for in the content, which is why the search fails."
+   },
+   {
+    "t": "The stop_details field, which names any sequence that fired",
+    "ok": false,
+    "why": "stop_details describes cases such as refusals. The matched custom sequence has its own field."
+   },
+   {
+    "t": "The usage object, which counts tokens for each stop sequence",
+    "ok": false,
+    "why": "Usage reports token counts and does not say which sequence ended the response."
+   }
+  ],
+  "takeaway": "Read stop_reason and stop_sequence rather than searching the text.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Empty end_turn caused by text after tool results",
+  "difficulty": "hard",
+  "stem": "A dental clinic's scheduling bot sometimes gets an empty reply right after its tool calls. The harness builds every follow-up as shown below. The tool calls themselves succeed. What should be changed first?",
+  "exhibit": {
+   "title": "Follow-up message and reply",
+   "lang": "json",
+   "code": "// every follow-up the harness sends\n{\"role\": \"user\", \"content\": [\n  {\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01\",\n   \"content\": \"Booked 14:00\"},\n  {\"type\": \"text\", \"text\": \"Here is the tool output.\"}\n]}\n// reply received\n{\"content\": [], \"stop_reason\": \"end_turn\"}"
+  },
+  "options": [
+   {
+    "t": "Send the user message with only the tool_result blocks",
+    "ok": true,
+    "why": "Habitual text after results can make Claude treat the turn as complete. Sending results alone removes that pattern."
+   },
+   {
+    "t": "Resend the same request whenever the content comes back empty",
+    "ok": false,
+    "why": "This treats the symptom and costs extra calls while the history keeps the same misleading pattern."
+   },
+   {
+    "t": "Raise max_tokens so that there is room for a reply after results",
+    "ok": false,
+    "why": "The stop reason is end_turn, so the response was not cut short by the output limit."
+   },
+   {
+    "t": "Append the empty assistant reply and then call the model again",
+    "ok": false,
+    "why": "Sending an empty finished turn back does not prompt more output, since Claude already ended its turn."
+   }
+  ],
+  "takeaway": "Send tool results cleanly, without filler text after them.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Strict tool use guarantees the input schema",
+  "difficulty": "medium",
+  "stem": "A booking tool requires an integer passenger count. About 1 percent of calls send the string \"two\", which crashes the backend. The description already states the type clearly, and the model and schema support strict mode. Which change most directly prevents this?",
+  "options": [
+   {
+    "t": "Set strict to true on the booking tool's definition",
+    "ok": true,
+    "why": "Strict tool use constrains the input to the schema, so the value is produced as the declared type."
+   },
+   {
+    "t": "Add more wording to the description about using whole numbers",
+    "ok": false,
+    "why": "The type is already stated. More text may lower the rate but gives no guarantee."
+   },
+   {
+    "t": "Return an error for strings so that Claude can correct the call",
+    "ok": false,
+    "why": "This is a good safety net but still lets the bad call happen and costs an extra round trip."
+   },
+   {
+    "t": "Force the booking tool with tool_choice on every request turn",
+    "ok": false,
+    "why": "Forcing controls whether the tool is called, not the types of the arguments it receives."
+   }
+  ],
+  "takeaway": "Use strict tool use when inputs must match the schema.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Unsupported numeric constraints rejected in output schema",
+  "difficulty": "hard",
+  "stem": "A survey service asks for structured output with a rating from 1 to 5. The request with the schema below returns a 400 error. The application must never store a rating outside that range. Which two changes should the developer make? (Select TWO.)",
+  "exhibit": {
+   "title": "output_config.format.schema",
+   "lang": "json",
+   "code": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"rating\": {\"type\": \"integer\",\n               \"minimum\": 1, \"maximum\": 5}\n  },\n  \"required\": [\"rating\"],\n  \"additionalProperties\": false\n}"
+  },
+  "options": [
+   {
+    "t": "Replace the two bounds with an enum listing 1 through 5",
+    "ok": true,
+    "why": "Numeric constraints are not supported, while an enum expresses this small set of allowed values in the schema."
+   },
+   {
+    "t": "Validate the parsed rating in code before it is stored",
+    "ok": true,
+    "why": "A strict storage rule should be checked by the application, which also covers truncated or refused responses."
+   },
+   {
+    "t": "Remove the bounds and state the range only in a description",
+    "ok": false,
+    "why": "The request succeeds, but a description is guidance and does not constrain the values Claude can produce."
+   },
+   {
+    "t": "Set additionalProperties to true so the bounds are accepted",
+    "ok": false,
+    "why": "Objects must keep additionalProperties false, and this setting has nothing to do with numeric bounds."
+   },
+   {
+    "t": "Change the type to number and keep the minimum and maximum",
+    "ok": false,
+    "why": "The bounds are what is unsupported, so the request would still fail, and fractions would be allowed."
+   }
+  ],
+  "takeaway": "Express limits with supported schema features and validate values in your code.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Recursive tree output flattened with parent references",
+  "difficulty": "hard",
+  "stem": "A documentation tool needs Claude to return a table of contents of any depth as structured output. A schema whose section type refers to itself in $defs is rejected. The application can rebuild the tree after parsing. What should the developer do?",
+  "options": [
+   {
+    "t": "Return a flat array where each section names its parent",
+    "ok": true,
+    "why": "Recursive schemas are not supported. A flat list with parent references can express any depth."
+   },
+   {
+    "t": "Nest the section type by hand to a depth of twenty levels",
+    "ok": false,
+    "why": "This caps depth and creates a large, complex schema that may exceed compilation limits."
+   },
+   {
+    "t": "Use strict tool use so the recursive definition is accepted",
+    "ok": false,
+    "why": "Strict tool use relies on the same schema compilation, so it does not add recursion support."
+   },
+   {
+    "t": "Make the children field a free object with any properties",
+    "ok": false,
+    "why": "Objects must disallow additional properties, so an open-ended object cannot be declared this way."
+   }
+  ],
+  "takeaway": "Flatten trees into lists with parent links for structured output.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Arbitrary key maps expressed as key-value arrays",
+  "difficulty": "medium",
+  "stem": "A catalog importer needs every custom attribute found on a product sheet, and attribute names differ from sheet to sheet. The schema declares an object with additionalProperties set to true, and the request fails. Downstream code only needs each name with its value. Which schema change works?",
+  "options": [
+   {
+    "t": "Return an array of objects that each hold a name and a value",
+    "ok": true,
+    "why": "Names become data rather than property names, so any attribute can be returned within a closed schema."
+   },
+   {
+    "t": "List the most common attribute names as optional properties",
+    "ok": false,
+    "why": "This silently drops any attribute not listed, although the importer needs every one."
+   },
+   {
+    "t": "Leave additionalProperties out so the object stays open",
+    "ok": false,
+    "why": "Structured outputs require it to be false on objects, so an open object is not accepted."
+   },
+   {
+    "t": "Add a pattern to the object that matches any attribute name",
+    "ok": false,
+    "why": "A pattern constrains strings. It does not let an object accept property names that are not listed."
+   }
+  ],
+  "takeaway": "Model dynamic keys as an array of name and value pairs.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Nullable required field prevents invented values",
+  "difficulty": "medium",
+  "stem": "A resume parser uses structured output with a required string field phone_number. When a resume lists no phone number, the output contains a realistic but invented one. The field must still appear in every record. What is the best schema change?",
+  "options": [
+   {
+    "t": "Allow null for the field and say to use it when no number is given",
+    "ok": true,
+    "why": "A required string leaves no honest way to report absence. A null option gives Claude one and keeps the key."
+   },
+   {
+    "t": "Make the field optional so that it can be left out of the record",
+    "ok": false,
+    "why": "This lets Claude omit it, but the requirement says the field must appear in every record."
+   },
+   {
+    "t": "Add a pattern so that only well formed phone numbers are accepted",
+    "ok": false,
+    "why": "An invented number can match the pattern perfectly, and absence still has no representation."
+   },
+   {
+    "t": "Ask Claude in the field description never to guess a phone number",
+    "ok": false,
+    "why": "With a required string and no null, the schema still demands some text even when nothing exists."
+   }
+  ],
+  "takeaway": "Give the schema a legitimate way to say that a value is missing.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Positional parsing breaks on optional property order",
+  "difficulty": "easy",
+  "stem": "A finance script converts structured output to CSV by taking the object's values in the order received. Rows are occasionally shifted: the optional discount value appears under the total column. The JSON is valid every time. What should the developer fix?",
+  "options": [
+   {
+    "t": "Read each value by its key instead of by its position",
+    "ok": true,
+    "why": "Optional properties can appear in any position, so column mapping must use names."
+   },
+   {
+    "t": "Add a sentence asking Claude to keep the schema's field order",
+    "ok": false,
+    "why": "An instruction does not guarantee order, and keyed access removes the dependency altogether."
+   },
+   {
+    "t": "Retry the request whenever the values arrive out of order",
+    "ok": false,
+    "why": "The output is valid. Retrying costs more and the same ordering can recur."
+   },
+   {
+    "t": "Request citations so that each value can be traced to a column",
+    "ok": false,
+    "why": "Citations are incompatible with JSON output format and do not address how the script maps columns."
+   }
+  ],
+  "takeaway": "JSON objects should be read by key.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Per-request schemas add compile latency and limits",
+  "difficulty": "hard",
+  "stem": "A form service builds a new JSON schema for every request, placing the customer's name in a field description. Requests have become slow, and some fail with schema_compilation_rate_limit_exceeded. The set of fields is identical each time. Which two changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Keep one fixed schema for all requests with identical fields",
+    "ok": true,
+    "why": "Compilation happens after any schema change, including descriptions. A stable schema avoids repeated compile work."
+   },
+   {
+    "t": "Pass the customer's name in the message content instead",
+    "ok": true,
+    "why": "Per-request data belongs in the prompt. This removes the reason the schema differs between requests."
+   },
+   {
+    "t": "Shorten each field description to only a few short words",
+    "ok": false,
+    "why": "A shorter description that still changes per customer produces a new schema on every request."
+   },
+   {
+    "t": "Mark more fields optional to make each schema simpler",
+    "ok": false,
+    "why": "Optional parameters can add complexity, and the schema would still differ from request to request."
+   },
+   {
+    "t": "Stream the responses so compilation runs while text arrives",
+    "ok": false,
+    "why": "The schema is compiled before the model runs, so streaming does not overlap or remove that work."
+   }
+  ],
+  "takeaway": "Keep schemas stable and put changing data in messages.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ }
+]

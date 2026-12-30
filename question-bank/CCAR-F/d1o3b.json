@@ -1,0 +1,518 @@
+[
+ {
+  "objective": "1.3",
+  "scenario": 1,
+  "angle": "role rules in AgentDefinition, case facts in Task",
+  "difficulty": "medium",
+  "stem": "Your coordinator writes a long Task prompt for each warranty-checking subagent, restating the warranty rules from memory along with the case details. Rules are sometimes omitted or garbled. The rules are the same for every case. How should the content be placed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Put the standing warranty rules in the AgentDefinition prompt",
+    "ok": true,
+    "why": "That prompt is applied identically on every spawn, so fixed rules no longer depend on being retyped."
+   },
+   {
+    "t": "Have the coordinator pass each case's facts in the Task prompt",
+    "ok": true,
+    "why": "Case details vary per spawn and the subagent cannot see them unless the delegation includes them."
+   },
+   {
+    "t": "Put each case's facts in the AgentDefinition prompt before spawning",
+    "ok": false,
+    "why": "The definition describes the role. Rewriting it per case mixes roles with data and adds needless machinery."
+   },
+   {
+    "t": "Keep the rules in the coordinator's system prompt for the subagent to use",
+    "ok": false,
+    "why": "A subagent does not receive its parent's system prompt, so it would not see the rules there."
+   },
+   {
+    "t": "Ask the coordinator to copy the rules exactly into each Task prompt",
+    "ok": false,
+    "why": "It still depends on the model reproducing a long fixed text correctly on every delegation."
+   }
+  ],
+  "takeaway": "Fixed role instructions belong in the definition; per-task data goes in the prompt.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 1,
+  "angle": "parent system prompt tone rules not inherited",
+  "difficulty": "easy",
+  "stem": "Your agent's system prompt forbids promising delivery dates. The main agent obeys, but the shipping subagent, whose drafts are sent on unchanged, promises dates often. Its AgentDefinition prompt covers only tracking lookups. What is the best fix?",
+  "options": [
+   {
+    "t": "Add the rule about delivery dates to the shipping subagent's prompt",
+    "ok": true,
+    "why": "The subagent runs on its own system prompt. Constraints it must follow have to be written there."
+   },
+   {
+    "t": "Repeat the rule more forcefully in the main agent's system prompt",
+    "ok": false,
+    "why": "The subagent never receives that prompt, so stronger wording there changes nothing for it."
+   },
+   {
+    "t": "Give the subagent the same tool list that the main agent is using",
+    "ok": false,
+    "why": "Tools determine what it can do, not which communication rules it has been told."
+   },
+   {
+    "t": "Increase the effort level so the subagent infers the company's policy",
+    "ok": false,
+    "why": "More reasoning cannot reveal a policy that is nowhere in the subagent's context."
+   }
+  ],
+  "takeaway": "Subagents do not inherit the parent's system prompt.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 1,
+  "angle": "subagent cannot ask user, returns open question",
+  "difficulty": "medium",
+  "stem": "An order-investigation subagent finds two orders matching the customer's description. Its prompt says to \"ask the customer which one\", but it has no way to reach the customer, so it picks one and continues. What should the design do?",
+  "options": [
+   {
+    "t": "Have it return the candidates and question to the parent",
+    "ok": true,
+    "why": "The main agent holds the conversation with the customer, so it can ask and then delegate again with the answer."
+   },
+   {
+    "t": "Add AskUserQuestion to the tools list in the subagent's definition",
+    "ok": false,
+    "why": "That tool is removed from subagents even when listed, so the subagent still could not ask."
+   },
+   {
+    "t": "Instruct it to choose the most recent order and note the assumption",
+    "ok": false,
+    "why": "A wrong guess about a customer's order can lead to wrong actions, when asking is possible through the parent."
+   },
+   {
+    "t": "Have it investigate both orders fully and recommend refunds for each",
+    "ok": false,
+    "why": "This does extra work and risks acting on an order the customer never complained about."
+   }
+  ],
+  "takeaway": "Subagents report ambiguity upward; the agent facing the user asks.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 1,
+  "angle": "overlapping descriptions misroute delegations",
+  "difficulty": "medium",
+  "stem": "Refund disputes often go to the wrong subagent. Both definitions have good system prompts. Their descriptions are shown. What is the best first change?",
+  "exhibit": {
+   "title": "Subagent descriptions",
+   "lang": "text",
+   "code": "billing-agent:\n  \"Handles customer money problems.\"\n\npayments-agent:\n  \"Helps with payment and money issues.\""
+  },
+  "options": [
+   {
+    "t": "Rewrite both descriptions to state distinct cases and where each one stops",
+    "ok": true,
+    "why": "Delegation is chosen from descriptions, and these two say nearly the same thing, giving no basis for a choice."
+   },
+   {
+    "t": "Lengthen both system prompts with rules for handling the other's cases",
+    "ok": false,
+    "why": "Prompts load only after a subagent is chosen, so they cannot improve the choice."
+   },
+   {
+    "t": "Add a keyword router in code that picks the subagent before Claude does",
+    "ok": false,
+    "why": "A heavier mechanism that is brittle, when clearer descriptions have not yet been tried."
+   },
+   {
+    "t": "Give the two subagents different model tiers so their answers differ",
+    "ok": false,
+    "why": "Model choice does not tell the main agent which subagent fits a refund dispute."
+   }
+  ],
+  "takeaway": "Descriptions should say when to use a subagent and when not to.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 2,
+  "angle": "fork subagent when task needs whole conversation",
+  "difficulty": "medium",
+  "stem": "After an hour of discussion with Claude Code about edge cases, rejected ideas and constraints of a new import feature, you want test cases drafted in a side task so their output does not clutter the session. Nearly all of that discussion matters. What should be used?",
+  "options": [
+   {
+    "t": "A forked subagent, which starts with a copy of the conversation",
+    "ok": true,
+    "why": "It inherits the discussion without a lossy retelling, while its own tool output stays out of the main session."
+   },
+   {
+    "t": "A new custom subagent with a two-line description of the feature",
+    "ok": false,
+    "why": "It starts fresh and would miss most edge cases and rejected ideas."
+   },
+   {
+    "t": "A new general-purpose subagent told to \"see our discussion above\"",
+    "ok": false,
+    "why": "A fresh subagent has no discussion above it, so the reference points to nothing."
+   },
+   {
+    "t": "A new terminal session started with the same CLAUDE.md files",
+    "ok": false,
+    "why": "CLAUDE.md holds standing instructions, not what was said in this hour."
+   }
+  ],
+  "takeaway": "Fork when the helper needs the conversation; start fresh when it should not.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 3,
+  "angle": "synthesis prompt paraphrase loses findings",
+  "difficulty": "medium",
+  "stem": "The search and analysis subagents return detailed findings with figures, but the synthesis output is vague and has few numbers. The coordinator's delegation is shown. What should change?",
+  "exhibit": {
+   "title": "Delegation to synthesis",
+   "lang": "text",
+   "code": "search result   : 14 findings with figures and URLs\nanalysis result : 9 findings with figures and pages\n\nTask(synthesis) prompt:\n  \"Synthesize the research: adoption is\n   rising and costs are falling, per\n   the sources.\""
+  },
+  "options": [
+   {
+    "t": "Include the full findings of both subagents in the synthesis prompt",
+    "ok": true,
+    "why": "The synthesis subagent sees only its prompt. The coordinator's one-line gist has discarded the figures."
+   },
+   {
+    "t": "Tell the synthesis subagent to be specific and to include numbers",
+    "ok": false,
+    "why": "It has no numbers to include, and pressing for them invites invented ones."
+   },
+   {
+    "t": "Give the synthesis subagent web search to recover the figures",
+    "ok": false,
+    "why": "This repeats completed research and may find different data from what was analyzed."
+   },
+   {
+    "t": "Raise the synthesis subagent's effort so it expands on the gist",
+    "ok": false,
+    "why": "More reasoning about a summary cannot reconstruct the data that was left out."
+   }
+  ],
+  "takeaway": "Hand downstream agents the findings themselves, not your gist of them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 3,
+  "angle": "monitor counts only the old tool name",
+  "difficulty": "hard",
+  "stem": "Your dashboard counts delegations by matching tool_use blocks named \"Task\". After an SDK upgrade it shows zero delegations, yet subagent output still appears and the system's init message still lists \"Task\". What is the likely explanation?",
+  "options": [
+   {
+    "t": "The tool_use blocks are now named \"Agent\", so match both names",
+    "ok": true,
+    "why": "The spawning tool was renamed. Current releases emit Agent in tool_use blocks while the init tools list still says Task."
+   },
+   {
+    "t": "The coordinator stopped delegating and now does all work itself",
+    "ok": false,
+    "why": "Subagent output still appears, which shows that delegation is still happening."
+   },
+   {
+    "t": "Subagent calls no longer appear as tool_use blocks in the stream",
+    "ok": false,
+    "why": "They still appear as tool_use blocks. Only the name in those blocks differs."
+   },
+   {
+    "t": "The upgrade removed Task from allowedTools, so calls are hidden",
+    "ok": false,
+    "why": "A permission list does not hide blocks, and the init message still shows the tool."
+   }
+  ],
+  "takeaway": "The Task tool is now called Agent; detection code should accept both.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 3,
+  "angle": "synthesis lacks the original question and constraints",
+  "difficulty": "easy",
+  "stem": "A user asked for the effects of a policy on small farms in the last three years. The synthesis subagent receives all findings but writes a general history of the policy covering all farm sizes. Its Task prompt says only \"Synthesize these findings.\" What should be added?",
+  "options": [
+   {
+    "t": "The user's question, with its scope on small farms and the period",
+    "ok": true,
+    "why": "The subagent did not see the request, so it cannot focus on a scope nobody told it."
+   },
+   {
+    "t": "A longer list of search results, so that small farms dominate it",
+    "ok": false,
+    "why": "More material does not say what the report should be about."
+   },
+   {
+    "t": "An instruction to keep the synthesis shorter and more focused",
+    "ok": false,
+    "why": "Focused on what? Without the question it would still choose its own angle."
+   },
+   {
+    "t": "A second synthesis pass that trims the history from the first",
+    "ok": false,
+    "why": "This repairs the output afterwards rather than supplying the missing goal."
+   }
+  ],
+  "takeaway": "Every delegation should carry the goal it serves.",
+  "source": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "only the final message returns to parent",
+  "difficulty": "medium",
+  "stem": "A debugging subagent reads many files and replies \"The bug is a race condition in the cache.\" The main agent cannot say where or why, and re-reads the same files to find out. What is the best change?",
+  "options": [
+   {
+    "t": "Ask in the Task prompt for files, lines and supporting evidence",
+    "ok": true,
+    "why": "The parent gets just the final message, so anything it needs must be requested as part of that report."
+   },
+   {
+    "t": "Have the main agent open and read the subagent's earlier tool results",
+    "ok": false,
+    "why": "Those results stay in the subagent's context and are not added to the parent's."
+   },
+   {
+    "t": "Spawn a second subagent to confirm the first one's conclusion",
+    "ok": false,
+    "why": "A confirmation with the same terse format would still lack the location and reasoning."
+   },
+   {
+    "t": "Stop delegating and let the main agent do all the debugging",
+    "ok": false,
+    "why": "This floods the main context when a clearer report request would solve the problem."
+   }
+  ],
+  "takeaway": "Ask for everything you need in the subagent's final report.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "resume subagent for follow-up question",
+  "difficulty": "medium",
+  "stem": "An explorer subagent spent many turns mapping a payment flow and reported back. The engineer now asks, \"For the second path you found, what validates the input?\" The explorer's intermediate reads matter. What is the most efficient approach?",
+  "options": [
+   {
+    "t": "Resume the same subagent by its agent ID and ask the follow-up",
+    "ok": true,
+    "why": "A resumed subagent keeps its full history, including files read and reasoning, so it can answer without starting over."
+   },
+   {
+    "t": "Spawn a new explorer with the question and nothing about the flow",
+    "ok": false,
+    "why": "It would not know what the second path refers to and would have to rediscover everything."
+   },
+   {
+    "t": "Answer from the main agent using only the final report it received",
+    "ok": false,
+    "why": "The report may not cover validation, and the main agent did not see the underlying reads."
+   },
+   {
+    "t": "Spawn a new explorer and ask it to redo the whole mapping first",
+    "ok": false,
+    "why": "It works but repeats many turns that the first subagent has already done."
+   }
+  ],
+  "takeaway": "Resume a subagent when a follow-up depends on what it already learned.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "resuming subagent requires resuming its session",
+  "difficulty": "hard",
+  "stem": "Your tool saves a subagent's agent ID after one query() call. A later query() call asks Claude to resume that agent, but it reports that no such agent exists. The call's options are shown. What is missing?",
+  "exhibit": {
+   "title": "Second call",
+   "lang": "python",
+   "code": "query(\n  prompt=f\"Resume agent {agent_id} and \"\n         \"list the riskiest endpoints\",\n  options=ClaudeAgentOptions(\n    allowed_tools=[\"Read\",\"Grep\",\"Agent\"],\n    agents=AGENTS,\n  ),\n)"
+  },
+  "options": [
+   {
+    "t": "Passing resume with the first call's session ID in the options",
+    "ok": true,
+    "why": "Each query() starts a new session by default, and the subagent's transcript belongs to the original session."
+   },
+   {
+    "t": "Adding fork to the subagent's definition so that it can be copied",
+    "ok": false,
+    "why": "There is no need to copy a subagent. The new session simply has no access to it."
+   },
+   {
+    "t": "Listing the agent ID in allowed_tools so the call is permitted",
+    "ok": false,
+    "why": "allowed_tools lists tools and rules, not identifiers of earlier subagents."
+   },
+   {
+    "t": "Setting background to true so that the agent stays alive",
+    "ok": false,
+    "why": "Background controls whether the caller waits. It does not move a transcript into a new session."
+   }
+  ],
+  "takeaway": "Resume the session first, then the subagent within it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "state what is already ruled out",
+  "difficulty": "easy",
+  "stem": "After ruling out the database and the network, your agent delegates a slow-request investigation. The subagent spends most of its turns checking the database and the network again. What is the best change?",
+  "options": [
+   {
+    "t": "State in the Task prompt what was ruled out and the evidence for it",
+    "ok": true,
+    "why": "The subagent cannot see the earlier work, so telling it keeps its effort on the open possibilities."
+   },
+   {
+    "t": "Remove the database tools from the subagent for every future task",
+    "ok": false,
+    "why": "This fixes one case by crippling the subagent for problems where the database matters."
+   },
+   {
+    "t": "Lower the subagent's turn limit so it cannot afford to repeat checks",
+    "ok": false,
+    "why": "It would still start with the same checks and now have no turns for new ones."
+   },
+   {
+    "t": "Ask the subagent to work faster and to avoid any obvious checks",
+    "ok": false,
+    "why": "It does not know which checks are already done, so the instruction is not actionable."
+   }
+  ],
+  "takeaway": "Pass along negative results too.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 5,
+  "angle": "machine-readable report format requested from subagent",
+  "difficulty": "medium",
+  "stem": "A CI coordinator posts inline comments from a review subagent's findings. The subagent reports in free prose, and the coordinator often attaches comments to the wrong line or misses some. What is the best change?",
+  "options": [
+   {
+    "t": "Specify in the delegation that each finding lists file, line, issue and fix",
+    "ok": true,
+    "why": "A defined structure lets every finding be mapped to a location without interpretation."
+   },
+   {
+    "t": "Tell the coordinator to read the prose report twice before posting comments",
+    "ok": false,
+    "why": "Careful rereading cannot recover line numbers that the prose never states."
+   },
+   {
+    "t": "Post the whole prose report as one summary comment on the pull request",
+    "ok": false,
+    "why": "This avoids placement errors by giving up the inline feedback the job is meant to deliver."
+   },
+   {
+    "t": "Give the coordinator the diff and have it redo the review to find lines",
+    "ok": false,
+    "why": "This duplicates the review and may produce findings that differ from the originals."
+   }
+  ],
+  "takeaway": "Define the return format when another step must consume the result.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 5,
+  "angle": "user-level subagent definitions absent on CI runners",
+  "difficulty": "easy",
+  "stem": "A review subagent works on your laptop, where its file is in ~/.claude/agents/. In CI, the same workflow never uses it, and the runner checks out only the repository. What should you do?",
+  "options": [
+   {
+    "t": "Commit the definition under .claude/agents/ in the repository",
+    "ok": true,
+    "why": "Project-level definitions travel with the checkout, so every runner and teammate gets the same subagent."
+   },
+   {
+    "t": "Describe the subagent in CLAUDE.md so the runner can create it",
+    "ok": false,
+    "why": "CLAUDE.md gives context. It does not define a subagent with a prompt and tools."
+   },
+   {
+    "t": "Name the subagent explicitly in the CI prompt so it is loaded",
+    "ok": false,
+    "why": "Naming it cannot load a file that does not exist on the runner."
+   },
+   {
+    "t": "Add the agents folder path to the allowed tools of the CI command",
+    "ok": false,
+    "why": "Permission rules do not copy a developer's home directory to the runner."
+   }
+  ],
+  "takeaway": "Share subagents through the project's .claude/agents folder.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 6,
+  "angle": "pass file path instead of pasting large document",
+  "difficulty": "medium",
+  "stem": "A coordinator pastes each 80-page contract into the Task prompt of an extraction subagent. The coordinator's context fills after a few contracts. The files are on disk, and the subagent's tools include Read. The coordinator never needs the contract text itself. What is the best change?",
+  "options": [
+   {
+    "t": "Pass the file path and instructions, and let the subagent read it",
+    "ok": true,
+    "why": "The text then enters only the subagent's context, and the coordinator handles just a short path and the result."
+   },
+   {
+    "t": "Paste a summary of each contract in place of the full contract text",
+    "ok": false,
+    "why": "Summarizing still requires the coordinator to read it, and drops details that extraction needs."
+   },
+   {
+    "t": "Compact the coordinator's context after each contract is handed over",
+    "ok": false,
+    "why": "This cleans up text that never needed to pass through the coordinator at all."
+   },
+   {
+    "t": "Fork the coordinator for each contract so that each has the text",
+    "ok": false,
+    "why": "The coordinator would still have to load the text before forking."
+   }
+  ],
+  "takeaway": "Pass references when the recipient can read the source and you do not need to.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 6,
+  "angle": "path useless to subagent lacking read access",
+  "difficulty": "medium",
+  "stem": "A validation subagent is defined with only one tool, a schema checker. The coordinator's Task prompt says \"Validate the record in out/inv_88.json.\" The subagent reports the record as malformed, although the file is valid. The record is small. What is the best fix?",
+  "options": [
+   {
+    "t": "Put the record's JSON directly into the Task prompt",
+    "ok": true,
+    "why": "The subagent has no way to open a file, so the data has to arrive in its prompt, which is cheap for a small record."
+   },
+   {
+    "t": "Give the subagent Read, Write, Edit and Bash tools",
+    "ok": false,
+    "why": "Only reading is missing. Granting write and shell access adds needless risk."
+   },
+   {
+    "t": "Give a full absolute path to the file in the Task prompt",
+    "ok": false,
+    "why": "A better path does not help an agent that cannot read files."
+   },
+   {
+    "t": "Tell the subagent to check the file before it answers",
+    "ok": false,
+    "why": "It still has no tool that can open the file, so it would guess again."
+   }
+  ],
+  "takeaway": "Check that a subagent's tools can reach whatever its prompt points to.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ }
+]

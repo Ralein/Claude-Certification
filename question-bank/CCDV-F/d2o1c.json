@@ -1,0 +1,707 @@
+[
+ {
+  "objective": "2.1",
+  "angle": "Label multiple images so they can be referenced",
+  "difficulty": "easy",
+  "stem": "A home insurance app sends six photos in one request, placed after a long question, and asks which show water damage. Answers refer vaguely to \"the kitchen picture,\" and staff cannot tell which of two kitchen photos is meant. Which two changes follow vision guidance and help here? (Select TWO.)",
+  "options": [
+   {
+    "t": "Put a short text label such as \"Image 1:\" before each photo",
+    "ok": true,
+    "why": "Labels give Claude a stable name for each photo, which it can use in this answer and in later turns."
+   },
+   {
+    "t": "Place the labeled photos before the question in the message",
+    "ok": true,
+    "why": "Claude tends to work best when images come before the text that asks about them."
+   },
+   {
+    "t": "Send each photo in its own request and compare the replies",
+    "ok": false,
+    "why": "This identifies photos but loses the joint comparison and multiplies the number of calls to manage."
+   },
+   {
+    "t": "List the file names in the system prompt in upload order",
+    "ok": false,
+    "why": "The model must infer which name goes with which photo, which is weaker than a label beside each one."
+   },
+   {
+    "t": "Ask for a long description of every photo before the answer",
+    "ok": false,
+    "why": "Longer descriptions add output and still give staff no fixed name to match against the uploads."
+   }
+  ],
+  "takeaway": "Introduce each image with a label when there are several.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Estimate image token savings from downscaling",
+  "difficulty": "medium",
+  "stem": "A retailer sends 1092\u00d71092 shelf photos. Tests show 546\u00d7546 versions are read just as accurately. An image costs ceil(width/28) \u00d7 ceil(height/28) input tokens, and neither size is resized by the API. By about how much would resizing cut image tokens?",
+  "options": [
+   {
+    "t": "About 74 percent, from 1,521 tokens to 400 per image",
+    "ok": true,
+    "why": "The sizes give 39 by 39 and 20 by 20 patches. Halving both sides cuts the patch count to roughly a quarter."
+   },
+   {
+    "t": "About 50 percent, since each side of the image is halved",
+    "ok": false,
+    "why": "Tokens scale with area, not with one side, so halving both sides saves far more than half."
+   },
+   {
+    "t": "About 25 percent, since a quarter of the patches are removed",
+    "ok": false,
+    "why": "A quarter is what remains, not what is removed. The patch count falls from 1,521 to 400."
+   },
+   {
+    "t": "No change, since each image is billed as one fixed unit",
+    "ok": false,
+    "why": "Image cost depends on dimensions, counted in patches, so a smaller image uses fewer input tokens."
+   }
+  ],
+  "takeaway": "Image tokens grow with pixel area, so downsample when detail is not needed.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Heavy lossy compression degrades text in images",
+  "difficulty": "medium",
+  "stem": "A receipt scanner started recompressing photos as very low quality JPEG to shrink requests. Latency improved, but Claude now misreads totals and dates. Image dimensions are unchanged, and nobody has looked at what is being sent. Which two actions should the developer take? (Select TWO.)",
+  "options": [
+   {
+    "t": "Use lighter compression so that small print stays sharp",
+    "ok": true,
+    "why": "Heavy lossy compression adds artifacts that damage small text, especially when the photo is compressed more than once."
+   },
+   {
+    "t": "Inspect the exact images sent to the API for legibility",
+    "ok": true,
+    "why": "Looking at the real input confirms whether totals are readable and whether the new settings are adequate."
+   },
+   {
+    "t": "Tell Claude in the prompt to read all numbers very carefully",
+    "ok": false,
+    "why": "Instructions cannot restore detail that compression removed before the image reached the model."
+   },
+   {
+    "t": "Raise the effort level so Claude studies each receipt longer",
+    "ok": false,
+    "why": "More reasoning cannot recover characters that are no longer distinct anywhere in the image."
+   },
+   {
+    "t": "Ask for each total twice and accept answers that match",
+    "ok": false,
+    "why": "Both readings use the same damaged image, so they can agree on the same wrong value."
+   }
+  ],
+  "takeaway": "Check that compression keeps the text legible.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Claude will not name people from their faces",
+  "difficulty": "easy",
+  "stem": "An events company plans a feature in which Claude looks at conference photos and names the attendees from their faces. Some attendees wear large printed name badges, and others do not. The product team wants every attendee named. What should the developer tell the product team?",
+  "options": [
+   {
+    "t": "Claude will not identify people by face, though it can read visible badges",
+    "ok": true,
+    "why": "Naming people from appearance is declined. Text printed in the image is ordinary reading, so badges can be used."
+   },
+   {
+    "t": "Claude can do it once reference photos of each attendee are included",
+    "ok": false,
+    "why": "Supplying references does not change that Claude cannot be used to name people from their faces."
+   },
+   {
+    "t": "Claude can do it if the system prompt states that attendees consented",
+    "ok": false,
+    "why": "A consent statement in the prompt does not turn face identification into a supported use."
+   },
+   {
+    "t": "Claude can do it reliably at high resolution with one face per image",
+    "ok": false,
+    "why": "Image quality is not the limit here. Identification by face is something Claude does not do."
+   }
+  ],
+  "takeaway": "Do not design features around Claude recognizing faces.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Reference uploaded images by file_id across turns",
+  "difficulty": "medium",
+  "stem": "A design review chat keeps twelve large mockups in the conversation and resends them as base64 on every turn. Request bodies are huge, uploads are slow for users on weak networks, and requests occasionally exceed the size limit. All mockups must remain visible to Claude. What should change?",
+  "options": [
+   {
+    "t": "Upload each mockup once with the Files API and send file_id references",
+    "ok": true,
+    "why": "The payload then carries short references instead of image bytes, while Claude still receives every mockup."
+   },
+   {
+    "t": "Add a cache breakpoint after the images so they are not sent again",
+    "ok": false,
+    "why": "Caching reduces processing cost, but the client must still send the full content in each request."
+   },
+   {
+    "t": "Send the images in the first turn only and omit them in later turns",
+    "ok": false,
+    "why": "The API is stateless, so omitted images are no longer visible to Claude on later turns."
+   },
+   {
+    "t": "Replace each mockup with a text summary after it was first reviewed",
+    "ok": false,
+    "why": "This shrinks requests but Claude can no longer look at the designs, which the requirement rules out."
+   }
+  ],
+  "takeaway": "Use file references to keep repeated media out of request bodies.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Word documents are not accepted as document blocks",
+  "difficulty": "easy",
+  "stem": "A law firm's online intake tool passes uploaded contracts as document blocks. PDF uploads work well. When a client uploads a .docx file the same way, the request fails. The contracts contain mostly text. Most clients send one of these two formats. What should the developer do?",
+  "options": [
+   {
+    "t": "Convert the file to plain text or PDF before sending it",
+    "ok": true,
+    "why": "Binary office formats are not supported in document blocks, so conversion gives a form the API can read."
+   },
+   {
+    "t": "Change the media type label to application/pdf for the .docx bytes",
+    "ok": false,
+    "why": "Relabeling does not convert the content, so the bytes are still not a valid PDF."
+   },
+   {
+    "t": "Upload the .docx through the Files API and pass its file_id instead",
+    "ok": false,
+    "why": "A file reference changes how content is delivered, not which formats a document block can read."
+   },
+   {
+    "t": "Send the file as an image block so that vision can read its pages",
+    "ok": false,
+    "why": "A .docx file is not an image format, so an image block cannot display its pages."
+   }
+  ],
+  "takeaway": "Convert unsupported office files to text or PDF first.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/pdf-support"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Summing cumulative usage from stream events",
+  "difficulty": "hard",
+  "stem": "An internal billing dashboard reports output token counts far above the invoice for streamed requests that use server tools. The code adds together every usage value it receives in message_delta events, as shown. The invoice figures are known to be correct. What is the correct fix?",
+  "exhibit": {
+   "title": "Usage from one stream",
+   "lang": "text",
+   "code": "message_delta  usage.output_tokens = 120\nmessage_delta  usage.output_tokens = 410\nmessage_delta  usage.output_tokens = 655\ndashboard records: 1185"
+  },
+  "options": [
+   {
+    "t": "Record the last message_delta value instead of adding them",
+    "ok": true,
+    "why": "Usage in message_delta is cumulative, so the final value of 655 already includes the earlier ones."
+   },
+   {
+    "t": "Add only the differences between events, starting at the second one",
+    "ok": false,
+    "why": "That would give 535 and drop the first 120 tokens, understating the request's output."
+   },
+   {
+    "t": "Count the text delta events and use that number as output tokens",
+    "ok": false,
+    "why": "A delta can carry many tokens or partial input, so event counts do not measure token use."
+   },
+   {
+    "t": "Average the values across events so that each one carries the same weight",
+    "ok": false,
+    "why": "An average has no meaning for running totals and would report far too little."
+   }
+  ],
+  "takeaway": "Stream usage figures are running totals, not increments.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Stream handler must tolerate unknown event types",
+  "difficulty": "easy",
+  "stem": "A team's hand-written streaming client raises an exception on any server-sent event it does not recognize. It has started crashing in production during long pauses and after an API update added something new. The answers themselves are fine when no crash occurs. What should the handler do?",
+  "options": [
+   {
+    "t": "Ignore event types it does not know and keep reading",
+    "ok": true,
+    "why": "Streams can contain ping events, and new types may be added, so clients should pass over them safely."
+   },
+   {
+    "t": "Close the stream and retry the request from the beginning",
+    "ok": false,
+    "why": "An unfamiliar event is not a failure. Retrying discards good output and may crash in the same way."
+   },
+   {
+    "t": "Pin an old API version so that no new events can ever appear",
+    "ok": false,
+    "why": "This delays change at best and does nothing about ordinary ping events during pauses."
+   },
+   {
+    "t": "Treat any unknown event as the end of the response",
+    "ok": false,
+    "why": "This would cut answers short, since unfamiliar events can arrive in the middle of a stream."
+   }
+  ],
+  "takeaway": "Stream consumers should skip unknown events gracefully.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Route stream deltas to blocks using the index",
+  "difficulty": "medium",
+  "stem": "An order support chat client appends every streamed delta to one text buffer. With tools enabled, users now see fragments of JSON mixed into the reply, like the stream below produces. Plain chats without tools look correct. What should the client do?",
+  "exhibit": {
+   "title": "Stream excerpt",
+   "lang": "text",
+   "code": "content_block_start  index=0  type=text\ncontent_block_delta  index=0  text_delta: \"Checking now.\"\ncontent_block_stop   index=0\ncontent_block_start  index=1  type=tool_use\ncontent_block_delta  index=1  input_json_delta: \"{\\\"ord\"\ncontent_block_delta  index=1  input_json_delta: \"er\\\": 5}\""
+  },
+  "options": [
+   {
+    "t": "Keep a buffer per block index and handle each delta by its type",
+    "ok": true,
+    "why": "Text and tool input arrive as separate blocks. Tracking the index and delta type keeps tool JSON out of the reply."
+   },
+   {
+    "t": "Stop reading the stream as soon as the first text block has ended",
+    "ok": false,
+    "why": "This hides the JSON but also loses the tool call and any text that follows it."
+   },
+   {
+    "t": "Remove braces and quotation marks from the buffer before display",
+    "ok": false,
+    "why": "This damages legitimate text that contains those characters and still leaves JSON fragments behind."
+   },
+   {
+    "t": "Turn off tools whenever the response is being shown as a stream",
+    "ok": false,
+    "why": "This removes functionality the application needs, just to avoid handling two different block types correctly."
+   }
+  ],
+  "takeaway": "A stream is a set of indexed, typed blocks, not one string.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Stream long requests and collect the final message",
+  "difficulty": "medium",
+  "stem": "A backend job asks for very long reports with a large max_tokens. Non-streaming calls often fail when the connection times out before the response arrives. The job needs only the finished message and has no user watching. What is the best change?",
+  "options": [
+   {
+    "t": "Stream with the SDK and then take the accumulated final message",
+    "ok": true,
+    "why": "Data flows while generating, so the connection stays active, and the helper returns a complete message without event code."
+   },
+   {
+    "t": "Lower max_tokens until every report finishes inside the timeout",
+    "ok": false,
+    "why": "This avoids timeouts by truncating the long reports that the job exists to produce."
+   },
+   {
+    "t": "Retry the non-streaming call until one attempt finishes in time",
+    "ok": false,
+    "why": "Each attempt takes about as long, so retries waste spend and may keep failing."
+   },
+   {
+    "t": "Write an event handler that rebuilds the message from raw deltas",
+    "ok": false,
+    "why": "This works but reimplements accumulation that the SDK already provides for exactly this case."
+   }
+  ],
+  "takeaway": "For long outputs, stream even when you only need the final message.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Count tokens before sending to choose a path",
+  "difficulty": "medium",
+  "stem": "A contract service must split any request whose input exceeds a set size before calling the model. It currently estimates size as characters divided by four, and the estimate is often badly wrong for PDFs and tool definitions. What should it use?",
+  "options": [
+   {
+    "t": "The token counting endpoint, with the same model and content",
+    "ok": true,
+    "why": "It accepts messages, tools and documents and returns an estimate for that model before any generation."
+   },
+   {
+    "t": "The usage field from a full request, sent first as a trial run",
+    "ok": false,
+    "why": "This pays for a whole response just to learn the size and fails when the input is already too large."
+   },
+   {
+    "t": "A tighter divisor, measured separately for each document type and model",
+    "ok": false,
+    "why": "A better guess is still a guess and must be maintained for each format and model."
+   },
+   {
+    "t": "A max_tokens of one, reading the input count from the reply",
+    "ok": false,
+    "why": "This creates a billed message to obtain a number that a dedicated free endpoint provides."
+   }
+  ],
+  "takeaway": "Use token counting for pre-flight size decisions.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Cached tokens still occupy the context window",
+  "difficulty": "medium",
+  "stem": "A research assistant developer's context meter shows a conversation using 2 percent of a 1M-token window, yet the next large upload overflows it. The meter reads the usage shown below. Prompt caching is enabled for the conversation. What is wrong with the meter?",
+  "exhibit": {
+   "title": "Latest usage",
+   "lang": "json",
+   "code": "{\n  \"input_tokens\": 19000,\n  \"cache_read_input_tokens\": 900000,\n  \"cache_creation_input_tokens\": 21000,\n  \"output_tokens\": 2000\n}"
+  },
+  "options": [
+   {
+    "t": "It ignores cached tokens, which count toward the window too",
+    "ok": true,
+    "why": "Input is the sum of all three input fields, about 940,000 tokens, so little room remains."
+   },
+   {
+    "t": "It ignores output tokens, which are the main share of this usage",
+    "ok": false,
+    "why": "Output is only 2,000 tokens here, so adding it would barely move the meter."
+   },
+   {
+    "t": "It counts input_tokens twice, once in reads and once alone",
+    "ok": false,
+    "why": "The fields do not overlap, and a double count would overstate usage rather than understate it."
+   },
+   {
+    "t": "It should use cache writes alone, which hold the full history",
+    "ok": false,
+    "why": "Writes cover only the newly cached part, while most of this history appears under reads."
+   }
+  ],
+  "takeaway": "Window usage includes cache reads and writes, not only input_tokens.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Batch request cannot run a client tool loop",
+  "difficulty": "medium",
+  "stem": "A team wants to move an overnight reconciliation agent to the Message Batches API for the discount. Each case needs Claude to call an internal ledger tool, read the result and then call it again, several times. What should they expect?",
+  "options": [
+   {
+    "t": "A batched request cannot pause for their code to run tools mid-request",
+    "ok": true,
+    "why": "Each request is processed once. A tool call ends it, and continuing needs a new request with the result."
+   },
+   {
+    "t": "Batches reject any request that includes a tool definition",
+    "ok": false,
+    "why": "Tool use is supported in batches. The limit is that client tools cannot be executed during processing."
+   },
+   {
+    "t": "The batch runs their tool automatically once it has the schema",
+    "ok": false,
+    "why": "A schema describes the tool. The API has no way to execute code in the team's systems."
+   },
+   {
+    "t": "The tool loop will work if streaming is turned on for each of the batched requests",
+    "ok": false,
+    "why": "Streaming is not supported in batches, and it would not execute client tools anyway."
+   }
+  ],
+  "takeaway": "Multi-step client tool loops do not fit inside one batch request.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Batch parameter errors surface only after processing ends",
+  "difficulty": "hard",
+  "stem": "A batch of 40,000 insurance summaries was accepted, and hours later every result was a validation error caused by one bad parameter in the shared request template. The team wants to catch this kind of mistake early in future. What should they add?",
+  "options": [
+   {
+    "t": "Send one request with the same parameters to the Messages API first",
+    "ok": true,
+    "why": "Batch parameters are validated asynchronously. A single synchronous call reports a bad shape at once."
+   },
+   {
+    "t": "Check that the create batch call returns HTTP 200 before continuing",
+    "ok": false,
+    "why": "That happened here. Acceptance of the batch does not mean that each request's parameters are valid."
+   },
+   {
+    "t": "Split the work into many small batches and submit them all at once",
+    "ok": false,
+    "why": "Every small batch would carry the same template and fail in the same way."
+   },
+   {
+    "t": "Resubmit failed requests automatically until the batch succeeds",
+    "ok": false,
+    "why": "A validation error is deterministic, so resending the same parameters fails again."
+   }
+  ],
+  "takeaway": "Verify one request synchronously before submitting a large batch.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Handle each batch result type separately",
+  "difficulty": "medium",
+  "stem": "A nightly document summary batch ends with mixed results, and the current script resubmits every non-succeeded request unchanged. The documents themselves are all readable. Based on the excerpt, which two handling rules should replace it? (Select TWO.)",
+  "exhibit": {
+   "title": "Results excerpt",
+   "lang": "text",
+   "code": "doc-001  succeeded\ndoc-002  errored   invalid_request_error: max_tokens too large\ndoc-003  expired\ndoc-004  errored   api_error (server error)\ndoc-005  succeeded"
+  },
+  "options": [
+   {
+    "t": "Fix the parameters of invalid requests before sending them again",
+    "ok": true,
+    "why": "An invalid request fails the same way every time, so doc-002 needs a change before resubmission."
+   },
+   {
+    "t": "Resubmit expired and server error requests as they are",
+    "ok": true,
+    "why": "Neither outcome points to a fault in the request, so doc-003 and doc-004 can simply be sent again."
+   },
+   {
+    "t": "Resubmit the whole batch so that all results come from one run",
+    "ok": false,
+    "why": "This pays again for successful documents and repeats the invalid request unchanged."
+   },
+   {
+    "t": "Drop expired requests, since they can no longer be processed",
+    "ok": false,
+    "why": "Expiry means the request was not processed in time, not that the document is unprocessable."
+   },
+   {
+    "t": "Raise max_tokens for every errored request before retrying",
+    "ok": false,
+    "why": "The invalid request says the value is too large, and server errors are unrelated to it."
+   }
+  ],
+  "takeaway": "Fix invalid requests; resend those that simply did not get processed.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Deadline-bound work cannot rely on batch timing",
+  "difficulty": "medium",
+  "stem": "A bank must screen each day's flagged transfers within 30 minutes of a 16:00 cutoff, or payments are held. A manager suggests the Message Batches API to halve the cost, noting that batches usually finish within an hour. What should the developer recommend?",
+  "options": [
+   {
+    "t": "Use synchronous requests, since batches promise no such turnaround",
+    "ok": true,
+    "why": "Most batches finish within an hour but may take up to 24, which cannot meet a 30 minute deadline."
+   },
+   {
+    "t": "Use batches and split the transfers into many batches of one item",
+    "ok": false,
+    "why": "Smaller batches carry no latency guarantee either, so the deadline is still at risk."
+   },
+   {
+    "t": "Use batches and cancel any that are still running after 30 minutes",
+    "ok": false,
+    "why": "Canceling at the deadline leaves the transfers unscreened with no time left to redo them."
+   },
+   {
+    "t": "Use batches and resubmit each request that has expired by 16:30",
+    "ok": false,
+    "why": "Expiry happens at 24 hours, far after the cutoff, so this never helps in time."
+   }
+  ],
+  "takeaway": "Use batches only when the work can wait.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Automatic caching for growing multi-turn conversations",
+  "difficulty": "medium",
+  "stem": "A chat application resends a growing history each turn. It has one explicit cache breakpoint on the system prompt, so input cost still climbs with every turn. The team wants the history cached too, with little code to maintain. What should they do?",
+  "options": [
+   {
+    "t": "Add a top-level cache_control so the breakpoint moves forward each turn",
+    "ok": true,
+    "why": "Automatic caching places the breakpoint at the latest cacheable block, so earlier turns are reused without manual markers."
+   },
+   {
+    "t": "Add a cache breakpoint to each new message and keep all the old ones",
+    "ok": false,
+    "why": "Only four breakpoints are allowed, so this fails after a few turns and needs constant management."
+   },
+   {
+    "t": "Switch the system prompt breakpoint to the one hour cache lifetime",
+    "ok": false,
+    "why": "The system prompt already caches. A longer lifetime does nothing for the uncached history."
+   },
+   {
+    "t": "Summarize the history every turn so that there is less to send",
+    "ok": false,
+    "why": "This changes what Claude sees and adds a call per turn, while the team asked to cache."
+   }
+  ],
+  "takeaway": "Automatic caching is the low-effort way to cache a growing conversation.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Dense PDF fills context before page limits",
+  "difficulty": "medium",
+  "stem": "An analyst tool sends a 300-page financial filing with small fonts and complex tables as one document. The page count is well within the limit, but the request fails because it is too large for the context window. What should the developer do?",
+  "options": [
+   {
+    "t": "Split the filing into sections and process them separately",
+    "ok": true,
+    "why": "Dense pages use many tokens each, so the window can fill before the page limit is reached."
+   },
+   {
+    "t": "Upload the same file once with the Files API and send its file_id",
+    "ok": false,
+    "why": "This shrinks the request body, but the pages still take the same space in the context window."
+   },
+   {
+    "t": "Add a cache breakpoint on the document so that it takes less room",
+    "ok": false,
+    "why": "Cached tokens cost less but still occupy the context window in full."
+   },
+   {
+    "t": "Raise max_tokens so that the model can accept a longer filing",
+    "ok": false,
+    "why": "max_tokens limits output, and reserving more output does not make room for more input."
+   }
+  ],
+  "takeaway": "Page limits are not the only limit; dense documents may need splitting.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/pdf-support"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Changing thinking settings invalidates cached messages",
+  "difficulty": "hard",
+  "stem": "A support assistant caches a long conversation. To save money, the code turns the thinking configuration to different settings from turn to turn, based on a keyword check. Cache reads of the message history often drop to zero. Tools and system prompt never change. What is the cause?",
+  "options": [
+   {
+    "t": "Each change to thinking settings invalidates the cached messages",
+    "ok": true,
+    "why": "The thinking configuration is part of how the prompt is rendered, so switching it breaks reuse of the message history."
+   },
+   {
+    "t": "Thinking blocks cannot be cached, so no history after them is read",
+    "ok": false,
+    "why": "Thinking blocks in earlier turns can be cached along with other content, so their presence is not the cause."
+   },
+   {
+    "t": "Keyword checks add hidden tokens to the start of the system prompt",
+    "ok": false,
+    "why": "The check runs in the application and adds nothing to the request, and system is stated unchanged."
+   },
+   {
+    "t": "The cache holds one entry per tool list, which each turn replaces",
+    "ok": false,
+    "why": "Entries are matched by exact prefix, not kept one per tool list, and the tools never change."
+   }
+  ],
+  "takeaway": "Keep thinking settings stable within a cached conversation.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Server tools execute without an application tool_result",
+  "difficulty": "medium",
+  "stem": "A developer adds the web search server tool to a loop that already runs client tools. When the response below arrives, the loop runs its own search function and appends a tool_result, and the next request fails. What should change?",
+  "exhibit": {
+   "title": "Response content",
+   "lang": "json",
+   "code": "[\n  {\"type\": \"server_tool_use\", \"id\": \"srvtoolu_01\",\n   \"name\": \"web_search\", \"input\": {\"query\": \"...\"}},\n  {\"type\": \"web_search_tool_result\",\n   \"tool_use_id\": \"srvtoolu_01\", \"content\": [\"...\"]},\n  {\"type\": \"text\", \"text\": \"According to...\"}\n]"
+  },
+  "options": [
+   {
+    "t": "Run only client tool_use blocks, leaving server tool blocks as returned",
+    "ok": true,
+    "why": "The API executes server tools and includes their results itself, so the application must not answer them."
+   },
+   {
+    "t": "Return the search result with is_error set so the API runs it again",
+    "ok": false,
+    "why": "The application should send no result for a server tool, whether successful or failed."
+   },
+   {
+    "t": "Define web search a second time as a client tool with the same schema",
+    "ok": false,
+    "why": "This replaces the hosted capability with duplicate machinery and does not explain the loop's mistake."
+   },
+   {
+    "t": "Move the appended tool_result into a later, separate user message",
+    "ok": false,
+    "why": "The result should not exist at all, so changing its position cannot make it valid."
+   }
+  ],
+  "takeaway": "Your code answers client tool calls, not server tool calls.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Client tool call is only a request",
+  "difficulty": "easy",
+  "stem": "A new developer building a calendar assistant defines a send_invite tool, sends a request and receives a response with stop_reason tool_use. No invitation was sent, and they report that the API is broken. Their code prints the response and then exits. What explains this?",
+  "options": [
+   {
+    "t": "Claude only requests the call, and the application must execute it",
+    "ok": true,
+    "why": "For client tools, the response describes what to run. The application runs it and returns a tool_result."
+   },
+   {
+    "t": "The tool needs strict set to true before the API will execute it",
+    "ok": false,
+    "why": "Strict mode constrains the input to the schema. It does not make the API run the developer's function."
+   },
+   {
+    "t": "The API executes tools only when tool_choice forces that tool",
+    "ok": false,
+    "why": "Forcing makes Claude request that tool, but execution still happens in the application."
+   },
+   {
+    "t": "The invite will be sent once the conversation reaches end_turn",
+    "ok": false,
+    "why": "Nothing is queued on the API side. Without a result from the application, the call never happens."
+   }
+  ],
+  "takeaway": "A tool_use block is a request for your code to act.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Do not execute streamed tool input before stop reason",
+  "difficulty": "hard",
+  "stem": "To cut latency, a developer starts a wire transfer tool as soon as the streamed input parses as JSON. The log below shows a case that alarmed the finance team. Speed still matters to the product team. What is the correct rule?",
+  "exhibit": {
+   "title": "Stream log",
+   "lang": "text",
+   "code": "content_block_start  tool_use wire_transfer\ninput_json_delta     ... (input now parses)\napp: transfer of 48,000 EUR SENT\ncontent_block_stop\nmessage_delta        stop_reason: refusal\nmessage_stop"
+  },
+  "options": [
+   {
+    "t": "Run the tool only after the response ends with stop reason tool_use",
+    "ok": true,
+    "why": "A response can still be cut off or refused after input has streamed. The final stop reason confirms the call."
+   },
+   {
+    "t": "Run the tool when content_block_start names the tool being called",
+    "ok": false,
+    "why": "At that point no arguments have arrived, so this is even earlier and less safe."
+   },
+   {
+    "t": "Run the tool once a partial parser finds all the required fields",
+    "ok": false,
+    "why": "Required fields can be present in input from a response that is later refused or truncated."
+   },
+   {
+    "t": "Run the tool early and reverse it if the stream later ends badly",
+    "ok": false,
+    "why": "A wire transfer may not be reversible, so acting before confirmation is the wrong trade."
+   }
+  ],
+  "takeaway": "Wait for the stop reason before acting on streamed tool calls.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ }
+]

@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "1.3",
+  "angle": "Fixed audited steps call for a workflow",
+  "difficulty": "easy",
+  "stem": "An accounts department processes supplier invoices in the same four steps every time: extract fields, match to a purchase order, check policy limits, and draft the posting. Auditors require that no step is ever skipped or reordered. Claude is needed to read varied invoice layouts and explain mismatches. Which pattern fits?",
+  "options": [
+   {
+    "t": "A workflow in which code fixes the step order and calls Claude within steps",
+    "ok": true,
+    "why": "Code guarantees the sequence auditors require, while Claude handles the variable reading and explanation inside defined steps."
+   },
+   {
+    "t": "An agent given all four capabilities as tools and told the order to follow",
+    "ok": false,
+    "why": "A prompted order is guidance, so the agent could skip or reorder steps, which the audit requirement rules out."
+   },
+   {
+    "t": "A single prompt that receives each invoice and performs all four of the required steps at once",
+    "ok": false,
+    "why": "One call gives no enforced checkpoints between steps and makes it hard to show each control was applied."
+   },
+   {
+    "t": "A Skill describing the four steps, loaded by a general assistant when relevant",
+    "ok": false,
+    "why": "A Skill packages know-how well, but the model still decides whether to load and follow it, so order is not enforced."
+   }
+  ],
+  "takeaway": "When steps and order are known and must be guaranteed, let code own the control flow.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Unpredictable investigation path suits an agent",
+  "difficulty": "easy",
+  "stem": "A hosting company wants help diagnosing customer site outages. All diagnostic tools are read-only, and engineers review every conclusion before acting on it. The team pulled a sample of how past outages were investigated by hand. Which pattern fits best?",
+  "options": [
+   {
+    "t": "A fixed workflow that runs every diagnostic check in sequence on each ticket",
+    "ok": false,
+    "why": "Running everything wastes time and tokens, and a fixed order cannot follow leads that appear mid-investigation."
+   },
+   {
+    "t": "A routing step that sends each ticket to one of four single-purpose prompts",
+    "ok": false,
+    "why": "Outages often cross categories, so a one-time choice cannot adapt when the first area turns out to be healthy."
+   },
+   {
+    "t": "An agent with the read-only tools and limits on how long it may investigate",
+    "ok": true,
+    "why": "The path cannot be predicted, the tools cannot cause harm, engineers check results, and limits bound cost."
+   },
+   {
+    "t": "A single call with retrieval over past tickets that suggests the likely cause",
+    "ok": false,
+    "why": "Past tickets help, but a guess without checking the live systems cannot diagnose the current outage."
+   }
+  ],
+  "takeaway": "Use an agent when the next step depends on findings and mistakes are bounded.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents",
+  "exhibit": {
+   "title": "Past investigations, sample",
+   "lang": "text",
+   "code": "ticket  checks performed, in order\n#811    DNS > certificate > server log\n#812    deploy history > config diff\n#813    server log > database > DNS > CDN\n#814    certificate\n300 tickets: 214 different check sequences"
+  }
+ },
+ {
+  "objective": "1.3",
+  "angle": "Augmented LLM suffices for grounded Q&A",
+  "difficulty": "easy",
+  "stem": "A manufacturer wants technicians to ask questions about 2,000 pages of equipment manuals. Each question is answered from a few passages, with a citation, and no action is taken in any system. Response time matters on the factory floor. Which pattern should the architect choose?",
+  "options": [
+   {
+    "t": "A multi-agent team with one agent assigned to each of the equipment manuals",
+    "ok": false,
+    "why": "Coordination adds latency and cost when retrieval can already find the few passages each question needs."
+   },
+   {
+    "t": "A single Claude call augmented with retrieval over the manuals, with citations",
+    "ok": true,
+    "why": "One grounded call meets the need with low latency, and citations let technicians verify the answer."
+   },
+   {
+    "t": "An agent that browses the manuals file by file until it is satisfied",
+    "ok": false,
+    "why": "Open-ended exploration can work but adds unpredictable delay where a targeted lookup is enough."
+   },
+   {
+    "t": "A chain of calls that summarizes every manual before answering each question",
+    "ok": false,
+    "why": "Summarizing 2,000 pages per question is very slow and loses the exact passages that need citing."
+   }
+  ],
+  "takeaway": "If retrieval plus one call answers the question, do not build more.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Shared versioned procedure belongs in a Skill",
+  "difficulty": "medium",
+  "stem": "A consulting firm's brand and report rules are pasted by hand into prompts by eight teams using Claude. Versions drift. The rules run to several pages with templates, apply only when writing client reports, and the brand office wants to own and review changes. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Add the full rules to every team's system prompt so they apply to all requests",
+    "ok": false,
+    "why": "This loads pages of text into unrelated tasks and keeps eight copies that will drift again."
+   },
+   {
+    "t": "Build a report-writing agent that each of the eight teams calls for its documents",
+    "ok": false,
+    "why": "A separate agent adds a service to run when the need is reusable instructions inside the teams' existing work."
+   },
+   {
+    "t": "Package the rules and templates as a Skill kept in version control by the brand office",
+    "ok": true,
+    "why": "A Skill loads only when relevant, bundles templates, and gives one owned, reviewable source for all teams."
+   },
+   {
+    "t": "Expose the rules through an MCP tool that returns the whole document on request",
+    "ok": false,
+    "why": "MCP suits live systems and data, while static procedure with templates fits a Skill with less machinery."
+   }
+  ],
+  "takeaway": "Reusable, occasionally needed procedure with one owner is a natural Skill.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Routing distinct categories to specialized handling",
+  "difficulty": "medium",
+  "stem": "An airline's single assistant prompt handles refunds, baggage claims and loyalty questions, each with different rules and tools. Categories are clearly distinguishable from the first message. Given the release history, which change addresses the problem with the least added risk?",
+  "options": [
+   {
+    "t": "Classify each message first, then send it to a prompt and toolset for that category",
+    "ok": true,
+    "why": "Routing separates concerns, so each path can be tuned and tested alone and only holds the tools it needs."
+   },
+   {
+    "t": "Turn the assistant into an agent that decides which rules apply as it works",
+    "ok": false,
+    "why": "This adds autonomy where categories are already clear, and refund actions become harder to constrain and test."
+   },
+   {
+    "t": "Run all three specialized prompts on every message and pick the best reply",
+    "ok": false,
+    "why": "This triples cost and requires a judge, although the category is known from the first message."
+   },
+   {
+    "t": "Add many more worked examples to the single shared prompt, covering all three kinds of customer request",
+    "ok": false,
+    "why": "A longer shared prompt keeps the coupling, so changes for one category can still disturb the others."
+   }
+  ],
+  "takeaway": "When inputs fall into distinct classes, route them and tune each path separately.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents",
+  "exhibit": {
+   "title": "Evaluation pass rate by release",
+   "lang": "text",
+   "code": "release  change             refunds  bags  loyalty\n14       baseline              78%    91%     90%\n15       refund rules fix      88%    84%     86%\n16       baggage rules fix     80%    92%     85%\n17       loyalty rules fix     79%    85%     93%"
+  }
+ },
+ {
+  "objective": "1.3",
+  "angle": "Who controls the next step in each pattern",
+  "difficulty": "medium",
+  "stem": "A risk committee is comparing two designs for account remediation. Design one has code call Claude at set points and then decide what happens. Design two lets Claude choose which tools to call until it judges the task done. Which statement describes the delegation boundary correctly?",
+  "options": [
+   {
+    "t": "Both delegate equally, because Claude generates the text used at each step",
+    "ok": false,
+    "why": "Producing text within a step is different from deciding which actions happen and when the work ends."
+   },
+   {
+    "t": "The first is safer because it uses fewer model calls than the second design",
+    "ok": false,
+    "why": "Call count affects cost. The control difference lies in who chooses the actions, whatever the number."
+   },
+   {
+    "t": "The first keeps control flow in code; the second delegates it to Claude",
+    "ok": true,
+    "why": "In the workflow, possible actions and order are fixed in advance. In the agent, Claude selects them within its tool permissions."
+   },
+   {
+    "t": "The second keeps control with code, since code executes every tool Claude asks for",
+    "ok": false,
+    "why": "Executing requests is not choosing them. Unless code restricts them, Claude decides which actions occur."
+   }
+  ],
+  "takeaway": "The delegation boundary is about who decides the next action, not who runs it.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Agent proposes, deterministic path executes regulated actions",
+  "difficulty": "hard",
+  "stem": "A brokerage wants flexible handling of messy corporate-action notices, which vary greatly and need lookups across systems. Trades that result from them are regulated: each must pass fixed checks and be traceable to a rule. A pure workflow has failed on unusual notices. Which design fits?",
+  "options": [
+   {
+    "t": "An agent with trading tools whose system prompt lists every required check",
+    "ok": false,
+    "why": "Prompted checks can be skipped or misapplied, and the trade path would not be demonstrably traceable to rules."
+   },
+   {
+    "t": "An agent interprets and researches; a coded workflow validates and books trades",
+    "ok": true,
+    "why": "Flexibility goes where inputs vary, while the regulated action passes through fixed, auditable checks outside the model's discretion."
+   },
+   {
+    "t": "A larger workflow with a separate coded branch for each kind of notice seen",
+    "ok": false,
+    "why": "The workflow already fails on unusual notices, and new ones will keep arriving that no branch anticipates."
+   },
+   {
+    "t": "An agent books trades, and a second agent reviews them at the end of the day",
+    "ok": false,
+    "why": "End-of-day review comes after regulated trades execute, and another agent is still not a fixed rule check."
+   }
+  ],
+  "takeaway": "Put autonomy in the reading and research, and keep regulated actions on a fixed path.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Single prompt beats requested multi-agent design",
+  "difficulty": "medium",
+  "stem": "A product owner asks for a team of agents to turn meeting transcripts into minutes: one to summarize, one to list actions and one to format. A prototype with one well-structured prompt already meets the quality bar on 50 test transcripts. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Build the three agents, since specialization will keep quality high as use grows",
+    "ok": false,
+    "why": "No evidence shows a quality gap, and three agents add latency, cost and handoff failures."
+   },
+   {
+    "t": "Build the three steps as a prompt chain, which is simpler than using agents",
+    "ok": false,
+    "why": "A chain is lighter than agents but still adds calls that the measured results do not call for."
+   },
+   {
+    "t": "Ship the single prompt and add structure only if evaluation shows a gap",
+    "ok": true,
+    "why": "It already meets the bar, so complexity should wait for a measured failure that it would address."
+   },
+   {
+    "t": "Build both designs fully and let users choose the one they like after launch",
+    "ok": false,
+    "why": "Maintaining two systems doubles the work to answer a question the test set already answers."
+   }
+  ],
+  "takeaway": "Start with the simplest pattern that meets the bar; add complexity for measured gaps.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Iterative critique helps when criteria are explicit",
+  "difficulty": "medium",
+  "stem": "A publisher translates literary marketing copy. First drafts often miss tone rules that editors can state clearly, and when editors give that feedback, a second draft is usually much better. Turnaround is overnight, so extra calls are acceptable. Which pattern matches this evidence?",
+  "options": [
+   {
+    "t": "A generator drafts and an evaluator critiques against the rules, with a cap",
+    "ok": true,
+    "why": "Clear criteria and proven improvement from feedback are exactly the conditions for an evaluator-optimizer loop with bounded rounds."
+   },
+   {
+    "t": "A voting setup that drafts five versions and keeps the most common wording",
+    "ok": false,
+    "why": "Majority wording does not check tone rules, and literary copy rarely has a meaningful most common version."
+   },
+   {
+    "t": "A routing step that picks one of several translation prompts by book genre",
+    "ok": false,
+    "why": "Genre routing may help style but does not apply the editors' feedback that was shown to improve drafts."
+   },
+   {
+    "t": "An open-ended agent that rewrites the copy until it decides that it is finished",
+    "ok": false,
+    "why": "Without explicit criteria to evaluate against or a cap, stopping is arbitrary and cost is unbounded."
+   }
+  ],
+  "takeaway": "Use an evaluator loop when feedback is articulable and demonstrably improves output.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.3",
+  "angle": "Signals that justify an agentic pattern",
+  "difficulty": "hard",
+  "stem": "A company is deciding which automation candidates deserve an agent and not a fixed workflow. The architect wants the properties of a task that most justify giving Claude control of the steps. Which two properties are the strongest reasons? (Select TWO.)",
+  "options": [
+   {
+    "t": "The number and order of steps cannot be known before the work begins",
+    "ok": true,
+    "why": "Code cannot script an unknown path, so the model must decide steps from what it finds."
+   },
+   {
+    "t": "Results at each step can be checked against feedback from the environment",
+    "ok": true,
+    "why": "Ground truth such as test results lets an agent notice mistakes and correct course, which makes autonomy workable."
+   },
+   {
+    "t": "The task runs at very high volume with a strict cost budget for each item",
+    "ok": false,
+    "why": "High volume with tight budgets favors predictable, bounded workflows over variable agent loops."
+   },
+   {
+    "t": "Regulators require the same sequence of controls to be shown for each case",
+    "ok": false,
+    "why": "A required sequence of controls argues for coded control flow that guarantees the order every time."
+   },
+   {
+    "t": "The team wants to reuse the same written instructions across departments",
+    "ok": false,
+    "why": "Reuse of instructions points to a shared Skill or prompt component, not to agent control."
+   }
+  ],
+  "takeaway": "Agents fit open-ended paths that offer feedback to correct against.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ }
+]

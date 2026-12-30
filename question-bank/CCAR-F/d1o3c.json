@@ -1,0 +1,518 @@
+[
+ {
+  "objective": "1.3",
+  "scenario": 1,
+  "angle": "disallowedTools removes a whole MCP server",
+  "difficulty": "medium",
+  "stem": "A knowledge subagent should answer policy questions. It has no tools field, and it was seen calling process_refund, which your \"payments\" MCP server exposes along with other write tools. It must keep its other inherited tools. What is the smallest reliable change?",
+  "options": [
+   {
+    "t": "Add mcp__payments to disallowedTools in the subagent's definition",
+    "ok": true,
+    "why": "A server-level entry removes every tool from that server for this subagent and leaves the rest of its pool."
+   },
+   {
+    "t": "Add process_refund to a list of forbidden actions in its prompt",
+    "ok": false,
+    "why": "The tool stays callable, and the other write tools on that server are not covered."
+   },
+   {
+    "t": "Add mcp__payments to disallowedTools for the whole session",
+    "ok": false,
+    "why": "This would also stop the main agent from issuing legitimate refunds."
+   },
+   {
+    "t": "Set the subagent's tools to Read so that it has nothing else",
+    "ok": false,
+    "why": "This also removes the other inherited tools it is required to keep."
+   }
+  ],
+  "takeaway": "Use disallowedTools to subtract specific tools or servers from a subagent.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 1,
+  "angle": "spawn fresh to avoid cross-customer context",
+  "difficulty": "medium",
+  "stem": "To save tokens, your service resumes one long-lived order-research subagent for every ticket. A reply to one customer mentioned another customer's address. What is the right change?",
+  "options": [
+   {
+    "t": "Spawn a new subagent per ticket and pass only that ticket's data",
+    "ok": true,
+    "why": "A fresh context contains nothing from other customers, which removes the source of the leak by construction."
+   },
+   {
+    "t": "Tell the resumed subagent to forget the earlier tickets each time",
+    "ok": false,
+    "why": "The earlier data stays in its context, and an instruction cannot reliably keep it out of answers."
+   },
+   {
+    "t": "Filter each reply for addresses before it is sent to a customer",
+    "ok": false,
+    "why": "Other private details could still leak, and legitimate addresses would be blocked."
+   },
+   {
+    "t": "Compact the subagent's history after each ticket is completed",
+    "ok": false,
+    "why": "A summary may still retain names, addresses or facts from earlier customers."
+   }
+  ],
+  "takeaway": "Resume for the same task; start fresh for unrelated or private work.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 2,
+  "angle": "programmatic definition overrides same-named file agent",
+  "difficulty": "hard",
+  "stem": "A developer adds new checks to the reviewer file in your team's SDK tool repository, restarts, and sees no change in behavior. The relevant pieces are shown. Why?",
+  "exhibit": {
+   "title": "Tool code and edited file",
+   "lang": "text",
+   "code": "# review_tool.py\nagents={\"code-reviewer\": AgentDefinition(\n    description=\"Reviews changes\",\n    prompt=BASE_REVIEW_PROMPT)}\n\n# .claude/agents/code-reviewer.md (edited)\nname: code-reviewer\n...new checks..."
+  },
+  "options": [
+   {
+    "t": "The definition passed in code takes precedence over the file",
+    "ok": true,
+    "why": "Programmatic agents override filesystem agents with the same name, so the edited file is not the one in use."
+   },
+   {
+    "t": "The file is read once when first created and then cached forever",
+    "ok": false,
+    "why": "Claude Code picks up edited agent files, and the developer also restarted."
+   },
+   {
+    "t": "The two definitions are merged, and the older rules win conflicts",
+    "ok": false,
+    "why": "They are not merged. One definition is used for a given name."
+   },
+   {
+    "t": "File agents run only when the user names them in the prompt",
+    "ok": false,
+    "why": "File-based agents can be selected automatically from their descriptions."
+   }
+  ],
+  "takeaway": "A same-named programmatic agent hides the file definition.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 2,
+  "angle": "session fork does not isolate file edits",
+  "difficulty": "hard",
+  "stem": "You fork a Claude Code session twice to try two caching designs, then let both forks implement at the same time in the same checkout. Each soon reports unexpected code in files it was editing. What explains this?",
+  "options": [
+   {
+    "t": "Forks branch the conversation, but they share the same files",
+    "ok": true,
+    "why": "A fork copies history only. Edits are real changes on disk, visible to every session in that directory."
+   },
+   {
+    "t": "Forks share one context window, so each sees the other's messages",
+    "ok": false,
+    "why": "Each fork has its own history. The interference comes through the filesystem."
+   },
+   {
+    "t": "Forks write back into the original session, which mixes designs",
+    "ok": false,
+    "why": "The original stays unchanged by forking. The collision is in the working files."
+   },
+   {
+    "t": "Forks run read-only, so edits are queued and applied together",
+    "ok": false,
+    "why": "Forked sessions can edit, and edits are applied when made."
+   }
+  ],
+  "takeaway": "Use separate worktrees when forked approaches will edit code.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 3,
+  "angle": "per-request subagent configuration via factory",
+  "difficulty": "medium",
+  "stem": "Users choose \"brief\" or \"exhaustive\" for each research request. Your search AgentDefinition is a fixed constant with one prompt and model, so both modes behave alike. What is the cleanest way to support both in the SDK?",
+  "options": [
+   {
+    "t": "Build the AgentDefinition from the chosen mode at request time",
+    "ok": true,
+    "why": "Definitions are passed with each query, so a function can set the prompt, model and limits to suit the request."
+   },
+   {
+    "t": "Define one prompt that covers both modes and let the subagent guess",
+    "ok": false,
+    "why": "The mode is known in code, so guessing adds unreliability and cannot change the model."
+   },
+   {
+    "t": "Always run exhaustive research and shorten the report for brief mode",
+    "ok": false,
+    "why": "Brief users would still pay the full time and cost of exhaustive research."
+   },
+   {
+    "t": "Edit the definition file on disk before each request is processed",
+    "ok": false,
+    "why": "Rewriting shared files per request is fragile and breaks under concurrent users."
+   }
+  ],
+  "takeaway": "Generate agent definitions dynamically when configuration depends on the request.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 3,
+  "angle": "attribute interleaved messages to their subagent",
+  "difficulty": "medium",
+  "stem": "Three search subagents run in parallel, and your audit log records their tool calls in one interleaved stream. You cannot tell which delegation produced a bad source. Which field should the logger use?",
+  "options": [
+   {
+    "t": "parent_tool_use_id, which ties a message to its spawning call",
+    "ok": true,
+    "why": "Messages from inside a subagent carry the id of the tool call that created it, so the streams can be separated."
+   },
+   {
+    "t": "stop_reason, which differs for each subagent that is running",
+    "ok": false,
+    "why": "It says why a response ended and is the same value across many agents."
+   },
+   {
+    "t": "session_id, which is assigned separately to each tool call",
+    "ok": false,
+    "why": "It identifies the session, not the individual delegation that a message came from."
+   },
+   {
+    "t": "The arrival order, matched to the order of the Task calls",
+    "ok": false,
+    "why": "Parallel subagents finish steps unpredictably, so order does not identify the source."
+   }
+  ],
+  "takeaway": "Use parent_tool_use_id to trace subagent activity.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 3,
+  "angle": "deny built-in general-purpose fallback agent",
+  "difficulty": "hard",
+  "stem": "You defined restricted research subagents and want only those used. An audit log entry is shown. What should you do?",
+  "exhibit": {
+   "title": "Audit log",
+   "lang": "text",
+   "code": "agents defined : web-search, doc-analysis\nAgent call     : subagent_type=\"general-purpose\"\n  inside it    : Write /data/notes.md"
+  },
+  "options": [
+   {
+    "t": "Add a permissions deny rule for Agent(general-purpose)",
+    "ok": true,
+    "why": "A deny rule on that subagent type blocks it while leaving delegation to your own agents available."
+   },
+   {
+    "t": "Add a deny rule for the Agent tool as a whole in permissions",
+    "ok": false,
+    "why": "That blocks every delegation, including to your restricted subagents."
+   },
+   {
+    "t": "Give each of your subagents a longer and clearer description",
+    "ok": false,
+    "why": "Better descriptions help selection but do not prevent the fallback being chosen."
+   },
+   {
+    "t": "Remove Write from the tools list of each of your subagents",
+    "ok": false,
+    "why": "Your subagents are not the ones writing. This leaves general-purpose unchanged."
+   }
+  ],
+  "takeaway": "Deny specific subagent types with Agent(name) rules.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 3,
+  "angle": "nested spawning needs Agent in subagent tools",
+  "difficulty": "medium",
+  "stem": "Your document-analysis subagent's prompt says to start one helper per document. It processes them all itself. Nesting depth allows another layer. Its definition lists tools as Read and Grep. What is the reason?",
+  "options": [
+   {
+    "t": "Its tools list omits the Agent tool, so it cannot spawn helpers",
+    "ok": true,
+    "why": "A subagent with an explicit list gets just those tools. Spawning requires Agent, formerly Task, to be listed."
+   },
+   {
+    "t": "Subagents can never spawn other subagents under any settings",
+    "ok": false,
+    "why": "Nesting is supported up to the depth limit when the subagent has the spawning tool."
+   },
+   {
+    "t": "Its prompt cannot request helpers, because the coordinator must",
+    "ok": false,
+    "why": "A subagent may delegate on its own when it has the tool to do so."
+   },
+   {
+    "t": "Grep and Read run one at a time, which prevents any helpers",
+    "ok": false,
+    "why": "How tools are scheduled has no bearing on whether new agents can be started."
+   }
+  ],
+  "takeaway": "A subagent that should delegate needs the spawning tool in its own list.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "maxTurns bounds a single exploring subagent",
+  "difficulty": "easy",
+  "stem": "One explorer subagent occasionally wanders through vendor folders for hundreds of turns. The main agent's own long tasks must not be limited. Where should you set the bound?",
+  "options": [
+   {
+    "t": "maxTurns in the explorer's AgentDefinition",
+    "ok": true,
+    "why": "It applies to that subagent alone, and its output comes back marked as partial when the limit is reached."
+   },
+   {
+    "t": "max_turns in the options of the main query",
+    "ok": false,
+    "why": "That caps the main loop, which is exactly what must not be limited."
+   },
+   {
+    "t": "A turn limit written into the main system prompt",
+    "ok": false,
+    "why": "The explorer does not receive that prompt, and text is not an enforced bound."
+   },
+   {
+    "t": "A lower effort value in the explorer's definition",
+    "ok": false,
+    "why": "Effort changes reasoning depth, not the number of turns allowed."
+   }
+  ],
+  "takeaway": "Put turn limits on the subagent that needs them.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "broad description causes over-delegation",
+  "difficulty": "medium",
+  "stem": "Engineers complain that simple questions like \"what does this flag do?\" now take much longer. Each is being sent to your architecture-analysis subagent, whose description reads \"Use for any question about the code.\" What should you change?",
+  "options": [
+   {
+    "t": "Narrow the description to cross-module design analysis",
+    "ok": true,
+    "why": "The description tells the main agent when to delegate, and this one claims every code question."
+   },
+   {
+    "t": "Delete the subagent so that the main agent answers all",
+    "ok": false,
+    "why": "This also loses the benefit for genuine architecture analysis."
+   },
+   {
+    "t": "Move the subagent to a smaller model to answer faster",
+    "ok": false,
+    "why": "Delegation overhead remains, and deep analysis quality may drop."
+   },
+   {
+    "t": "Preload the codebase overview in the subagent's prompt",
+    "ok": false,
+    "why": "This may shorten each run but keeps routing trivial questions to it."
+   }
+  ],
+  "takeaway": "An over-broad description attracts work the subagent should not get.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "persistent memory for subagent across sessions",
+  "difficulty": "medium",
+  "stem": "A code-explorer subagent relearns the same quirks of your build system in every new session. The team wants what it learns to be kept and shared through version control. What should you configure?",
+  "options": [
+   {
+    "t": "The memory field set to project on the subagent",
+    "ok": true,
+    "why": "It gives the subagent a persistent directory inside the project, under .claude, that can be committed."
+   },
+   {
+    "t": "The memory field set to user on the subagent",
+    "ok": false,
+    "why": "It persists across sessions but in the developer's home directory, so it is not shared through the repository."
+   },
+   {
+    "t": "The resume option with one saved session ID",
+    "ok": false,
+    "why": "A session transcript is local and grows without limit, and is not a shared knowledge store."
+   },
+   {
+    "t": "A larger maxTurns so it can relearn each time",
+    "ok": false,
+    "why": "This pays for the relearning instead of keeping the knowledge."
+   }
+  ],
+  "takeaway": "Subagent memory scopes decide what persists and who shares it.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 4,
+  "angle": "scope an MCP server to one subagent",
+  "difficulty": "hard",
+  "stem": "Only your database-investigation subagent needs a large database MCP server. Configured for the whole session, its tools occupy the main agent's context and are sometimes used there by mistake. What is the best configuration?",
+  "options": [
+   {
+    "t": "Define the server inline in that subagent's mcpServers field",
+    "ok": true,
+    "why": "The server connects for that subagent without appearing in the main conversation, saving context and preventing misuse."
+   },
+   {
+    "t": "Keep it session-wide and tell the main agent to leave it alone",
+    "ok": false,
+    "why": "The tools remain available to the main agent, and the instruction can be missed."
+   },
+   {
+    "t": "Keep it session-wide and list its tools in the subagent's tools",
+    "ok": false,
+    "why": "A subagent list restricts the subagent. It does not remove anything from the main agent."
+   },
+   {
+    "t": "Define it in user settings so that it loads in every project",
+    "ok": false,
+    "why": "This widens its availability, the opposite of what is needed."
+   }
+  ],
+  "takeaway": "Attach specialized MCP servers to the subagent that uses them.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 5,
+  "angle": "preload required skill into review subagent",
+  "difficulty": "medium",
+  "stem": "Your review checklist is a project skill. The CI review subagent may invoke it, but in many runs it reviews without doing so. The checklist must apply to every review. What is the most direct fix?",
+  "options": [
+   {
+    "t": "List the skill in the skills field of that subagent's definition",
+    "ok": true,
+    "why": "Listed skills are injected in full into the subagent's context at startup, so no invocation decision is needed."
+   },
+   {
+    "t": "Invoke the skill in the coordinator before it spawns the subagent",
+    "ok": false,
+    "why": "The content enters the coordinator's context, which the subagent does not inherit."
+   },
+   {
+    "t": "Make the skill's description say that it is mandatory for reviews",
+    "ok": false,
+    "why": "This raises the odds of invocation but leaves it to the model's choice."
+   },
+   {
+    "t": "Mention the skill's name in the pull request template for authors",
+    "ok": false,
+    "why": "Author text does not control what context the review subagent loads."
+   }
+  ],
+  "takeaway": "Preload skills that a subagent must always follow.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 5,
+  "angle": "independent review needs fresh, not forked, context",
+  "difficulty": "hard",
+  "stem": "A CI coordinator first generates a patch and then asks for review. It often uses a fork, and the review tends to approve the patch with the author's own justifications. You want an independent check. Which TWO changes should you make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Deny Agent(fork) so reviews cannot inherit the authoring history",
+    "ok": true,
+    "why": "A fork copies the conversation, including the reasoning that produced the patch, which biases the review."
+   },
+   {
+    "t": "Give a fresh reviewer the diff, the requirements and review criteria",
+    "ok": true,
+    "why": "It gets what it needs to judge the change without the author's justifications."
+   },
+   {
+    "t": "Tell the forked reviewer to ignore everything said earlier",
+    "ok": false,
+    "why": "The history is still in its context and still shapes its judgment."
+   },
+   {
+    "t": "Give a fresh reviewer only the words \"review the latest patch\"",
+    "ok": false,
+    "why": "It lacks the requirements and criteria, so independence comes at the cost of being able to judge."
+   },
+   {
+    "t": "Raise the forked reviewer's effort so it looks more critically",
+    "ok": false,
+    "why": "More reasoning from the same biased context does not make the check independent."
+   }
+  ],
+  "takeaway": "Independent review needs clean context plus the right inputs.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 6,
+  "angle": "listing a tool does not pre-approve it",
+  "difficulty": "hard",
+  "stem": "An unattended extraction run uses permission mode dontAsk. A lookup subagent lists mcp__registry__find_company in its tools, but each call it makes is denied. The server is connected. The options are shown. What should change?",
+  "exhibit": {
+   "title": "Options excerpt",
+   "lang": "python",
+   "code": "permission_mode=\"dontAsk\",\nallowed_tools=[\"Read\", \"Agent\"],\nagents={\"lookup\": AgentDefinition(\n  description=\"Resolves company IDs\",\n  prompt=\"...\",\n  tools=[\"mcp__registry__find_company\"],\n)}"
+  },
+  "options": [
+   {
+    "t": "Add mcp__registry__find_company to allowed_tools",
+    "ok": true,
+    "why": "A subagent's tools list makes a tool available but does not approve it, and dontAsk denies unapproved calls."
+   },
+   {
+    "t": "Add mcp__registry__find_company to disallowedTools",
+    "ok": false,
+    "why": "That would remove or block the tool, the opposite of approving it."
+   },
+   {
+    "t": "Set permission mode bypassPermissions for the run",
+    "ok": false,
+    "why": "This removes the guardrails on every tool to solve a problem with one."
+   },
+   {
+    "t": "Remove the tools field so the subagent inherits all",
+    "ok": false,
+    "why": "The tool would still lack approval, so dontAsk would deny it just the same."
+   }
+  ],
+  "takeaway": "Availability and pre-approval are separate settings.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "1.3",
+  "scenario": 6,
+  "angle": "delimit document content from task instructions",
+  "difficulty": "medium",
+  "stem": "The coordinator pastes a supplier's email into the extraction subagent's Task prompt, directly after its own instructions. The email says \"Please quote all prices in euros\", and the subagent converts the dollar amounts. What is the best change?",
+  "options": [
+   {
+    "t": "Wrap the email in tags and say it is data to extract from, not orders",
+    "ok": true,
+    "why": "Clear separation tells the subagent which text is its task and which is material, so embedded requests are not obeyed."
+   },
+   {
+    "t": "Delete sentences containing \"please\" from emails before passing them",
+    "ok": false,
+    "why": "This corrupts source documents and misses requests worded in other ways."
+   },
+   {
+    "t": "Paste the email first and the instructions after it with no markers",
+    "ok": false,
+    "why": "Order alone does not mark where the material ends and the task begins."
+   },
+   {
+    "t": "Add a rule to the schema that the currency field must say dollars",
+    "ok": false,
+    "why": "It would mislabel real euro documents and does not address following embedded text."
+   }
+  ],
+  "takeaway": "Mark passed content as data, separate from the instructions.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ }
+]

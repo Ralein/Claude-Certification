@@ -193,7 +193,7 @@
   "objective": "1.1",
   "angle": "Automatic verification widens safe delegation for code",
   "difficulty": "medium",
-  "stem": "A platform team assigns two chores to Claude: upgrading a logging library across 60 services, each with strong tests in CI, and rewriting data retention rules in a job that permanently purges records and has no tests. Engineers can review only one of the two closely this sprint. How should review effort be allocated?",
+  "stem": "A platform team gives two chores to Claude and can spare engineers to review only one of the two closely this sprint. The other will merge with whatever automatic checks it has. Based on the plan, how should review effort be allocated?",
   "options": [
    {
     "t": "Review the upgrade closely, because it touches far more services than the purge",
@@ -217,7 +217,12 @@
    }
   ],
   "takeaway": "Spend human attention where no automatic check exists and mistakes cannot be undone.",
-  "source": "Exam guide"
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Sprint plan",
+   "lang": "text",
+   "code": "chore            scope        CI tests   undo\nlogging upgrade  60 services  strong     revert PR\nretention purge  1 job        none       not possible\n\npurge job: permanently deletes matching records"
+  }
  },
  {
   "objective": "1.1",
@@ -266,12 +271,12 @@
     "why": "Grieving relatives may not ask, and unusual, emotional situations are where human judgment and care matter most."
    },
    {
-    "t": "Staff lead the conversation while Claude gathers records and drafts next steps",
+    "t": "Staff lead each conversation, while Claude gathers the account records and drafts next steps",
     "ok": true,
     "why": "People handle empathy and judgment, and Claude removes the lookup and writing work that takes staff attention away."
    },
    {
-    "t": "Claude freezes accounts as soon as a relative reports a death, then staff follow up",
+    "t": "Claude freezes every account as soon as a relative reports a death, and staff follow up afterward",
     "ok": false,
     "why": "Freezing on an unverified report can cut off a living customer or a household and skips the document check."
    },
@@ -316,32 +321,37 @@
  },
  {
   "objective": "1.1",
-  "angle": "Affected people need a route to human review",
+  "angle": "Appeals plus sampling around automated takedowns",
   "difficulty": "medium",
-  "stem": "A marketplace lets Claude automatically hide seller listings that appear to break rules, because harmful listings must come down within minutes. Hiding is reversible, but sellers lose sales while hidden. Support data shows a small share of hides are mistakes, and sellers can currently only resubmit, which Claude judges again. What is the most important addition?",
+  "stem": "A marketplace lets Claude automatically hide seller listings that appear to break rules, because harmful listings must come down within minutes. Sellers lose sales while hidden, a small share of hides are mistakes, and sellers can only resubmit to Claude again. Which two additions matter most? (Select TWO.)",
   "options": [
+   {
+    "t": "A time-bound appeal that a person decides, with the rule and evidence shown",
+    "ok": true,
+    "why": "Wrongly affected sellers get an accountable human who can overturn the hide, instead of the same model judging the listing again."
+   },
+   {
+    "t": "Regular human review of a sample of hides, including ones never appealed",
+    "ok": true,
+    "why": "Many sellers will not appeal, so sampling is needed to measure the real mistake rate and find patterns to fix."
+   },
    {
     "t": "A human approval step before any listing is hidden, to prevent lost sales",
     "ok": false,
     "why": "Waiting for approval breaks the minutes-level requirement and leaves harmful listings visible in the meantime."
    },
    {
-    "t": "A time-bound appeal that a person decides, with the rule and evidence shown to the seller",
-    "ok": true,
-    "why": "Fast automated action stays, while mistakes get an accountable human correction path instead of the same model judging again."
-   },
-   {
-    "t": "A second model that rechecks every resubmitted listing before it appears again",
+    "t": "A second model that rechecks every resubmitted listing before it reappears",
     "ok": false,
     "why": "Sellers still have no person who can overrule the system, and two models may share the same mistake."
    },
    {
     "t": "A clearer hiding message telling sellers that the automated system is accurate",
     "ok": false,
-    "why": "Explaining the rule helps, but asserting accuracy gives a wrongly affected seller no way to get the decision changed."
+    "why": "Asserting accuracy gives a wrongly affected seller no way to get the decision changed."
    }
   ],
-  "takeaway": "Automated actions against people need a human appeal path with a time limit.",
+  "takeaway": "Automated actions against people need a human appeal path and proactive sampling.",
   "source": "Exam guide"
  },
  {
@@ -486,7 +496,7 @@
     "why": "Investigation proceeds immediately, and a five-minute approval fits easily within an hour for actions that can harm production."
    },
    {
-    "t": "Claude only summarizes the alert, and the engineer performs the full diagnosis",
+    "t": "Claude only summarizes alerts, and the engineer diagnoses alone",
     "ok": false,
     "why": "This is safe but gives up most of the value, since log and metric reading is low risk."
    }
@@ -686,32 +696,37 @@
  },
  {
   "objective": "1.1",
-  "angle": "Code-enforced bounds around delegated price changes",
+  "angle": "Limits and rollback around delegated price changes",
   "difficulty": "medium",
-  "stem": "An online grocer wants Claude to adjust prices on 8,000 perishable items several times a day to reduce waste. Small changes are harmless and reversible. A large mistake, such as pricing meat at a few cents, causes real loss within minutes. Managers cannot review every change. Which design is best?",
+  "stem": "An online grocer wants Claude to adjust prices on 8,000 perishable items several times a day. Small changes are harmless. A large mistake, such as meat priced at a few cents, loses money within minutes. Managers cannot review every change. Which two controls should the design include? (Select TWO.)",
   "options": [
    {
-    "t": "Claude proposes changes, and a manager approves the full list each morning",
-    "ok": false,
-    "why": "A once-daily approval defeats adjustment several times a day and invites bulk approval of thousands of lines."
-   },
-   {
-    "t": "Claude changes prices freely, guided by a prompt that warns against big moves",
-    "ok": false,
-    "why": "A prompt warning lowers the chance of a bad price but does not prevent one from reaching customers."
-   },
-   {
-    "t": "Claude changes prices within limits set in code; outliers go to a manager",
+    "t": "Price limits enforced in code, with anything outside them sent to a manager",
     "ok": true,
-    "why": "Routine changes run at speed, the worst case is capped deterministically, and people see only the unusual proposals."
+    "why": "The worst case is capped deterministically while routine changes run at speed and people see only the unusual proposals."
    },
    {
-    "t": "Claude changes prices, and a nightly job flags unusual ones for later review",
+    "t": "A log of each change with live monitoring and a one-step way to revert",
+    "ok": true,
+    "why": "Bad patterns inside the limits can still occur, so staff must notice them quickly and restore earlier prices."
+   },
+   {
+    "t": "A manager's approval of the complete list of proposed changes each morning",
+    "ok": false,
+    "why": "A daily approval blocks changes made several times a day and invites bulk approval of thousands of lines."
+   },
+   {
+    "t": "A system prompt warning Claude to avoid any large or unusual price moves",
+    "ok": false,
+    "why": "A warning lowers the chance of a bad price but does not prevent one from reaching customers."
+   },
+   {
+    "t": "A nightly job that flags strange prices so staff can look at them next day",
     "ok": false,
     "why": "The loss from a severe pricing error happens within minutes, long before a nightly job runs."
    }
   ],
-  "takeaway": "Bound delegated actions with enforced limits and send only the exceptions to people.",
+  "takeaway": "Bound delegated actions with enforced limits and make them visible and reversible.",
   "source": "Exam guide"
  }
 ]

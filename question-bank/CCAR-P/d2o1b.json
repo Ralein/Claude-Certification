@@ -1,0 +1,452 @@
+[
+ {
+  "objective": "2.1",
+  "angle": "Advisor consultation for executor stalling on hard decisions",
+  "difficulty": "hard",
+  "stem": "A migration agent on Sonnet handles most steps well but occasionally chooses a poor overall approach, then wastes many turns. Moving every turn to a top tier breaks the budget. The failures cluster at a few planning moments. Which design targets the constraint?",
+  "options": [
+   {
+    "t": "Keep Sonnet as executor and let it consult a stronger advisor model at key decisions",
+    "ok": true,
+    "why": "Stronger judgment is bought only at the planning moments that fail, while most tokens stay at the lower rate. Consult rate should be measured."
+   },
+   {
+    "t": "Move every turn to the Fable tier so that planning mistakes cannot waste later turns",
+    "ok": false,
+    "why": "This fixes judgment but pays top rates for many routine steps, which the budget rules out."
+   },
+   {
+    "t": "Move the agent to Haiku so that the wasted turns cost much less than they do now",
+    "ok": false,
+    "why": "A smaller executor is likely to plan worse, increasing the failures even if each turn is cheaper."
+   },
+   {
+    "t": "Keep Sonnet and cap the number of turns so that poor approaches are cut off early",
+    "ok": false,
+    "why": "A cap limits waste but leaves the task unfinished and does nothing to improve the chosen approach."
+   }
+  ],
+  "takeaway": "When only a few decisions need more intelligence, buy it for those decisions.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Lead on strong tier, bulk work on cheaper workers",
+  "difficulty": "medium",
+  "stem": "A diligence task reads 500 contracts, extracting simple clauses from each, then weighs them into one risk judgment. Everything runs on Opus and is over budget. Evals show a small tier extracts the clauses as accurately. Which two choices give the best allocation? (Select TWO.)",
+  "options": [
+   {
+    "t": "Delegate the per-contract clause extraction to subagents on the small tier",
+    "ok": true,
+    "why": "The bulk of tokens is in reading, and the small tier is proven equal on exactly that work."
+   },
+   {
+    "t": "Keep the cross-contract risk judgment on Opus, fed by the extracted clauses",
+    "ok": true,
+    "why": "Synthesis needs the most reasoning and uses far fewer tokens, so capability is worth paying for there."
+   },
+   {
+    "t": "Move the final risk judgment to the small tier, since it passed the evals",
+    "ok": false,
+    "why": "The evals cover extraction only. Nothing shows the small tier can weigh clauses into a sound judgment."
+   },
+   {
+    "t": "Keep extraction on Opus and lower the effort of the final judgment instead",
+    "ok": false,
+    "why": "This keeps top rates on the easy bulk work and weakens the step that needs the most care."
+   },
+   {
+    "t": "Analyze a sample of the contracts on Opus so that the run fits the budget",
+    "ok": false,
+    "why": "Diligence needs every contract, and a cheaper route to full coverage has already been shown."
+   }
+  ],
+  "takeaway": "Assign tiers by the reasoning each stage needs, weighted by where the tokens are.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Escalate to top tier when Opus max effort falls short",
+  "difficulty": "medium",
+  "stem": "A pharmaceutical team's long-horizon research agent runs on Opus. Evals on demanding multi-step analyses still fall short at xhigh and max effort, despite a solid prompt and tools. Accuracy matters more than cost. What should the architect do next?",
+  "options": [
+   {
+    "t": "Evaluate the Fable tier on the same cases, comparing accuracy, cost and behavior",
+    "ok": true,
+    "why": "Opus has been pushed to high effort and accuracy takes priority, which is the situation for testing the most capable tier."
+   },
+   {
+    "t": "Lower Opus to medium effort, since very high effort often causes overthinking",
+    "ok": false,
+    "why": "The shortfall persists at high effort, and nothing suggests that less reasoning would close it."
+   },
+   {
+    "t": "Switch to the Sonnet tier with many parallel runs and take the majority answer",
+    "ok": false,
+    "why": "Voting among a less capable tier is unlikely to solve analyses that the stronger one cannot."
+   },
+   {
+    "t": "Keep Opus and rewrite the prompt with stronger wording about being accurate",
+    "ok": false,
+    "why": "The prompt is described as solid. Emphatic wording does not add reasoning capability."
+   }
+  ],
+  "takeaway": "Move to the top tier when evals show the tier below cannot reach the bar at high effort.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Batch discount lets stronger tier fit the budget",
+  "difficulty": "hard",
+  "stem": "A publisher must review 100,000 contracts by tomorrow evening, within $6,000. Sonnet misses the accuracy bar and Opus meets it. Using the figures below, which plan satisfies all constraints?",
+  "options": [
+   {
+    "t": "Run Opus through Message Batches, about $5,000, submitting it right away",
+    "ok": true,
+    "why": "Opus at standard rates is $10,000, so half is $5,000. It meets accuracy, budget and, submitted now, the deadline."
+   },
+   {
+    "t": "Run Opus with real-time requests, since only accuracy and the deadline are fixed",
+    "ok": false,
+    "why": "Standard rates give about $10,000, which is well over the stated $6,000."
+   },
+   {
+    "t": "Run Sonnet with real-time requests for about $5,000, staying within the budget",
+    "ok": false,
+    "why": "The cost fits, but Sonnet misses the accuracy bar, which the discount on Opus makes unnecessary."
+   },
+   {
+    "t": "Run Sonnet through Message Batches for about $2,500, and have the editorial staff check every result",
+    "ok": false,
+    "why": "Checking 100,000 contracts by hand by tomorrow is not credible and adds cost beyond the model."
+   }
+  ],
+  "takeaway": "Batch pricing can make the tier you need affordable when the work can wait.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+  "exhibit": {
+   "title": "Job and price list",
+   "lang": "text",
+   "code": "per contract: 20,000 input / 1,000 output tokens\ntier      input $/M   output $/M\nSonnet    2           10\nOpus      4           20\nMessage Batches: 50% off"
+  }
+ },
+ {
+  "objective": "2.1",
+  "angle": "Sub-second interactive latency rules out large tiers",
+  "difficulty": "medium",
+  "stem": "An in-car assistant must start replying within a fraction of a second to simple commands such as changing temperature or finding fuel. Evals show Haiku and Opus both interpret them correctly. A colleague suggests Opus at low effort to be safe. What is the best choice?",
+  "options": [
+   {
+    "t": "Use Haiku at low effort, the fastest option that already meets the quality need",
+    "ok": true,
+    "why": "Quality is equal on these commands, so latency decides, and the smallest tier is built for real-time use."
+   },
+   {
+    "t": "Use Opus at low effort, since low effort makes it as quick as the smaller tiers",
+    "ok": false,
+    "why": "Lower effort reduces tokens but does not turn a large tier into the fastest one."
+   },
+   {
+    "t": "Use Opus at medium effort and stream, so that the first words appear quickly",
+    "ok": false,
+    "why": "Streaming helps perception, but this accepts slower responses and higher cost for no quality gain."
+   },
+   {
+    "t": "Use both tiers in parallel and speak whichever of the two replies returns first",
+    "ok": false,
+    "why": "The small tier would nearly always win, so the larger call only adds cost."
+   }
+  ],
+  "takeaway": "When quality is equal, take the tier that best meets the latency limit.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Aggregate accuracy hides failing critical slice",
+  "difficulty": "hard",
+  "stem": "A bank wants to move dispute handling to a cheaper tier. Regulation requires at least 95% accuracy on fraud disputes specifically. Fraud cases can be identified from the intake form. What does the evaluation support?",
+  "exhibit": {
+   "title": "Accuracy by segment",
+   "lang": "text",
+   "code": "segment          share   Haiku   Opus\nbilling errors   70%     99%     99%\ndelivery         22%     97%     98%\nfraud             8%     81%     96%\noverall         100%     97%     98%"
+  },
+  "options": [
+   {
+    "t": "Route fraud disputes to Opus and send the other segments to the Haiku tier",
+    "ok": true,
+    "why": "Haiku fails the fraud floor at 81% but matches well elsewhere, and intake data makes routing reliable."
+   },
+   {
+    "t": "Move all disputes to Haiku, since its overall accuracy of 97% clears 95%",
+    "ok": false,
+    "why": "The requirement is on fraud specifically, where Haiku scores 81%. The average hides it."
+   },
+   {
+    "t": "Keep all disputes on Opus, since the cheaper tier has failed the evaluation",
+    "ok": false,
+    "why": "It complies, but gives up savings on the 92% of cases where the small tier performs well."
+   },
+   {
+    "t": "Move all disputes to Haiku and have staff review a random tenth of answers",
+    "ok": false,
+    "why": "Random review would see few fraud cases and leaves most wrong answers uncorrected."
+   }
+  ],
+  "takeaway": "Evaluate by the slices that carry requirements, not only overall.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Fast mode versus downgrade when quality must hold",
+  "difficulty": "medium",
+  "stem": "Developers complain that an Opus coding assistant produces long outputs too slowly. Evals show only Opus meets the quality bar. The product has budget for a premium, and its platform supports fast mode for this model. What should the architect propose?",
+  "options": [
+   {
+    "t": "Enable fast mode, keeping the model and paying more for faster output",
+    "ok": true,
+    "why": "It addresses output speed without giving up the only tier that passes, and the budget covers the premium."
+   },
+   {
+    "t": "Move to the Haiku tier, which is the fastest and will cost much less as well",
+    "ok": false,
+    "why": "Only Opus meets the quality bar, so a faster tier fails the binding requirement."
+   },
+   {
+    "t": "Move the requests to Message Batches, which processes large volumes efficiently",
+    "ok": false,
+    "why": "Batches are asynchronous and would make developers wait far longer."
+   },
+   {
+    "t": "Lower max_tokens sharply so that each response is certain to finish in less time than it does today",
+    "ok": false,
+    "why": "Truncated code is broken output. The developers need the full response sooner."
+   }
+  ],
+  "takeaway": "If quality pins the model, look for speed options that keep it.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Name why each rejected tier fails constraints",
+  "difficulty": "medium",
+  "stem": "An architect recommends Sonnet for a live tutoring feature: answers within 3 seconds, at least 90% graded quality, under $10,000 a month. Which two statements correctly justify rejecting the other tiers? (Select TWO.)",
+  "exhibit": {
+   "title": "Pilot measurements",
+   "lang": "text",
+   "code": "tier     quality   p95     monthly cost\nHaiku    84%       1.1 s   $700\nSonnet   92%       2.4 s   $7,800\nOpus     95%       2.9 s   $15,600"
+  },
+  "options": [
+   {
+    "t": "Haiku is rejected because its graded quality is below the 90% floor",
+    "ok": true,
+    "why": "At 84% it misses a binding requirement, even though it is the fastest and cheapest."
+   },
+   {
+    "t": "Opus is rejected because its monthly cost exceeds the $10,000 ceiling",
+    "ok": true,
+    "why": "At $15,600 it breaks the budget, although it passes both the latency and quality limits."
+   },
+   {
+    "t": "Opus is rejected because its p95 latency breaks the 3 second limit",
+    "ok": false,
+    "why": "Its 2.9 seconds is within the limit, so latency is not the reason."
+   },
+   {
+    "t": "Haiku is rejected because its latency is too low for a tutoring feature",
+    "ok": false,
+    "why": "Faster responses satisfy a latency ceiling. Low latency is never a violation here."
+   },
+   {
+    "t": "Both are rejected because Sonnet is the standard tier for tutoring",
+    "ok": false,
+    "why": "There is no such rule. The choice must follow from the measurements against the constraints."
+   }
+  ],
+  "takeaway": "Justify each rejection by the specific constraint it violates.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Mid-conversation model switching forfeits the prompt cache",
+  "difficulty": "hard",
+  "stem": "A document assistant caches a 90,000-token contract on Opus. To save money, a developer proposes switching the same conversation to Sonnet for easy follow-up questions, then back to Opus for hard ones, every few turns. What is the main flaw?",
+  "options": [
+   {
+    "t": "Caches are per model, so each switch forfeits reuse of the contract cached on the other",
+    "ok": true,
+    "why": "Alternating models pays cache writes on each and loses hits, which can erase the saving from the cheaper rate."
+   },
+   {
+    "t": "The API rejects a conversation history that was produced by a different model",
+    "ok": false,
+    "why": "The API is stateless and accepts prior turns. The cost problem is the cache, not rejection."
+   },
+   {
+    "t": "Sonnet cannot read a document that large within its context window limits",
+    "ok": false,
+    "why": "A 90,000-token document is well within the context available on this tier."
+   },
+   {
+    "t": "Switching models clears the conversation, so the user must upload it again",
+    "ok": false,
+    "why": "The application holds the history and sends it each call, so nothing is cleared."
+   }
+  ],
+  "takeaway": "Count cache effects before mixing models inside one conversation; delegate side tasks instead.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Exploration subagents can run on cheaper tier",
+  "difficulty": "easy",
+  "stem": "A Claude Code team runs its main session on Opus for architecture work. Search subagents report file names and call sites back to it. Given the usage below, which change cuts cost with the least risk?",
+  "options": [
+   {
+    "t": "Set a cheaper model on the search subagents and keep Opus for the main session",
+    "ok": true,
+    "why": "Searching is simple, high-volume work isolated in subagents, so a smaller tier suits it while design reasoning stays strong."
+   },
+   {
+    "t": "Move the main session to the smallest tier and leave the subagents on Opus",
+    "ok": false,
+    "why": "This weakens the architecture reasoning and keeps paying top rates for searching."
+   },
+   {
+    "t": "Remove the subagents so that Opus searches the codebase in the main context",
+    "ok": false,
+    "why": "Search output would fill the main context and still be processed at Opus rates."
+   },
+   {
+    "t": "Lower the effort of the main session to the minimum for all architecture work",
+    "ok": false,
+    "why": "It does not touch the search subagents' tier and risks the hardest part of the job."
+   }
+  ],
+  "takeaway": "Subagents let you choose a tier per kind of work.",
+  "source": "https://code.claude.com/docs/en/costs",
+  "exhibit": {
+   "title": "Weekly token use by agent",
+   "lang": "text",
+   "code": "agent               model   share of tokens\nmain session        opus    30%\nsearch subagents    opus    70%   (find files, list call sites)"
+  }
+ },
+ {
+  "objective": "2.1",
+  "angle": "Well-scoped coding work suits balanced tier",
+  "difficulty": "medium",
+  "stem": "A team's bot fixes small, well-described bugs, each with a failing test, thousands of times a month. On a sample, Sonnet and Opus pass the tests at nearly the same rate with similar turn counts. Developers review every patch. Which tier should the architect pick?",
+  "options": [
+   {
+    "t": "Sonnet, because it delivers the same pass rate at a lower price per task",
+    "ok": true,
+    "why": "The work is well scoped, results and turn counts match, so the cheaper tier wins on cost per completed task."
+   },
+   {
+    "t": "Opus, because any code change deserves the most capable of the two tiers",
+    "ok": false,
+    "why": "The sample shows no quality gain to pay for, and tests plus review already guard the output."
+   },
+   {
+    "t": "Haiku, because an even cheaper tier must be better at this high volume",
+    "ok": false,
+    "why": "It was not evaluated, so its pass rate and turn count on these bugs are unknown."
+   },
+   {
+    "t": "Opus for the first attempt and Sonnet to check the patch that it produces",
+    "ok": false,
+    "why": "This costs more than either tier alone, while tests and developers already check patches."
+   }
+  ],
+  "takeaway": "If two tiers perform alike on your tasks, take the cheaper.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Low-volume nuanced grading justifies stronger judge tier",
+  "difficulty": "medium",
+  "stem": "A team grades 300 sampled answers a week for subtle legal reasoning errors, using the same small tier that generates them. The judge misses errors that lawyers catch. Grading is offline and its cost is a tiny share of spend. What should change?",
+  "options": [
+   {
+    "t": "Use a stronger tier as the judge, and validate its verdicts against the lawyers' labels",
+    "ok": true,
+    "why": "Volume and cost are low and latency is irrelevant, while the judging task needs more capability than generation."
+   },
+   {
+    "t": "Keep the small judge and grade 3,000 answers a week to gain more signal",
+    "ok": false,
+    "why": "A judge that misses errors will keep missing them at ten times the sample size."
+   },
+   {
+    "t": "Keep the small judge and run it five times on each answer, taking a vote",
+    "ok": false,
+    "why": "Repeated runs share the same blind spots on subtle legal reasoning."
+   },
+   {
+    "t": "Move generation to the Fable tier so that there is nothing left to grade",
+    "ok": false,
+    "why": "A stronger generator still makes errors, and changing production does not repair the measurement."
+   }
+  ],
+  "takeaway": "Choose the judge's tier by the difficulty of judging, not of generating.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Re-evaluate tier assignments when newer models release",
+  "difficulty": "easy",
+  "stem": "A year ago, evals showed an extraction pipeline needed a mid tier. A newer, cheaper small model has since been released. The pipeline works well, and the team asks whether anything should change. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Run the existing eval set on the new model and switch only if it passes",
+    "ok": true,
+    "why": "The earlier result was about older models. A rerun is cheap and may reveal savings, with a clear pass rule."
+   },
+   {
+    "t": "Change nothing, since the earlier evals already proved the mid tier necessary",
+    "ok": false,
+    "why": "They compared older models. Capability per price has changed since then."
+   },
+   {
+    "t": "Switch at once, since newer models are better than older ones at every task",
+    "ok": false,
+    "why": "Newer does not guarantee better on this task, and prompts may behave differently."
+   },
+   {
+    "t": "Move to the newest top tier so that the pipeline stays current for longer",
+    "ok": false,
+    "why": "A working pipeline does not need more capability, and this would raise cost."
+   }
+  ],
+  "takeaway": "Keep eval sets so that tier choices can be revisited whenever models change.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Verifiable outputs allow cheap first pass then retry",
+  "difficulty": "hard",
+  "stem": "A code-generation service has a full test suite that shows reliably whether an output is correct. Running everything at high effort is over budget. Latency allows a second attempt on a minority of requests. Which approach best fits?",
+  "options": [
+   {
+    "t": "Run at low effort first, then rerun only the failing tasks at high effort",
+    "ok": true,
+    "why": "Tests identify failures reliably, so most tasks finish cheaply and extra effort is spent only where needed."
+   },
+   {
+    "t": "Run every task at low effort and accept the failures to stay inside budget",
+    "ok": false,
+    "why": "This discards a reliable failure signal and ships incorrect code that a retry could fix."
+   },
+   {
+    "t": "Ask the model to predict difficulty and use high effort when it says hard",
+    "ok": false,
+    "why": "A self-prediction is unverified, while the test suite gives a direct signal after one attempt."
+   },
+   {
+    "t": "Run every task twice at low effort and keep the shorter of the two outputs",
+    "ok": false,
+    "why": "Length says nothing about correctness, and both attempts cost money even when the first passes."
+   }
+  ],
+  "takeaway": "With a trustworthy verifier, escalate on failure rather than paying the high setting for everything.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ }
+]

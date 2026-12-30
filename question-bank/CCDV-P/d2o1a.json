@@ -1,0 +1,114 @@
+[
+{"objective":"2.1","angle":"Server retry-after overrides the client's own backoff schedule","difficulty":"easy",
+"stem":"A claims-intake service calls the Messages API with its own retry loop: waits of 1, 2 and 4 seconds, then give up. During a morning peak, many calls get 429 responses carrying `retry-after: 20`, and all three retries fail. The claims can wait a minute. What is the best change?",
+"options":[
+{"t":"Add a fourth and fifth attempt so the loop keeps doubling until a call succeeds","ok":false,"why":"Early attempts still land before the server says capacity returns, so most of them are wasted and add more rejected traffic."},
+{"t":"Wait at least the retry-after value before the next attempt, then back off","ok":true,"why":"The header states how long until a retry can succeed. All three current attempts finish within seven seconds, well inside that window."},
+{"t":"Send the failed claim to a second API key in the same organization at once","ok":false,"why":"Rate limits apply at the organization level, so another key in the same organization draws on the same exhausted capacity."},
+{"t":"Lower max_tokens on each request so that a retried claim uses less capacity","ok":false,"why":"Output limits count generated tokens, not the max_tokens setting, and the loop still retries far too early."}
+],
+"takeaway":"When a 429 carries retry-after, wait at least that long before trying again.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+
+{"objective":"2.1","angle":"Refusals arrive as HTTP 200 and bypass error-based fallback","difficulty":"medium",
+"stem":"A security-training product falls back to a second model whenever the API client raises an error. Users report blank answers on some legitimate exercises, yet the error dashboard is flat and the fallback counter never moves. One logged response is shown. What should the team change?",
+"exhibit":{"title":"Logged response","lang":"json","code":"{\n  \"type\": \"message\",\n  \"content\": [],\n  \"stop_reason\": \"refusal\",\n  \"stop_details\": {\"type\": \"refusal\", \"category\": \"cyber\"},\n  \"usage\": {\"input_tokens\": 812, \"output_tokens\": 0}\n}"},
+"options":[
+{"t":"Raise the SDK max_retries setting so that empty answers are retried before users see them","ok":false,"why":"SDK retries act on failed requests. This request succeeded with status 200, and the same model would likely decline it again."},
+{"t":"Treat any response with empty content as a 529 and retry it with exponential backoff","ok":false,"why":"Nothing is overloaded. Backing off and resending to the same model spends more requests on a decision that will probably repeat."},
+{"t":"Branch on stop_reason and send refusals down an explicit fallback or messaging path","ok":true,"why":"A refusal is a successful HTTP response, so only code that inspects stop_reason will see it and apply fallback or explain it."},
+{"t":"Raise max_tokens on the request, since zero output tokens shows the budget was too small","ok":false,"why":"A length stop reports max_tokens. This response reports refusal with a policy category, so the output budget is unrelated."}
+],
+"takeaway":"Error handlers never see refusals; check stop_reason on every successful response.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"},
+
+{"objective":"2.1","angle":"Layered retries multiply load during an outage","difficulty":"medium",
+"stem":"During a ten-minute overload, a travel company's Claude traffic rose far above normal even though user traffic was flat. The call path is: web app (3 attempts), internal gateway (3 attempts), then the SDK with default retries. Support saw 529 errors throughout. What is the best fix?",
+"options":[
+{"t":"Keep retries in one layer with a bounded budget, and pass failures through the others","ok":true,"why":"Three attempts at three layers can become 27 calls per user action. A single owner of retries caps the amplification."},
+{"t":"Lengthen the backoff at every layer so that the same attempts are spread over more time","ok":false,"why":"Spacing helps a little, but each user action can still multiply into 27 calls and users wait far longer."},
+{"t":"Request a higher usage tier so that the extra retry traffic fits within the rate limits","ok":false,"why":"A 529 signals overload of the service rather than your limit, and more quota does nothing about self-inflicted multiplication."},
+{"t":"Route every 529 from the gateway to a second model while keeping the retry layers as is","ok":false,"why":"The multiplied calls would now also hit the second model, spreading the storm instead of removing it."}
+],
+"takeaway":"Own retries in exactly one layer, because attempts multiply across layers.",
+"source":"https://platform.claude.com/docs/en/api/errors"},
+
+{"objective":"2.1","angle":"Tier spend-cap 429 cannot be fixed by retrying","difficulty":"medium",
+"stem":"Late in the month, every call from a marketing-copy service starts failing. The retry worker has been backing off and resending for two hours. One response is shown, and it had no retry-after header. What should the on-call engineer do?",
+"exhibit":{"title":"Error body","lang":"json","code":"{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"rate_limit_error\",\n    \"message\": \"You have reached your API usage limits: ...\",\n    \"details\": {\"error_code\": \"enforced_spend_limit_reached\"}\n  }\n}"},
+"options":[
+{"t":"Extend the backoff ceiling to several minutes and let the worker drain the queue","ok":false,"why":"This is not a refilling rate limit. Calls keep failing until access resumes, however long the worker waits between attempts today."},
+{"t":"Cut request concurrency in half so the token bucket has time to replenish","ok":false,"why":"Concurrency matters for per-minute limits. A spend cap does not replenish by the minute, so fewer callers still all fail."},
+{"t":"Fail over to another model in the same organization until the errors stop","ok":false,"why":"The tier spend cap covers the organization's usage, so switching models under it does not restore access."},
+{"t":"Stop retrying, alert an owner, and arrange a higher cap or serve degraded mode","ok":true,"why":"The error code marks a tier spend cap. Only a higher limit or the next month restores access, so people must act."}
+],
+"takeaway":"Read the error code: a spend-cap 429 needs a person, not a retry loop.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+
+{"objective":"2.1","angle":"Circuit breaker for sustained overload with degraded mode","difficulty":"medium",
+"stem":"A retail site shows an optional Claude-written fit summary on product pages. During a sustained overload, each page view retries for 25 seconds before giving up, page threads pile up, and checkout slows. The summary is not required to buy. Which change fits best?",
+"options":[
+{"t":"Increase the thread pool so that slow summary calls stop blocking checkout requests","ok":false,"why":"This buys time while threads keep waiting on a failing dependency, and a longer outage fills the larger pool too."},
+{"t":"Retry each call with a longer jittered backoff so that more summaries eventually appear","ok":false,"why":"Longer retries hold page threads even longer, which worsens the pile-up for content that shoppers do not need."},
+{"t":"Open a circuit breaker after repeated failures and render the page without the summary","ok":true,"why":"Failing fast releases threads and drops only an optional feature. The breaker can probe later and restore summaries."},
+{"t":"Move summary generation to a fallback model and keep the same 25-second retry policy","ok":false,"why":"A fallback may help sometimes, but the page still waits on a slow path whenever that model also struggles."}
+],
+"takeaway":"For optional features under sustained failure, fail fast and degrade instead of waiting.",
+"source":"Exam guide"},
+
+{"objective":"2.1","angle":"Errors inside a stream need their own handling","difficulty":"hard",
+"stem":"A legal-drafting app streams responses and relies on the SDK's automatic retries. Logs show some drafts ending halfway with an overloaded_error event after the HTTP status was 200. No second attempt was made, and the half draft was saved as final. What is the right fix?",
+"options":[
+{"t":"Raise max_retries on the client so the SDK also covers overloads that occur during a stream","ok":false,"why":"The SDK does not retry an error that arrives inside a stream, so a higher count changes nothing for these drafts."},
+{"t":"Catch stream errors in application code, mark the draft incomplete, and retry or resume it","ok":true,"why":"A mid-stream error bypasses the normal status-code path, so the application must detect it and decide how to recover."},
+{"t":"Check the HTTP status before saving and discard any draft whose status is not 200","ok":false,"why":"The status was already 200 when the error arrived, so this check would accept exactly the drafts that failed."},
+{"t":"Switch these calls to non-streaming so that each draft either arrives whole or not at all","ok":false,"why":"Long non-streaming requests risk idle-connection timeouts and hide progress. The gap is missing error handling, not streaming itself."}
+],
+"takeaway":"A 200 status does not mean a stream finished; handle errors that arrive inside it.",
+"source":"https://platform.claude.com/docs/en/api/errors"},
+
+{"objective":"2.1","angle":"Continue a paused server-tool turn instead of restarting","difficulty":"easy",
+"stem":"A research assistant uses the web search server tool. On broad questions, some responses end with stop_reason `pause_turn` and no final answer. The current code treats this as a failure and resends the original question, which often pauses again. What should the code do?",
+"options":[
+{"t":"Append the assistant content as received and send the request again","ok":true,"why":"A paused turn is unfinished work. Sending the content back with the same tools lets the server-side loop continue where it stopped."},
+{"t":"Raise max_tokens and resend the original question from the start","ok":false,"why":"The pause comes from the server-tool loop's iteration limit, not the output budget, and restarting discards the searches done."},
+{"t":"Add a user message asking Claude to finish without searching further","ok":false,"why":"A new user message ends the unfinished turn instead of continuing it, and it cuts off research that was still needed."},
+{"t":"Back off for a few seconds and then retry as for an overload error","ok":false,"why":"Nothing failed or was overloaded. Waiting changes nothing, and resending only the question repeats the same work."}
+],
+"takeaway":"On pause_turn, send the assistant content back unchanged to continue the turn.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"2.1","angle":"Cross-platform failover must respect feature parity","difficulty":"hard",
+"stem":"A market-intelligence service runs on the first-party Claude API and uses the web search server tool and the Files API. For resilience, an architect proposes switching the base URL to Claude in Amazon Bedrock (`bedrock-mantle`) during outages, with no other changes. What is the main problem?",
+"options":[
+{"t":"Bedrock cannot return structured outputs or use prompt caching, so parsing and costs break","ok":false,"why":"Both structured outputs and prompt caching are supported there, so these are not the gaps that would break this service."},
+{"t":"Bedrock uses a different request body shape, so every prompt has to be rewritten first","ok":false,"why":"The Messages API endpoint there uses the same request body shape. The gaps are missing features rather than message format."},
+{"t":"Bedrock lacks client tool use, so the service must parse tool calls from plain text","ok":false,"why":"Client tool use is supported. The missing items are server-side tools and input sources such as the Files API."},
+{"t":"Those two features are unavailable there, so failover needs its own tested design","ok":true,"why":"Server-side tools and the Files API are not offered on that endpoint, so the same requests would fail exactly when needed."}
+],
+"takeaway":"Check feature parity for every feature you use before counting a platform as a fallback.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"},
+
+{"objective":"2.1","angle":"Retry must not repeat a completed tool side effect","difficulty":"medium",
+"stem":"A payments agent calls a `send_payout` tool. When the tool's HTTP call times out, the loop reports an error and Claude calls the tool again. Finance found two payouts where the first had in fact succeeded. Which change prevents this most reliably?",
+"options":[
+{"t":"Tell Claude in the system prompt to check the ledger before it repeats any payout","ok":false,"why":"This lowers the chance but depends on the model following it, and a ledger check can race with a slow payout."},
+{"t":"Return timeouts as successful results so that Claude has no reason to call the tool again","ok":false,"why":"Claiming success when the outcome is unknown would hide real failures, and some suppliers would never be paid."},
+{"t":"Pass an idempotency key per intended payout so the payment service ignores repeats","ok":true,"why":"The service enforces one execution for one intent, so a repeat after an ambiguous timeout is harmless regardless of model behavior."},
+{"t":"Raise the tool timeout so that slow payouts have more time to report back to the loop","ok":false,"why":"Fewer timeouts is helpful, but any remaining ambiguous failure can still produce a second real payout."}
+],
+"takeaway":"Make side-effecting tools idempotent, because a timeout does not tell you what happened.",
+"source":"Exam guide"},
+
+{"objective":"2.1","angle":"Qualify and observe a fallback model before relying on it","difficulty":"hard",
+"stem":"An insurer plans to fall back from its primary model to a smaller tier when the primary is overloaded. The fallback has never handled production prompts, and its responses would be logged like any other. Before enabling it, which two actions matter most? (Select TWO.)",
+"options":[
+{"t":"Run the release evaluation suite against the fallback with the production prompts","ok":true,"why":"A fallback is a second production configuration. Without evaluation, an outage could silently turn into wrong coverage answers."},
+{"t":"Record which model served each response and alert when the fallback share rises","ok":true,"why":"Successful fallback responses hide the primary's trouble and any quality shift unless the serving model is tracked and watched."},
+{"t":"Set the fallback's max_tokens far lower so that degraded periods cost less","ok":false,"why":"This adds truncation risk during an outage. Cost is not the stated concern, and shorter answers reduce quality further."},
+{"t":"Copy the primary's effort and thinking settings across without any testing","ok":false,"why":"Parameter support and behavior differ between models, so untested settings may be rejected or behave quite differently."},
+{"t":"Trigger the fallback on every error status so that no request is left unanswered","ok":false,"why":"Errors such as an invalid request or bad credential would fail again, and rerouting them hides bugs that need fixing."}
+],
+"takeaway":"Evaluate a fallback before you need it, and make its use visible when it runs.",
+"source":"Exam guide"}
+]

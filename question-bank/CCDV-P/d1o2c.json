@@ -1,0 +1,577 @@
+[
+ {
+  "objective": "1.2",
+  "angle": "Git commits as recovery points across context windows",
+  "difficulty": "easy",
+  "stem": "A coding agent works on a web app over many sessions. A late session broke a working login flow while adding search, and it could not tell which of dozens of edits caused it. A progress file exists and is accurate. Which practice would help most next time?",
+  "options": [
+   {
+    "t": "Commit each verified feature to git with a descriptive message",
+    "ok": true,
+    "why": "Commits give known-good states that a later session can compare against or return to, which a progress note alone cannot."
+   },
+   {
+    "t": "Write a much longer progress note that describes every edit made",
+    "ok": false,
+    "why": "A description cannot restore code, and it depends on the agent recording each change accurately."
+   },
+   {
+    "t": "Keep the whole project in one session so no context is ever lost",
+    "ok": false,
+    "why": "Long work exceeds a context window, and remembering edits still gives no reliable way to revert them."
+   },
+   {
+    "t": "Have each session rewrite the progress file from the current code",
+    "ok": false,
+    "why": "Reading current code shows what exists now, not which earlier state worked or what changed since."
+   }
+  ],
+  "takeaway": "Combine progress notes with version control checkpoints of working states.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Initializer session defines scope before incremental work",
+  "difficulty": "medium",
+  "stem": "An agent is to build an internal tool over perhaps fifteen sessions. In a trial, each session picked whatever seemed interesting, some requirements were never built, and one session declared the project finished early. What should the first session do?",
+  "options": [
+   {
+    "t": "Record the full feature checklist and progress log before building",
+    "ok": true,
+    "why": "A fixed, persisted scope lets every later session pick the next unfinished item and judge completion against the whole list."
+   },
+   {
+    "t": "Build as many features as possible so later sessions have less to do",
+    "ok": false,
+    "why": "This leaves later sessions with no record of what was required, so gaps and early finishes can still happen."
+   },
+   {
+    "t": "Save a detailed architecture essay that explains the intended design",
+    "ok": false,
+    "why": "A design description is helpful context but does not track which requirements are done or still open."
+   },
+   {
+    "t": "Enable compaction so that the requirements stay in one long session",
+    "ok": false,
+    "why": "Summaries can drop items over time, and the work is expected to span separate sessions anyway."
+   }
+  ],
+  "takeaway": "Persist the definition of done before starting multi-session work.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Two workers resuming the same session concurrently",
+  "difficulty": "hard",
+  "stem": "A queue delivers each customer message to any free worker, which resumes that customer's session from a shared store. When a customer sends two messages quickly, two workers run the same session at once, and both answer from the same history, sometimes repeating an action. What should the architect add?",
+  "options": [
+   {
+    "t": "A per-session lock or ordered queue so one run is active at a time",
+    "ok": true,
+    "why": "The second message then resumes a history that already includes the first turn and its actions, which removes the race."
+   },
+   {
+    "t": "Forking on every resume so that each worker writes to its own copy",
+    "ok": false,
+    "why": "Forks avoid mixed writes but both still act without knowing about the other, and the history splits in two."
+   },
+   {
+    "t": "Deduplication by entry uuid inside the store adapter's append call",
+    "ok": false,
+    "why": "This handles redelivered entries. The two runs generate different entries and have already performed their actions."
+   },
+   {
+    "t": "A shorter turn limit so that each run finishes before the next one",
+    "ok": false,
+    "why": "Shorter runs narrow the window but do not order them, and messages can still arrive within that window."
+   }
+  ],
+  "takeaway": "Serialize runs that share a session.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Workflow replay must reuse recorded model outputs",
+  "difficulty": "hard",
+  "stem": "A team runs its agent inside a durable workflow engine that recovers by replaying the workflow code and reusing recorded activity results. Model calls are made directly in the workflow code. After a crash, replay takes a different branch and fails. What is the right change?",
+  "options": [
+   {
+    "t": "Make each model and tool call an activity whose result is recorded",
+    "ok": true,
+    "why": "On replay the engine returns the stored response instead of calling again, so the workflow follows the same path it took before."
+   },
+   {
+    "t": "Set temperature to zero so that every replayed call returns the same text",
+    "ok": false,
+    "why": "No sampling setting guarantees identical output, so replay could still diverge, and some models restrict the setting."
+   },
+   {
+    "t": "Cache the prompt so that replayed model calls return the earlier answer",
+    "ok": false,
+    "why": "Prompt caching reuses processed input. The model still generates a new response on every request."
+   },
+   {
+    "t": "Retry the replay until the model happens to choose the original branch",
+    "ok": false,
+    "why": "This is unbounded and unreliable, and any side effects on other branches could be performed."
+   }
+  ],
+  "takeaway": "Treat model calls as nondeterministic activities and record their results.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Stalled worker revives after its lease was reassigned",
+  "difficulty": "hard",
+  "stem": "An agent worker holds a lease on a job and renews it by heartbeat. During a long pause its lease expired, a second worker took over, and then the first woke up and also wrote results. Lengthening the lease only delays recovery from real crashes. What should be added?",
+  "options": [
+   {
+    "t": "A token that rises with each takeover, checked by the systems written to",
+    "ok": true,
+    "why": "Writes carrying an older token are rejected, so a revived worker cannot act even though it still believes it holds the job."
+   },
+   {
+    "t": "A much longer lease so that paused workers are very rarely replaced",
+    "ok": false,
+    "why": "This makes recovery from genuine crashes slower, and a long enough pause would still produce two writers."
+   },
+   {
+    "t": "A startup message telling the agent that it may have been replaced",
+    "ok": false,
+    "why": "The first worker is already running and will not see a startup message, and prompts cannot block writes."
+   },
+   {
+    "t": "A faster heartbeat so that the second worker notices failures sooner",
+    "ok": false,
+    "why": "Faster detection does not stop the paused worker from writing when it resumes."
+   }
+  ],
+  "takeaway": "Leases need fencing where the side effects land.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Persist thinking blocks unchanged across a tool wait",
+  "difficulty": "hard",
+  "stem": "A Messages API loop with adaptive thinking stores each assistant turn in a database before a slow tool runs. After restart, sending the tool result fails with a 400 error about the thinking content. The serializer is shown. What should be fixed?",
+  "exhibit": {
+   "title": "serialize.py",
+   "lang": "python",
+   "code": "def serialize(turn):\n    kept = []\n    for b in turn.content:\n        if b.type == \"thinking\" and not b.thinking:\n            continue          # skip empty thinking\n        if b.type in (\"thinking\", \"text\"):\n            kept.append({\"type\": b.type,\n                         \"text\": getattr(b, b.type)})\n        else:\n            kept.append(b.model_dump())\n    return kept"
+  },
+  "options": [
+   {
+    "t": "Store every content block exactly as returned, including empty thinking",
+    "ok": true,
+    "why": "Thinking blocks must be sent back unchanged with tool results. This code drops some and rewrites the rest, losing fields."
+   },
+   {
+    "t": "Drop all thinking blocks, both empty and filled, before saving the turn",
+    "ok": false,
+    "why": "The blocks are required when returning tool results, so removing all of them keeps the request invalid."
+   },
+   {
+    "t": "Disable adaptive thinking on the restart request that sends the result",
+    "ok": false,
+    "why": "This changes configuration mid-turn and does not repair a stored turn whose blocks were altered."
+   },
+   {
+    "t": "Rebuild the thinking text by asking Claude to summarize its reasoning",
+    "ok": false,
+    "why": "A regenerated summary is not the original block and cannot stand in for it in the history."
+   }
+  ],
+  "takeaway": "Persist assistant content verbatim; do not filter or reshape blocks.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Compaction block must survive persistence of history",
+  "difficulty": "medium",
+  "stem": "A long-running assistant uses server-side compaction and saves its history between requests. After compaction triggers, later turns behave as if the early work never happened. The save routine is shown. What is wrong?",
+  "exhibit": {
+   "title": "save_turn.py",
+   "lang": "python",
+   "code": "resp = client.beta.messages.create(**params)\ntext = \"\".join(\n    b.text for b in resp.content\n    if b.type == \"text\"\n)\nhistory.append(\n    {\"role\": \"assistant\", \"content\": text})\ndb.save(session_id, history)"
+  },
+  "options": [
+   {
+    "t": "It saves only text, so the compaction block holding the summary is lost",
+    "ok": true,
+    "why": "The block stands in for the older turns. It must be appended with the full response so that later requests carry it."
+   },
+   {
+    "t": "It saves the history after the response, when it should save it before",
+    "ok": false,
+    "why": "Saving afterward captures the new turn. The problem is what gets captured, not when the write happens."
+   },
+   {
+    "t": "It joins text blocks together, which changes their order in the history",
+    "ok": false,
+    "why": "The join keeps order. What it removes is every block type other than text, including the summary."
+   },
+   {
+    "t": "It should delete older messages itself as soon as compaction triggers",
+    "ok": false,
+    "why": "Deleting old turns without keeping the summary block would lose even more of the early work."
+   }
+  ],
+  "takeaway": "Store full response content so compaction blocks persist with the history.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/compaction"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Resume a turn paused by a server tool limit",
+  "difficulty": "medium",
+  "stem": "A research job calls the API with a web search server tool and checkpoints every response. One checkpoint holds the response shown. The worker restarts and must carry the research on. What should it send?",
+  "exhibit": {
+   "title": "Saved response",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"pause_turn\",\n  \"content\": [\n    {\"type\": \"server_tool_use\",\n     \"name\": \"web_search\"},\n    {\"type\": \"web_search_tool_result\"}\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "The history with that assistant content appended, to continue the turn",
+    "ok": true,
+    "why": "A paused turn is continued by sending the assistant content back, so the search work already done is kept."
+   },
+   {
+    "t": "The history plus a tool_result from the client for the search that ran",
+    "ok": false,
+    "why": "Server tools execute on Anthropic's side and their results are already in the content; the client supplies none."
+   },
+   {
+    "t": "The original first request again, discarding the saved assistant content",
+    "ok": false,
+    "why": "This works from scratch and pays again for searches that the checkpoint already holds."
+   },
+   {
+    "t": "Nothing further, because the saved response is already the final answer",
+    "ok": false,
+    "why": "The stop reason says the turn was paused mid-work, not that Claude finished answering."
+   }
+  ],
+  "takeaway": "For pause_turn, send the assistant content back and continue.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Tool catalog changed while sessions were dormant",
+  "difficulty": "hard",
+  "stem": "A release renamed a tool from refund_order to issue_refund and added a required reason field. Sessions saved before the release are resumed days later, with old calls in their history, and some now produce failed or confused refunds. Which practice would best have prevented this?",
+  "options": [
+   {
+    "t": "Version tool contracts and keep old ones working until sessions drain",
+    "ok": true,
+    "why": "Saved sessions carry assumptions about their tools. Compatibility or pinning by version lets them finish safely while new ones use the new contract."
+   },
+   {
+    "t": "Edit the stored transcripts so old tool calls show the new tool name",
+    "ok": false,
+    "why": "Rewriting history is fragile, can invalidate later thinking blocks, and invents a reason value that was never given."
+   },
+   {
+    "t": "Rely on Claude to notice the new tool list and adjust on its own",
+    "ok": false,
+    "why": "It often will, but pending approvals and remembered steps can still refer to the old contract, as observed."
+   },
+   {
+    "t": "Delete every saved session at each release so that none can conflict",
+    "ok": false,
+    "why": "This removes the conflict by losing all in-progress customer work, which is far more costly."
+   }
+  ],
+  "takeaway": "Treat tool schemas as a contract that long-lived sessions depend on.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Recorded model ID approaches retirement for dormant sessions",
+  "difficulty": "medium",
+  "stem": "A grant-writing service pins each session to the model ID it started with. Some users return after many months. A deprecation notice now gives a retirement date for an ID that thousands of dormant sessions record. What should the team do before that date?",
+  "options": [
+   {
+    "t": "Evaluate a replacement on resumed sessions, then remap the old ID",
+    "ok": true,
+    "why": "A retired ID cannot serve requests, so dormant sessions need a tested path onto a supported model before the date."
+   },
+   {
+    "t": "Do nothing, since a pinned ID keeps serving sessions that already use it",
+    "ok": false,
+    "why": "Pinning keeps behavior constant only while the ID exists. Every ID has its own retirement schedule."
+   },
+   {
+    "t": "Switch all sessions to the newest model on the date without any testing",
+    "ok": false,
+    "why": "Behavior can differ between models, especially mid-task, and no evidence would show resumed work still succeeds."
+   },
+   {
+    "t": "Replace the recorded ID with a floating alias so it updates itself",
+    "ok": false,
+    "why": "Current IDs are fixed snapshots, and an evergreen pointer would remove control over when behavior changes."
+   }
+  ],
+  "takeaway": "Pinning needs a retirement plan for long-lived state.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Session budget pause resumes after raising the cap",
+  "difficulty": "medium",
+  "stem": "A Managed Agents session auditing contracts was created with a spend budget. It is now idle with stop reason budget_reached, about two thirds through. The owner approves more money and does not want finished work repeated. What should the application do?",
+  "options": [
+   {
+    "t": "Raise the budget on the same session and let it carry on",
+    "ok": true,
+    "why": "The session paused with its history and sandbox state intact, and its budget can be changed after creation."
+   },
+   {
+    "t": "Create a new session with a larger budget and restart the audit",
+    "ok": false,
+    "why": "This repeats the two thirds already done and spends the new money on it."
+   },
+   {
+    "t": "Send the same task message again to wake the idle session up",
+    "ok": false,
+    "why": "The session stops issuing model requests at the cap, so a message alone does not make it continue."
+   },
+   {
+    "t": "Delete the budget from the agent definition and rerun the session",
+    "ok": false,
+    "why": "The budget belongs to the session, not the agent definition, and rerunning would repeat completed work."
+   }
+  ],
+  "takeaway": "A budget stop is a pause: adjust the cap and continue.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Interrupted stream must not be saved as complete",
+  "difficulty": "medium",
+  "stem": "A service streams responses and writes the assistant turn to its history as deltas arrive. After a network drop, a resumed conversation holds a half-written tool call and the next request fails. The log is shown. What should the persistence rule be?",
+  "exhibit": {
+   "title": "Stream log",
+   "lang": "text",
+   "code": "message_start\ncontent_block_start   tool_use create_invoice\ncontent_block_delta   {\"customer\":\"A-17\",\"am\nconnection reset\nhistory.save()        1 assistant turn written"
+  },
+  "options": [
+   {
+    "t": "Commit a turn only after message_stop; otherwise discard and retry",
+    "ok": true,
+    "why": "Without the terminal event the turn is incomplete, so keeping the last complete history gives a valid point to retry from."
+   },
+   {
+    "t": "Close the partial JSON with braces and save the turn as complete",
+    "ok": false,
+    "why": "This invents an input the model never finished, and the resulting invoice could carry a wrong amount."
+   },
+   {
+    "t": "Keep the partial turn and add an error tool result after it",
+    "ok": false,
+    "why": "The stored call itself is malformed, so attaching a result does not turn it into a valid history."
+   },
+   {
+    "t": "Save every delta so the next request can continue mid-block",
+    "ok": false,
+    "why": "The API cannot resume from a half-formed tool call block, so the fragment is not a usable history entry."
+   }
+  ],
+  "takeaway": "Checkpoint complete turns, not fragments of a stream.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Project-scoped subagent memory shares learned knowledge",
+  "difficulty": "easy",
+  "stem": "A team's code-review subagent keeps rediscovering the same repository conventions in every run. They want what it learns to persist and to be shared with colleagues through the repository. Which configuration fits?",
+  "options": [
+   {
+    "t": "Give the subagent persistent memory with project scope",
+    "ok": true,
+    "why": "Project-scoped memory lives with the repository, so learnings carry across runs and can be shared through version control."
+   },
+   {
+    "t": "Give the subagent persistent memory with user scope",
+    "ok": false,
+    "why": "User scope persists across runs for one person, so colleagues would not receive what it learned."
+   },
+   {
+    "t": "Give the subagent persistent memory with local scope",
+    "ok": false,
+    "why": "Local scope is for this project on one machine and is not meant to be checked in for the team."
+   },
+   {
+    "t": "Resume the same review subagent for every new review",
+    "ok": false,
+    "why": "A growing transcript is tied to one session and machine, and it is not curated or shared knowledge."
+   }
+  ],
+  "takeaway": "Choose memory scope by who should benefit from what is learned.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Local transcript sweep deletes sessions before users return",
+  "difficulty": "medium",
+  "stem": "A quarterly-close assistant runs on one persistent server with no session store. Accountants resume last quarter's session by ID, and it now fails as not found. The disk is durable and no one deleted files by hand. The settings are shown. What explains this?",
+  "exhibit": {
+   "title": "settings.json and log",
+   "lang": "text",
+   "code": "settings.json: { \"permissions\": {...} }\n\n2026-09-28  session 77ab  created, completed\n2026-12-28  resume 77ab   error: no conversation found"
+  },
+  "options": [
+   {
+    "t": "The default retention sweep removed the transcript; raise the period",
+    "ok": true,
+    "why": "Old transcripts are cleaned after a retention period, 30 days by default, and three months have passed. Nothing here overrides it."
+   },
+   {
+    "t": "A session can be resumed only once; a fork was needed to reuse it",
+    "ok": false,
+    "why": "Sessions can be resumed repeatedly. Forking is for branching, not a requirement for returning."
+   },
+   {
+    "t": "The session expired from the prompt cache; use a longer cache lifetime",
+    "ok": false,
+    "why": "The cache affects cost and latency. A transcript is read from disk and does not depend on cached prompts."
+   },
+   {
+    "t": "The server restarted and lost memory; keep the process always running",
+    "ok": false,
+    "why": "Transcripts are written to durable disk, so a restart alone would not remove them."
+   }
+  ],
+  "takeaway": "Set transcript retention to match how late users return.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Revalidate external state after a long pause",
+  "difficulty": "medium",
+  "stem": "A procurement agent prepared an order, saved its session and waited four days for approval. On resume it submits using the price and stock it read before the pause. Many orders are rejected, and some go through at a price the approver never saw. Which two changes should the design make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Re-read price and stock from the supplier after resuming, before submitting",
+    "ok": true,
+    "why": "The transcript records what was true four days ago. Volatile values must be fetched again before acting on them."
+   },
+   {
+    "t": "Bind the approval to the quoted terms and ask again if they have changed",
+    "ok": true,
+    "why": "This stops an order going through on terms the approver did not see, such as a higher price."
+   },
+   {
+    "t": "Resume with a fork so the agent starts from a clean copy of history",
+    "ok": false,
+    "why": "A fork copies the same four-day-old tool results, so the stale values are still what the agent sees."
+   },
+   {
+    "t": "Compact the session before resuming so outdated details are removed",
+    "ok": false,
+    "why": "A summary may keep the old price as a fact, and compaction does not fetch any current values."
+   },
+   {
+    "t": "Retry each rejected order with the same values until it is accepted",
+    "ok": false,
+    "why": "The values are out of date, so repeating them will not make the supplier's current terms match."
+   }
+  ],
+  "takeaway": "Restored context is history, not current truth; re-check and re-approve.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Combine compaction with memory for multi-day agents",
+  "difficulty": "medium",
+  "stem": "A migration agent runs for days. Its context approaches the window limit, and the process is also restarted during maintenance. The team needs the conversation to stay within limits and key decisions to survive both summarization and restarts. Which two measures fit? (Select TWO.)",
+  "options": [
+   {
+    "t": "Enable compaction so older turns are replaced with a summary",
+    "ok": true,
+    "why": "This keeps the active context within the window without the team writing its own summarizer."
+   },
+   {
+    "t": "Have the agent record decisions in memory files that persist",
+    "ok": true,
+    "why": "Memory is stored outside the context, so exact decisions survive both lossy summaries and process restarts."
+   },
+   {
+    "t": "Raise max_tokens so that the model can keep more history",
+    "ok": false,
+    "why": "That setting limits output length. It does not enlarge the context window or preserve history."
+   },
+   {
+    "t": "Extend the prompt cache lifetime to one hour for the history",
+    "ok": false,
+    "why": "Caching reduces cost for repeated prefixes. It neither shrinks context nor stores anything durably."
+   },
+   {
+    "t": "Keep the full history in one process that is never restarted",
+    "ok": false,
+    "why": "Restarts happen during maintenance, and an ever-growing history would still hit the window limit."
+   }
+  ],
+  "takeaway": "Compaction manages size; memory keeps what must not be summarized away.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Fault injection to verify recovery before release",
+  "difficulty": "medium",
+  "stem": "A team says its payment-reconciliation agent is resumable because it saves state after every step. All tests so far ran start to finish without interruption. A production launch is planned. What is the best way to check the claim?",
+  "options": [
+   {
+    "t": "Kill workers at varied points and check outcomes and side effects",
+    "ok": true,
+    "why": "Recovery bugs appear between an action and its save. Interrupting there and comparing results tests the property directly."
+   },
+   {
+    "t": "Review the saved state after a successful run for missing fields",
+    "ok": false,
+    "why": "A complete final record says nothing about what happens when the run stops partway."
+   },
+   {
+    "t": "Run many more uninterrupted tests until the pass rate is very stable",
+    "ok": false,
+    "why": "These never exercise recovery, however many there are."
+   },
+   {
+    "t": "Ask Claude to read the persistence code and confirm it is safe",
+    "ok": false,
+    "why": "A review can find issues but does not demonstrate behavior under real interruption."
+   }
+  ],
+  "takeaway": "Prove resumability by interrupting it on purpose.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Audit needs raw history, not the post-compaction chain",
+  "difficulty": "hard",
+  "stem": "An audit team exports sessions from a SessionStore using the SDK's get-session-messages function. For a long session the store holds 503 entries, but the export returns 18 messages, beginning with a summary. Auditors need every turn. What should the exporter do?",
+  "options": [
+   {
+    "t": "Read the raw entries with the store's load method for the session",
+    "ok": true,
+    "why": "The function returns the chain the agent would see on resume. The store still holds the entries from before compaction."
+   },
+   {
+    "t": "Turn off compaction for all sessions so that exports are complete",
+    "ok": false,
+    "why": "This changes runtime behavior and risks exceeding the window, and it does not help export existing sessions."
+   },
+   {
+    "t": "Restore the lost turns by rewinding file checkpoints for the session",
+    "ok": false,
+    "why": "File checkpoints restore files. They do not contain conversation turns, and they are not mirrored to the store."
+   },
+   {
+    "t": "Fork the session first, which expands the summary back into turns",
+    "ok": false,
+    "why": "A fork copies and rewrites entries under a new ID. It does not reverse summarization in the resume view."
+   }
+  ],
+  "takeaway": "The resume view after compaction is not the full record.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ }
+]

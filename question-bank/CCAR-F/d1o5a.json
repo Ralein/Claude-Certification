@@ -1,6 +1,6 @@
 [
 {"objective":"1.5","scenario":1,"angle":"PostToolUse normalizes mixed date and status formats","difficulty":"medium",
-"stem":"The agent tells customers wrong delivery dates and misreads order states. The three tools come from different vendors' MCP servers, which you cannot modify. The results are shown. The system prompt already explains each format, yet errors continue. What should you do?",
+"stem":"The agent tells customers wrong delivery dates and misreads order states. Other teams own the MCP servers behind the three tools, and you cannot modify them. The results are shown. The system prompt already explains each format, yet errors continue. What should you do?",
 "exhibit":{"title":"Tool results","lang":"json","code":"get_customer   -> {\"since\": \"03/04/2025\"}\nlookup_order   -> {\"ship_at\": 1767052800, \"status\": 3}\nprocess_refund -> {\"at\": \"2026-12-02T10:00:00Z\",\n                   \"status\": \"OK\"}"},
 "options":[
 {"t":"Add a PostToolUse hook that converts dates and status codes to one readable form","ok":true,"why":"The hook rewrites every result in code before Claude reads it, so the model no longer has to decode formats."},
@@ -17,7 +17,7 @@
 {"t":"A denial reason telling the agent to call escalate_to_human with the case details","ok":true,"why":"The reason reaches Claude and steers it to the permitted path, so the case is not left stuck."},
 {"t":"A PostToolUse hook that alerts finance when a refund above the limit succeeds","ok":false,"why":"The money has already moved by then. This detects violations but does not stop them."},
 {"t":"A stronger system prompt that repeats the limit and states the consequences","ok":false,"why":"The prompt already states the rule, and stronger wording still leaves a chance of failure."},
-{"t":"A matcher that removes process_refund from the agent for the rest of the session","ok":false,"why":"Matchers only filter when hooks fire, and removing refunds would block legitimate small ones too."}
+{"t":"A deny rule that removes process_refund from the agent altogether","ok":false,"why":"This stops oversized refunds but also blocks every legitimate small one, which hurts first-contact resolution."}
 ],
 "takeaway":"Deny the violating call before it runs and tell the model which path to take instead.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
 
@@ -42,7 +42,7 @@
 ],
 "takeaway":"Handle failed tool calls in PostToolUseFailure; PostToolUse sees only successes.","source":"https://code.claude.com/docs/en/hooks"},
 
-{"objective":"1.5","scenario":3,"angle":"Replace noisy tool output rather than append","difficulty":"medium",
+{"objective":"1.5","scenario":3,"angle":"Replace noisy tool output rather than append","difficulty":"hard",
 "stem":"The web search tool returns pages full of navigation text and ad markup, which fills the search subagent's context. You wrote a PostToolUse hook that adds a cleaned version through additionalContext. Context usage went up instead of down. What should the hook do?",
 "options":[
 {"t":"Return the cleaned text as updatedToolOutput in place of the raw result","ok":true,"why":"updatedToolOutput replaces what Claude sees, while additionalContext is added next to the original result."},
