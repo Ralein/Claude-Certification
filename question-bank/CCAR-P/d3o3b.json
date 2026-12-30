@@ -1,0 +1,607 @@
+[
+ {
+  "objective": "3.3",
+  "angle": "pre-warm the cache before the first user",
+  "difficulty": "medium",
+  "stem": "A trading desk assistant loads a large cached system prompt. Requests are steady all day, but the first trader each morning, at a known opening time, waits far longer than others. The prompt is unchanged overnight. What is the best fix?",
+  "options": [
+   {
+    "t": "Send a max_tokens 0 request shortly before opening so the prompt cache is already written",
+    "ok": true,
+    "why": "The opening time is known, so a pre-warm pays the cache write before any trader is waiting on it."
+   },
+   {
+    "t": "Switch to the one-hour cache lifetime so entries survive through the night",
+    "ok": false,
+    "why": "One hour is far shorter than an overnight gap, so the entry would still have expired by morning."
+   },
+   {
+    "t": "Keep the cache warm by sending a request every few minutes all night long",
+    "ok": false,
+    "why": "This works, but pays for hours of refreshes when a single request before a known time suffices."
+   },
+   {
+    "t": "Shrink the system prompt until the uncached first request is fast enough",
+    "ok": false,
+    "why": "This may cost accuracy for every request in order to fix one slow request per day."
+   }
+  ],
+  "takeaway": "Pre-warm with max_tokens 0 ahead of predictable demand.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "3.3",
+  "angle": "script many dependent lookups to cut round trips",
+  "difficulty": "medium",
+  "stem": "A logistics agent checks 40 shipments, and for each delayed one looks up its carrier contact. Each call to the team's own tools takes 100 ms, but a model turn takes about 2 seconds, so runs take minutes against a 30-second target. Accuracy is good. Which change fits?",
+  "options": [
+   {
+    "t": "Use programmatic tool calling so one script performs the loop and filtering",
+    "ok": true,
+    "why": "The loop and the follow-up lookups run in code without a model turn between calls, which removes the dominant cost."
+   },
+   {
+    "t": "Ask Claude to issue all of the calls as parallel tool use in a single turn",
+    "ok": false,
+    "why": "Carrier lookups depend on which shipments are delayed, and dozens of results still return for the model to process."
+   },
+   {
+    "t": "Make each tool respond faster by adding an index to the shipment database",
+    "ok": false,
+    "why": "Tool time is a small share; about two seconds per model turn is what adds up to minutes."
+   },
+   {
+    "t": "Move the agent to a smaller tier so that each of its model turns is shorter",
+    "ok": false,
+    "why": "Turns get somewhat faster, but their number stays the same and accuracy may suffer."
+   }
+  ],
+  "takeaway": "When model turns between tool calls dominate, move the control flow into code.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "objective": "3.3",
+  "angle": "escalate only the hard minority to bigger tier",
+  "difficulty": "hard",
+  "stem": "A benefits chatbot on a small tier answers in 1.2 seconds. Accuracy is below target only on multi-plan comparison questions, about 8% of traffic, which a mid tier handles well in 3 seconds. A reliable keyword rule identifies them, and users accept a longer wait for comparisons. What should the architect do?",
+  "options": [
+   {
+    "t": "Route comparison questions to the mid tier and leave the rest as is",
+    "ok": true,
+    "why": "The failing slice is identifiable and may be slower, so accuracy rises there while 92% of traffic keeps its speed."
+   },
+   {
+    "t": "Move all traffic to the mid tier so one model handles every question",
+    "ok": false,
+    "why": "This would suit failures spread across traffic. Here it slows the 92% that already meets target."
+   },
+   {
+    "t": "Keep the small tier and raise effort for every question it receives",
+    "ok": false,
+    "why": "It adds latency to all traffic, and the stem gives no evidence the small tier can handle comparisons."
+   },
+   {
+    "t": "Run both tiers on each question and have a judge pick the better answer",
+    "ok": false,
+    "why": "Every user would wait for the slower model plus the judge, although a simple rule already finds the hard cases."
+   }
+  ],
+  "takeaway": "When failures sit in an identifiable slice, route just that slice to more capability.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "3.3",
+  "angle": "lexical search recovers exact identifier misses",
+  "difficulty": "hard",
+  "stem": "A field-service assistant retrieves manuals by embedding similarity. Its accuracy failures are nearly all queries containing part numbers or error codes, where the correct page is missing from even the top 50. Latency is near its limit. Which change is best?",
+  "options": [
+   {
+    "t": "Add keyword (BM25) search alongside the embedding search and fuse the two result lists",
+    "ok": true,
+    "why": "Exact tokens such as codes are what lexical search matches well, and it adds little latency."
+   },
+   {
+    "t": "Add a reranker over the top 50 results to improve which pages are kept",
+    "ok": false,
+    "why": "A reranker reorders candidates. The stem says the correct page is not among the 50."
+   },
+   {
+    "t": "Raise top_k to 200 so that the correct page is more likely to be included",
+    "ok": false,
+    "why": "This inflates context and latency, and similarity may still rank an exact code match very low."
+   },
+   {
+    "t": "Raise effort so the model reasons about which part number the user means",
+    "ok": false,
+    "why": "The model cannot use a page it never received, and more effort spends scarce latency."
+   }
+  ],
+  "takeaway": "Embeddings miss exact identifiers; add lexical search for them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "contextualize chunks at indexing time",
+  "difficulty": "medium",
+  "stem": "A financial research tool often retrieves passages like \"revenue grew 3% over the previous quarter\" for the wrong company, because chunks lost their headings. Accuracy is the constraint, and query latency must not rise. The index is rebuilt weekly. Which change fits?",
+  "options": [
+   {
+    "t": "Prepend a short context naming the document, company, and period to each chunk before indexing",
+    "ok": true,
+    "why": "Contextual retrieval adds company and period to each chunk at build time, so queries match better with no added query latency."
+   },
+   {
+    "t": "Have the model check each retrieved passage against its source at query time",
+    "ok": false,
+    "why": "This could catch mismatches, but adds model calls to every query, which the latency condition forbids."
+   },
+   {
+    "t": "Retrieve whole filings in place of chunks so headings are always present",
+    "ok": false,
+    "why": "Large documents bloat context and slow generation, which breaks the latency condition."
+   },
+   {
+    "t": "Increase the overlap between neighboring chunks to carry more surrounding text",
+    "ok": false,
+    "why": "Overlap helps at boundaries, but a heading many pages earlier still does not reach the chunk."
+   }
+  ],
+  "takeaway": "Spend indexing time, not query time, to restore chunk context.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "excess retrieved chunks hurt accuracy and latency",
+  "difficulty": "medium",
+  "stem": "A support bot's team raised top_k from 8 to 50 to improve recall. Recall@50 rose from 88% to 97%, but answer accuracy fell and responses got slower. A reranker adds 150 ms, within budget. Which change should they make next?",
+  "options": [
+   {
+    "t": "Rerank the 50 candidates and pass just the best few to the model",
+    "ok": true,
+    "why": "This keeps the higher recall while removing distracting text that slows generation and lowers accuracy."
+   },
+   {
+    "t": "Return top_k to 8 and accept the earlier recall as the best available",
+    "ok": false,
+    "why": "This recovers speed but discards the recall gain that a small reranking step can keep."
+   },
+   {
+    "t": "Keep all 50 chunks and raise effort so the model can sift through them",
+    "ok": false,
+    "why": "Sifting costs more latency, and the extra text would still be processed on every request."
+   },
+   {
+    "t": "Keep all 50 chunks and move to a model with a larger context window",
+    "ok": false,
+    "why": "The problem is not running out of room; irrelevant passages are diluting the useful ones."
+   }
+  ],
+  "takeaway": "Retrieve widely, then rerank and send narrowly.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "tail latency caused by rate-limit retries",
+  "difficulty": "hard",
+  "stem": "A support assistant's p95 latency jumped from 4 to 19 seconds during peak hours; p50 is unchanged. The team proposes a faster model tier. The peak-hour metrics are shown. Which change targets the cause at least cost to accuracy?",
+  "exhibit": {
+   "title": "Peak-hour metrics",
+   "lang": "text",
+   "code": "requests with a 429 response ......... 14%\nmean retries on those requests ....... 3\nlimit hit ............................ input tokens/min\ninput per request .................... 30,000 (uncached)\n  of which identical for all users ... 27,000\nsuccessful model call, p95 ........... 3.8 s"
+  },
+  "options": [
+   {
+    "t": "Cache the shared 27,000 tokens so they stop counting against the limit",
+    "ok": true,
+    "why": "Cache reads generally do not count toward the input token limit, so the 429s and backoff waits largely disappear."
+   },
+   {
+    "t": "Move to a faster model tier so that each request completes sooner",
+    "ok": false,
+    "why": "Successful calls already take 3.8 seconds. The tail comes from retry waits, and accuracy could drop."
+   },
+   {
+    "t": "Retry 429 responses immediately with no delay to shorten each wait",
+    "ok": false,
+    "why": "Immediate retries hit the same exhausted limit and add load, making the throttling worse."
+   },
+   {
+    "t": "Lower max_tokens so that each request reserves less of the output limit",
+    "ok": false,
+    "why": "The limit being hit is input tokens per minute, so output settings do not relieve it."
+   }
+  ],
+  "takeaway": "When only the tail is slow, check for retries before blaming the model.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "3.3",
+  "angle": "offline accuracy-bound job can spend time freely",
+  "difficulty": "medium",
+  "stem": "A nightly job extracts obligations from 3,000 contracts. Lawyers reject its 84% recall; the target is 95%. Results are needed by 8 a.m., ten hours after the job starts. An Opus-tier trial reached 96% but takes several times longer per document. Which configuration fits?",
+  "options": [
+   {
+    "t": "Run the Opus tier through the Message Batches API with a morning check",
+    "ok": true,
+    "why": "Accuracy binds and latency is loose. Batches usually finish well within the window and cost half as much."
+   },
+   {
+    "t": "Keep the current tier and run each contract three times, taking the union",
+    "ok": false,
+    "why": "The union may raise recall, but nothing shows it reaches 95%, while the Opus trial already did."
+   },
+   {
+    "t": "Keep the current tier and add few-shot examples of missed obligations",
+    "ok": false,
+    "why": "Worth trying to save cost, but it is untested and an option already meets the requirement."
+   },
+   {
+    "t": "Run the Opus tier with low effort so each document finishes much sooner",
+    "ok": false,
+    "why": "Speed is not needed here, and lowering effort risks the recall that the trial demonstrated."
+   }
+  ],
+  "takeaway": "If latency is not binding, take the accuracy and use batch pricing, with a fallback check.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "3.3",
+  "angle": "instrument stage timings before choosing a fix",
+  "difficulty": "medium",
+  "stem": "A RAG assistant takes 8 seconds; the target is 4. One engineer wants a smaller model, another wants lower top_k, a third wants caching. Only end-to-end latency is logged, and adding per-stage timing takes about a day. What should happen first?",
+  "options": [
+   {
+    "t": "Add timing for retrieval, rerank, first token, and generation, then decide",
+    "ok": true,
+    "why": "A day of measurement shows which stage holds the time, so the chosen change targets it instead of a guess."
+   },
+   {
+    "t": "Turn on prompt caching first, since it does not change any of the answers",
+    "ok": false,
+    "why": "It is low risk, but if time is in retrieval or generation it will not close a four-second gap."
+   },
+   {
+    "t": "Trial the smaller model, since generation is usually the slowest stage",
+    "ok": false,
+    "why": "The assumption is unverified here, and the switch risks accuracy without evidence it is needed."
+   },
+   {
+    "t": "Apply all three changes together so the target is reached in one release",
+    "ok": false,
+    "why": "Accuracy could drop with no way to tell which change caused it or which one helped."
+   }
+  ],
+  "takeaway": "Measure where the time goes before optimizing.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "objective": "3.3",
+  "angle": "collapse orchestration for single-lookup questions",
+  "difficulty": "medium",
+  "stem": "An HR portal sends each question through an orchestrator, a research subagent, and a writer subagent, taking 14 seconds. Analysis shows 85% of questions are answered by one policy lookup. A single call with that tool scores the same on those questions. What should change?",
+  "options": [
+   {
+    "t": "Answer single-lookup questions with one tool-using call, escalating others",
+    "ok": true,
+    "why": "Equal accuracy at a fraction of the model calls fixes latency for most traffic and keeps the pipeline for complex questions."
+   },
+   {
+    "t": "Keep the pipeline and move both subagents to a faster model tier",
+    "ok": false,
+    "why": "Each handoff still costs a model call, and weaker subagents may lower accuracy on complex questions."
+   },
+   {
+    "t": "Keep the pipeline and run the research and writer subagents in parallel",
+    "ok": false,
+    "why": "The writer depends on the research output, so the two stages cannot usefully overlap."
+   },
+   {
+    "t": "Replace the pipeline with one call for all questions, including complex ones",
+    "ok": false,
+    "why": "The equal-accuracy evidence covers single-lookup questions only, so the other 15% are at risk."
+   }
+  ],
+  "takeaway": "Do not pay multi-agent latency for requests one call answers equally well.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "run costly verification pass only where needed",
+  "difficulty": "medium",
+  "stem": "A medical coding tool drafts suggestions, then runs a second Claude pass to verify them, and misses its latency target. Both passes send the same 50,000-token code book uncached. Across 5,000 cases, the verifier changed outcomes only on claims with more than five codes, 7% of volume. Which changes are best? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run the verifier only on claims that carry more than five codes",
+    "ok": true,
+    "why": "It keeps the whole measured accuracy benefit while removing the second pass from 93% of claims."
+   },
+   {
+    "t": "Cache the code book so that requests read it instead of reprocessing it",
+    "ok": true,
+    "why": "A large identical prefix is sent repeatedly, so cache reads cut processing time without changing what the model sees."
+   },
+   {
+    "t": "Remove the verifier and rely on coders to catch the remaining errors",
+    "ok": false,
+    "why": "This meets latency but gives up corrections the data shows it makes on complex claims."
+   },
+   {
+    "t": "Keep verifying every claim but use the fastest tier for the verifier",
+    "ok": false,
+    "why": "Every claim still pays for a second call, and the weaker verifier may miss the corrections."
+   },
+   {
+    "t": "Trim the code book to the codes that appeared most often last month",
+    "ok": false,
+    "why": "Rarer codes are still valid, so trimming the reference risks accuracy when caching keeps all of it."
+   }
+  ],
+  "takeaway": "Skip checks where they change nothing, and cache large stable references.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "varying tool order breaks the cached prefix",
+  "difficulty": "medium",
+  "stem": "After a refactor, time to first token doubled. The system prompt and tool set are unchanged, and requests arrive seconds apart. The refactor now builds the tools array from an unordered set. Usage for a typical request is shown. What is the fix?",
+  "exhibit": {
+   "title": "Response usage",
+   "lang": "json",
+   "code": "{\n  \"input_tokens\": 210,\n  \"cache_creation_input_tokens\": 22400,\n  \"cache_read_input_tokens\": 0,\n  \"output_tokens\": 180\n}"
+  },
+  "options": [
+   {
+    "t": "Serialize the tool definitions in a fixed order on every request",
+    "ok": true,
+    "why": "Tools come first in the cached prefix, so a changed order misses the cache and forces a fresh write."
+   },
+   {
+    "t": "Extend the cache lifetime to one hour so entries are not lost",
+    "ok": false,
+    "why": "Entries are written on each request seconds apart, so expiry is not why nothing is read."
+   },
+   {
+    "t": "Add a second cache breakpoint at the end of the system prompt",
+    "ok": false,
+    "why": "The system prompt follows the tools in the prefix, so a reordered tool list still changes it."
+   },
+   {
+    "t": "Move the tool definitions into the system prompt as plain text",
+    "ok": false,
+    "why": "This abandons native tool use to work around ordering that a one-line sort would fix."
+   }
+  ],
+  "takeaway": "Caching needs a byte-identical prefix, and tools are at the front of it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "3.3",
+  "angle": "truncated output from too small a token limit",
+  "difficulty": "easy",
+  "stem": "After raising effort to fix reasoning errors, a tax assistant's accuracy got worse: many answers stop mid-sentence or are empty. Latency has room to spare. A typical response is shown. Which change addresses this?",
+  "exhibit": {
+   "title": "Response excerpt",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": {\n    \"input_tokens\": 3100,\n    \"output_tokens\": 2000\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Raise max_tokens to leave room for both thinking and the answer",
+    "ok": true,
+    "why": "Higher effort uses more output tokens on thinking, so the old limit now cuts off the answer."
+   },
+   {
+    "t": "Return effort to its old level so responses fit within the limit",
+    "ok": false,
+    "why": "This stops truncation but brings back the reasoning errors that the change was meant to fix."
+   },
+   {
+    "t": "Ask the model to think less and answer directly in the system prompt",
+    "ok": false,
+    "why": "This works against the higher effort, when latency room means the limit can simply be raised."
+   },
+   {
+    "t": "Move to a larger tier, which solves problems with fewer tokens",
+    "ok": false,
+    "why": "Nothing shows the current tier is inadequate; the responses are being cut by a configured limit."
+   }
+  ],
+  "takeaway": "Raise max_tokens together with effort, and watch stop_reason.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "3.3",
+  "angle": "drop a rewrite step with negligible gain",
+  "difficulty": "medium",
+  "stem": "A search assistant is 1.1 s over its latency target. A 900 ms query-rewrite call precedes retrieval, then two independent indexes (400 ms each) are searched one after the other. An ablation on 1,500 queries shows 90.2% accuracy with the rewrite and 90.0% without, within noise. The target is 88%. Which changes should be made? (Select TWO.)",
+  "options": [
+   {
+    "t": "Remove the rewrite call and search with the user's own query",
+    "ok": true,
+    "why": "It recovers 900 ms, and the measured accuracy difference is noise, comfortably above the target."
+   },
+   {
+    "t": "Query the two indexes concurrently and then merge their results",
+    "ok": true,
+    "why": "The searches are independent, so overlapping them saves about 400 ms with identical results."
+   },
+   {
+    "t": "Search just the larger index and leave the smaller one unqueried",
+    "ok": false,
+    "why": "This also saves 400 ms but loses results, when running both together costs no more time."
+   },
+   {
+    "t": "Keep the rewrite call but move it to the smallest and fastest tier",
+    "ok": false,
+    "why": "It shrinks a delay for a step that has no measurable value, when removing it saves everything."
+   },
+   {
+    "t": "Pass fewer retrieved passages to the model to shorten generation",
+    "ok": false,
+    "why": "This spends recall with no evidence that passage count is a meaningful share of the latency."
+   }
+  ],
+  "takeaway": "Remove stages that add nothing, and overlap independent ones.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "accuracy floor first, then fastest candidate",
+  "difficulty": "easy",
+  "stem": "A dosage-reference tool must score at least 98% on its safety eval before release. Among configurations that pass, the pharmacists want the fastest. Which configuration should the architect choose?",
+  "exhibit": {
+   "title": "Evaluation results",
+   "lang": "text",
+   "code": "config                     safety eval   p95\nA  small tier, full text      96.5%     2.0 s\nB  mid tier, low effort       98.3%     3.1 s\nC  mid tier, high effort      99.0%     6.4 s\nD  small tier, top_k 3        97.8%     1.6 s"
+  },
+  "options": [
+   {
+    "t": "Config B, which passes the floor at about half the delay of C",
+    "ok": true,
+    "why": "B and C are the only passing configurations, and B is the faster of the two."
+   },
+   {
+    "t": "Config D, which is fastest and misses the floor by a small margin",
+    "ok": false,
+    "why": "97.8% is below the 98% release requirement, so its speed does not count."
+   },
+   {
+    "t": "Config C, which has the most accurate result on the safety eval",
+    "ok": false,
+    "why": "It passes, but the pharmacists want the fastest passing option, not the highest score."
+   },
+   {
+    "t": "Config A, which reads full text and so is less likely to miss context",
+    "ok": false,
+    "why": "Its measured 96.5% fails the floor, whatever its design suggests about context."
+   }
+  ],
+  "takeaway": "Apply the floor as a filter, then optimize the other measure.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "run input screening concurrently with generation",
+  "difficulty": "hard",
+  "stem": "A read-only product Q&A bot runs a small-tier input screen (700 ms), then generates the answer (1.8 s), missing a 2-second target. Policy requires that no answer reach users if the screen fails. Failures are under 1% of requests, and the screen's accuracy must not change. What should the architect do?",
+  "options": [
+   {
+    "t": "Run both at once and release the answer only after the screen passes",
+    "ok": true,
+    "why": "Latency becomes the slower of the two steps, the gate still holds, and no tool side effects are at risk."
+   },
+   {
+    "t": "Run both at once and retract the answer if the screen later fails",
+    "ok": false,
+    "why": "Users could see a disallowed answer before retraction, which the policy forbids."
+   },
+   {
+    "t": "Keep the order and replace the screen with a much faster keyword filter",
+    "ok": false,
+    "why": "This cuts time but changes screening accuracy, which the stem says must stay as it is."
+   },
+   {
+    "t": "Fold the screening rules into the answer prompt and drop the screen",
+    "ok": false,
+    "why": "It removes a separate check and changes screening behavior, without evidence that it is as accurate."
+   }
+  ],
+  "takeaway": "Independent checks can run in parallel with generation when release is still gated.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "3.3",
+  "angle": "old tool results slow long sessions",
+  "difficulty": "medium",
+  "stem": "A network troubleshooting agent slows steadily over a session: by turn 40 each response takes five times longer. Most of the context is large log dumps from early turns that were already diagnosed. Conclusions must be kept. Which change fits best?",
+  "options": [
+   {
+    "t": "Enable context editing to clear old tool results, keeping recent ones",
+    "ok": true,
+    "why": "The stale log dumps are what grew the input; clearing them leaves the assistant's conclusions in the conversation."
+   },
+   {
+    "t": "Cache the conversation so the old log dumps are cheaper to reprocess",
+    "ok": false,
+    "why": "Caching helps, but the context keeps growing toward its limit with data that is no longer needed."
+   },
+   {
+    "t": "Start a fresh session every ten turns with an empty conversation",
+    "ok": false,
+    "why": "This restores speed but throws away the conclusions that the stem says must be kept."
+   },
+   {
+    "t": "Raise the output limit so that long sessions are not cut off early",
+    "ok": false,
+    "why": "Slowness comes from growing input, and a higher output limit does not reduce it."
+   }
+  ],
+  "takeaway": "Clear consumed tool results to keep long sessions fast.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "objective": "3.3",
+  "angle": "caching cannot fix output-dominated latency",
+  "difficulty": "medium",
+  "stem": "A report generator is too slow, and a manager asks the team to \"just turn on prompt caching.\" Readers only use each report's findings table, though the prompt also requests a long narrative. The timing for a typical request is shown. What should the architect recommend?",
+  "exhibit": {
+   "title": "Request profile",
+   "lang": "text",
+   "code": "input tokens ............. 2,500\noutput tokens ............ 7,000\ntime to first token ...... 0.9 s\ngeneration after that .... 74 s"
+  },
+  "options": [
+   {
+    "t": "Request just the findings table, since generation is nearly all the time",
+    "ok": true,
+    "why": "Cutting unused narrative shrinks the 74-second stage, which caching would not touch."
+   },
+   {
+    "t": "Enable caching on the instructions, since repeated input slows each call",
+    "ok": false,
+    "why": "Input is small and the first token arrives in under a second, so savings would be negligible."
+   },
+   {
+    "t": "Stream the report so that readers can begin while it is being written",
+    "ok": false,
+    "why": "The table readers need may come late, and the unused narrative is still generated in full."
+   },
+   {
+    "t": "Split the report into sections and generate all of them in parallel",
+    "ok": false,
+    "why": "This shortens wall time but keeps producing narrative nobody uses, and adds consistency work."
+   }
+  ],
+  "takeaway": "Match the latency fix to the stage that holds the time.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "objective": "3.3",
+  "angle": "cache whole answers for repeated identical questions",
+  "difficulty": "medium",
+  "stem": "A stadium help kiosk must answer in under 500 ms. Sixty percent of queries are exact repeats of about 40 questions, and the correct answers change only when operations staff publish an update. No model tier tested is fast enough. Which design fits?",
+  "options": [
+   {
+    "t": "Serve stored answers for known questions and clear them on each update",
+    "ok": true,
+    "why": "Repeats skip the model entirely, meeting the limit for most traffic, and publish-time clearing keeps answers correct."
+   },
+   {
+    "t": "Use prompt caching so that the model reprocesses less for each question",
+    "ok": false,
+    "why": "It speeds input processing, but every query still waits on generation, and no tier is fast enough."
+   },
+   {
+    "t": "Store answers for known questions and refresh them once each week",
+    "ok": false,
+    "why": "Updates can be published at any time, so a weekly refresh would serve wrong answers."
+   },
+   {
+    "t": "Send each query to two model instances and use whichever replies first",
+    "ok": false,
+    "why": "It may trim the tail at double cost, but neither instance can get under the limit."
+   }
+  ],
+  "takeaway": "If identical requests repeat and answers are stable, cache the answer in your application.",
+  "source": "Exam guide"
+ }
+]

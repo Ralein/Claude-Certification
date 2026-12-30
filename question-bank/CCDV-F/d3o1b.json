@@ -1,0 +1,547 @@
+[
+ {
+  "objective": "3.1",
+  "angle": "Headless runs are resumed by session ID",
+  "difficulty": "medium",
+  "stem": "A script runs claude -p to investigate alerts and logs each run's session ID. An engineer wants to continue last night's investigation interactively. It does not appear in the session picker, and claude --continue opened a different, hand-started session. What should he do?",
+  "options": [
+   {
+    "t": "Run claude --resume and pass the session ID from the script's log",
+    "ok": true,
+    "why": "Sessions created with -p are left out of the picker and --continue, but they can still be resumed by ID."
+   },
+   {
+    "t": "Widen the picker to all projects on the machine and search there",
+    "ok": false,
+    "why": "Widening adds other directories, but -p sessions are excluded from the picker wherever they ran."
+   },
+   {
+    "t": "Rerun the script with --continue added and watch its output",
+    "ok": false,
+    "why": "That starts another non-interactive run, not the interactive continuation he wants."
+   },
+   {
+    "t": "Copy the old output into a new session and ask Claude to go on",
+    "ok": false,
+    "why": "The output omits tool calls and results, while the saved session holds the whole history."
+   }
+  ],
+  "takeaway": "Keep the session ID from headless runs; it is the way back in.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Fork a session to try another approach",
+  "difficulty": "medium",
+  "stem": "After an hour of analysis, a developer has a session that fully understands a caching bug. She wants to try a risky rewrite in one conversation, keeping the current one unchanged so she can return to it for a smaller patch. What should she do?",
+  "options": [
+   {
+    "t": "Branch the session and carry out the rewrite inside the new branch",
+    "ok": true,
+    "why": "Branching copies the history into a new session and leaves the original intact and resumable."
+   },
+   {
+    "t": "Run /compact first and then continue with the rewrite here",
+    "ok": false,
+    "why": "This changes the current conversation and leaves no untouched copy to return to."
+   },
+   {
+    "t": "Open the same session in a second terminal for the rewrite",
+    "ok": false,
+    "why": "Both would write to one transcript, so messages can interleave and some can be lost."
+   },
+   {
+    "t": "Run /clear and describe the bug again before the rewrite",
+    "ok": false,
+    "why": "The new session would lack the analysis, which is the thing worth keeping."
+   }
+  ],
+  "takeaway": "Use /branch or --fork-session to explore without losing the original.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Rewind does not undo untracked shell changes",
+  "difficulty": "hard",
+  "stem": "Claude ran a codemod script through Bash that rewrote 200 files it had never edited with its file tools. The result is wrong. The working tree was clean and committed before the session began. What is the right way to undo the changes?",
+  "options": [
+   {
+    "t": "Restore the files from Git to the last commit",
+    "ok": true,
+    "why": "Checkpoints track Claude's file editing tools. Files changed only by a shell command are left as they are, so version control is needed."
+   },
+   {
+    "t": "Run /rewind and choose to restore the code",
+    "ok": false,
+    "why": "This works for tool edits, but these files were never edited that way, so the checkpoint has no snapshot of them."
+   },
+   {
+    "t": "Run /rewind and restore both code and chat",
+    "ok": false,
+    "why": "The conversation would roll back, but the script's file changes would remain on disk."
+   },
+   {
+    "t": "Ask Claude to reverse the codemod file by file",
+    "ok": false,
+    "why": "This is slow and error-prone for 200 files when a clean commit holds the exact originals."
+   }
+  ],
+  "takeaway": "/rewind is not a substitute for version control, especially after shell commands.",
+  "source": "https://code.claude.com/docs/en/checkpointing"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Launch flags must be passed again on resume",
+  "difficulty": "medium",
+  "stem": "A developer resumed yesterday's work and the history is back, but Claude can no longer edit a sibling package without being asked to grant the directory. What explains this?",
+  "options": [
+   {
+    "t": "Launch flags such as --add-dir are not restored and must be given again",
+    "ok": true,
+    "why": "A resumed session restores the conversation, but directory grants from the command line have to be passed again."
+   },
+   {
+    "t": "Resuming with --continue loads a summary that has dropped the directory",
+    "ok": false,
+    "why": "The history is back, and access to a directory is not held in the conversation text."
+   },
+   {
+    "t": "The sibling package needs its own CLAUDE.md before Claude can edit it",
+    "ok": false,
+    "why": "CLAUDE.md gives instructions and does not grant file access to a directory."
+   },
+   {
+    "t": "Claude Code removes extra directories whenever a session is compacted",
+    "ok": false,
+    "why": "Nothing here indicates compaction, and the access was lost because the new process was started without the flag."
+   }
+  ],
+  "takeaway": "Resume restores the conversation, not the flags you launched with.",
+  "source": "https://code.claude.com/docs/en/sessions",
+  "exhibit": {
+   "title": "Shell history",
+   "lang": "bash",
+   "code": "# yesterday\nclaude --add-dir ../shared-lib\n\n# today\nclaude --continue"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Parent directory CLAUDE.md files load at launch",
+  "difficulty": "easy",
+  "stem": "A developer starts Claude Code inside repo/apps/mobile. There is a CLAUDE.md in repo and another in repo/apps/mobile, and both are committed. Which instructions are in context when the session begins?",
+  "options": [
+   {
+    "t": "Both files, with the repo file placed in context ahead of the mobile one",
+    "ok": true,
+    "why": "Files from the working directory and those above it load at launch and are concatenated, broadest first."
+   },
+   {
+    "t": "Only the mobile file, because it is nearest to the start folder",
+    "ok": false,
+    "why": "A nearer file does not replace parent files. All of them are added to context."
+   },
+   {
+    "t": "Only the repo file, with the mobile file read on first edit",
+    "ok": false,
+    "why": "The mobile file is in the working directory itself, so it loads at launch."
+   },
+   {
+    "t": "Neither file until the developer imports them from a prompt",
+    "ok": false,
+    "why": "Memory files in the directory path are loaded automatically without any import."
+   }
+  ],
+  "takeaway": "Claude Code walks up from the working directory and loads every CLAUDE.md on the way.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Personal sandbox details belong in CLAUDE.local.md",
+  "difficulty": "easy",
+  "stem": "A developer wants Claude to know her personal test tenant URL and seed data when working in one project. Teammates have their own tenants, and the repository is shared. Where should this go?",
+  "options": [
+   {
+    "t": "In CLAUDE.local.md at the root, ignored by Git",
+    "ok": true,
+    "why": "It loads for her in this project only and, when ignored by Git, never reaches teammates."
+   },
+   {
+    "t": "In the project CLAUDE.md, under a heading with her name",
+    "ok": false,
+    "why": "This is committed and loaded for everyone, so teammates get her tenant as context."
+   },
+   {
+    "t": "In ~/.claude/CLAUDE.md, so that it follows her everywhere",
+    "ok": false,
+    "why": "It stays private but loads in all her projects, where these details do not belong."
+   },
+   {
+    "t": "In .claude/settings.local.json as a free-text instruction",
+    "ok": false,
+    "why": "Settings hold configuration keys such as permissions, not written instructions for the model."
+   }
+  ],
+  "takeaway": "CLAUDE.local.md is for notes that are yours and specific to one project.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Imports organize memory but do not shrink context",
+  "difficulty": "hard",
+  "stem": "A team's CLAUDE.md grew to 600 lines, much of it frontend and database guidance that matters only in those folders. A developer split it into topic files and pulled them in with @ imports. /context shows the memory cost unchanged. Which change would reduce it?",
+  "options": [
+   {
+    "t": "Move folder-specific guidance into rules files scoped with paths",
+    "ok": true,
+    "why": "Path-scoped rules load only when Claude works with matching files, so unrelated guidance stays out of context."
+   },
+   {
+    "t": "Nest the imports so that each topic file imports the next one",
+    "ok": false,
+    "why": "Every imported file is still expanded and loaded at launch, however the chain is arranged."
+   },
+   {
+    "t": "Merge the topic files back and compress the wording by hand",
+    "ok": false,
+    "why": "Editing trims some text, but all folder-specific guidance would still load in every session."
+   },
+   {
+    "t": "Move the imported files to the home directory of each developer",
+    "ok": false,
+    "why": "Imports would still load them, and the shared guidance would no longer be versioned with the project."
+   }
+  ],
+  "takeaway": "Imports are expanded at load time; path scoping is what defers content.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Deny rules win over more specific allows",
+  "difficulty": "medium",
+  "stem": "A developer's local settings and the committed project settings contain the rules below. She asks Claude to list the contents of a bucket. What happens?",
+  "options": [
+   {
+    "t": "The command is blocked, because a matching deny applies first",
+    "ok": true,
+    "why": "Permission lists merge across files and deny is evaluated first, so a narrower allow cannot make an exception."
+   },
+   {
+    "t": "The command runs, because local settings outrank project ones",
+    "ok": false,
+    "why": "Precedence decides single-value keys. Permission rules from the files combine, and deny wins over allow."
+   },
+   {
+    "t": "The command runs, because the more specific rule takes priority",
+    "ok": false,
+    "why": "Rule specificity does not change the order of evaluation."
+   },
+   {
+    "t": "Claude prompts her to choose between the two conflicting rules",
+    "ok": false,
+    "why": "There is no conflict prompt. The order deny, ask, allow settles the outcome."
+   }
+  ],
+  "takeaway": "An allow rule cannot carve an exception out of a deny rule.",
+  "source": "https://code.claude.com/docs/en/permissions",
+  "exhibit": {
+   "title": "Permission rules from two files",
+   "lang": "json",
+   "code": "// .claude/settings.local.json\n{ \"permissions\": { \"allow\": [\"Bash(aws s3 ls *)\"] } }\n\n// .claude/settings.json (committed)\n{ \"permissions\": { \"deny\": [\"Bash(aws *)\"] } }"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Managed settings cannot be overridden by flags",
+  "difficulty": "medium",
+  "stem": "An organization's managed settings deny reading a secrets folder. For a debugging emergency, an engineer starts Claude Code with --allowedTools naming that folder, and also adds an allow rule in his local settings. Claude still cannot read it. What should he do?",
+  "options": [
+   {
+    "t": "Ask the policy owner to change the managed rule",
+    "ok": true,
+    "why": "Managed deny rules cannot be lifted by command line flags or local files. Only a change to the policy does it."
+   },
+   {
+    "t": "Pass --permission-mode bypassPermissions to skip the rule check",
+    "ok": false,
+    "why": "Deny rules still apply in bypass mode, and using it to defeat a security policy would be wrong."
+   },
+   {
+    "t": "Put the allow rule in the committed project settings instead",
+    "ok": false,
+    "why": "Project settings rank even lower than the local file and command line that already failed."
+   },
+   {
+    "t": "Copy his allow rule into ~/.claude/settings.json and restart",
+    "ok": false,
+    "why": "User settings are the lowest level, and no allow rule overrides a deny."
+   }
+  ],
+  "takeaway": "Managed policy sits above every developer-controlled setting.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Accept edits mode still prompts for other commands",
+  "difficulty": "medium",
+  "stem": "A developer switches to acceptEdits mode to iterate on a service, with no allow rules configured. Claude proposes the actions below, all inside the working directory or aimed at the network. Which of them will run without stopping for her approval? (Select TWO.)",
+  "options": [
+   {
+    "t": "The edit to src/handler.py",
+    "ok": true,
+    "why": "File edits inside the working directory are what this mode approves automatically."
+   },
+   {
+    "t": "The mkdir for src/adapters",
+    "ok": true,
+    "why": "mkdir is one of the common filesystem commands approved for paths inside the working directory."
+   },
+   {
+    "t": "The npm install of zod",
+    "ok": false,
+    "why": "Installing a package is an arbitrary shell command, so it is still asked about."
+   },
+   {
+    "t": "The curl download of schema",
+    "ok": false,
+    "why": "Network commands are not in the filesystem set, even when the file lands in the project."
+   },
+   {
+    "t": "The git push of the branch",
+    "ok": false,
+    "why": "Pushing publishes work to a remote and is not a basic filesystem command."
+   }
+  ],
+  "takeaway": "acceptEdits approves edits and basic file commands, not the whole shell.",
+  "source": "https://code.claude.com/docs/en/permission-modes",
+  "exhibit": {
+   "title": "Proposed actions",
+   "lang": "text",
+   "code": "1  Edit    src/handler.py\n2  Bash    mkdir src/adapters\n3  Bash    npm install zod\n4  Bash    curl -O https://example.com/schema.json\n5  Bash    git push origin feature/adapters"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Unattended CI should deny rather than prompt",
+  "difficulty": "hard",
+  "stem": "A nightly CI job must run tests with claude -p and nothing beyond a short approved command list. Anything else must be refused, even if the runner's user settings change the default mode later. The security team rejects classifier-based approval for this job. Which configuration fits?",
+  "options": [
+   {
+    "t": "Use --permission-mode dontAsk with --allowedTools for the commands",
+    "ok": true,
+    "why": "dontAsk denies whatever would prompt while pre-approved calls run, and the flag overrides any settings default."
+   },
+   {
+    "t": "Set --permission-mode auto and list the commands in --allowedTools",
+    "ok": false,
+    "why": "Auto mode lets a classifier approve unlisted calls, which the security team rejected."
+   },
+   {
+    "t": "Set no permission mode and list the commands in --allowedTools",
+    "ok": false,
+    "why": "Unlisted calls are denied today, but a later default mode in the runner's settings would change that."
+   },
+   {
+    "t": "Set --permission-mode acceptEdits and list the commands in --allowedTools",
+    "ok": false,
+    "why": "This also approves file edits and filesystem commands, which are outside the approved list."
+   }
+  ],
+  "takeaway": "For locked-down automation, state dontAsk explicitly and pre-approve what is needed.",
+  "source": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Check is_error before trusting a headless result",
+  "difficulty": "hard",
+  "stem": "A pipeline publishes the result field of claude -p as release notes when subtype is \"success\". One morning the published notes read like an API rate limit message. What should the script check?",
+  "exhibit": {
+   "title": "Run output",
+   "lang": "json",
+   "code": "{\n  \"type\": \"result\",\n  \"subtype\": \"success\",\n  \"is_error\": true,\n  \"result\": \"API Error: 429 rate limit ...\",\n  \"session_id\": \"b41c...\"\n}"
+  },
+  "options": [
+   {
+    "t": "Stop the pipeline when is_error is true",
+    "ok": true,
+    "why": "When an API error ends a run, is_error is true even though subtype still says success."
+   },
+   {
+    "t": "Reject results whose text mentions an error",
+    "ok": false,
+    "why": "Release notes often mention errors that were fixed, so text matching rejects good output and misses other wording."
+   },
+   {
+    "t": "Require a session_id before publishing text",
+    "ok": false,
+    "why": "The failed run shown has a session ID, so this check would still publish it."
+   },
+   {
+    "t": "Switch to text output and publish what prints",
+    "ok": false,
+    "why": "Plain text drops the structured flag, leaving even less to distinguish an error from notes."
+   }
+  ],
+  "takeaway": "In headless JSON output, is_error is the failure signal, not subtype.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Large piped input exceeds the stdin cap",
+  "difficulty": "medium",
+  "stem": "A support script that pipes a server log into claude -p worked for months. Today it fails at once, with the output below. Claude may read files in the log directory. What should the script do?",
+  "options": [
+   {
+    "t": "Leave the log on disk and give Claude its path in the prompt",
+    "ok": true,
+    "why": "Piped input is capped at 10 MB. Claude can instead search and read the parts of the file it needs."
+   },
+   {
+    "t": "Add --max-turns with a larger value so the input can be read",
+    "ok": false,
+    "why": "The process rejects the input before any turn begins, so turn limits have no effect."
+   },
+   {
+    "t": "Switch to stream-json output so that the data flows in pieces",
+    "ok": false,
+    "why": "Output format controls what comes back and does not raise the input cap."
+   },
+   {
+    "t": "Split the pipe into several runs that each continue the last",
+    "ok": false,
+    "why": "This could push all of it through, but it loads the whole log into context when targeted reading suffices."
+   }
+  ],
+  "takeaway": "For big inputs, point Claude at the file instead of piping it.",
+  "source": "https://code.claude.com/docs/en/headless",
+  "exhibit": {
+   "title": "Script run",
+   "lang": "text",
+   "code": "$ ls -lh app.log\n-rw-r--r--  1 ops  ops   40M  app.log\n$ cat app.log | claude -p \"find the root cause\"\n(exits non-zero: piped input exceeds the size limit)"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Drive a local session from another device",
+  "difficulty": "easy",
+  "stem": "A developer's long local session relies on a database that only her workstation can reach. She must leave for a meeting and wants to check progress and answer prompts from her phone. What should she use?",
+  "options": [
+   {
+    "t": "Remote Control for the running session",
+    "ok": true,
+    "why": "The work keeps running on her workstation with its network access, while she steers it from the phone."
+   },
+   {
+    "t": "A new cloud session with the same instructions",
+    "ok": false,
+    "why": "A cloud environment starts from a fresh clone and cannot reach a database that only her machine can."
+   },
+   {
+    "t": "The teleport command before leaving the desk",
+    "ok": false,
+    "why": "Teleport brings a cloud session to a terminal, which is the opposite direction."
+   },
+   {
+    "t": "A headless run started just before she goes",
+    "ok": false,
+    "why": "A -p run gives her nothing to check or answer from the phone."
+   }
+  ],
+  "takeaway": "Remote Control keeps execution local and moves only the steering.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Guide compaction to keep what matters",
+  "difficulty": "medium",
+  "stem": "Midway through a long migration, context is nearly full. The developer must keep going on the same task and cares most about the list of tables already converted and the two failing cases. Earlier exploratory output is expendable. What is the best step? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run /compact with an instruction naming the tables and failing cases",
+    "ok": true,
+    "why": "Focus instructions steer the summary toward the state that must survive, while the rest is condensed."
+   },
+   {
+    "t": "Have Claude write the progress list to a file in the repository",
+    "ok": true,
+    "why": "A file on disk is not affected by summarization and can be read back exactly when needed."
+   },
+   {
+    "t": "Run /clear and rely on the project CLAUDE.md to restore progress",
+    "ok": false,
+    "why": "CLAUDE.md holds standing instructions, not what was done in this session, so progress would be lost."
+   },
+   {
+    "t": "Wait for automatic compaction and let it choose what to keep",
+    "ok": false,
+    "why": "It will run, but it guesses what matters, when she already knows exactly what must be kept."
+   },
+   {
+    "t": "Raise the maximum output size so that replies fit in context",
+    "ok": false,
+    "why": "A larger reply limit does not free any space held by the conversation."
+   }
+  ],
+  "takeaway": "Steer compaction and persist critical state outside the conversation.",
+  "source": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Memory instructions are context, not enforcement",
+  "difficulty": "hard",
+  "stem": "CLAUDE.md says never to write under db/migrations/applied. In a long session Claude edited a file there once. Auditors require that such writes be impossible for every developer. What should the team add?",
+  "options": [
+   {
+    "t": "A committed PreToolUse hook that blocks writes to that folder",
+    "ok": true,
+    "why": "A hook runs regardless of what the model decides, so it enforces the rule that memory text only requests."
+   },
+   {
+    "t": "A stronger sentence at the top of CLAUDE.md marked as critical",
+    "ok": false,
+    "why": "This may improve adherence, but it cannot meet a requirement that the write be impossible."
+   },
+   {
+    "t": "A nested CLAUDE.md inside the folder that repeats the rule",
+    "ok": false,
+    "why": "It loads nearer the work and helps the model remember, yet it is still advisory context."
+   },
+   {
+    "t": "A personal deny rule that each developer adds to local settings",
+    "ok": false,
+    "why": "A deny rule enforces, but relying on each person to add it does not guarantee coverage for everyone."
+   }
+  ],
+  "takeaway": "Use hooks or shared permission rules for what must never happen.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Running untrusted repositories headless executes their hooks",
+  "difficulty": "hard",
+  "stem": "A service clones repositories submitted by strangers and asks claude -p for a short summary. A reviewer warns that a hostile repository could run commands on the worker. The summary needs only file reading. Which change addresses the concern most directly?",
+  "options": [
+   {
+    "t": "Run with --bare so that project hooks and MCP servers are not loaded at all",
+    "ok": true,
+    "why": "Without it, -p runs hooks and connects MCP servers from the repository with no trust prompt. Bare mode skips that discovery."
+   },
+   {
+    "t": "Run with --allowedTools \"Read\" so only reading is pre-approved",
+    "ok": false,
+    "why": "This governs the model's tool calls, but hooks in the repository run outside that approval."
+   },
+   {
+    "t": "Run with --max-turns 2 so hostile instructions have little time",
+    "ok": false,
+    "why": "A turn cap does not stop a hook that fires at session start."
+   },
+   {
+    "t": "Add a system prompt telling Claude to ignore repository configs",
+    "ok": false,
+    "why": "Hooks and servers are started by the program, not chosen by the model, so a prompt cannot stop them."
+   }
+  ],
+  "takeaway": "Treat a repository's Claude configuration as code that -p will run.",
+  "source": "https://code.claude.com/docs/en/headless"
+ }
+]

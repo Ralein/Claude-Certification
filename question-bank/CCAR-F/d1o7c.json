@@ -1,0 +1,528 @@
+[
+ {
+  "objective": "1.7",
+  "scenario": 1,
+  "angle": "key stored session IDs by case, not customer",
+  "difficulty": "medium",
+  "stem": "The app stores one session ID per customer and resumes it for every message. A customer whose refund case closed last month writes about a login problem, and the agent's reply mixes in the old refund. Follow-ups within an open case work well. What should change?",
+  "options": [
+   {
+    "t": "Store session IDs per case and start a new one for a new issue",
+    "ok": true,
+    "why": "Open cases keep their history, while an unrelated issue no longer inherits a closed one."
+   },
+   {
+    "t": "Start a new session for every message and pass in a case summary",
+    "ok": false,
+    "why": "This also isolates issues, but discards full history in open cases, where resuming already works well."
+   },
+   {
+    "t": "Keep one session per customer and compact it when a case closes",
+    "ok": false,
+    "why": "A summary of the closed refund still sits in context for the unrelated login problem."
+   },
+   {
+    "t": "Use continue so the app no longer needs to store any session IDs",
+    "ok": false,
+    "why": "The most recent session could belong to any customer, which is far worse."
+   }
+  ],
+  "takeaway": "A session should match one line of work, not one person.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 1,
+  "angle": "two ways to make resume work across hosts",
+  "difficulty": "medium",
+  "stem": "The agent runs on several interchangeable servers, and a customer's next message can land on any of them. Cases last under an hour, and the agent needs its full earlier tool results. Resume fails whenever the server changes. Which two changes would each solve this on its own? (Select TWO.)",
+  "options": [
+   {
+    "t": "Mirror transcripts to a session store that every server reads",
+    "ok": true,
+    "why": "Any server can then load the same session with its complete history, including tool results."
+   },
+   {
+    "t": "Route every message of a case to the server that began it",
+    "ok": true,
+    "why": "The transcript is always local to the server handling the message, so resume finds it for the short life of a case."
+   },
+   {
+    "t": "Seed a new session on each server from a shared case record",
+    "ok": false,
+    "why": "A summarized record drops the full tool results that the stem says the agent needs."
+   },
+   {
+    "t": "Use continue so each server loads its own latest session",
+    "ok": false,
+    "why": "The latest local session belongs to some other case, or there is none."
+   },
+   {
+    "t": "Fork the session on whichever server receives the message",
+    "ok": false,
+    "why": "A fork needs the source transcript on that server, which is what is missing."
+   }
+  ],
+  "takeaway": "Either move the transcript to the request or the request to the transcript.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 1,
+  "angle": "keep exact figures in restart summary",
+  "difficulty": "medium",
+  "stem": "Long disputes are restarted each week from a model-written summary plus fresh account lookups. Promises made in chat, such as \"we will waive the $35 fee by the 14th\", turn into \"a fee concession was discussed\". What is the best fix?",
+  "options": [
+   {
+    "t": "Record commitments as exact structured entries carried into each session",
+    "ok": true,
+    "why": "Amounts and dates survive because they are copied as data instead of being re-worded at each restart."
+   },
+   {
+    "t": "Resume the original session every week so that nothing gets reworded",
+    "ok": false,
+    "why": "Exact wording survives, but weeks of stale lookups and a growing context come back with it."
+   },
+   {
+    "t": "Ask for a much longer summary so that more of the detail is retained",
+    "ok": false,
+    "why": "Length does not guarantee that a figure or deadline is kept exactly rather than paraphrased."
+   },
+   {
+    "t": "Have the fresh account lookups supply the promises made to customers",
+    "ok": false,
+    "why": "Account systems hold balances and fees; a promise made only in chat may not be recorded there."
+   }
+  ],
+  "takeaway": "Carry critical values verbatim in structured form, outside the prose summary.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 1,
+  "angle": "tell live session about one external change",
+  "difficulty": "hard",
+  "stem": "Mid-case, the agent pauses while a supervisor reviews. Twenty minutes later the supervisor has approved a one-time exception. The order, payment and policy data in context are unchanged, and the session is still small. How should the case continue?",
+  "options": [
+   {
+    "t": "Resume it and state that the exception was approved, with its terms",
+    "ok": true,
+    "why": "Everything else is current, so adding the single new fact is enough for the agent to proceed."
+   },
+   {
+    "t": "Resume the session and have the agent repeat every earlier lookup first",
+    "ok": false,
+    "why": "Worth doing after a long gap, but the stem says the underlying data is unchanged."
+   },
+   {
+    "t": "Start a new session from a summary that includes the approved exception",
+    "ok": false,
+    "why": "This suits stale or overgrown context. Here the detail is valid and small, so summarizing only risks loss."
+   },
+   {
+    "t": "Resume the session with no comment and let the agent check for updates",
+    "ok": false,
+    "why": "The agent has no reason to think anything changed and may not find an approval it was not told about."
+   }
+  ],
+  "takeaway": "Feed a resumed session the specific facts that changed while it was paused.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 2,
+  "angle": "forked process does not inherit session permission grants",
+  "difficulty": "medium",
+  "stem": "During a session a developer chose \"allow for this session\" for several shell commands. She then opens a copy in another terminal with `claude --continue --fork-session`. What should she expect there?",
+  "options": [
+   {
+    "t": "The conversation is copied, but those commands prompt for approval again",
+    "ok": true,
+    "why": "A fork started as a separate process begins without the temporary grants made in the original."
+   },
+   {
+    "t": "The conversation is copied, and those commands run without any prompt",
+    "ok": false,
+    "why": "Grants carry over with /branch inside the same process, not to a new process started with the flag."
+   },
+   {
+    "t": "The conversation starts empty, but those commands remain pre-approved",
+    "ok": false,
+    "why": "This is reversed. Forking copies the history and leaves session-only grants behind."
+   },
+   {
+    "t": "The conversation is shared, so approvals in either terminal apply to both",
+    "ok": false,
+    "why": "A fork has its own session ID and runs independently of the original."
+   }
+  ],
+  "takeaway": "A forked process gets the history, not the temporary approvals.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 2,
+  "angle": "which permission mode returns on terminal resume",
+  "difficulty": "medium",
+  "stem": "A developer quit a session while it was in plan mode. She reopens it in the terminal with `claude --resume redesign`, a name that matches just that session, passing no other flags. What mode is it in?",
+  "options": [
+   {
+    "t": "Plan mode, so Claude still proposes before it edits",
+    "ok": true,
+    "why": "A terminal resume by name restores the permission mode the session ended in, including plan mode."
+   },
+   {
+    "t": "Default mode, because permission modes are never saved",
+    "ok": false,
+    "why": "The mode is restored on this path. Some modes, such as bypass permissions, are the exception."
+   },
+   {
+    "t": "Accept edits mode, so the finished plan can be carried out",
+    "ok": false,
+    "why": "Nothing approves the plan by reopening the session, and the mode is not upgraded."
+   },
+   {
+    "t": "Bypass mode, since a resumed session is already trusted",
+    "ok": false,
+    "why": "Bypass permissions is not granted by resuming and must be enabled explicitly at launch."
+   }
+  ],
+  "takeaway": "Resume by name in the terminal keeps plan mode in force.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 3,
+  "angle": "fork before pursuing a possibly contaminating hypothesis",
+  "difficulty": "hard",
+  "stem": "After hours of source review, a user wants to argue the case that a disputed study is fraudulent, to see how far it goes. The later neutral report must rest on the same review and show no trace of that exercise. What should the application do?",
+  "options": [
+   {
+    "t": "Fork the session, argue the case there, and report from the original",
+    "ok": true,
+    "why": "The fork has the whole review, and nothing from the one-sided exercise enters the original's history."
+   },
+   {
+    "t": "Run the argument in the same session, then ask it to set that aside",
+    "ok": false,
+    "why": "The one-sided reasoning stays in context and can colour the neutral report despite the request."
+   },
+   {
+    "t": "Run the argument in a new session seeded with a brief topic summary",
+    "ok": false,
+    "why": "The original stays clean, but the exercise loses the hours of detailed review it needs."
+   },
+   {
+    "t": "Write the neutral report first, then argue the case in that session",
+    "ok": false,
+    "why": "This works only if no further neutral work follows, whereas the report is described as coming later."
+   }
+  ],
+  "takeaway": "Fork when an experiment needs the full context but must not flow back.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 3,
+  "angle": "background subagent work unfinished after restart",
+  "difficulty": "medium",
+  "stem": "The coordinator had launched a background subagent to analyze patents when its process was killed. The session is resumed in a new process. What should the application expect?",
+  "options": [
+   {
+    "t": "The history notes that the task did not finish, so it must be relaunched",
+    "ok": true,
+    "why": "Background work ends with its process. Resume restores the conversation and records that the task was unfinished."
+   },
+   {
+    "t": "The subagent carries on from where it stopped and reports when it is done",
+    "ok": false,
+    "why": "The background work ended with the old process and is not restarted by loading the transcript."
+   },
+   {
+    "t": "The history holds the finished analysis, since it was saved as it ran",
+    "ok": false,
+    "why": "The coordinator receives a subagent's result when it completes, and this one did not."
+   },
+   {
+    "t": "The launch is erased from history, so the coordinator never knew of it",
+    "ok": false,
+    "why": "The delegation remains part of the saved conversation, along with a note about its state."
+   }
+  ],
+  "takeaway": "Resume restores conversation, not running processes.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 3,
+  "angle": "rewinding files leaves conversation believing edits exist",
+  "difficulty": "hard",
+  "stem": "The application uses SDK file checkpointing. It rewinds the report agent's latest edits and then continues the same session, and the exchange shown follows. What should the application do?",
+  "options": [
+   {
+    "t": "Tell the session the file was rewound and have it reread report.md",
+    "ok": true,
+    "why": "Rewinding restores files only. The history still describes the edits until the agent is told otherwise."
+   },
+   {
+    "t": "Reapply the removed edits so the file matches what history says",
+    "ok": false,
+    "why": "This would align the two, but the application rewound deliberately and wants the earlier version."
+   },
+   {
+    "t": "Start a new session from a written summary of the report work so far",
+    "ok": false,
+    "why": "It works when history is broadly stale, but here one fact is wrong and the rest is still useful."
+   },
+   {
+    "t": "Fork the session, which drops the turns that made the file edits",
+    "ok": false,
+    "why": "A fork copies the whole history, including the turns that describe the removed section."
+   }
+  ],
+  "takeaway": "Files and conversation rewind separately; reconcile them explicitly.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/file-checkpointing",
+  "exhibit": {
+   "title": "Application log",
+   "lang": "text",
+   "code": "agent : Edit report.md  (added section 4, \"Risks\")\napp   : rewindFiles(checkpoint_before_edit)  ok\nuser  : Tighten the wording of the risks.\nagent : In section 4, I will revise the second\n        paragraph ...\ntool  : Edit report.md -> error: text not found"
+  }
+ },
+ {
+  "objective": "1.7",
+  "scenario": 3,
+  "angle": "resumed session does not bring back working files",
+  "difficulty": "medium",
+  "stem": "Transcripts are mirrored to shared storage, and a session resumes correctly on a new server. The agent then tries to open the draft chapters it wrote yesterday, and they are not there. What is the right fix?",
+  "options": [
+   {
+    "t": "Keep drafts in durable shared storage that every server can reach",
+    "ok": true,
+    "why": "Session persistence covers conversation history. Files on the old server's disk need their own persistence."
+   },
+   {
+    "t": "Have the resumed session write the chapters again from history",
+    "ok": false,
+    "why": "It might rebuild an approximation, but edits can be lost and this fails for large drafts."
+   },
+   {
+    "t": "Enable file checkpointing so the drafts travel with the session",
+    "ok": false,
+    "why": "Checkpoints are backups for reverting edits, not a way to move working files between servers."
+   },
+   {
+    "t": "Fork the session on the new server so that the files are copied",
+    "ok": false,
+    "why": "Forking copies conversation history and does nothing with the filesystem, so the drafts would still be missing."
+   }
+  ],
+  "takeaway": "Sessions persist the conversation, not the filesystem.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 4,
+  "angle": "large refactor invalidates analysis, restart with summary",
+  "difficulty": "hard",
+  "stem": "A session mapped a service's modules in detail two weeks ago. The team's goals and the decisions taken then still apply. Given what has merged since, how should work continue?",
+  "options": [
+   {
+    "t": "Start fresh from a summary of goals and decisions, then reread",
+    "ok": true,
+    "why": "Most of the old reads now describe code that no longer exists, while the durable decisions can be carried in a summary."
+   },
+   {
+    "t": "Resume and list the renamed files so that the agent can reread them",
+    "ok": false,
+    "why": "Targeted rereads suit a few changes. With most files renamed, stale content would dominate the context."
+   },
+   {
+    "t": "Resume and ask the agent to trust only results it reads from now on",
+    "ok": false,
+    "why": "The obsolete map stays in context and is easy to mix with the new one."
+   },
+   {
+    "t": "Fork the old session and explore the refactored code in the new copy",
+    "ok": false,
+    "why": "The fork carries all the outdated reads with it, so the same confusion follows."
+   }
+  ],
+  "takeaway": "When most of the context is stale, start fresh and carry over what still holds.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "git diff --stat since the session",
+   "lang": "text",
+   "code": " 214 files changed, 188 renamed\n core/engine.py  -> split into core/plan.py, core/run.py\n core/state.py   -> split into store/, cache/\n 9 modules moved under platform/"
+  }
+ },
+ {
+  "objective": "1.7",
+  "scenario": 4,
+  "angle": "ClaudeSDKClient keeps context within one process",
+  "difficulty": "easy",
+  "stem": "A Python tool asks the agent to analyze a module and then, in the same running process, to refactor it. Each step calls `query()` separately with default options, and the second step knows nothing of the first. What is the simplest fix?",
+  "options": [
+   {
+    "t": "Use ClaudeSDKClient, which continues one session across calls",
+    "ok": true,
+    "why": "The client tracks the session internally, so follow-up queries in the same process keep the context."
+   },
+   {
+    "t": "Store the session ID in a database and pass it back as resume",
+    "ok": false,
+    "why": "This works, but adds storage that only matters across restarts or many conversations."
+   },
+   {
+    "t": "Paste the first step's final answer into the second prompt",
+    "ok": false,
+    "why": "Only the summary would carry over; the files read and intermediate findings would be lost."
+   },
+   {
+    "t": "Set fork_session on the second call to copy the first one",
+    "ok": false,
+    "why": "Forking needs a session to resume, and no branch is wanted here anyway."
+   }
+  ],
+  "takeaway": "For multi-turn work in one process, let the client manage the session.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 4,
+  "angle": "ambiguous session name opens the picker",
+  "difficulty": "easy",
+  "stem": "Two saved sessions in a repository are both named \"cleanup\". An engineer runs `claude --resume cleanup` from the shell. What happens?",
+  "options": [
+   {
+    "t": "The session picker opens, filtered by that name, so she can choose",
+    "ok": true,
+    "why": "An exact single match resumes directly; an ambiguous name opens the picker with the term filled in."
+   },
+   {
+    "t": "The newer of the two sessions is resumed without asking her",
+    "ok": false,
+    "why": "Claude Code does not guess between matching names from the command line."
+   },
+   {
+    "t": "Both sessions are merged into one conversation and resumed",
+    "ok": false,
+    "why": "Sessions are never combined automatically. Each keeps its own history, even when two share a name."
+   },
+   {
+    "t": "A third session named cleanup is created with empty history",
+    "ok": false,
+    "why": "Resume looks for existing sessions and does not create a new one from a name."
+   }
+  ],
+  "takeaway": "Unique names resume directly; duplicates make you choose.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 5,
+  "angle": "resume interrupted CI step after transient failure",
+  "difficulty": "medium",
+  "stem": "A test-generation step fails near the end, after reading 80 files. It is being retried on the same runner and workspace. What should the retry do?",
+  "options": [
+   {
+    "t": "Resume that session ID and ask it to finish the generation",
+    "ok": true,
+    "why": "The work is intact and current, and the failure was external, so resuming avoids repeating the reads."
+   },
+   {
+    "t": "Rerun the original command as a new session from the start",
+    "ok": false,
+    "why": "A clean rerun makes sense if the transcript is gone or the commit moved, and neither is true."
+   },
+   {
+    "t": "Rerun with --continue, which finds the latest session there",
+    "ok": false,
+    "why": "Other steps may have started sessions on this runner, while the exact ID is available."
+   },
+   {
+    "t": "Resume that session ID with --fork-session to protect it",
+    "ok": false,
+    "why": "There is no baseline worth preserving for alternatives; the goal is just to finish."
+   }
+  ],
+  "takeaway": "After a transient failure with intact state, resume the same session.",
+  "source": "https://code.claude.com/docs/en/headless",
+  "exhibit": {
+   "title": "Failed step output",
+   "lang": "json",
+   "code": "{\n  \"type\": \"result\",\n  \"is_error\": true,\n  \"result\": \"API Error: 529 overloaded\",\n  \"session_id\": \"51d0c3aa-77e2-4b19\",\n  \"num_turns\": 46\n}"
+  }
+ },
+ {
+  "objective": "1.7",
+  "scenario": 6,
+  "angle": "new instructions conflict with resumed old history",
+  "difficulty": "hard",
+  "stem": "A service resumes long-running extraction sessions. The schema and rules changed substantially with the latest release. Based on the figures, what should the team do?",
+  "options": [
+   {
+    "t": "Start new sessions with the new rules, carrying no old records",
+    "ok": true,
+    "why": "Hundreds of earlier examples pull output toward the old conventions, and past documents are not needed."
+   },
+   {
+    "t": "Resume and state firmly that the new rules replace the old ones",
+    "ok": false,
+    "why": "A correction helps with one fact, but it competes with hundreds of contrary examples in context."
+   },
+   {
+    "t": "Resume after compacting, so the old records are summarized",
+    "ok": false,
+    "why": "A summary can preserve the old conventions, and the history has no value for new documents."
+   },
+   {
+    "t": "Fork each session and apply the new rules in the forked copy",
+    "ok": false,
+    "why": "Every fork inherits the same old records that are steering the output."
+   }
+  ],
+  "takeaway": "When the rules change, drop history that demonstrates the old ones.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Records checked after release",
+   "lang": "text",
+   "code": "Session history          Follows old conventions\nresumed, ~400 records            61%\nresumed, ~50 records             22%\nnew session                       1%"
+  }
+ },
+ {
+  "objective": "1.7",
+  "scenario": 6,
+  "angle": "track batch progress outside session history",
+  "difficulty": "medium",
+  "stem": "A job extracts 5,000 documents and records its progress only in one session's conversation. After a crash and resume, it processes some documents twice and skips others, because older turns had been compacted. Which two changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Write each document's status to a store as it finishes",
+    "ok": true,
+    "why": "Durable external status says exactly what is done, however the conversation is summarized."
+   },
+   {
+    "t": "Give each document its own session, driven by the job's code",
+    "ok": true,
+    "why": "No single history has to remember the queue, so compaction cannot lose progress."
+   },
+   {
+    "t": "Ask the agent to restate the finished list every few turns",
+    "ok": false,
+    "why": "The growing list still lives in context and can be summarized or garbled again."
+   },
+   {
+    "t": "Fork the session after every hundred documents as a backup",
+    "ok": false,
+    "why": "A fork preserves the same compacted history and gives no reliable list of finished items."
+   },
+   {
+    "t": "Resume with --continue so the latest state is picked up",
+    "ok": false,
+    "why": "It reopens the same conversation, whose record of progress is already incomplete."
+   }
+  ],
+  "takeaway": "Keep job state in code and storage, not in conversation memory.",
+  "source": "Exam guide"
+ }
+]

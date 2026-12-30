@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "2.5",
+  "angle": "Stable content must precede per-request content",
+  "difficulty": "easy",
+  "stem": "A grading service reports no cache reads, although the same rubric and examples are sent thousands of times an hour. The request layout is shown, with a breakpoint on the examples block. The rubric and examples never differ between students. Which change fixes it?",
+  "exhibit": {
+   "title": "System blocks, in order",
+   "lang": "text",
+   "code": "1. Student name and submission time\n2. Grading rubric          (6,000 tokens)\n3. Worked examples         (4,000 tokens)\n   <- cache_control here\nmessages: the essay"
+  },
+  "options": [
+   {
+    "t": "Move the student details down, to sit after the cache breakpoint",
+    "ok": true,
+    "why": "The changing first block makes every prefix unique. Once it follows the breakpoint, the rubric and examples match across requests."
+   },
+   {
+    "t": "Add a second breakpoint after the student details at the top of the prompt",
+    "ok": false,
+    "why": "Everything after that block still includes it in the prefix, so the rubric and examples continue to differ."
+   },
+   {
+    "t": "Extend the breakpoint's lifetime from five minutes to the one hour option",
+    "ok": false,
+    "why": "Entries are not lapsing at thousands of requests an hour; no two prefixes match in the first place."
+   },
+   {
+    "t": "Move the cache breakpoint from the examples down onto the essay message",
+    "ok": false,
+    "why": "That prefix includes both the student details and a new essay, so it would never repeat."
+   }
+  ],
+  "takeaway": "Order content from most stable to most variable.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Separate breakpoints for layers with different change rates",
+  "difficulty": "medium",
+  "stem": "A research tool sends tool definitions and instructions that change weekly, then a report that changes per user session, then the question. Users ask many questions per report, and many users are active at once. Where should cache breakpoints go?",
+  "options": [
+   {
+    "t": "One after the instructions and another after the report",
+    "ok": true,
+    "why": "All sessions share the instruction entry, and each session's questions reuse its own report entry."
+   },
+   {
+    "t": "One after the report, covering everything above it",
+    "ok": false,
+    "why": "This serves questions within a session, but each new report rewrites the instructions too instead of reusing them."
+   },
+   {
+    "t": "One after the instructions, leaving the report outside",
+    "ok": false,
+    "why": "The report is resent at full price on every question, although each session asks many."
+   },
+   {
+    "t": "One after the question, at the very end of each request",
+    "ok": false,
+    "why": "The question changes every time, so each call writes a new entry and, with no earlier breakpoint, reads nothing."
+   }
+  ],
+  "takeaway": "Put a breakpoint at the end of each layer that is reused on its own schedule.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Parallel fan-out must wait for first cache write",
+  "difficulty": "medium",
+  "stem": "A job reviews one 90,000-token contract with 40 independent questions, all sent at the same instant. The breakpoint sits correctly after the contract, yet all 40 requests report a cache write and no read. The job may take a minute longer. What should change?",
+  "options": [
+   {
+    "t": "Send one, wait until its response starts, then send the rest",
+    "ok": true,
+    "why": "An entry becomes readable only once the first response starts, so simultaneous requests all miss and write."
+   },
+   {
+    "t": "Move the breakpoint from after the contract to after each question",
+    "ok": false,
+    "why": "Every question differs, so this creates 40 distinct entries and still shares nothing between requests."
+   },
+   {
+    "t": "Use the one hour lifetime so the entry survives for the whole job",
+    "ok": false,
+    "why": "Expiry is not the issue: the requests were all in flight before any entry existed."
+   },
+   {
+    "t": "Put all 40 questions in one request and ask for 40 separate answers",
+    "ok": false,
+    "why": "This changes independent reviews into one long response where answers can bleed together, to fix a timing problem."
+   }
+  ],
+  "takeaway": "Let the first request write the cache before fanning out.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Choose lifetime from the gap between requests",
+  "difficulty": "hard",
+  "stem": "A plant-floor assistant sends a 60,000-token manual with each question. Questions arrive steadily about 20 minutes apart, around the clock. A cache write costs 1.25x base input for 5 minutes or 2x for 1 hour, and a read costs 0.1x. Which setup costs least?",
+  "options": [
+   {
+    "t": "Cache the manual with the 1-hour lifetime",
+    "ok": true,
+    "why": "Each question arrives within the hour, so after one 2x write the manual is read at 0.1x and stays warm."
+   },
+   {
+    "t": "Cache the manual with the 5-minute lifetime",
+    "ok": false,
+    "why": "A 20-minute gap outlasts the entry, so every question would pay the 1.25x write and never read."
+   },
+   {
+    "t": "Use 5 minutes and ping every 4 minutes",
+    "ok": false,
+    "why": "Fifteen reads an hour at 0.1x cost about five times the three reads that the 1-hour entry needs."
+   },
+   {
+    "t": "Send the manual without any caching",
+    "ok": false,
+    "why": "Every question would pay 1.0x, while a reused 1-hour entry costs about 0.1x per question."
+   }
+  ],
+  "takeaway": "Match the cache lifetime to how far apart reuses are.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Changing tool list invalidates the entire cache",
+  "difficulty": "medium",
+  "stem": "An agent removes from its tools array any tool the current user lacks permission for. It has 20 tools and hundreds of permission combinations, and a 30,000-token system prompt. Cache reads are rare. The tool server already rejects unauthorized calls. What is the best change?",
+  "options": [
+   {
+    "t": "Send everyone one fixed tool list and rely on server checks",
+    "ok": true,
+    "why": "Tools open the prefix, so a stable list lets the whole prefix be shared, and authorization is already enforced server side."
+   },
+   {
+    "t": "Place a breakpoint after the system prompt for each user",
+    "ok": false,
+    "why": "The differing tool list sits before the system prompt, so entries still match only users with identical tools."
+   },
+   {
+    "t": "Move the permission filtering to run after each tool result",
+    "ok": false,
+    "why": "Permission must be checked before a tool acts, and this leaves the varying definitions question unanswered."
+   },
+   {
+    "t": "Put the system prompt ahead of the tools within the request",
+    "ok": false,
+    "why": "The API builds the prefix as tools, then system, then messages; the caller cannot reorder those sections."
+   }
+  ],
+  "takeaway": "Keep tool definitions identical across requests and enforce permissions at execution.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Long turns push prior entry past lookback window",
+  "difficulty": "hard",
+  "stem": "An agent uses one breakpoint on the last block of each request. Its usage log is shown. Request 9 followed a long chain of one-at-a-time tool calls, and nothing earlier in the history was edited. What change prevents such misses?",
+  "options": [
+   {
+    "t": "Add a second breakpoint within reach of the last write",
+    "ok": true,
+    "why": "A breakpoint looks back only about 20 blocks, so a second one near the earlier entry is needed to find it."
+   },
+   {
+    "t": "Switch the breakpoint to the 1-hour cache lifetime",
+    "ok": false,
+    "why": "This would fix expiry during long pauses, but the miss tracks the number of blocks added, not time."
+   },
+   {
+    "t": "Move the single breakpoint onto the system prompt",
+    "ok": false,
+    "why": "The system prompt would cache, but the growing history, which is what is missing, would not be."
+   },
+   {
+    "t": "Clear old tool results before the request is sent",
+    "ok": false,
+    "why": "Editing earlier blocks changes the prefix, which invalidates the history entry rather than finding it."
+   }
+  ],
+  "takeaway": "In fast-growing turns, place breakpoints so an earlier write stays within reach.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+  "exhibit": {
+   "title": "Usage by request (same session, 1 minute apart)",
+   "lang": "text",
+   "code": "req  blocks added   cache_read   cache_write\n 7        4           61,000         900\n 8        6           61,900       1,400\n 9       34                0      78,000\n10        4           78,000         800"
+  }
+ },
+ {
+  "objective": "2.5",
+  "angle": "Package occasional procedure as Skill not system prompt",
+  "difficulty": "medium",
+  "stem": "A finance team's assistant has a system prompt holding tone rules for every reply plus a 6,000-token month-end close procedure. Under 2% of conversations involve month-end close, and three other assistants also need the procedure. What should the architect do?",
+  "options": [
+   {
+    "t": "Move the procedure into a Skill and keep the tone rules in the prompt",
+    "ok": true,
+    "why": "The procedure loads only when relevant and can be shared, while rules that apply to every reply stay always present."
+   },
+   {
+    "t": "Keep the procedure in the prompt and cache the whole system prompt",
+    "ok": false,
+    "why": "This discounts the cost but keeps 6,000 rarely used tokens in context and leaves four copies to maintain."
+   },
+   {
+    "t": "Move both the procedure and the tone rules into one shared Skill",
+    "ok": false,
+    "why": "A Skill loads when triggered, so tone rules meant for every reply would often be absent."
+   },
+   {
+    "t": "Copy the procedure into each assistant's first user message",
+    "ok": false,
+    "why": "It is still sent on every conversation and now exists in four places that can drift apart."
+   }
+  ],
+  "takeaway": "Always-needed rules go in the prompt; occasional, shared procedures go in Skills.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Skill description must say what and when",
+  "difficulty": "easy",
+  "stem": "A custom Skill for drafting regulatory incident reports works when a user names it, but Claude rarely uses it when users say \"we had a data leak, what do we file?\" Its frontmatter description reads \"Helps with reports.\" What should be changed?",
+  "options": [
+   {
+    "t": "Rewrite the description to say what it does and when to use it",
+    "ok": true,
+    "why": "Claude matches requests against the description, which currently mentions neither incidents, leaks nor filing."
+   },
+   {
+    "t": "Add more detail about data leaks and filing to the body of SKILL.md",
+    "ok": false,
+    "why": "The body is read only after the Skill triggers, so it cannot influence whether it is chosen."
+   },
+   {
+    "t": "Copy the full SKILL.md instructions into every conversation's system prompt",
+    "ok": false,
+    "why": "This forces the content in but abandons on-demand loading for a fix the description can make."
+   },
+   {
+    "t": "Ask users to mention the Skill by name whenever an incident has occurred",
+    "ok": false,
+    "why": "People reporting a leak will not know the name, and the discovery problem remains."
+   }
+  ],
+  "takeaway": "Write Skill descriptions around the words and situations that should trigger them.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Longer lifetime breakpoints must precede shorter ones",
+  "difficulty": "medium",
+  "stem": "A developer gave a per-session document block a 1-hour cache lifetime, and every request now returns a 400 error. Instructions are reused constantly, and documents sit idle for long gaps. The request worked before the change. What is the correct fix?",
+  "options": [
+   {
+    "t": "Set the instructions to 1 hour too, keeping the document at 1 hour",
+    "ok": true,
+    "why": "Longer lifetimes must come before shorter ones. This ordering is valid and keeps the document's long lifetime."
+   },
+   {
+    "t": "Set the document to 5 minutes, leaving the instructions as they are",
+    "ok": false,
+    "why": "The error clears, but the document's long idle gaps would then expire its entry and force rewrites."
+   },
+   {
+    "t": "Move the document above the instructions, keeping both lifetimes",
+    "ok": false,
+    "why": "The order becomes valid, but the shared instructions now follow a per-session block and cannot be shared."
+   },
+   {
+    "t": "Remove the instructions breakpoint and use automatic caching",
+    "ok": false,
+    "why": "Automatic caching defaults to five minutes at the end, again placing a shorter entry after the longer one."
+   }
+  ],
+  "takeaway": "Place 1-hour breakpoints before any 5-minute ones.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+  "exhibit": {
+   "title": "System blocks",
+   "lang": "json",
+   "code": "[\n {\"type\": \"text\", \"text\": \"<shared instructions>\",\n  \"cache_control\": {\"type\": \"ephemeral\"}},\n {\"type\": \"text\", \"text\": \"<session document>\",\n  \"cache_control\": {\"type\": \"ephemeral\", \"ttl\": \"1h\"}}\n]"
+  }
+ },
+ {
+  "objective": "2.5",
+  "angle": "Append mid-conversation system message to preserve cache",
+  "difficulty": "hard",
+  "stem": "Partway through long coding sessions, a platform must tell the agent that a code freeze has started. The model supports mid-conversation system messages. Each session has a large cached history, and the instruction must carry operator authority. How should it be delivered?",
+  "options": [
+   {
+    "t": "Append a system role message after the latest turn",
+    "ok": true,
+    "why": "Earlier content is untouched, so the cache still matches, and the instruction keeps system-level standing."
+   },
+   {
+    "t": "Add the freeze notice to the top-level system prompt",
+    "ok": false,
+    "why": "It has authority, but editing the system field invalidates the system and message caches for every session."
+   },
+   {
+    "t": "Write the notice as a user message from the developer",
+    "ok": false,
+    "why": "The cache survives, but a user turn does not carry the operator authority the stem requires."
+   },
+   {
+    "t": "Add a tool whose description announces the freeze",
+    "ok": false,
+    "why": "Changing tool definitions invalidates the whole cache, and a description is a poor place for policy."
+   }
+  ],
+  "takeaway": "Add late instructions at the end of the conversation instead of rewriting its start.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ }
+]

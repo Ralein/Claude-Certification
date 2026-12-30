@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "3.4",
+  "angle": "successful calls returning empty results go unnoticed",
+  "difficulty": "medium",
+  "stem": "For nine days an assistant told customers that no orders existed. A schema change had made the order lookup tool return an empty list with HTTP 200. Dashboards for error rate, latency, and token cost stayed green. Which monitor would have surfaced this soonest?",
+  "options": [
+   {
+    "t": "Alert when a tool's share of empty results leaves its usual range",
+    "ok": true,
+    "why": "The failure was a successful call with no data, which only a check on result content or shape can see."
+   },
+   {
+    "t": "Alert when the order lookup tool's HTTP error rate rises well above its normal level",
+    "ok": false,
+    "why": "The tool returned success throughout, so its error rate never moved."
+   },
+   {
+    "t": "Alert when p95 latency of the order lookup tool departs from its baseline",
+    "ok": false,
+    "why": "An empty list may return slightly faster, but latency dashboards stayed green and it is a weak signal."
+   },
+   {
+    "t": "Review a random 20 transcripts by hand at the end of every month",
+    "ok": false,
+    "why": "Human review can find it, but a monthly cycle is far slower than the nine days that passed."
+   }
+  ],
+  "takeaway": "Monitor what tools return, not only whether calls succeed.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.4",
+  "angle": "subagent hitting turn limit reported as success",
+  "difficulty": "medium",
+  "stem": "A research system shipped a report that omitted two of five competitors. One subagent had reached its max_turns limit and returned partial notes, which the orchestrator wrote up as complete. The run was logged as successful. Which instrumentation closes this gap?",
+  "options": [
+   {
+    "t": "Record each subagent's end status and flag runs that hit limits",
+    "ok": true,
+    "why": "The limit was the silent event. Capturing each terminal status, such as error_max_turns, makes partial work visible."
+   },
+   {
+    "t": "Record the orchestrator's final status and alert on any run that ends in error",
+    "ok": false,
+    "why": "The orchestrator itself finished normally, so its status showed success for this run."
+   },
+   {
+    "t": "Record total tokens per run and alert when a run costs far more than usual",
+    "ok": false,
+    "why": "A truncated subagent may not stand out in total cost, and cost does not reveal missing coverage."
+   },
+   {
+    "t": "Record the length of each final report and alert on unusually short ones",
+    "ok": false,
+    "why": "A report covering three competitors can still be long, so length is an unreliable proxy."
+   }
+  ],
+  "takeaway": "Track every agent's own end state, not just the top-level result.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "3.4",
+  "angle": "stop_reason not captured so truncation is invisible",
+  "difficulty": "easy",
+  "stem": "A contract summarizer delivered summaries that lacked their final sections for two weeks. Each API call returned HTTP 200, and the service logs record only status code and latency. Which addition would have exposed the problem at once?",
+  "options": [
+   {
+    "t": "Log stop_reason on every response and alert on the share that is max_tokens",
+    "ok": true,
+    "why": "A truncated response is a successful HTTP call; only stop_reason says the model was cut off."
+   },
+   {
+    "t": "Log input token counts per contract and alert when a document is unusually large for this service",
+    "ok": false,
+    "why": "Large inputs may correlate, but they do not show whether any particular summary was cut off."
+   },
+   {
+    "t": "Log the model ID on each call and alert whenever the version changes",
+    "ok": false,
+    "why": "Version tracking is useful, but nothing here indicates which calls ended incomplete."
+   },
+   {
+    "t": "Log retry counts and alert when the client retries more often than usual",
+    "ok": false,
+    "why": "Truncated responses are not errors, so the client would not retry them at all."
+   }
+  ],
+  "takeaway": "Record stop_reason; HTTP 200 does not mean the answer is complete.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "3.4",
+  "angle": "server tool errors inside successful responses",
+  "difficulty": "hard",
+  "stem": "A market-brief agent produced a week of briefs from stale model knowledge. Its web searches were failing, yet every Messages API request succeeded and error dashboards showed zero. A response excerpt is shown. Which monitoring change would have caught this?",
+  "exhibit": {
+   "title": "Response content excerpt",
+   "lang": "json",
+   "code": "{\n  \"type\": \"web_search_tool_result\",\n  \"tool_use_id\": \"srvtoolu_01\",\n  \"content\": {\n    \"type\": \"web_search_tool_result_error\",\n    \"error_code\": \"max_uses_exceeded\"\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Parse result blocks and count server tool errors, alerting on any rise",
+    "ok": true,
+    "why": "The failure is reported inside the response body, so it must be read from the result blocks."
+   },
+   {
+    "t": "Alert on every HTTP 4xx and 5xx status returned by the Messages API",
+    "ok": false,
+    "why": "These requests returned success, so status-based alerts had nothing to fire on."
+   },
+   {
+    "t": "Alert when stop_reason is anything other than end_turn on a response",
+    "ok": false,
+    "why": "Such a response can still finish normally with end_turn after a search has failed."
+   },
+   {
+    "t": "Alert when the number of search requests per brief falls to zero",
+    "ok": false,
+    "why": "Searches were attempted and failed, so attempt counts alone would not look empty."
+   }
+  ],
+  "takeaway": "Server tool failures arrive as result blocks inside successful responses; instrument them.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+ },
+ {
+  "objective": "3.4",
+  "angle": "runaway loops found only on the invoice",
+  "difficulty": "easy",
+  "stem": "One stuck agent task called the same tool 4,000 times over a weekend. The team found out from the monthly invoice. Total daily request volume looked ordinary because weekend traffic is usually low. Which control would have surfaced it quickly?",
+  "options": [
+   {
+    "t": "Per-task limits on turns and spend, with an alert when a task reaches one",
+    "ok": true,
+    "why": "The anomaly is one task's behavior, so a per-task budget catches it within minutes and stops it."
+   },
+   {
+    "t": "A daily alert when total request volume exceeds the usual weekday peak",
+    "ok": false,
+    "why": "The loop stayed within ordinary daily totals, so this threshold would not have fired."
+   },
+   {
+    "t": "A weekly cost report broken down by model and sent to the engineering lead",
+    "ok": false,
+    "why": "Breakdowns help planning, but a weekly cycle is slow and does not single out one task."
+   },
+   {
+    "t": "An alert on tool error rate, since stuck agents tend to produce failures",
+    "ok": false,
+    "why": "A loop can consist entirely of successful calls, which leaves the error rate flat."
+   }
+  ],
+  "takeaway": "Budget and alert per task, not only in aggregate.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "3.4",
+  "angle": "trace propagation to locate a faulty handoff",
+  "difficulty": "medium",
+  "stem": "A pipeline of an orchestrator and six subagents published a wrong revenue figure. Each agent writes its own log with no shared identifiers, and several run concurrently. After two days, nobody can tell where the figure entered. What instrumentation is missing?",
+  "options": [
+   {
+    "t": "Linked trace spans under one ID for the whole task",
+    "ok": true,
+    "why": "Linked spans show which delegation and tool call produced each value and how it flowed to the output."
+   },
+   {
+    "t": "Longer log retention so every agent's records can be searched by timestamp",
+    "ok": false,
+    "why": "The logs exist already; concurrent runs make timestamp matching unreliable without identifiers."
+   },
+   {
+    "t": "Token and latency metrics for each subagent, charted side by side on one dashboard",
+    "ok": false,
+    "why": "Metrics show load and speed, not which step introduced a particular figure."
+   },
+   {
+    "t": "A judge model that scores the final report's figures before publication",
+    "ok": false,
+    "why": "It might block a bad report, but it would not show where an error originated."
+   }
+  ],
+  "takeaway": "Carry one trace ID through every agent and tool call.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "objective": "3.4",
+  "angle": "stale retrieval index after silent ingestion failure",
+  "difficulty": "medium",
+  "stem": "An assistant quoted last quarter's return policy for a month. The nightly ingestion job had been failing silently. Answers were well grounded in the retrieved text, and a groundedness judge on sampled traffic scored 0.96 throughout. Which monitor was missing?",
+  "options": [
+   {
+    "t": "An alert on the age of the newest indexed version against the source system",
+    "ok": true,
+    "why": "The answers were faithful to stale documents, so only a freshness check against the source reveals the fault."
+   },
+   {
+    "t": "A stricter groundedness judge applied to every response instead of a sample",
+    "ok": false,
+    "why": "The answers were grounded in what was retrieved. More judging would confirm the same high score."
+   },
+   {
+    "t": "An alert when retrieval returns similarity scores lower than is usual",
+    "ok": false,
+    "why": "Old policy text matches queries just as well as new text, so scores would look normal."
+   },
+   {
+    "t": "A retrieval latency alert covering the vector store and the reranking step",
+    "ok": false,
+    "why": "A stale index responds as quickly as a fresh one."
+   }
+  ],
+  "takeaway": "Groundedness cannot detect stale sources; monitor index freshness.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.4",
+  "angle": "quality drift needs sampled online evaluation",
+  "difficulty": "hard",
+  "stem": "Suppliers changed their invoice layout, and an extraction agent began putting tax amounts in the total field. Output stayed schema-valid; error rate, latency, and cost were flat. Finance noticed six weeks later. No ground truth arrives automatically. Which monitoring would have surfaced it?",
+  "options": [
+   {
+    "t": "Check a sample of extractions against source documents on an ongoing basis",
+    "ok": true,
+    "why": "The values were wrong but well formed, so only comparing with the document itself detects it."
+   },
+   {
+    "t": "Validate every output against a stricter JSON schema and alert on failures",
+    "ok": false,
+    "why": "A tax amount is a valid number in the total field, so the schema would pass it."
+   },
+   {
+    "t": "Alert when the model returns refusals or cuts off at its output limit",
+    "ok": false,
+    "why": "The responses completed normally, so these signals stayed quiet."
+   },
+   {
+    "t": "Re-run the original pre-launch test set every night and alert on drops",
+    "ok": false,
+    "why": "This catches model or prompt regressions, but the old test set lacks the new layout."
+   }
+  ],
+  "takeaway": "Input drift shows up only in online quality checks on live data.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.4",
+  "angle": "duplicate side effects need business-key monitoring",
+  "difficulty": "medium",
+  "stem": "Customers complain about repeated renewal emails. The log shows one customer's sends; each came from a separate retried agent run, and no single trace looked wrong. Which monitoring would have detected this on the first day?",
+  "exhibit": {
+   "title": "Tool call log excerpt",
+   "lang": "text",
+   "code": "run    tool        customer  notice    status\n7f1    send_email  C-311     renewal   ok\n9a4    send_email  C-311     renewal   ok\nc02    send_email  C-311     renewal   ok"
+  },
+  "options": [
+   {
+    "t": "Count sends per customer and notice type across runs, and alert above one",
+    "ok": true,
+    "why": "The defect is visible only when side effects are aggregated across runs by a business key."
+   },
+   {
+    "t": "Alert when any single agent run calls the email tool more than once",
+    "ok": false,
+    "why": "Each run sent one email, so a per-run rule would never fire."
+   },
+   {
+    "t": "Alert when the email provider's API returns errors or times out often",
+    "ok": false,
+    "why": "Sends succeeded. Provider errors may trigger retries but are not the duplicate itself."
+   },
+   {
+    "t": "Sample completed runs and have a judge grade whether each went correctly",
+    "ok": false,
+    "why": "Each run looks correct on its own, so grading them one at a time misses duplication."
+   }
+  ],
+  "takeaway": "Monitor side effects by business key across runs, not only within a trace.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.4",
+  "angle": "averages hide a failing slice of requests",
+  "difficulty": "medium",
+  "stem": "The dashboard shown is on target. Then a large customer reports that most of its requests time out or fail. That customer is 2% of volume and uploads very long documents. Which changes would have exposed this? (Select TWO.)",
+  "exhibit": {
+   "title": "Weekly dashboard",
+   "lang": "text",
+   "code": "mean latency .......... 3.0 s   (target 4 s)\ntask success .......... 95%    (target 93%)\nrequests .............. 1.2 M\nalerts fired .......... 0"
+  },
+  "options": [
+   {
+    "t": "Report latency percentiles such as p99 in addition to the mean",
+    "ok": true,
+    "why": "A mean absorbs a small share of very slow requests, while high percentiles show the tail."
+   },
+   {
+    "t": "Break success and latency down by customer and document size",
+    "ok": true,
+    "why": "Segmenting turns a 2% slice from noise in an aggregate into a visibly failing group."
+   },
+   {
+    "t": "Raise the overall success target from 95% to 98% for alerting",
+    "ok": false,
+    "why": "A small failing segment moves the aggregate only slightly, and a tighter global threshold mostly adds noise."
+   },
+   {
+    "t": "Collect mean latency every ten seconds instead of every minute",
+    "ok": false,
+    "why": "Finer time resolution of an average still blends this customer with everyone else."
+   },
+   {
+    "t": "Run a synthetic short request against the service every minute",
+    "ok": false,
+    "why": "A short probe tests availability and never exercises the long-document path that fails."
+   }
+  ],
+  "takeaway": "Watch tails and segments, not only averages.",
+  "source": "Exam guide"
+ }
+]

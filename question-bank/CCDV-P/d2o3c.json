@@ -1,0 +1,228 @@
+[
+{"objective":"2.3","angle":"Local HTTP server needs localhost binding and Origin checks","difficulty":"medium",
+"stem":"An architecture studio ships a file-conversion MCP server that runs on each designer's laptop. A web page on the same laptop must call it, so it listens over HTTP rather than stdio. A security reviewer warns that any website the designer visits might reach it. Which measure best fits?",
+"options":[
+{"t":"Bind to localhost and reject requests whose Origin is not the studio's page","ok":true,"why":"Localhost binding keeps other machines out, and Origin validation stops hostile pages in the designer's browser, including DNS rebinding."},
+{"t":"Switch the server to stdio so that nothing listens on any network port","ok":false,"why":"This removes the exposure for a client that launches the process, but the web page in the stem cannot use stdio."},
+{"t":"Bind to localhost, which already keeps every outside website from calling","ok":false,"why":"A visited website runs in the designer's own browser, so its requests can still arrive at localhost without an Origin check."},
+{"t":"Host it centrally with OAuth so no laptop needs a listening server at all","ok":false,"why":"It adds file uploads and hosting to solve a local-access problem that the stated requirement places on the laptop."}],
+"takeaway":"A local HTTP MCP server should bind to localhost and validate Origin.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"},
+
+{"objective":"2.3","angle":"Closing the response stream cancels the request","difficulty":"medium",
+"stem":"A market research firm's run_report tool scans a warehouse for up to four minutes. Analysts often close the tab midway and never return for that result, yet warehouse bills show the queries run to completion. The server streams over Streamable HTTP. What should the developer change?",
+"options":[
+{"t":"Treat a closed response stream as cancellation and stop the query","ok":true,"why":"On this transport, closing the stream is the cancellation signal. Propagating it to the warehouse stops paying for unwanted work."},
+{"t":"Return a job ID at once and let analysts collect the report later","ok":false,"why":"That suits people who come back for results. These analysts never do, so the query would still run to completion."},
+{"t":"Cache each finished report so a repeated request can reuse it","ok":false,"why":"Reuse helps only when someone asks again. Abandoned reports would still be computed in full."},
+{"t":"Send progress updates so analysts stay on the page until the end","ok":false,"why":"Feedback may improve patience, but abandoned requests would still consume the whole query."}],
+"takeaway":"On Streamable HTTP, a dropped response stream means stop working on that request.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"},
+
+{"objective":"2.3","angle":"Connector unavailable on Bedrock, so run own MCP client","difficulty":"medium",
+"stem":"A government contractor's agent uses the Messages API MCP connector against a remote server. A new contract requires all model calls to go through Amazon Bedrock. The server itself may stay where it is, and its tools are still needed. What should the developer plan?",
+"options":[
+{"t":"Run an MCP client in the application and pass the server's tools as ordinary tools","ok":true,"why":"The connector is not offered on Bedrock, so the application must connect to the server, list tools and execute calls itself."},
+{"t":"Keep the mcp_servers parameter and change the model ID to the Bedrock format","ok":false,"why":"The model ID does need the Bedrock form, but the connector parameter is not available there, so requests would not work."},
+{"t":"Keep the connector on the Claude API for turns that need a tool call","ok":false,"why":"This breaks the contract's requirement that all model calls go through Bedrock."},
+{"t":"Convert the remote MCP server to stdio so Bedrock can launch it","ok":false,"why":"A model platform does not launch local MCP processes, and the server's transport is not what is missing."}],
+"takeaway":"Check connector availability per platform, and run your own client where it is missing.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+
+{"objective":"2.3","angle":"Pick the MCP beta header the platform accepts","difficulty":"hard",
+"stem":"A retailer runs Claude on Microsoft Foundry and uses the MCP connector. After a vendor's server changed mid-conversation and caused errors, the team must pin tool lists. A developer copied a sample that sends mcp-client-2026-09-15, which the platform rejects. Which header should be sent?",
+"options":[
+{"t":"mcp-client-2026-11-21, on its own","ok":true,"why":"It supports pinned tool lists and is one of the versions accepted on Foundry."},
+{"t":"mcp-client-2025-11-20, on its own","ok":false,"why":"Foundry accepts it, but it has no tool pinning, which the stem says is required."},
+{"t":"Both 2025-11-20 and 2026-11-21","ok":false,"why":"Combining the newest connector header with another connector header returns a 400 error."},
+{"t":"Keep 2026-09-15 and add retries","ok":false,"why":"The platform does not accept that version, so retrying cannot make it valid."}],
+"takeaway":"Choose one connector header that supports both the feature and the platform.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+
+{"objective":"2.3","angle":"401 challenge points clients to authorization metadata","difficulty":"easy",
+"stem":"A museum consortium publishes a protected MCP server. A partner's standards-compliant client, which has never connected before, receives a bare 401 and cannot work out where to sign in. The authorization server is already running. What should the MCP server provide?",
+"options":[
+{"t":"Protected resource metadata that names its authorization server","ok":true,"why":"Clients discover the authorization server through this metadata, which the 401 challenge can point to directly."},
+{"t":"A page of sign-in instructions written for the partner's developers","ok":false,"why":"Documentation helps people, but a compliant client needs machine-readable discovery to start the flow."},
+{"t":"A shared static token sent to each partner in a secure message","ok":false,"why":"This bypasses authorization entirely and creates a long-lived shared secret with no user identity."},
+{"t":"An unauthenticated tool that returns a temporary access token","ok":false,"why":"Issuing tokens to anonymous callers defeats protection and is not how OAuth discovery works."}],
+"takeaway":"A protected MCP server must publish metadata that leads clients to its authorization server.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"},
+
+{"objective":"2.3","angle":"Generate short-lived headers at connect time","difficulty":"medium",
+"stem":"A trading firm's internal MCP server does not speak OAuth. It accepts tokens from a company command-line tool, and each token lasts 15 minutes. Developers paste fresh values into Claude Code's configuration many times a day. What is the best setup?",
+"options":[
+{"t":"Configure headersHelper to run the tool and return the authorization header","ok":true,"why":"Claude Code runs the helper when connecting and merges its output into the headers, so fresh tokens need no manual edits."},
+{"t":"Reference an environment variable in the header and export it each morning","ok":false,"why":"Variable expansion suits long-lived values. This token expires within minutes, so the exported value soon fails."},
+{"t":"Use the OAuth sign-in from the MCP menu so tokens refresh in the background","ok":false,"why":"OAuth refresh would be ideal, but the stem says this server does not support OAuth."},
+{"t":"Commit a team service token in .mcp.json so that nobody has to paste values","ok":false,"why":"It puts a secret in version control, loses individual identity and still expires quickly."}],
+"takeaway":"For non-OAuth, short-lived credentials, generate headers with a helper.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.3","angle":"Uniform public data may justify one service credential","difficulty":"medium",
+"stem":"A furniture maker exposes a read-only MCP tool that returns its published product catalog to three internal applications. Every employee may see every record, and audit only needs to know which application called. A colleague proposes per-user OAuth before launch. What should the developer recommend?",
+"options":[
+{"t":"Issue each application its own credential and log it on every call","ok":true,"why":"Data is uniform and read-only, and audit is per application, so per-application identity meets the requirement with less machinery."},
+{"t":"Build per-user OAuth so that the server enforces access for each employee","ok":false,"why":"It would matter if records differed by user or audit named people. Neither applies to this published catalog."},
+{"t":"Give all three applications one shared key that rotates each month","ok":false,"why":"Rotation is sound, but a shared key cannot tell audit which of the three applications made a call."},
+{"t":"Leave the server open on the internal network and log source addresses","ok":false,"why":"Addresses are a weak identifier of an application and anything else on the network could call the tool."}],
+"takeaway":"Match authentication granularity to what authorization and audit actually need.",
+"source":"Exam guide"},
+
+{"objective":"2.3","angle":"User-specific tool list must not be publicly cacheable","difficulty":"hard",
+"stem":"A hospital group's MCP server lists different tools to clinicians and billing staff. A shared gateway honors caching hints. Billing staff have started seeing clinical tools in their lists, though calling one is still denied. What change fixes the cause?",
+"exhibit":{"title":"tools/list result (billing and clinical)","lang":"json","code":"{\n  \"tools\": [\"...\"],\n  \"ttlMs\": 600000,\n  \"cacheScope\": \"public\"\n}"},
+"options":[
+{"t":"Set cacheScope to private on this list","ok":true,"why":"Public lets one caller's list be served to another. Private confines a cached copy to the same authorization context."},
+{"t":"Lower ttlMs to a few seconds on this list","ok":false,"why":"It shortens the window, yet any cached copy can still be handed to a different role during that time."},
+{"t":"Return the same full list to every role","ok":false,"why":"Sharing would become consistent, but billing staff would then always see clinical tool definitions."},
+{"t":"Send list_changed after each tool request","ok":false,"why":"Invalidation after the fact does not stop the gateway sharing a public response between callers."}],
+"takeaway":"Mark any response that depends on the caller as private.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching"},
+
+{"objective":"2.3","angle":"Pinned list hides new tools until deliberately refreshed","difficulty":"medium",
+"stem":"A travel company pins the tool list of a booking server in its MCP toolset. The vendor announces a new rebook tool. The company wants to offer it to customers after testing, but it does not appear in any conversation. What explains this and what should happen?",
+"options":[
+{"t":"The pin fixes the list; test the tool, then add its definition to the pinned copy","ok":true,"why":"With a pinned list the API does not ask the server, so new tools appear only when the team updates the pin."},
+{"t":"The pin fixes the list; remove the pin so the API fetches the server's tools again","ok":false,"why":"This shows the new tool, but gives up the release control that pinning was providing for later vendor changes."},
+{"t":"The allowlist hides it; set rebook to enabled in the toolset's configs","ok":false,"why":"Configs apply to entries in the pinned list, so enabling a name that is not in it adds nothing."},
+{"t":"The cache holds the old list; wait for the cached entry to expire on its own","ok":false,"why":"A pinned list is request content, not a cache entry, so nothing will expire and reveal the tool."}],
+"takeaway":"Pinned tool lists change only when you change them.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+
+{"objective":"2.3","angle":"TTL controls staleness for clients without notifications","difficulty":"hard",
+"stem":"A logistics firm's MCP server returns ttlMs of 86400000 on tools/list. Its clients are simple scripts that do not open notification streams. The team now ships new tools weekly and wants clients to see them within five minutes. What should change?",
+"options":[
+{"t":"Return a ttlMs of about 300000 on the tool list","ok":true,"why":"These clients rely on the freshness hint, so a five-minute TTL bounds how long their list can be stale."},
+{"t":"Declare listChanged and notify clients on each deploy","ok":false,"why":"This works for subscribed clients, but the stem says these scripts do not open notification streams."},
+{"t":"Return a ttlMs of 0 so every list is fetched anew","ok":false,"why":"It meets freshness but removes all caching, adding a request before every use when five minutes is acceptable."},
+{"t":"Rename the server on each release to reset caches","ok":false,"why":"Renaming forces every script's configuration to change, which is far more disruptive than a TTL."}],
+"takeaway":"Set ttlMs to the staleness you can tolerate, especially for clients that do not subscribe.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching"},
+
+{"objective":"2.3","angle":"Allowlist third-party tools against future additions","difficulty":"medium",
+"stem":"A payroll company connects an outside vendor's remote MCP server for the assistant, which today offers two read tools and one delete tool. The assistant must stay read-only, and the vendor adds tools without any advance notice. Which toolset configuration meets this?",
+"options":[
+{"t":"Disable tools by default and enable the two read tools by name","ok":true,"why":"Anything the vendor adds later stays off until reviewed, which is what read-only requires under unannounced changes."},
+{"t":"Enable tools by default and disable the delete tool by name","ok":false,"why":"This blocks today's risk, but a newly added write tool would be enabled automatically."},
+{"t":"Enable all tools and tell Claude in the system prompt to only read","ok":false,"why":"A prompt instruction guides behavior but leaves write tools callable, including new ones."},
+{"t":"Enable all tools and defer loading for any that change data","ok":false,"why":"Deferred tools can still be found and called; deferral manages context rather than permission."}],
+"takeaway":"When a server can change, allowlist; a denylist only covers what you already know.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+
+{"objective":"2.3","angle":"Deprecated feature can stay when retirement comes first","difficulty":"hard",
+"stem":"A 2025-era internal MCP server uses Sampling to summarize tickets. The specification now marks Sampling deprecated, with removal eligible no earlier than July 2027. The server and its only client are scheduled for shutdown in April 2027. It works today. What should the developer do?",
+"options":[
+{"t":"Leave it in place, record the dependency and keep the shutdown date","ok":true,"why":"The server retires before the feature is even eligible for removal, so rework would bring risk without a payoff."},
+{"t":"Replace Sampling now with direct model API calls inside the server","ok":false,"why":"This is the right migration for a server that will outlive the window. This one shuts down months earlier."},
+{"t":"Upgrade the server and client to the newest protocol revision now","ok":false,"why":"An upgrade does not remove the deprecated dependency and risks breaking a system about to be retired."},
+{"t":"Replace Sampling with a tool that asks the client model to summarize","ok":false,"why":"It redesigns the flow and changes behavior for a few remaining months of service."}],
+"takeaway":"Deprecated is not removed; weigh the removal window against the system's remaining life.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/deprecated"},
+
+{"objective":"2.3","angle":"Migrating from HTTP+SSE: overlap and resumption assumptions","difficulty":"medium",
+"stem":"A news publisher is moving an MCP server from HTTP+SSE to current Streamable HTTP. Outside clients upgrade over several months. Some internal code reconnects with Last-Event-ID to resume interrupted results after network drops. Which two actions should the plan include? (Select TWO.)",
+"options":[
+{"t":"Offer the new endpoint alongside the old one and track who still uses the old","ok":true,"why":"Clients move on their own timeline, and usage data shows when the legacy endpoint can be retired."},
+{"t":"Redesign interrupted-result recovery so it does not rely on resuming a stream","ok":true,"why":"Current Streamable HTTP does not support resuming with Last-Event-ID, so that code would silently lose results."},
+{"t":"Switch the old URL to the new transport on a date announced to all clients","ok":false,"why":"A hard cutover breaks any client not ready, despite the stated months-long upgrade period."},
+{"t":"Keep a long-lived GET stream on the new endpoint for server-sent messages","ok":false,"why":"The GET stream endpoint was removed, so this design does not match the current transport."},
+{"t":"Pin every client to sticky sessions so that stream state survives reconnects","ok":false,"why":"There are no protocol-level sessions to pin, and stickiness does not restore resumable streams."}],
+"takeaway":"A transport migration needs an overlap period and a check for features that no longer exist.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"},
+
+{"objective":"2.3","angle":"Set effort explicitly because defaults differ by model","difficulty":"medium",
+"stem":"A law firm's contract reviewer sends no effort value. It moved from a model whose default effort is high to Opus 5.6, whose default is medium. Reviewers now report that subtle indemnity issues are missed. Latency has headroom. What should the developer do first?",
+"options":[
+{"t":"Set effort explicitly and compare levels on the graded contract set","ok":true,"why":"The default changed with the model, so effort is the likely difference and can be measured before anything bigger."},
+{"t":"Move to the highest-capability tier, which handles subtle issues better","ok":false,"why":"It may help, but costs more and skips testing the setting that changed in this migration."},
+{"t":"Add an instruction telling the model to think very hard about indemnity","ok":false,"why":"Prompt wording is a weaker lever than the effort setting and targets just one clause type."},
+{"t":"Raise max_tokens so that the model has more room to find indemnity issues","ok":false,"why":"A larger cap helps truncation only. Nothing says responses are being cut off."}],
+"takeaway":"Set effort explicitly on migration and re-tune it with evals.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6"},
+
+{"objective":"2.3","angle":"Read response blocks by type and check stop reason","difficulty":"easy",
+"stem":"A pharmacy chain upgrades models and its parser begins raising errors on some responses. The parser reads the first content block's text and assumes every successful HTTP 200 carries a finished answer. Which two changes make it robust? (Select TWO.)",
+"exhibit":{"title":"Parser","lang":"python","code":"resp = client.messages.create(**params)\nanswer = resp.content[0].text"},
+"options":[
+{"t":"Select content blocks by their type instead of by their position","ok":true,"why":"A response may start with a thinking block, so the first block is not necessarily the text answer."},
+{"t":"Check stop_reason before using the content as a completed answer","ok":true,"why":"Refusals and length stops arrive as successful responses and need their own handling."},
+{"t":"Read the last content block, where the final answer is always placed","ok":false,"why":"Position is still an assumption; a response can end with a tool request or be cut off."},
+{"t":"Wrap the access in a try block and retry the request when it fails","ok":false,"why":"Retrying pays again for a response that was valid and simply misread."},
+{"t":"Disable thinking on every request so the first block is always text","ok":false,"why":"It trades reasoning quality for a fragile assumption and some settings or models do not allow it."}],
+"takeaway":"Parse by block type and branch on stop_reason.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"2.3","angle":"Soften emphatic tool instructions after upgrade","difficulty":"medium",
+"stem":"A bank's assistant prompt says: CRITICAL, you MUST search the policy base before answering. It was added because an older model often skipped searching. After an upgrade, the assistant searches even for greetings, and latency rose. Policy questions are answered well. What should change?",
+"options":[
+{"t":"Restate it calmly, saying when a policy search is useful, and re-run evals","ok":true,"why":"Newer models follow instructions closely, so forceful wording written for undertriggering now causes overtriggering."},
+{"t":"Remove the instruction and let the model decide whether to search at all","ok":false,"why":"This risks skipped searches on policy questions; the model still benefits from knowing when to use it."},
+{"t":"Add a code rule that runs a search on each turn before calling the model","ok":false,"why":"It guarantees the searching that is now excessive, so greetings would still pay the latency."},
+{"t":"Lower the effort level so the model makes fewer tool calls on each turn","ok":false,"why":"Effort may reduce calls but changes reasoning everywhere, leaving the over-strong wording in place."}],
+"takeaway":"Re-check emphatic instructions when moving to a more responsive model.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"2.3","angle":"New tokenizer invalidates old output limits","difficulty":"medium",
+"stem":"A translation service moved from Sonnet 4.6 to Sonnet 5 with thinking disabled. Some long documents now arrive cut off, though the source files and prompt are unchanged and translations must be complete. The developer sees the usage below. What should the developer do?",
+"exhibit":{"title":"Same source document","lang":"text","code":"model       stop_reason   output_tokens   max_tokens\nSonnet 4.6  end_turn      3400            4096\nSonnet 5    max_tokens    4096            4096"},
+"options":[
+{"t":"Re-measure token counts on the new model and raise the limit","ok":true,"why":"Sonnet 5 uses a new tokenizer producing roughly 30 percent more tokens for the same text, so old limits truncate."},
+{"t":"Ask the model to translate more concisely to fit the limit","ok":false,"why":"A translation must carry the whole content; compressing it changes the product to accommodate an old setting."},
+{"t":"Lower the effort level so fewer tokens are spent on thought","ok":false,"why":"Thinking is disabled here, so the output tokens are the translation itself."},
+{"t":"Retry truncated documents until one fits inside the limit","ok":false,"why":"Retries will meet the same ceiling and pay for the output each time."}],
+"takeaway":"Recalibrate token budgets when a model changes how text is tokenized.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5"},
+
+{"objective":"2.3","angle":"Per-platform model ID mapping in configuration","difficulty":"easy",
+"stem":"A game studio calls Claude through the Claude API in Europe and through Amazon Bedrock for one publisher. A model string is hard-coded in the source, and Bedrock calls fail with a not-found error while the others succeed. What is the best fix?",
+"options":[
+{"t":"Keep a per-platform model ID in deployment configuration","ok":true,"why":"Bedrock uses its own ID format, so each deployment should supply the ID that its platform recognizes."},
+{"t":"Use the short alias, which every platform resolves for itself","ok":false,"why":"There is no universal alias that works across platforms; Bedrock IDs carry a provider prefix."},
+{"t":"Catch the not-found error and resend through the Claude API","ok":false,"why":"That would route the publisher's traffic away from the platform it requires."},
+{"t":"Fetch the newest model name at startup and use it everywhere","ok":false,"why":"This silently changes models without testing and still ignores the platform format."}],
+"takeaway":"Model identifiers are platform configuration, not source constants.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"2.3","angle":"Shadow testing agents requires stubbing side effects","difficulty":"hard",
+"stem":"A property manager wants to compare a new model on live maintenance requests before users see its answers. The agent can dispatch contractors and charge tenants. The team plans to run both models on every request and discard the new model's replies. What must the plan add?",
+"options":[
+{"t":"Replace the new model's write tools with stubs that record the intended calls","ok":true,"why":"Discarding text does not undo actions. Stubbed writes let the team compare decisions without duplicate dispatches or charges."},
+{"t":"Limit the new model to a small random share of the incoming requests","ok":false,"why":"A smaller sample means fewer duplicate charges, but each one still really happens to a tenant."},
+{"t":"Have a supervisor review the new model's transcripts at the end of each day","ok":false,"why":"Review is useful for quality, but it happens after contractors have already been dispatched and tenants charged."},
+{"t":"Tell the new model in its system prompt that this run is a test only","ok":false,"why":"An instruction cannot guarantee that no tool is called, and it may also change the behavior being measured."}],
+"takeaway":"A shadow run must be unable to cause side effects.",
+"source":"Exam guide"},
+
+{"objective":"2.3","angle":"Slice canary metrics to find hidden regression","difficulty":"medium",
+"stem":"A marketplace canaries a new support prompt. Overall resolution rate is flat, yet Portuguese-speaking sellers, 4 percent of traffic, file noticeably more complaints this week. The release manager wants to promote on Friday. Which two actions are appropriate? (Select TWO.)",
+"exhibit":{"title":"Canary report","lang":"text","code":"segment      old     new\nall          81%     81%\nEnglish      81%     82%\nPortuguese   80%     61%"},
+"options":[
+{"t":"Hold promotion and send Portuguese traffic back to the old prompt","ok":true,"why":"The segment dropped 19 points, hidden by the average, so affected users should be protected while it is investigated."},
+{"t":"Add Portuguese cases to the pre-release evals and report them separately","ok":true,"why":"The regression passed earlier gates unseen, so the test set needs this slice to catch it next time."},
+{"t":"Promote on Friday, since the overall rate shows no measurable change","ok":false,"why":"A flat average masks a large loss for one group of real users."},
+{"t":"Extend the canary another week until the overall rate moves either way","ok":false,"why":"The evidence is already clear for the segment, and waiting prolongs the harm."},
+{"t":"Raise the canary share to 50 percent to sharpen the overall estimate","ok":false,"why":"A larger sample sharpens estimates, but it exposes many more Portuguese sellers to the worse prompt."}],
+"takeaway":"Gate rollouts on segment results, not only on the average.",
+"source":"Exam guide"},
+
+{"objective":"2.3","angle":"Rare severe failures need targeted tests, not canary","difficulty":"hard",
+"stem":"A telecom's new prompt handles account cancellations. The worry is that it might cancel without confirming, a case expected in perhaps one of 20,000 chats. A one-day canary would see 500 chats. What should the team rely on to clear this risk?",
+"options":[
+{"t":"A targeted test set of confirmation cases, with confirmation enforced in code","ok":true,"why":"A canary of 500 chats will very likely see none. Deliberate cases and an enforced check address the rare severe path."},
+{"t":"The one-day canary, promoting if no unconfirmed cancellation appears in it","ok":false,"why":"Seeing zero events in 500 chats says almost nothing about a one-in-20,000 failure."},
+{"t":"A longer canary at the same daily volume until 20,000 chats have passed","ok":false,"why":"It takes forty days, exposes customers to the risk meanwhile and would still observe about one event."},
+{"t":"A canary at full traffic for one hour with an alert on cancellation volume","ok":false,"why":"Full exposure removes the protection a canary gives, and volume does not show whether confirmation happened."}],
+"takeaway":"Canaries find common problems; rare severe ones need targeted tests and hard controls.",
+"source":"Exam guide"},
+
+{"objective":"2.3","angle":"Urgent instruction reaches live conversations via new message","difficulty":"hard",
+"stem":"A travel insurer must add a regulator's disclosure to every reply from today, including in chats already open for days. The model preserves thinking across turns, and editing the system prompt of those chats returns 400 errors. What should the developer do for open chats?",
+"options":[
+{"t":"Append the instruction as a new message in each open conversation","ok":true,"why":"Adding content at the end leaves earlier history untouched, so preserved thinking stays valid and the rule takes effect now."},
+{"t":"Apply the new system prompt to conversations started from today","ok":false,"why":"That is right for routine changes, but the regulator requires open chats to comply today as well."},
+{"t":"Edit the system prompt and strip the older turns from each chat","ok":false,"why":"Removing history loses the customer's context to get a change that appending achieves."},
+{"t":"Edit the system prompt and retry each rejected request until it passes","ok":false,"why":"The error is not transient, because the altered prefix fails the same check on every attempt."}],
+"takeaway":"Change instructions mid-conversation by appending, not by rewriting the prefix.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6"}
+]

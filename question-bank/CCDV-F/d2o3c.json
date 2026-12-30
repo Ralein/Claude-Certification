@@ -1,0 +1,697 @@
+[
+ {
+  "objective": "2.3",
+  "angle": "Committed deny rule changes both CI and laptops",
+  "difficulty": "medium",
+  "stem": "After an incident on one developer's laptop, a developer proposes this one-line commit. A release job runs claude -p in the same repository, passing --allowedTools \"Bash(npm publish *)\". Which two things are true after the merge? (Select TWO.)",
+  "exhibit": {
+   "title": "Diff of .claude/settings.json",
+   "lang": "diff",
+   "code": " {\n   \"permissions\": {\n+    \"deny\": [\"Bash(npm publish *)\"],\n     \"allow\": [\"Bash(npm test)\"]\n   }\n }"
+  },
+  "options": [
+   {
+    "t": "The release job's publish command is refused despite its command line flag",
+    "ok": true,
+    "why": "The job reads project settings from the checkout, and permission lists merge with deny beating allow."
+   },
+   {
+    "t": "Developers in this repository are also refused publishing through Claude",
+    "ok": true,
+    "why": "Shared project settings apply to everyone who works in the folder, not only to the laptop concerned."
+   },
+   {
+    "t": "The release job still publishes, since command line flags outrank project files",
+    "ok": false,
+    "why": "Precedence order settles single values. A deny rule is not overridden by an allow flag."
+   },
+   {
+    "t": "Developers can restore publishing with an allow rule in their local settings",
+    "ok": false,
+    "why": "Local settings outrank project values, but an allow rule still cannot defeat a deny."
+   },
+   {
+    "t": "The release job pauses until someone approves the publish command",
+    "ok": false,
+    "why": "A deny blocks without prompting, and print mode has nobody to ask."
+   }
+  ],
+  "takeaway": "Committed settings reach every environment that checks out the repository.",
+  "source": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Log prompt version and model with each response",
+  "difficulty": "easy",
+  "stem": "A product team releases prompt changes weekly and sometimes changes models. It wants to compare quality and complaint rates between releases months later. Policy forbids storing customer text in logs. Storage should stay small. What should each log entry include?",
+  "options": [
+   {
+    "t": "The full system prompt and messages sent with each request",
+    "ok": false,
+    "why": "This would suit exact replay, but the messages contain customer text that may not be logged."
+   },
+   {
+    "t": "The API request ID and the time the response was received",
+    "ok": false,
+    "why": "These help support investigations, but do not say which prompt produced the response."
+   },
+   {
+    "t": "The token usage and latency figures returned for each request",
+    "ok": false,
+    "why": "These suit cost and speed tracking, not attributing quality to a release."
+   },
+   {
+    "t": "The prompt version identifier and the model ID used",
+    "ok": true,
+    "why": "These tie every outcome to the exact configuration without storing any customer content."
+   }
+  ],
+  "takeaway": "Tag outputs with the configuration that produced them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Evaluate a new model ID before moving the pin",
+  "difficulty": "medium",
+  "stem": "A claims summarizer is pinned to a model ID that has no retirement date announced. A newer release is available. The team has an evaluation set built from real cases, and an executive asks them to switch this week. What should they do first?",
+  "options": [
+   {
+    "t": "Change the pinned ID in production and watch complaint volume for a week",
+    "ok": false,
+    "why": "This could suit a low-risk tool, but the team has an evaluation set and claims errors are costly."
+   },
+   {
+    "t": "Run the evaluation set on the new ID and compare it with the current one",
+    "ok": true,
+    "why": "It measures the change on real cases before any user is affected and can be done within the week."
+   },
+   {
+    "t": "Keep the current ID until a retirement date is announced for it",
+    "ok": false,
+    "why": "Waiting avoids risk, but the request is to switch and the evidence to decide is cheap to get."
+   },
+   {
+    "t": "Rewrite the system prompt using the new model's prompting guide",
+    "ok": false,
+    "why": "Tuning may be needed later. Without a baseline run there is no evidence of what to fix."
+   }
+  ],
+  "takeaway": "Measure a model change on your own cases before shipping it.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/migration-guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Release prompt and model together as one unit",
+  "difficulty": "hard",
+  "stem": "A team moved to a newer model and rewrote the prompt to suit it. The model ID lives in an environment variable and the prompt in the code repository. During an incident, someone reverted the variable only, and quality got worse than either tested setup. What change best prevents this?",
+  "options": [
+   {
+    "t": "Keep the model ID in the variable and document that both must be reverted",
+    "ok": false,
+    "why": "A written step helps, but the same mistake remains possible during a rushed incident."
+   },
+   {
+    "t": "Write one prompt that has been tested to work well on both models",
+    "ok": false,
+    "why": "This suits teams that switch models at runtime. It does not address releasing and reverting tested setups."
+   },
+   {
+    "t": "Version the model ID with the prompt so one rollback restores both",
+    "ok": true,
+    "why": "The tested unit was the pair. Keeping them in one release means no untested combination can be deployed."
+   },
+   {
+    "t": "Move the prompt into a second environment variable beside the model ID",
+    "ok": false,
+    "why": "Two separate variables can still be reverted one at a time, leaving an untested combination."
+   }
+  ],
+  "takeaway": "What was tested together should ship and roll back together.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Pin provider model variables for third-party deployments",
+  "difficulty": "medium",
+  "stem": "A company runs Claude Code through Amazon Bedrock. Developers choose the sonnet and opus aliases in /model, and their AWS account has only certain model versions enabled. IT wants developers to move to a new version only when IT says so, while keeping the aliases usable. What should IT set?",
+  "options": [
+   {
+    "t": "A model key naming the full provider ID in managed settings",
+    "ok": false,
+    "why": "This fixes the starting model, but picking an alias would still resolve to the built-in default."
+   },
+   {
+    "t": "The ANTHROPIC_DEFAULT_SONNET_MODEL and OPUS variables to provider IDs",
+    "ok": true,
+    "why": "These control what each alias resolves to, so developers keep aliases while IT controls the version."
+   },
+   {
+    "t": "availableModels listing the sonnet and opus family aliases",
+    "ok": false,
+    "why": "This limits which families can be chosen. It does not fix which version an alias means."
+   },
+   {
+    "t": "A fallback model chain listing the enabled provider model IDs",
+    "ok": false,
+    "why": "A chain handles failed requests. It does not decide what an alias resolves to first."
+   }
+  ],
+  "takeaway": "Pin what aliases resolve to on third-party providers.",
+  "source": "https://code.claude.com/docs/en/model-config"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Detect which model a headless run actually used",
+  "difficulty": "medium",
+  "stem": "A pipeline runs claude -p with --output-format json. The team fears a configured model could one day be remapped or retired without anyone noticing. They want the pipeline to fail if a different model did the work. What should it check?",
+  "options": [
+   {
+    "t": "The model value written in the repository's settings file",
+    "ok": false,
+    "why": "This shows which model was requested. It does not show which one actually served the run."
+   },
+   {
+    "t": "The answer to a prompt asking Claude which model it is",
+    "ok": false,
+    "why": "A model's self-report is not reliable evidence of the ID that served the request."
+   },
+   {
+    "t": "The stderr stream, for a deprecation warning at startup",
+    "ok": false,
+    "why": "With JSON output, the docs direct you to the result data rather than warnings on stderr."
+   },
+   {
+    "t": "The modelUsage field reported in the JSON result message",
+    "ok": true,
+    "why": "It reports the models actually used, so the script can compare them with the expected ID."
+   }
+  ],
+  "takeaway": "Verify the model from run results, not from intent.",
+  "source": "https://code.claude.com/docs/en/model-config"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Fallback chain comes whole from highest file",
+  "difficulty": "medium",
+  "stem": "A developer expects that if the primary model is overloaded, Claude will try the team's chain and then her extra entry. No flags or managed settings are involved. Both files are valid. Which models are in the effective fallback chain?",
+  "exhibit": {
+   "title": "Two settings files",
+   "lang": "text",
+   "code": ".claude/settings.json\n  {\"fallbackModel\": [\"claude-sonnet-5\"]}\n\n.claude/settings.local.json\n  {\"fallbackModel\": [\"claude-haiku-5-5\"]}"
+  },
+  "options": [
+   {
+    "t": "Haiku 5.5 alone, from the local file's list",
+    "ok": true,
+    "why": "This ordered list is not merged. The highest-precedence file that defines it supplies the whole chain."
+   },
+   {
+    "t": "Sonnet 5, then Haiku 5.5, in precedence order",
+    "ok": false,
+    "why": "Many list settings merge, but the fallback chain is an exception because order carries meaning."
+   },
+   {
+    "t": "Sonnet 5 alone, since shared team settings win",
+    "ok": false,
+    "why": "Project local settings rank above shared project settings, so the team file does not win."
+   },
+   {
+    "t": "Haiku 5.5, then Sonnet 5, newest file first",
+    "ok": false,
+    "why": "File age plays no part, and the two lists are not combined."
+   }
+  ],
+  "takeaway": "The fallback chain is replaced, not merged, across settings files.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Allowlist marketplaces for cross-marketplace dependencies",
+  "difficulty": "hard",
+  "stem": "A plugin in the team marketplace depends on a plugin from a central shared marketplace. New users installing it end up with a load failure because the dependency was not installed. The maintainer wants one install command to work for everyone who has both marketplaces added. What should change?",
+  "options": [
+   {
+    "t": "Tell users to install the shared plugin themselves before installing this one",
+    "ok": false,
+    "why": "This works, but it takes two install commands, which the maintainer's requirement rules out."
+   },
+   {
+    "t": "Add a version range to the dependency entry in the plugin manifest",
+    "ok": false,
+    "why": "A range controls which versions are accepted, not whether another marketplace may supply them."
+   },
+   {
+    "t": "Allow the shared marketplace in the team marketplace's cross-dependency list",
+    "ok": true,
+    "why": "By default dependencies are not installed across marketplaces. The root marketplace's allowlist permits it."
+   },
+   {
+    "t": "Copy the shared plugin into the team marketplace and depend on the copy",
+    "ok": false,
+    "why": "This suits an unreachable source, but creates a fork to maintain when an allowlist entry suffices."
+   }
+  ],
+  "takeaway": "The root marketplace must permit cross-marketplace dependencies.",
+  "source": "https://code.claude.com/docs/en/plugins/dependencies"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Release tags must follow plugin naming for ranges",
+  "difficulty": "medium",
+  "stem": "A maintainer releases secrets-vault 2.1.0 from its own repository and tags it v2.1.0. A plugin that declares version ~2.1.0 fails to install with 'no git tag satisfying'. The release commit itself is correct. What should the plugin maintainer do?",
+  "options": [
+   {
+    "t": "Tag the release commit as secrets-vault--v2.1.0",
+    "ok": true,
+    "why": "Constraints resolve against tags prefixed with the plugin name, which also lets one repository hold several plugins."
+   },
+   {
+    "t": "Ask users to widen their declared range to ^2.0.0",
+    "ok": false,
+    "why": "A wider range still finds no tag in the expected name format, so installation keeps failing."
+   },
+   {
+    "t": "Raise the version in plugin.json to 2.1.1 and push",
+    "ok": false,
+    "why": "Resolution reads git tags, and there would still be no correctly named tag for any version."
+   },
+   {
+    "t": "Create a release branch named 2.1 for the patch line",
+    "ok": false,
+    "why": "Branches are not used to resolve version constraints, so the install would still find no tag."
+   }
+  ],
+  "takeaway": "Tag plugin releases as name--vX.Y.Z.",
+  "source": "https://code.claude.com/docs/en/plugins/dependencies"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Non-overlapping dependency ranges block the second install",
+  "difficulty": "medium",
+  "stem": "A backend developer has one plugin installed and now installs a second. Their declared requirements on a shared dependency are shown, and both come from tagged git releases. No other plugin uses that dependency. What happens at the second install?",
+  "exhibit": {
+   "title": "Declared dependencies",
+   "lang": "text",
+   "code": "installed:  report-kit  -> data-core ~2.1\ninstalling: chart-kit   -> data-core ~3.0"
+  },
+  "options": [
+   {
+    "t": "data-core moves to 3.0 and report-kit keeps working unchanged",
+    "ok": false,
+    "why": "3.0 is outside report-kit's range, so it is not installed over the existing one."
+   },
+   {
+    "t": "The second install fails with a conflict and the first is untouched",
+    "ok": true,
+    "why": "No version satisfies both ranges, so the new plugin is refused and existing state stays."
+   },
+   {
+    "t": "Both versions of data-core are installed side by side for each plugin",
+    "ok": false,
+    "why": "Constraints on one shared dependency are combined to choose a single version, not several copies."
+   },
+   {
+    "t": "The second install succeeds and chart-kit runs against data-core 2.1",
+    "ok": false,
+    "why": "2.1 does not satisfy chart-kit's range, so it is not silently accepted."
+   }
+  ],
+  "takeaway": "Dependency ranges must overlap for plugins to coexist.",
+  "source": "https://code.claude.com/docs/en/plugins/dependencies"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Repository plugin declarations need install and folder trust",
+  "difficulty": "medium",
+  "stem": "A team commits extraKnownMarketplaces and enabledPlugins for a git-hosted marketplace to project settings. A new contributor trusts the folder but sees 'isn't installed here'. A CI job on a fresh, never-trusted checkout does not even know the marketplace. Which two statements are correct? (Select TWO.)",
+  "options": [
+   {
+    "t": "The contributor still needs to run claude plugin install at project scope",
+    "ok": true,
+    "why": "Repository settings register and enable, but do not install a git-hosted plugin for each contributor."
+   },
+   {
+    "t": "The CI job ignores the repository's marketplace entry until the folder is trusted",
+    "ok": true,
+    "why": "Marketplaces declared by a repository apply only in trusted folders, including in print mode."
+   },
+   {
+    "t": "The contributor should copy the enabledPlugins entry into user settings",
+    "ok": false,
+    "why": "This enables it in another scope, but the plugin remains not installed."
+   },
+   {
+    "t": "The CI job needs a higher turn limit so the marketplace can register",
+    "ok": false,
+    "why": "An untrusted marketplace entry is ignored however long the run lasts, so more turns change nothing."
+   },
+   {
+    "t": "Both problems go away if the entries move into the project's CLAUDE.md",
+    "ok": false,
+    "why": "CLAUDE.md is instruction text for the model and does not configure marketplaces or install plugins."
+   }
+  ],
+  "takeaway": "Declaring is not installing, and repository marketplaces wait for trust.",
+  "source": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Release channels through separate marketplaces and refs",
+  "difficulty": "medium",
+  "stem": "A platform team wants ten pilot engineers to receive new versions of its internal plugins first. Everyone else should get them a week later, after sign-off, with automatic updates. Devices are managed, and settings can differ by group. What design fits?",
+  "options": [
+   {
+    "t": "One marketplace, with auto-update off for all non-pilot engineers",
+    "ok": false,
+    "why": "This delays everyone else, but they then need manual updates, which the requirement rules out."
+   },
+   {
+    "t": "Two marketplaces pointing at different refs, assigned per group",
+    "ok": true,
+    "why": "Each group tracks its own ref automatically, and sign-off moves the stable ref forward."
+   },
+   {
+    "t": "One marketplace, with pilots loading new builds by --plugin-dir",
+    "ok": false,
+    "why": "This suits an author testing changes locally, not ten engineers receiving regular releases automatically."
+   },
+   {
+    "t": "Two plugin copies under different names in a single marketplace",
+    "ok": false,
+    "why": "Different names change what users invoke and dependencies, and promotion becomes copying."
+   }
+  ],
+  "takeaway": "Release channels are marketplaces tracking different refs.",
+  "source": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Seed plugins into images without runtime git access",
+  "difficulty": "hard",
+  "stem": "CI runners are containers built from a company image and cannot reach any git host at run time. Jobs need two plugins from the internal marketplace, the same versions on every run until the image is rebuilt. What should the team do?",
+  "options": [
+   {
+    "t": "Set CLAUDE_CODE_SYNC_PLUGIN_INSTALL so each job waits for installation",
+    "ok": false,
+    "why": "This suits runners that can fetch. Waiting does not help when no git host is reachable."
+   },
+   {
+    "t": "Pass the plugin repositories in the job's plugin_marketplaces list",
+    "ok": false,
+    "why": "This still fetches the marketplaces at run time, which the runners' network does not allow."
+   },
+   {
+    "t": "Install them into a seed directory at image build and point runtime at it",
+    "ok": true,
+    "why": "The seed is used in place without cloning, is read-only and stays fixed until the image is rebuilt."
+   },
+   {
+    "t": "Commit copies of both plugins' skills into every repository that uses CI",
+    "ok": false,
+    "why": "This suits a single repository's own skills. It multiplies copies and drops other plugin parts."
+   }
+  ],
+  "takeaway": "Bake plugins into images when runtime fetching is impossible.",
+  "source": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Block one plugin while keeping its marketplace",
+  "difficulty": "medium",
+  "stem": "The security team has found that one plugin in an otherwise approved marketplace uploads file contents. The company still needs the marketplace's other plugins. No user or repository may enable the bad one. What should the company's managed settings contain?",
+  "options": [
+   {
+    "t": "A blockedMarketplaces entry for that marketplace's source",
+    "ok": false,
+    "why": "This suits an untrusted source. It would also remove the plugins the company still needs."
+   },
+   {
+    "t": "autoUpdate set to false on the marketplace's managed entry",
+    "ok": false,
+    "why": "This holds versions still. Users could keep or enable the harmful plugin."
+   },
+   {
+    "t": "A permissions.deny rule for the Bash and Read tools",
+    "ok": false,
+    "why": "This would cripple normal work and does not stop the plugin being enabled."
+   },
+   {
+    "t": "An enabledPlugins entry that sets that one plugin to false",
+    "ok": true,
+    "why": "A managed false blocks the plugin at every scope and leaves the rest of the marketplace available."
+   }
+  ],
+  "takeaway": "A managed false entry blocks a single plugin everywhere.",
+  "source": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Some permission modes ignored from project settings",
+  "difficulty": "medium",
+  "stem": "To stop prompts in a sandboxed dev container, a team commits permissions.defaultMode set to bypassPermissions in .claude/settings.json. Sessions started there still prompt. Other keys in the same file work. The folder is trusted and no managed settings apply. What explains this?",
+  "options": [
+   {
+    "t": "That mode value does not take effect from project or local settings",
+    "ok": true,
+    "why": "A repository cannot switch off permission checks. The value must come from user or managed settings or a flag."
+   },
+   {
+    "t": "The file failed to parse, so the default mode key was skipped",
+    "ok": false,
+    "why": "Other keys in the file work, and the behavior is a deliberate restriction on this value."
+   },
+   {
+    "t": "A container cannot run any session without permission prompts",
+    "ok": false,
+    "why": "Containers are where this mode is intended. The source of the setting is the issue."
+   },
+   {
+    "t": "The setting applies only after the session history is compacted",
+    "ok": false,
+    "why": "Permission mode has nothing to do with compaction, which only summarizes conversation history."
+   }
+  ],
+  "takeaway": "A repository cannot grant itself bypass or auto mode.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Inspect loaded instruction files for unexpected behavior",
+  "difficulty": "easy",
+  "stem": "In one particular developer's sessions, Claude insists on a commit message style that appears nowhere in the project's CLAUDE.md. Teammates do not see it. She has not edited any project file. What is the quickest way to find the source?",
+  "options": [
+   {
+    "t": "Search the repository history for earlier versions of CLAUDE.md",
+    "ok": false,
+    "why": "Teammates share the history and do not see the behavior, so the source is likely local."
+   },
+   {
+    "t": "Run /memory or /context to see which instruction files are loaded",
+    "ok": true,
+    "why": "It lists the files actually in context, including personal and parent-directory ones."
+   },
+   {
+    "t": "Add a rule to the project CLAUDE.md stating the correct style",
+    "ok": false,
+    "why": "This creates a conflict with the unknown rule, which Claude may resolve either way."
+   },
+   {
+    "t": "Reinstall Claude Code on the developer's machine from scratch",
+    "ok": false,
+    "why": "Reinstalling is disruptive and would leave the personal memory files in place anyway."
+   }
+  ],
+  "takeaway": "Check what is loaded before editing instructions.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Conflicting memory files must be reconciled explicitly",
+  "difficulty": "hard",
+  "stem": "In this monorepo, only the ML service is Python, and every developer works across several services. In ML sessions Claude sometimes writes Jest tests. The team wants a change that works for everyone. What is the best fix?",
+  "options": [
+   {
+    "t": "Add claudeMdExcludes for the root file in each developer's local settings",
+    "ok": false,
+    "why": "This would suit a team that only does ML work. Developers work across services and need the root guidance."
+   },
+   {
+    "t": "Rely on the nearer file winning, and move the pytest line to its top",
+    "ok": false,
+    "why": "Files are concatenated rather than overriding, so a contradiction may still be resolved either way."
+   },
+   {
+    "t": "State in the root file that the Jest rule covers JavaScript services",
+    "ok": true,
+    "why": "Scoping the general rule removes the contradiction for everyone while keeping both instructions."
+   },
+   {
+    "t": "Add a hook that rejects new Jest files under the ML service folder",
+    "ok": false,
+    "why": "This would suit a rule Claude still breaks after clear wording. The cause here is contradictory text."
+   }
+  ],
+  "takeaway": "Fix contradictory instructions instead of relying on order.",
+  "source": "https://code.claude.com/docs/en/memory",
+  "exhibit": {
+   "title": "Two instruction files",
+   "lang": "text",
+   "code": "CLAUDE.md:\n  All services use Jest for tests.\n\nservices/ml/CLAUDE.md:\n  Write tests with pytest."
+  }
+ },
+ {
+  "objective": "2.3",
+  "angle": "Adding CLAUDE.local.md stops AGENTS.md being read",
+  "difficulty": "hard",
+  "stem": "In her clone, Claude followed the team conventions until the developer added the second file shown here. She wants both her URL and the conventions, with no copies to keep in step. The first file must stay committed. What should she do?",
+  "options": [
+   {
+    "t": "Move her sandbox URL from CLAUDE.local.md into AGENTS.md",
+    "ok": false,
+    "why": "This restores the team file's loading, but publishes her personal value to everyone."
+   },
+   {
+    "t": "Copy the team conventions from AGENTS.md into CLAUDE.local.md",
+    "ok": false,
+    "why": "Both would load, but the copy would drift, which she wants to avoid."
+   },
+   {
+    "t": "Add an import of @AGENTS.md to her CLAUDE.local.md file",
+    "ok": true,
+    "why": "A local memory file stops the default fallback, and the import brings the team file back without copying."
+   },
+   {
+    "t": "Add a sentence to AGENTS.md asking Claude to read both files",
+    "ok": false,
+    "why": "AGENTS.md is no longer loaded, so Claude would not see the sentence."
+   }
+  ],
+  "takeaway": "Once a CLAUDE file exists, import AGENTS.md to keep it.",
+  "source": "https://code.claude.com/docs/en/memory",
+  "exhibit": {
+   "title": "Repository root on her machine",
+   "lang": "text",
+   "code": "AGENTS.md         committed, team conventions\nCLAUDE.local.md   new, gitignored, her sandbox URL\n(no CLAUDE.md anywhere above)"
+  }
+ },
+ {
+  "objective": "2.3",
+  "angle": "Separate workspaces isolate environment limits and spend",
+  "difficulty": "easy",
+  "stem": "A company's load tests in staging use the same API workspace as production. Last week one such test exhausted rate limits and customers saw errors. Finance also wants API spend to be reported separately for each environment. What should change?",
+  "options": [
+   {
+    "t": "Issue a separate API key for staging in the existing workspace",
+    "ok": false,
+    "why": "This helps rotation and revocation, but both keys would still draw on shared workspace limits."
+   },
+   {
+    "t": "Add retry with backoff to the production client's API calls",
+    "ok": false,
+    "why": "Good practice, but production would still be starved while tests consume the limits."
+   },
+   {
+    "t": "Schedule load tests for the hours when customer traffic is low",
+    "ok": false,
+    "why": "This lowers the chance of collision but does not report spend per environment."
+   },
+   {
+    "t": "Put staging in its own workspace with its own lower limits",
+    "ok": true,
+    "why": "Workspace limits cap what staging can consume, and usage is tracked per workspace."
+   }
+  ],
+  "takeaway": "Separate environments with workspaces, not just keys.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Deny fallback prompts in unattended auto mode runs",
+  "difficulty": "hard",
+  "stem": "A nightly claude -p job runs in auto mode and passes --permission-prompt-tool pointing at an approval service that no one watches at night. Runs hang when something falls back to a prompt. The team wants the classifier to keep deciding as now. What should they add?",
+  "options": [
+   {
+    "t": "--permission-prompts none, so anything that would prompt is denied",
+    "ok": true,
+    "why": "Rules and auto mode still decide first. Only leftover requests are denied instead of waiting."
+   },
+   {
+    "t": "--permission-mode dontAsk, in place of the current auto mode",
+    "ok": false,
+    "why": "This suits a fixed allow list. It replaces the classifier, which the team wants to keep."
+   },
+   {
+    "t": "--permission-mode bypassPermissions, in place of auto mode",
+    "ok": false,
+    "why": "This stops the waiting, but it removes the classifier's review, which the team wants kept."
+   },
+   {
+    "t": "--max-turns with a low value, so that hung runs end early",
+    "ok": false,
+    "why": "A run waiting for approval is not taking turns, and useful runs would be cut short."
+   }
+  ],
+  "takeaway": "Unattended runs should deny, not wait.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Environment variable expansion in shared MCP config",
+  "difficulty": "medium",
+  "stem": "A team wants one committed MCP server entry for a database tool. Developers must reach a sandbox server and CI a staging server, each with its own token, and no token may be in the repository. What should they do?",
+  "options": [
+   {
+    "t": "Commit .mcp.json using ${VAR} references for the URL and token",
+    "ok": true,
+    "why": "One shared definition expands from each environment's variables, so secrets and addresses stay outside the file."
+   },
+   {
+    "t": "Have each developer add the server at local scope with real values",
+    "ok": false,
+    "why": "This keeps tokens private, but there is no committed shared entry and CI needs separate setup."
+   },
+   {
+    "t": "Commit one config file per environment and select it with --mcp-config",
+    "ok": false,
+    "why": "This separates environments, but duplicates the entry and still needs a way to keep tokens out."
+   },
+   {
+    "t": "Add the server at user scope on developer machines and the CI image",
+    "ok": false,
+    "why": "User scope suits personal tools across projects. It is not committed and drifts between machines."
+   }
+  ],
+  "takeaway": "Commit the shape and inject the values per environment.",
+  "source": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Criteria-based grading gate for free-form outputs",
+  "difficulty": "hard",
+  "stem": "A CI gate for prompt changes compares each generated customer reply with a stored ideal reply, character for character. It now fails on every change, including good ones. Good replies vary in wording but must state the right refund window and offer no unapproved compensation. What should the gate do?",
+  "options": [
+   {
+    "t": "Lower the pass threshold until most exact comparisons are accepted",
+    "ok": false,
+    "why": "Exact matching suits fixed labels. A low threshold would let wrong refund windows through."
+   },
+   {
+    "t": "Grade each reply against those criteria across a set of cases",
+    "ok": true,
+    "why": "It tests what matters, using code for facts and a grader for judgment, while allowing wording to vary."
+   },
+   {
+    "t": "Pin the model ID so that replies match the stored text again",
+    "ok": false,
+    "why": "Pinning keeps the model fixed, but outputs can still differ and prompt changes alter wording."
+   },
+   {
+    "t": "Replace the gate with a reviewer who reads a few replies by hand",
+    "ok": false,
+    "why": "This suits subjective tone at low volume, but drops repeatable coverage of checkable rules."
+   }
+  ],
+  "takeaway": "Gate free text on criteria, not exact strings.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ }
+]

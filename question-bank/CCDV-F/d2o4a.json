@@ -1,94 +1,317 @@
 [
-{"objective":"2.4","angle":"Error events can arrive after a 200 status","difficulty":"medium",
-"stem":"A news app streams summaries. During busy hours, some readers see half a summary marked as finished. The handler checks the HTTP status once, then appends text until the connection ends. Server logs show a 200 status for every affected request. What is the defect?",
-"options":[
-{"t":"The handler ignores error events that arrive inside the stream after the 200 status","ok":true,"why":"A stream can fail after HTTP 200, for example with overloaded_error. The handler must watch for error events and treat the text as incomplete."},
-{"t":"The handler should retry any request whose status code is 529 before it starts streaming","ok":false,"why":"The logs show 200 for every affected request, so a check on the initial status never sees these failures."},
-{"t":"The summaries are too long for max_tokens, so the limit should be raised for busy hours","ok":false,"why":"The output limit does not depend on traffic. The busy-hour pattern points to failures that happen during the stream."},
-{"t":"The connection is idle too long, so TCP keep-alive must be enabled on the web server","ok":false,"why":"Text is actively arriving when these responses stop. Keep-alive addresses silent connections and would not detect a failure sent in the stream."}],
-"takeaway":"A 200 status does not mean a stream succeeded; handle error events that arrive mid-stream.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
-{"objective":"2.4","angle":"Honor retry-after on a rate limit response","difficulty":"easy",
-"stem":"A support tool gets an occasional 429 rate_limit_error. Each response carries a retry-after header of 20 seconds. The current code waits 1 second and sends the request again, up to ten times. What should the developer change first?",
-"options":[
-{"t":"Wait at least the number of seconds given in retry-after before retrying","ok":true,"why":"The header states how long to wait. Retrying sooner is likely to fail again and uses up the ten attempts."},
-{"t":"Raise the retry count from ten to thirty while keeping the 1-second wait","ok":false,"why":"More early retries add failing requests. The server has already said capacity will not be available for 20 seconds."},
-{"t":"Fail over to a second API key from the same organization on each 429","ok":false,"why":"Limits are set at the organization level, so another key in the same organization shares the same capacity."},
-{"t":"Lower max_tokens on every request so that each one counts for less","ok":false,"why":"The fault is retrying too early. A higher or lower max_tokens has no effect on the output token rate limit."}],
-"takeaway":"When a 429 carries retry-after, wait that long before trying again.",
-"source":"https://platform.claude.com/docs/en/api/rate-limits"},
-{"objective":"2.4","angle":"Spend cap 429 has no retry-after and persists","difficulty":"hard",
-"stem":"A batch of nightly jobs began failing on the 27th of the month. The client retries every 429 with exponential backoff, and jobs now hang for hours. Request volume is unchanged from last week. What should the error handler do?",
-"exhibit":{"title":"Error response (no retry-after header)","lang":"json","code":"{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"rate_limit_error\",\n    \"message\": \"You have reached your API usage limits: ...\",\n    \"details\": {\n      \"error_code\": \"enforced_spend_limit_reached\"\n    }\n  }\n}"},
-"options":[
-{"t":"Detect this error code, stop retrying, and alert someone who can raise the limit","ok":true,"why":"This is the tier spend cap, not a per-minute limit. Retries keep failing until access resumes, so the code should surface it at once."},
-{"t":"Lengthen the maximum backoff so that each job waits long enough for capacity to refill","ok":false,"why":"A token bucket refills in seconds or minutes. A monthly spend cap does not refill until the next month or a limit change."},
-{"t":"Spread the nightly jobs over a longer window so that they stay under the per-minute limits","ok":false,"why":"Volume is unchanged and the error code names the spend limit, so slower traffic would still be rejected."},
-{"t":"Treat it as overloaded_error and fail over to a smaller model until the errors stop","ok":false,"why":"The API is not overloaded. The organization has reached its cap, which applies to requests for other models too."}],
-"takeaway":"A 429 is not always temporary: check the error code, because a spend cap will not clear with retries.",
-"source":"https://platform.claude.com/docs/en/api/rate-limits"},
-{"objective":"2.4","angle":"Invalid request errors must not be retried unchanged","difficulty":"easy",
-"stem":"An insurance claims service wraps every API call in the same retry loop with backoff. One claim has been retried 400 times. Each attempt returns invalid_request_error with a message that roles in the messages array are not valid. What is the right correction?",
-"options":[
-{"t":"Fail fast on 400 errors, log the details, and fix how the request is built","ok":true,"why":"The request itself is wrong, so sending it again gives the same result. It needs a code or data fix."},
-{"t":"Add random jitter to the backoff so that the retries are spread out in time","ok":false,"why":"Jitter helps many clients avoid retrying together. It cannot make a malformed request valid."},
-{"t":"Cap the loop at five attempts and then queue the claim to run again later","ok":false,"why":"This limits the waste but still treats a permanent error as temporary. The queued claim will fail the same way."},
-{"t":"Route the claim to a different model once three attempts have failed","ok":false,"why":"The error concerns the structure of the request, which another model will reject for the same reason."}],
-"takeaway":"Retry transient errors; fix, do not retry, a 400.",
-"source":"https://platform.claude.com/docs/en/api/errors"},
-{"objective":"2.4","angle":"Distinguish overloaded errors from own rate limit","difficulty":"medium",
-"stem":"A dashboard shows a burst of 529 overloaded_error responses while the team's request and token usage sit far below their limits. A manager wants to request a rate limit increase. What should the developer do?",
-"options":[
-{"t":"Retry with exponential backoff and jitter, since a limit increase will not affect these","ok":true,"why":"A 529 reflects temporary load on the API across users, not this organization's quota, so backing off and retrying is the response."},
-{"t":"Request the increase, because 529 means the organization has used up its capacity","ok":false,"why":"Exceeding your own limits returns 429. The metrics also show usage well below the limits."},
-{"t":"Retry immediately and in parallel so that at least one copy of each request gets in","ok":false,"why":"Sending more copies during an overload adds load and cost, and can produce duplicate work."},
-{"t":"Stop retrying and treat each 529 as a permanent failure to protect the service","ok":false,"why":"An overload is temporary. Giving up at once throws away requests that would likely succeed shortly."}],
-"takeaway":"529 means the API is overloaded and 429 means you hit a limit; only the second is about your quota.",
-"source":"https://platform.claude.com/docs/en/api/errors"},
-{"objective":"2.4","angle":"Image file sent in a document content block","difficulty":"medium",
-"stem":"A real estate app uploads listing files through the Files API and builds a request from each file_id. PDFs work. Photos fail with a 400 error saying the file type does not match. What is the defect?",
-"exhibit":{"title":"Request builder","lang":"python","code":"def block_for(file_id):\n    return {\n        \"type\": \"document\",\n        \"source\": {\n            \"type\": \"file\",\n            \"file_id\": file_id,\n        },\n    }"},
-"options":[
-{"t":"The builder uses a document block for every file, but images need an image block","ok":true,"why":"PDF and plain text files go in document blocks. JPEG, PNG, GIF and WebP files go in image blocks, chosen from the MIME type."},
-{"t":"The source should be a base64 source, since images cannot be referenced by file_id","ok":false,"why":"Image blocks accept a file source with a file_id. Switching to base64 would only enlarge each request."},
-{"t":"The photos must be converted to PDF, because the Files API accepts documents only","ok":false,"why":"The API accepts common image formats directly. Converting adds work and is not what the error asks for."},
-{"t":"The photos were uploaded in another workspace, so the file_id cannot be resolved","ok":false,"why":"An unreachable file returns a not-found error. This error reports a mismatch between the file type and the block type."}],
-"takeaway":"Choose the content block type from the file's MIME type.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/files"},
-{"objective":"2.4","angle":"Convert unsupported office formats to text before sending","difficulty":"easy",
-"stem":"A law firm's intake tool accepts PDF and .docx contracts. It uploads both through the Files API and sends them as document blocks. PDFs are summarized correctly, but every .docx request fails. The .docx contracts contain text only. What should the developer do?",
-"options":[
-{"t":"Extract the text from each .docx file and send it as plain text","ok":true,"why":"Document blocks do not support .docx. Converting to plain text is the documented route for text-only files."},
-{"t":"Rename each .docx file with a .pdf extension before uploading it","ok":false,"why":"The contents stay in Word format, so the file is not a valid PDF and processing still fails."},
-{"t":"Upload the .docx files again with a longer expiration time set","ok":false,"why":"Expiration controls how long a file is kept. It has no effect on which formats a document block accepts."},
-{"t":"Send each .docx file as base64 data inside the document block","ok":false,"why":"The format is the problem, not the transport. The same unsupported content would arrive by another route."}],
-"takeaway":"Convert formats such as .docx to plain text, or to PDF when images matter.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/files"},
-{"objective":"2.4","angle":"Missing terminal event means the response is incomplete","difficulty":"medium",
-"stem":"A raw HTTP integration reads a stream until the socket closes and saves whatever text it has. After a proxy upgrade, some saved records are cut off. No error event appears in the logs. Which change detects the problem?",
-"options":[
-{"t":"Mark a response complete only after message_stop arrives, and otherwise treat it as failed","ok":true,"why":"message_stop is the terminal event. A connection that closes without it delivered only part of the message."},
-{"t":"Treat the last content_block_stop as completion, since no more text follows that event","ok":false,"why":"A message can hold several blocks, and a content_block_stop does not show that the message itself finished."},
-{"t":"Count the ping events and fail any response that received none before the socket closed","ok":false,"why":"Ping events may appear any number of times, including none. They say nothing about whether the message finished."},
-{"t":"Reject records shorter than the average length and request them again from the start","ok":false,"why":"A length guess flags valid short answers and misses long truncated ones. The stream already provides a definite end signal."}],
-"takeaway":"A stream that ends without message_stop is incomplete, even when no error was raised.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
-{"objective":"2.4","angle":"Refusals repeat on the same model; handle separately","difficulty":"medium",
-"stem":"A security training platform retries any empty answer up to five times. For some lab questions, all five attempts return HTTP 200 with empty content and stop_reason \"refusal\". The requests are legitimate defensive work. What should the code do on a refusal?",
-"options":[
-{"t":"Stop retrying that model and use the fallback path to another model","ok":true,"why":"The same model usually declines the same request again. The response is a success status, so refusal needs its own branch and fallback."},
-{"t":"Add exponential backoff between the five attempts so that capacity can recover","ok":false,"why":"Nothing is overloaded or limited. Waiting does not change how the same model treats the same request."},
-{"t":"Catch the exception the SDK raises for refusals and retry inside that handler","ok":false,"why":"A refusal is a normal 200 response, so no error is raised. Code must check stop_reason."},
-{"t":"Raise max_tokens so that the model has room to produce a complete answer","ok":false,"why":"The stop reason is refusal, not max_tokens, so output space is not what ended the response."}],
-"takeaway":"Branch on stop_reason refusal and fall back to another model; do not loop on the same one.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"},
-{"objective":"2.4","angle":"Oversized batch returns request too large","difficulty":"hard",
-"stem":"A publisher's weekly job submits one Message Batch of 60,000 requests, each with a full article inline. This week the articles were longer and the submission failed with 413 request_too_large. The deadline is still two days away. What is the best correction?",
-"options":[
-{"t":"Split the work into several batches that each stay under the size limit","ok":true,"why":"A batch is limited to 256 MB as well as 100,000 requests. This one is under the count limit but over the byte limit."},
-{"t":"Retry the same batch with backoff until the service has room to accept it","ok":false,"why":"413 concerns the size of this request. The identical payload will be rejected every time."},
-{"t":"Cut the batch to 50,000 requests and drop the remaining articles this week","ok":false,"why":"This loses required work, and 50,000 long articles might still exceed the byte limit."},
-{"t":"Lower max_tokens in each request so that the whole batch becomes smaller","ok":false,"why":"max_tokens is a single number per request. It does not meaningfully change the bytes being uploaded."}],
-"takeaway":"Batches have a byte limit as well as a request count; split when either is exceeded.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"}
+ {
+  "objective": "2.4",
+  "angle": "Error events can arrive after a 200 status",
+  "difficulty": "medium",
+  "stem": "A news app streams summaries. During busy hours, some readers see half a summary marked as finished. The handler checks the HTTP status once, then appends text until the connection ends. Server logs show a 200 status for every affected request. What is the defect?",
+  "options": [
+   {
+    "t": "The handler ignores error events that can arrive inside the stream after the 200 status",
+    "ok": true,
+    "why": "A stream can fail after HTTP 200, for example with overloaded_error. The handler must watch for error events and treat the text as incomplete."
+   },
+   {
+    "t": "The handler should retry any request whose status code is 529 before it starts streaming",
+    "ok": false,
+    "why": "The logs show 200 for every affected request, so a check on the initial status never sees these failures."
+   },
+   {
+    "t": "The summaries are too long for max_tokens, so the limit should be raised for busy hours",
+    "ok": false,
+    "why": "The output limit does not depend on traffic. The busy-hour pattern points to failures that happen during the stream."
+   },
+   {
+    "t": "The connection is idle too long, so TCP keep-alive must be enabled on the web server",
+    "ok": false,
+    "why": "Text is actively arriving when these responses stop. Keep-alive addresses silent connections and would not detect a failure sent in the stream."
+   }
+  ],
+  "takeaway": "A 200 status does not mean a stream succeeded; handle error events that arrive mid-stream.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Honor retry-after on a rate limit response",
+  "difficulty": "easy",
+  "stem": "A support tool gets an occasional 429 rate_limit_error. Each response carries a retry-after header of 20 seconds. The current code waits 1 second and sends the request again, up to ten times. What should the developer change first?",
+  "options": [
+   {
+    "t": "Wait at least the number of seconds given in retry-after before retrying",
+    "ok": true,
+    "why": "The header states how long to wait. Retrying sooner is likely to fail again and uses up the ten attempts."
+   },
+   {
+    "t": "Raise the retry count from ten to thirty while keeping the 1-second wait",
+    "ok": false,
+    "why": "More early retries add failing requests. The server has already said capacity will not be available for 20 seconds."
+   },
+   {
+    "t": "Fail over to a second API key from the same organization on each 429",
+    "ok": false,
+    "why": "Limits are set at the organization level, so another key in the same organization shares the same capacity."
+   },
+   {
+    "t": "Lower max_tokens on every request so that each one counts for less",
+    "ok": false,
+    "why": "The fault is retrying too early. A higher or lower max_tokens has no effect on the output token rate limit."
+   }
+  ],
+  "takeaway": "When a 429 carries retry-after, wait that long before trying again.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Spend cap 429 has no retry-after and persists",
+  "difficulty": "hard",
+  "stem": "A batch of nightly jobs began failing on the 27th of the month. The client retries every 429 with exponential backoff, and jobs now hang for hours. Request volume is unchanged from last week. What should the error handler do?",
+  "exhibit": {
+   "title": "Error response (no retry-after header)",
+   "lang": "json",
+   "code": "{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"rate_limit_error\",\n    \"message\": \"You have reached your API usage limits: ...\",\n    \"details\": {\n      \"error_code\": \"enforced_spend_limit_reached\"\n    }\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Detect this error code, stop retrying, and alert someone who can raise the limit",
+    "ok": true,
+    "why": "This is the tier spend cap, not a per-minute limit. Retries keep failing until access resumes, so the code should surface it at once."
+   },
+   {
+    "t": "Lengthen the maximum backoff so that each job waits long enough for capacity to refill",
+    "ok": false,
+    "why": "A token bucket refills in seconds or minutes. A monthly spend cap does not refill until the next month or a limit change."
+   },
+   {
+    "t": "Spread the nightly jobs over a longer window so that they stay under the per-minute limits",
+    "ok": false,
+    "why": "Volume is unchanged and the error code names the spend limit, so slower traffic would still be rejected."
+   },
+   {
+    "t": "Treat it as overloaded_error and fail over to a smaller model until the errors stop",
+    "ok": false,
+    "why": "The API is not overloaded. The organization has reached its cap, which applies to requests for other models too."
+   }
+  ],
+  "takeaway": "A 429 is not always temporary: check the error code, because a spend cap will not clear with retries.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Invalid request errors must not be retried unchanged",
+  "difficulty": "easy",
+  "stem": "An insurance claims service wraps every API call in the same retry loop with backoff. One claim has been retried 400 times. Each attempt returns invalid_request_error with a message that roles in the messages array are not valid. What is the right correction?",
+  "options": [
+   {
+    "t": "Fail fast on 400 errors, log the details, and fix how the request is built",
+    "ok": true,
+    "why": "The request itself is wrong, so sending it again gives the same result. It needs a code or data fix."
+   },
+   {
+    "t": "Add random jitter to the backoff so that the retries are spread out in time",
+    "ok": false,
+    "why": "Jitter helps many clients avoid retrying together. It cannot make a malformed request valid."
+   },
+   {
+    "t": "Cap the loop at five attempts and then queue the claim to run again later",
+    "ok": false,
+    "why": "This limits the waste but still treats a permanent error as temporary. The queued claim will fail the same way."
+   },
+   {
+    "t": "Route the claim to a different model once three attempts have failed",
+    "ok": false,
+    "why": "The error concerns the structure of the request, which another model will reject for the same reason."
+   }
+  ],
+  "takeaway": "Retry transient errors; fix, do not retry, a 400.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Distinguish overloaded errors from own rate limit",
+  "difficulty": "medium",
+  "stem": "A dashboard shows a burst of 529 overloaded_error responses while the team's request and token usage sit far below their limits. A manager wants to request a rate limit increase. What should the developer do? (Select TWO.)",
+  "options": [
+   {
+    "t": "Retry with exponential backoff and random jitter between attempts",
+    "ok": true,
+    "why": "A 529 is temporary. Growing, randomized waits give the service time to recover and keep clients from retrying together."
+   },
+   {
+    "t": "Cap the attempts, then queue the request or degrade the feature",
+    "ok": true,
+    "why": "An overload can outlast a few retries. A limit with a planned fallback keeps the application responsive instead of looping."
+   },
+   {
+    "t": "Request a rate limit increase, since 529 shows capacity is used up",
+    "ok": false,
+    "why": "Exceeding your own limits returns 429. Usage is well below the limits, so raising them changes nothing here."
+   },
+   {
+    "t": "Send several parallel copies of each request so one gets through",
+    "ok": false,
+    "why": "Extra copies add load during an overload, add cost, and can produce duplicate work."
+   },
+   {
+    "t": "Treat each 529 as permanent and report failure to the user at once",
+    "ok": false,
+    "why": "The condition is temporary. Giving up immediately discards requests that would likely succeed shortly."
+   }
+  ],
+  "takeaway": "For 529, back off with jitter and bound the retries; your own rate limits are not the issue.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Image file sent in a document content block",
+  "difficulty": "medium",
+  "stem": "A real estate app uploads listing files through the Files API and builds a request from each file_id. PDFs work. Photos fail with a 400 error saying the file type does not match. What is the defect?",
+  "exhibit": {
+   "title": "Request builder",
+   "lang": "python",
+   "code": "def block_for(file_id):\n    return {\n        \"type\": \"document\",\n        \"source\": {\n            \"type\": \"file\",\n            \"file_id\": file_id,\n        },\n    }"
+  },
+  "options": [
+   {
+    "t": "The builder uses a document block for every file, but images need an image block",
+    "ok": true,
+    "why": "PDF and plain text files go in document blocks. JPEG, PNG, GIF and WebP files go in image blocks, chosen from the MIME type."
+   },
+   {
+    "t": "The source should be a base64 source, since images cannot be referenced by file_id",
+    "ok": false,
+    "why": "Image blocks accept a file source with a file_id. Switching to base64 would only enlarge each request."
+   },
+   {
+    "t": "The photos must be converted to PDF, because the Files API accepts documents only",
+    "ok": false,
+    "why": "The API accepts common image formats directly. Converting adds work and is not what the error asks for."
+   },
+   {
+    "t": "The photos were uploaded in another workspace, so the file_id cannot be resolved",
+    "ok": false,
+    "why": "An unreachable file returns a not-found error. This error reports a mismatch between the file type and the block type."
+   }
+  ],
+  "takeaway": "Choose the content block type from the file's MIME type.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Convert unsupported office formats to text before sending",
+  "difficulty": "easy",
+  "stem": "A law firm's intake tool accepts PDF and .docx contracts. It uploads both through the Files API and sends them as document blocks. PDFs are summarized correctly, but every .docx request fails. The .docx contracts contain text only. What should the developer do?",
+  "options": [
+   {
+    "t": "Extract the text from each .docx file and send it as plain text",
+    "ok": true,
+    "why": "Document blocks do not support .docx. Converting to plain text is the documented route for text-only files."
+   },
+   {
+    "t": "Rename each .docx file with a .pdf extension before uploading it",
+    "ok": false,
+    "why": "The contents stay in Word format, so the file is not a valid PDF and processing still fails."
+   },
+   {
+    "t": "Upload the .docx files again with a longer expiration time set",
+    "ok": false,
+    "why": "Expiration controls how long a file is kept. It has no effect on which formats a document block accepts."
+   },
+   {
+    "t": "Send each .docx file as base64 data inside the document block",
+    "ok": false,
+    "why": "The format is the problem, not the transport. The same unsupported content would arrive by another route."
+   }
+  ],
+  "takeaway": "Convert formats such as .docx to plain text, or to PDF when images matter.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Missing terminal event means the response is incomplete",
+  "difficulty": "medium",
+  "stem": "A raw HTTP integration reads a stream until the socket closes and saves whatever text it has. After a proxy upgrade, some saved records are cut off. No error event appears in the logs. Which change detects the problem?",
+  "options": [
+   {
+    "t": "Treat a response as complete only once message_stop arrives, and otherwise as failed",
+    "ok": true,
+    "why": "message_stop is the terminal event. A connection that closes without it delivered only part of the message."
+   },
+   {
+    "t": "Treat the last content_block_stop as completion, since no more text follows that event",
+    "ok": false,
+    "why": "A message can hold several blocks, and a content_block_stop does not show that the message itself finished."
+   },
+   {
+    "t": "Count the ping events and fail any response that received none before the socket closed",
+    "ok": false,
+    "why": "Ping events may appear any number of times, including none. They say nothing about whether the message finished."
+   },
+   {
+    "t": "Reject records shorter than the average length and request them again from the start",
+    "ok": false,
+    "why": "A length guess flags valid short answers and misses long truncated ones. The stream already provides a definite end signal."
+   }
+  ],
+  "takeaway": "A stream that ends without message_stop is incomplete, even when no error was raised.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Refusals repeat on the same model; handle separately",
+  "difficulty": "medium",
+  "stem": "A security training platform retries any empty answer up to five times. For some lab questions, all five attempts return HTTP 200 with empty content and stop_reason \"refusal\". The requests are legitimate defensive work. What should the code do on a refusal?",
+  "options": [
+   {
+    "t": "Stop retrying that model and use the fallback path to another model",
+    "ok": true,
+    "why": "The same model usually declines the same request again. The response is a success status, so refusal needs its own branch and fallback."
+   },
+   {
+    "t": "Add exponential backoff between the five attempts so that capacity can recover",
+    "ok": false,
+    "why": "Nothing is overloaded or limited. Waiting does not change how the same model treats the same request."
+   },
+   {
+    "t": "Catch the exception the SDK raises for refusals and retry inside that handler",
+    "ok": false,
+    "why": "A refusal is a normal 200 response, so no error is raised. Code must check stop_reason."
+   },
+   {
+    "t": "Raise max_tokens so that the model has room to produce a complete answer",
+    "ok": false,
+    "why": "The stop reason is refusal, not max_tokens, so output space is not what ended the response."
+   }
+  ],
+  "takeaway": "Branch on stop_reason refusal and fall back to another model; do not loop on the same one.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Oversized batch returns request too large",
+  "difficulty": "hard",
+  "stem": "A publisher's weekly job submits one Message Batch of 60,000 requests, each with a full article inline. This week the articles were longer and the submission failed with 413 request_too_large. The deadline is still two days away. What is the best correction?",
+  "options": [
+   {
+    "t": "Split the work into several batches so that each one stays under the size limit",
+    "ok": true,
+    "why": "A batch is limited to 256 MB as well as 100,000 requests. This one is under the count limit but over the byte limit."
+   },
+   {
+    "t": "Retry the same batch with backoff until the service has room to accept it",
+    "ok": false,
+    "why": "413 concerns the size of this request. The identical payload will be rejected every time."
+   },
+   {
+    "t": "Cut the batch to 50,000 requests and drop the remaining articles this week",
+    "ok": false,
+    "why": "This loses required work, and 50,000 long articles might still exceed the byte limit."
+   },
+   {
+    "t": "Lower max_tokens in each request so that the whole batch becomes smaller",
+    "ok": false,
+    "why": "max_tokens is a single number per request. It does not meaningfully change the bytes being uploaded."
+   }
+  ],
+  "takeaway": "Batches have a byte limit as well as a request count; split when either is exceeded.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ }
 ]

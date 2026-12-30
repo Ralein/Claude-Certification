@@ -1,0 +1,114 @@
+[
+{"objective":"3.1","angle":"span per model call and tool call inside agent run","difficulty":"easy",
+"stem":"A travel booking agent takes between 4 and 90 seconds to finish a request. It loops through several model calls and calls flight, hotel and payment tools. Today each user request produces one span with its total duration. Engineers cannot tell why slow requests are slow. What instrumentation change should they make?",
+"options":[
+{"t":"Add child spans for every model call and tool execution under the request span","ok":true,"why":"Child spans show where time goes inside one run: which model turn or tool was slow, and how many loop iterations happened."},
+{"t":"Add a latency histogram for the whole request, split by destination and by device","ok":false,"why":"This describes which requests are slow, but still gives no view of what happens inside any one of those requests."},
+{"t":"Write the final answer and total token count to the log when each request completes","ok":false,"why":"Totals at the end cannot show the order or duration of the steps that made up a slow run."},
+{"t":"Raise the sampling rate so that more of the request spans are kept in the backend","ok":false,"why":"More copies of a single flat span add volume without adding any detail about the steps inside it."}
+],
+"takeaway":"Trace an agent run as a tree: one root per run, one child per model call and tool call.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"metrics arrive but traces need beta tracing variable","difficulty":"medium",
+"stem":"A team exports telemetry from an Agent SDK service to an OpenTelemetry collector. Token and cost metrics arrive, and so do tool result events. No spans appear at all, and the collector accepts spans from the team's other services. The configuration is shown. What is the most likely cause?",
+"exhibit":{"title":"Agent environment","lang":"bash","code":"CLAUDE_CODE_ENABLE_TELEMETRY=1\nOTEL_METRICS_EXPORTER=otlp\nOTEL_LOGS_EXPORTER=otlp\nOTEL_TRACES_EXPORTER=otlp\nOTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf\nOTEL_EXPORTER_OTLP_ENDPOINT=https://collector.internal:4318"},
+"options":[
+{"t":"The variable that turns on beta tracing is missing from the environment","ok":true,"why":"Traces are in beta and need CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1 in addition to the trace exporter. Metrics and events do not need it."},
+{"t":"The collector rejects all data sent with the http/protobuf OTLP protocol","ok":false,"why":"Metrics and events arrive through the same endpoint and protocol, so transport to the collector is working."},
+{"t":"The agent process exits before the span batch has a chance to be exported","ok":false,"why":"An early exit can drop some data, but metrics export less often than traces, so losing every span alone is unlikely."},
+{"t":"Spans are produced only when prompt content logging has been turned on","ok":false,"why":"Content variables add text to telemetry. Structural spans with durations and tool names do not depend on them."}
+],
+"takeaway":"Agent SDK traces need the enhanced telemetry beta flag as well as a trace exporter.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"short-lived agent job loses buffered telemetry at exit","difficulty":"medium",
+"stem":"A nightly workflow starts an Agent SDK run in a short-lived container that lasts about 20 seconds. The orchestrator kills the container as soon as the result is returned. In the backend, many runs have missing spans and no token metrics. Long-running services with the same telemetry settings report completely. What should the team change first?",
+"options":[
+{"t":"Shorten the export intervals and let the process exit cleanly before it is killed","ok":true,"why":"Telemetry is batched, and metrics export every 60 seconds by default. Shorter intervals and a clean shutdown let buffered data leave the process."},
+{"t":"Switch the exporters to console output and collect the container's standard output","ok":false,"why":"The SDK uses standard output as its message channel, so the console exporter would corrupt communication instead of saving data."},
+{"t":"Run a collector with a larger receive queue closer to the nightly workflow","ok":false,"why":"The data is lost inside the killed process before it is sent, so extra capacity on the receiving side does not help."},
+{"t":"Record a span for each hook so that more data is emitted earlier in every run","ok":false,"why":"More spans enter the same buffer and face the same loss when the process is killed before export."}
+],
+"takeaway":"Short runs need short export intervals and a clean exit, or buffered telemetry is lost.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"content capture unapproved, debug with structural telemetry","difficulty":"hard",
+"stem":"A clinic's scheduling agent sometimes books the wrong appointment type. An engineer wants to turn on full prompt and tool content in traces to investigate. The observability platform is not approved to store patient data, although the model API is under a zero data retention agreement. Failures happen a few times a day in production. What should the team do?",
+"options":[
+{"t":"Keep content capture off, log tool names, argument types and IDs, and reproduce with synthetic cases","ok":true,"why":"The backend is not approved for patient data. Structural telemetry narrows the failing path, and synthetic cases allow content inspection safely."},
+{"t":"Turn content capture on for one week, since the zero data retention agreement already protects the data","ok":false,"why":"Zero data retention concerns what Anthropic stores. It says nothing about copies the team sends to its own observability platform."},
+{"t":"Turn content capture on for failed bookings, and delete those traces after the fix ships","ok":false,"why":"Patient data would still be stored on an unapproved platform. Deleting it later does not make the storage permitted."},
+{"t":"Send raw request bodies to files on the agent host and copy them to engineers' laptops","ok":false,"why":"This moves complete conversations with patient data to even less controlled places than the observability platform."}
+],
+"takeaway":"Provider retention terms do not approve your own telemetry backend to hold sensitive content.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"dashboard total input must include cache reads and writes","difficulty":"medium",
+"stem":"A dashboard shows that average input tokens per request fell from 30,000 to under 1,000 after prompt caching shipped. The product team now says the context is tiny and wants to add 40 more documents. A typical usage block is shown. What should the dashboard report as input size?",
+"exhibit":{"title":"Response usage","lang":"json","code":"{\n  \"input_tokens\": 640,\n  \"cache_creation_input_tokens\": 1200,\n  \"cache_read_input_tokens\": 28400,\n  \"output_tokens\": 510\n}"},
+"options":[
+{"t":"The sum of the uncached, cache write and cache read input tokens, shown as separate series","ok":true,"why":"The three input fields do not overlap. Their sum, 30,240, is the real context size, and separate series keep cache behavior visible."},
+{"t":"The input_tokens value alone, because content read from the cache is not processed a second time","ok":false,"why":"Cached tokens are still part of the context the model reads. Reporting 640 hides almost the whole prompt."},
+{"t":"The input_tokens value plus output_tokens, because both count toward the context used","ok":false,"why":"This gives 1,150 and still omits 29,600 input tokens that were read from or written to the cache."},
+{"t":"The cache read tokens alone, since they represent the stable bulk of the request","ok":false,"why":"This drops the uncached and newly written tokens, which change per request and are billed at higher rates."}
+],
+"takeaway":"Total input is input_tokens plus cache creation plus cache read; report the parts and the sum.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"3.1","angle":"capture request ID on successes for support correlation","difficulty":"easy",
+"stem":"A customer complains that one answer yesterday from a legal drafting tool was badly garbled. The call returned HTTP 200. The application logs store the user ID, timestamp and latency. The team wants to be able to raise a specific call like this with Anthropic support in future. What should they add to the logs?",
+"options":[
+{"t":"The request ID from the response headers, recorded for every call that is made","ok":true,"why":"Every API response carries a request-id header. Logging it for successes and errors lets support locate the exact call."},
+{"t":"The API key name and workspace, recorded for every call that the service makes","ok":false,"why":"These narrow the search to a project, but many calls share them, so they do not identify one request."},
+{"t":"A hash of the full prompt, recorded so that identical requests can be matched up","ok":false,"why":"A hash helps find duplicates inside your own system, but it is not an identifier Anthropic uses to find a call."},
+{"t":"The request ID from the error body, recorded whenever a call returns an error","ok":false,"why":"This call succeeded with HTTP 200, so logging IDs only from error bodies would miss exactly this kind of case."}
+],
+"takeaway":"Log the request ID for successful calls too, not only for errors.",
+"source":"https://platform.claude.com/docs/en/api/errors"},
+
+{"objective":"3.1","angle":"record stop_reason to separate truncated successes","difficulty":"medium",
+"stem":"A contract summarizer reports a 99.9% success rate, computed from HTTP status codes. Lawyers say some summaries end mid-sentence. Spans currently record status code, latency and token counts. Engineers cannot find the affected calls without reading outputs. Which single addition to each span helps most?",
+"options":[
+{"t":"The stop_reason of the response, so truncated calls can be filtered","ok":true,"why":"A truncated response is still HTTP 200. A stop_reason of max_tokens identifies it directly, without storing or reading any content."},
+{"t":"The requested max_tokens value, so that the configured limit is visible on each call","ok":false,"why":"The limit shows what was allowed, not whether a given response reached it and was cut off."},
+{"t":"The character length of each summary, so that unusually short ones can be reviewed","ok":false,"why":"Truncated summaries are often long, since they ran to the limit. Length is a weak proxy for how a response ended."},
+{"t":"The number of retry attempts, so that unstable calls can be separated from clean ones","ok":false,"why":"Retries relate to failed requests. These responses succeeded on the first try and simply stopped early."}
+],
+"takeaway":"HTTP success is not completion; record stop_reason on every model span.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"3.1","angle":"cache diagnostics to locate prefix divergence","difficulty":"medium",
+"stem":"After a release, a support assistant's cache_read_input_tokens dropped to zero on most turns. The release touched tool registration, the system prompt template and history trimming. Requests arrive seconds apart. The team wants to know which change broke the prefix, without storing prompt text in its logs. What is the best next step?",
+"options":[
+{"t":"Pass the previous response ID in the diagnostics field and log the reported miss reason","ok":true,"why":"Cache diagnostics compares consecutive requests using hashes and reports the earliest divergence, such as tools, system or messages."},
+{"t":"Log the full request body on each turn and compare each pair of consecutive bodies using a text diff tool","ok":false,"why":"A diff would find it, but it requires storing prompt text, which the team wants to avoid."},
+{"t":"Log the cache creation tokens per turn and plot them against the time of the release","ok":false,"why":"This confirms that writes rose after the release, which is already known, without saying which part of the request changed."},
+{"t":"Count the tokens of each prompt section before sending and alert on any change in size","ok":false,"why":"A reordered tool list or a changed timestamp can keep the same token count while still breaking the prefix."}
+],
+"takeaway":"Use cache diagnostics to find where consecutive requests diverge; it needs no stored prompt text.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"},
+
+{"objective":"3.1","angle":"log retrieved passage IDs and versions per answer","difficulty":"hard",
+"stem":"An HR policy bot answers from a retrieval index that is rebuilt nightly. An employee disputes an answer given three weeks ago about parental leave. The team has the question and answer, but the policy documents have changed since. They must be able to show what the model was given in such disputes. What should each answer's trace record?",
+"options":[
+{"t":"The ID and version of each retrieved passage, with old document versions kept","ok":true,"why":"This reconstructs the exact evidence given to the model on that day, even after the nightly rebuild has replaced the live index."},
+{"t":"The search query and filters, so that the same retrieval can be run again","ok":false,"why":"Rerunning against a rebuilt index returns today's passages, which have changed, so it cannot show what was supplied then."},
+{"t":"The model ID and prompt version, so that the answer can be generated again","ok":false,"why":"These help reproduce behavior, but regeneration is not deterministic and says nothing about which passages were supplied."},
+{"t":"The model's own statement of which policies it relied on in the answer","ok":false,"why":"A generated statement can be wrong or incomplete. It is not a record of what the application actually placed in context."}
+],
+"takeaway":"For grounding traceability, record which versioned passages entered the context, not just how you searched.",
+"source":"Exam guide"},
+
+{"objective":"3.1","angle":"per-tenant cost attribution from usage records","difficulty":"hard",
+"stem":"A SaaS company sends all customers' requests through one API key and several model tiers. Finance needs monthly model cost per customer. Some customers have long cached documents and others have none. The gateway sees every request and response. Which two items must the gateway record with each call? (Select TWO.)",
+"options":[
+{"t":"The customer's tenant ID, attached by the gateway from the authenticated session","ok":true,"why":"The shared key hides who made each call, so the gateway has to tag every request with the authenticated tenant."},
+{"t":"The served model ID and every usage field, with cache writes and reads kept apart","ok":true,"why":"Prices differ by model and by token type, so cost can be computed only when each type is kept separately."},
+{"t":"The total token count, combined into a single number for each request","ok":false,"why":"One total cannot be priced, because output, uncached input, cache writes and cache reads have different rates."},
+{"t":"The prompt and response text, so that tokens can be counted again at month end","ok":false,"why":"The usage block already gives billed counts. Storing content adds privacy risk and recounting would be less accurate."},
+{"t":"The latency of each call, so that slower requests can be weighted as more costly","ok":false,"why":"Billing is by tokens and tool use, not by duration, so latency does not measure what a customer cost."}
+],
+"takeaway":"Cost attribution needs the owner, the model and each token type recorded per call.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"}
+]

@@ -1,0 +1,707 @@
+[
+ {
+  "objective": "2.4",
+  "angle": "Route simple lookups and multi-step investigations differently",
+  "difficulty": "medium",
+  "stem": "A telecom's assistant gets two kinds of question. Most are single-fact plan queries that one retrieval answers. About one in ten are billing disputes needing several dependent lookups. Running every question through an agentic search loop meets quality but triples cost. What is the best design?",
+  "options": [
+   {
+    "t": "Route simple queries to one retrieval pass and disputes to the search loop",
+    "ok": true,
+    "why": "The traffic splits cleanly, so each kind gets the cheapest method that meets its quality need."
+   },
+   {
+    "t": "Keep the loop for every question and cap it at a single search for all",
+    "ok": false,
+    "why": "A global cap saves money but breaks disputes, which need several dependent lookups."
+   },
+   {
+    "t": "Use one retrieval pass for every question and return more passages",
+    "ok": false,
+    "why": "Disputes depend on earlier results to form later queries, which a bigger single pass cannot do."
+   },
+   {
+    "t": "Keep the search loop for every question but move all of it to a smaller model tier",
+    "ok": false,
+    "why": "It trims the price of each turn but still loops on simple questions and risks dispute quality."
+   }
+  ],
+  "takeaway": "Match retrieval effort to the question type when traffic divides cleanly.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Corpus-wide questions need processing every document",
+  "difficulty": "medium",
+  "stem": "A hotel group wants to know the most common complaint themes, with counts, across 40,000 guest reviews from last year. Its retrieval assistant answers from the twenty most similar reviews and misses most themes. The report is monthly and not urgent. What approach fits?",
+  "options": [
+   {
+    "t": "Tag every review in a batch job, then aggregate the tags into themes",
+    "ok": true,
+    "why": "Counts over the whole corpus require reading all of it, and a batch job suits a monthly, non-urgent report."
+   },
+   {
+    "t": "Raise retrieval from twenty reviews to two hundred before summarizing",
+    "ok": false,
+    "why": "Two hundred similar reviews are still a skewed sample, so counts would not reflect the year."
+   },
+   {
+    "t": "Add hybrid search and reranking so the best complaint reviews surface",
+    "ok": false,
+    "why": "Better ranking still returns a top slice, while the question is about the whole distribution."
+   },
+   {
+    "t": "Let an agent search repeatedly until it stops finding any new themes",
+    "ok": false,
+    "why": "It may discover more themes but cannot count them across reviews it never retrieved."
+   }
+  ],
+  "takeaway": "Questions about the whole corpus cannot be answered by top-k retrieval.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Enforce document permissions before text reaches the model",
+  "difficulty": "medium",
+  "stem": "A consultancy indexes client files from many engagements. Staff may see only their own engagements. The prototype retrieves across everything, then tells Claude not to reveal files the user cannot access. A tester extracted another client's fee details by rephrasing. What should change?",
+  "options": [
+   {
+    "t": "Filter the search by the user's permissions so other files are never returned",
+    "ok": true,
+    "why": "Text the model never receives cannot be leaked, and the check is made in code rather than by instruction."
+   },
+   {
+    "t": "Screen each answer with a second model that looks for any other client's data first",
+    "ok": false,
+    "why": "It may catch some leaks, but restricted text still reaches the first model and screening can be evaded."
+   },
+   {
+    "t": "Label each retrieved chunk with its allowed users and tell Claude to honor it",
+    "ok": false,
+    "why": "Better labels do not change that enforcement depends on the model resisting clever requests."
+   },
+   {
+    "t": "Build a separate index for each staff member and rebuild them every night",
+    "ok": false,
+    "why": "It isolates data but duplicates enormously and leaves access changes stale until the next rebuild."
+   }
+  ],
+  "takeaway": "Apply access control at retrieval, not in the prompt.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Oversized chunks dilute the matching signal",
+  "difficulty": "medium",
+  "stem": "A university indexes its regulations in 4,000-token chunks. Questions about one narrow exception often fail to retrieve the chunk containing it, although the wording matches closely, because each chunk covers a dozen unrelated rules. What should the developer try first?",
+  "options": [
+   {
+    "t": "Re-chunk into smaller units that each cover one rule, and re-measure recall",
+    "ok": true,
+    "why": "A vector for a dozen rules represents none of them well, so focused chunks make the exception findable."
+   },
+   {
+    "t": "Add large overlap between the chunks so that the exceptions appear twice",
+    "ok": false,
+    "why": "Duplicated text sits in equally mixed chunks, so each copy is just as diluted."
+   },
+   {
+    "t": "Pass more of the top chunks to the model so the exception gets through",
+    "ok": false,
+    "why": "At 4,000 tokens each this is costly, and a diluted chunk may still rank far down."
+   },
+   {
+    "t": "Summarize each chunk and index only those summaries in place of the text",
+    "ok": false,
+    "why": "A summary of a dozen rules is likely to omit the narrow exception people ask about."
+   }
+  ],
+  "takeaway": "One chunk, one topic: mixed chunks are hard to match.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Split code on function and class boundaries",
+  "difficulty": "easy",
+  "stem": "A game studio's code assistant indexes its scripts in fixed blocks of 1,000 characters. Retrieved blocks often start halfway through one function and end inside the next, so answers attribute behavior to the wrong function. What should the developer change?",
+  "options": [
+   {
+    "t": "Split on function and class boundaries and keep names with each chunk",
+    "ok": true,
+    "why": "Chunks then match the units developers ask about and each one says which function it is."
+   },
+   {
+    "t": "Increase the block size to 3,000 characters for every one of the script files",
+    "ok": false,
+    "why": "Fewer functions are cut, but blocks now mix several and boundaries still fall anywhere."
+   },
+   {
+    "t": "Ask the model to work out which function each fragment belongs to",
+    "ok": false,
+    "why": "A fragment may not include the signature, so the model would be guessing."
+   },
+   {
+    "t": "Switch to an embedding model that is trained mainly on source code",
+    "ok": false,
+    "why": "A code model may match better, but the fragments would still be cut mid-function."
+   }
+  ],
+  "takeaway": "Chunk code by its syntax, not by character count.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Cache the source document while contextualizing its chunks",
+  "difficulty": "hard",
+  "stem": "A publisher generates a situating sentence for every chunk by sending the whole book plus that chunk to a small model. Books yield about 300 chunks each, processed one after another. Quality is good, but input cost is far over budget. What change cuts cost without hurting quality?",
+  "options": [
+   {
+    "t": "Cache the book as a shared prefix and put only the chunk after it",
+    "ok": true,
+    "why": "The same long prefix is reused about 300 times in quick succession, which is what prompt caching discounts."
+   },
+   {
+    "t": "Send only the chunk's neighboring paragraphs in place of the whole book",
+    "ok": false,
+    "why": "It is cheaper, but context such as which work or character is meant may lie far away."
+   },
+   {
+    "t": "Put all 300 chunks in one request and ask for all sentences at once",
+    "ok": false,
+    "why": "It reads the book once, but very long multi-item output risks skipped or mismatched entries, changing quality."
+   },
+   {
+    "t": "Generate one summary per book and prefix it to every one of its chunks",
+    "ok": false,
+    "why": "A shared summary does not situate each chunk, so retrieval quality would likely fall."
+   }
+  ],
+  "takeaway": "Prompt caching makes per-chunk contextualization affordable.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Scanned PDFs need OCR for citable text",
+  "difficulty": "medium",
+  "stem": "A land registry asks questions over old deeds supplied as PDFs with citations enabled. Claude answers reasonably from the page images, but for scanned deeds no citations come back. Typed deeds cite correctly. Staff need passage-level citations. What should the developer do?",
+  "options": [
+   {
+    "t": "Run OCR on the scans and supply the extracted text as citable documents",
+    "ok": true,
+    "why": "Citations come from extracted text. Image-only pages have none, so OCR creates text that can be cited."
+   },
+   {
+    "t": "Raise the image resolution of the scans so the model reads them better",
+    "ok": false,
+    "why": "Sharper images may improve answers, but images in PDFs cannot be cited."
+   },
+   {
+    "t": "Ask in the prompt for a page number and quote after every statement",
+    "ok": false,
+    "why": "These would be model-written and unverified text, which is not the passage-level citation that staff require."
+   },
+   {
+    "t": "Split each scanned deed into single-page PDFs before sending them",
+    "ok": false,
+    "why": "Smaller files still contain only images, so there is still no text to cite."
+   }
+  ],
+  "takeaway": "No extractable text means nothing to cite.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Deduplicate near-identical chunks crowding top results",
+  "difficulty": "medium",
+  "stem": "An insurer's retriever passes five chunks to the model. Policy boilerplate is repeated across 30 product documents, and for many questions all five results are copies of the same paragraph, leaving no room for the product-specific clause. What should the developer add?",
+  "options": [
+   {
+    "t": "Collapse near-duplicate results before choosing the five to pass on",
+    "ok": true,
+    "why": "Removing copies frees result slots for different evidence, including the product-specific clause that was crowded out."
+   },
+   {
+    "t": "Add a reranker that scores each of the chunks for relevance to the question",
+    "ok": false,
+    "why": "Identical paragraphs get identical scores, so copies would still occupy the top places."
+   },
+   {
+    "t": "Make chunks smaller so that the boilerplate takes up less of the prompt",
+    "ok": false,
+    "why": "Smaller duplicates are still duplicates, and they can go on filling all five of the result slots."
+   },
+   {
+    "t": "Tell the model to ignore any repeated text it receives in the context",
+    "ok": false,
+    "why": "Telling the model to ignore repeats does not bring the missing product clause into the prompt."
+   }
+  ],
+  "takeaway": "Diverse results beat five copies of one passage.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Paraphrased questions need semantic matching added",
+  "difficulty": "easy",
+  "stem": "A city library's help search uses keyword matching. Patrons ask \"Can I keep a book longer?\" but the policy page speaks of \"loan renewal\", and the page is not found. Searches for exact titles and card numbers work well and must keep working. What should be added?",
+  "options": [
+   {
+    "t": "Embedding search, combined with the existing keyword search",
+    "ok": true,
+    "why": "Semantic matching bridges different wording while keyword search keeps exact titles and numbers reliable."
+   },
+   {
+    "t": "Embedding search, replacing the keyword search entirely",
+    "ok": false,
+    "why": "Paraphrases would improve, but exact card numbers and titles that work now could degrade."
+   },
+   {
+    "t": "A reranker, placed after the existing keyword search",
+    "ok": false,
+    "why": "A page with no matching terms never becomes a candidate, so there is nothing to reorder."
+   },
+   {
+    "t": "A synonym list, maintained by hand for every policy page",
+    "ok": false,
+    "why": "It covers only the phrasings someone foresaw, and it grows into permanent manual upkeep for staff."
+   }
+  ],
+  "takeaway": "Keyword search misses paraphrases; add semantic search without dropping exact matching.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Rerank fewer candidates when recall saturates early",
+  "difficulty": "hard",
+  "stem": "A support search reranks 150 candidates and breaks its latency target, almost all of it in the reranker. The team measured recall and timing at several candidate counts, shown below. Accuracy must not drop noticeably, and queries rarely repeat. What is the best change?",
+  "exhibit": {
+   "title": "Evaluation and timing",
+   "lang": "text",
+   "code": "candidates   recall   rerank latency\n150          93.1%    1400 ms\n50           92.8%     480 ms\n10           74.0%     110 ms\nbudget for reranking:  600 ms"
+  },
+  "options": [
+   {
+    "t": "Rerank 50 candidates",
+    "ok": true,
+    "why": "Recall is essentially unchanged from 150 and latency falls inside the budget."
+   },
+   {
+    "t": "Rerank 10 candidates",
+    "ok": false,
+    "why": "It is fastest, but loses about 19 points of recall, a large accuracy drop."
+   },
+   {
+    "t": "Remove the reranker",
+    "ok": false,
+    "why": "Latency would vanish, but nothing shows the first stage alone ranks passages well enough."
+   },
+   {
+    "t": "Keep 150 and cache queries",
+    "ok": false,
+    "why": "Caching helps repeated queries only; a new question would still take 1400 ms."
+   }
+  ],
+  "takeaway": "Choose the smallest candidate set that keeps recall within budget.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Custom content controls citation granularity",
+  "difficulty": "medium",
+  "stem": "A court transcription service wants citations that point to whole speaker turns. It sends each transcript as a plain text document, and citations land on single sentences, sometimes cutting a witness's qualification from the answer it modifies. What should the developer change?",
+  "options": [
+   {
+    "t": "Send a custom content document with one block per speaker turn",
+    "ok": true,
+    "why": "Custom content is not chunked further, so each turn becomes the unit that can be cited."
+   },
+   {
+    "t": "Keep plain text and add a blank line between the speaker turns",
+    "ok": false,
+    "why": "Plain text is still split into sentences, whatever spacing separates the turns."
+   },
+   {
+    "t": "Convert each transcript to PDF with every turn in its own paragraph",
+    "ok": false,
+    "why": "PDF text is also chunked into sentences, so the granularity does not change."
+   },
+   {
+    "t": "Keep plain text and tell Claude to cite complete turns each time",
+    "ok": false,
+    "why": "An instruction does not redefine the sentence chunks from which the API builds its citations."
+   }
+  ],
+  "takeaway": "Use custom content when you need to define the citable unit.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Mixed block types in search tool result rejected",
+  "difficulty": "easy",
+  "stem": "A museum's search tool returned search_result blocks and worked with citations. A developer then added a plain text block, \"3 more results omitted\", beside them in the same tool result, and requests now fail validation. The note must still reach Claude. What is the fix?",
+  "options": [
+   {
+    "t": "Put the note in a text block inside one search result's content",
+    "ok": true,
+    "why": "A tool result holding search results cannot mix in other block types; text inside a result's content is allowed."
+   },
+   {
+    "t": "Send the note as a second tool result for the same tool use ID",
+    "ok": false,
+    "why": "Each tool use gets one result, so a duplicate for the same ID is not the right way to add text."
+   },
+   {
+    "t": "Turn citations off on the search results so blocks can be mixed",
+    "ok": false,
+    "why": "The restriction concerns block types, and turning citations off would lose the required feature."
+   },
+   {
+    "t": "Move the note into the system prompt before each following call",
+    "ok": false,
+    "why": "It changes the system prompt mid-conversation for data that belongs with this tool result."
+   }
+  ],
+  "takeaway": "In a tool result, search_result blocks cannot be mixed with other block types.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Long documents first, question at the end",
+  "difficulty": "easy",
+  "stem": "A due diligence tool sends a question, then detailed instructions, then eight retrieved contracts totaling 90,000 tokens. Answers sometimes drift from the question and confuse which contract said what. Retrieval has been verified as correct. What should the developer change first?",
+  "options": [
+   {
+    "t": "Place tagged contracts with source labels first and the question last",
+    "ok": true,
+    "why": "Long material at the top with the query at the end helps, and tags with sources keep contracts distinct."
+   },
+   {
+    "t": "Repeat the question before and after every one of the eight contracts",
+    "ok": false,
+    "why": "It adds clutter and still leaves the contracts unlabeled and hard to tell apart."
+   },
+   {
+    "t": "Summarize each contract to a page and send only the eight summaries",
+    "ok": false,
+    "why": "Due diligence depends on exact clause wording, which one-page summaries may easily drop or distort."
+   },
+   {
+    "t": "Send each contract in its own request and concatenate the answers",
+    "ok": false,
+    "why": "It blocks comparison across the contracts and leaves any conflicting answers without reconciliation."
+   }
+  ],
+  "takeaway": "For long inputs, put labeled documents first and the query last.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Verify that cited passages actually support claims",
+  "difficulty": "hard",
+  "stem": "A medical information service shows API citations on every answer. Reviewers confirm each cited passage exists in the source, yet audits find cases like the one shown. Errors here are serious and some answers guide dosing. What should be added to the pipeline?",
+  "options": [
+   {
+    "t": "A check that each claim follows from its cited text, blocking failures",
+    "ok": true,
+    "why": "A valid pointer proves the text exists, not that it supports the claim, so support needs its own check."
+   },
+   {
+    "t": "A check that each cited passage can be found in the source document",
+    "ok": false,
+    "why": "Reviewers already confirm passages exist, and the feature extracts them from the documents."
+   },
+   {
+    "t": "A rule that every sentence in an answer must carry a citation",
+    "ok": false,
+    "why": "More citations do not stop a cited adult passage from being stretched to children."
+   },
+   {
+    "t": "A reranker that raises the relevance of the passages being retrieved",
+    "ok": false,
+    "why": "The cited passage is relevant; the error is the conclusion drawn from it."
+   }
+  ],
+  "takeaway": "A real citation is not proof that the passage supports the claim.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+  "exhibit": {
+   "title": "Audited answer",
+   "lang": "text",
+   "code": "claim:      \"Children can take 500 mg every 6 hours.\"\ncited_text: \"Adults can take 500 mg every 6 hours.\""
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Distinguish search failure from empty results",
+  "difficulty": "medium",
+  "stem": "A visa agency's assistant told applicants during a search outage that no document requirements exist for their visa type. Afterward, the developer carefully compares what the search tool returned in the two situations shown. What should the developer change?",
+  "options": [
+   {
+    "t": "Return an error result on failure, distinct from a successful empty search",
+    "ok": true,
+    "why": "Claude can then retry or say the lookup failed instead of treating an outage as evidence of absence."
+   },
+   {
+    "t": "Tell the model to treat every empty result as a possible service outage",
+    "ok": false,
+    "why": "Real no-match cases would then be reported as failures, which is equally misleading."
+   },
+   {
+    "t": "Raise the search timeout so that slow requests have longer to complete",
+    "ok": false,
+    "why": "It reduces timeouts, but any remaining failure still looks like a clean empty result."
+   },
+   {
+    "t": "Fall back to the model's general knowledge when the list comes back empty",
+    "ok": false,
+    "why": "Visa requirements from memory may be outdated, and the outage stays hidden."
+   }
+  ],
+  "takeaway": "Absence of results and failure to search must look different.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+  "exhibit": {
+   "title": "search_requirements results",
+   "lang": "text",
+   "code": "no matching rule     ->  {\"results\": []}\nbackend timed out    ->  {\"results\": []}"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Declare which parts of an answer lack support",
+  "difficulty": "medium",
+  "stem": "A grant office assistant gets three-part questions: eligibility, deadline and budget cap. Retrieval often covers two parts. The assistant currently either refuses the whole question or fills the third from guesswork. Applicants want what is known. What should the prompt ask for?",
+  "options": [
+   {
+    "t": "Answer the supported parts with sources and name the part not found",
+    "ok": true,
+    "why": "Applicants get the verified information and can see exactly which item they still need to confirm."
+   },
+   {
+    "t": "Refuse unless all three parts are supported by the retrieved passages",
+    "ok": false,
+    "why": "It is safe but withholds the two verified parts that applicants want."
+   },
+   {
+    "t": "Answer all three parts and add one overall confidence score at the end",
+    "ok": false,
+    "why": "A single overall score does not reveal to the applicant which of the three parts is guesswork."
+   },
+   {
+    "t": "Answer all three parts and add a note that some details may be inferred",
+    "ok": false,
+    "why": "A general caveat leaves the guessed item looking as reliable as the others."
+   }
+  ],
+  "takeaway": "State uncertainty at the level of the specific claim.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Restrict web search to authoritative domains",
+  "difficulty": "medium",
+  "stem": "A pension advisor bot for retirees uses the web search tool for current contribution limits. It has cited forums and out-of-date blogs. Compliance requires that answers rest only on three named government and regulator sites. What should the developer configure?",
+  "options": [
+   {
+    "t": "allowed_domains on the web search tool, listing the three sites",
+    "ok": true,
+    "why": "An allowlist restricts results to the approved sources at the tool level, as compliance requires."
+   },
+   {
+    "t": "blocked_domains on the web search tool, listing the bad sites seen",
+    "ok": false,
+    "why": "Unlisted forums and blogs would still appear, so the three-site requirement is not met."
+   },
+   {
+    "t": "A system prompt that asks Claude to prefer those three sites",
+    "ok": false,
+    "why": "A preference can be overridden and does not keep other sources out of the results."
+   },
+   {
+    "t": "max_uses set to three, so that there is one search for each site",
+    "ok": false,
+    "why": "That setting limits how many searches can run, not which domains their results come from."
+   }
+  ],
+  "takeaway": "When sources are mandated, enforce a domain allowlist.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Parser dropped content before indexing",
+  "difficulty": "medium",
+  "stem": "An aircraft parts supplier's assistant cannot state torque values that engineers can see in the PDF manuals. Retrieval returns the right section, but the chunk is as shown. The developer pulls the retrieved chunk straight from the index to inspect it. Which stage needs fixing?",
+  "exhibit": {
+   "title": "Retrieved chunk",
+   "lang": "text",
+   "code": "4.3 Mounting bolts\nTighten in the sequence below. Apply the\ntorque values from Table 4-2.\n\n4.4 Inspection intervals"
+  },
+  "options": [
+   {
+    "t": "Document parsing, which lost the table before it was indexed",
+    "ok": true,
+    "why": "The text refers to Table 4-2 but the table is absent, so extraction dropped it during ingestion."
+   },
+   {
+    "t": "Retrieval, which should return more chunks from the same manual",
+    "ok": false,
+    "why": "The right section already came back, and the table is missing from where it belongs."
+   },
+   {
+    "t": "Generation, which should read the referenced values more carefully",
+    "ok": false,
+    "why": "The model was never given any torque values, so reading more carefully cannot help."
+   },
+   {
+    "t": "Reranking, which should promote chunks that contain numeric values",
+    "ok": false,
+    "why": "No ranking change helps if the values were never stored as text."
+   }
+  ],
+  "takeaway": "Inspect the indexed text itself; the loss may happen at parsing.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Query rewrite silently drops a key constraint",
+  "difficulty": "hard",
+  "stem": "A travel firm's assistant gives entry rules for the wrong kind of passport. The index holds a correct page covering diplomatic passports. The developer inspects the trace below for one failing request from a government employee. What should be fixed?",
+  "exhibit": {
+   "title": "Trace",
+   "lang": "text",
+   "code": "user:     Do I need a visa for Japan on a diplomatic\n          passport?\nrewrite:  Japan visa requirements\nhits:     1 Japan visa, ordinary passports\n          2 Japan tourist entry\nanswer:   No visa needed for short stays."
+  },
+  "options": [
+   {
+    "t": "The query rewriter, so that it keeps the passport type",
+    "ok": true,
+    "why": "The constraint vanished at the rewrite step, so retrieval never had a chance to find the diplomatic page."
+   },
+   {
+    "t": "The index, so that the diplomatic page is chunked more finely",
+    "ok": false,
+    "why": "The page exists, and the query sent contained nothing to distinguish it."
+   },
+   {
+    "t": "The reranker, so that it prefers pages about rarer passports",
+    "ok": false,
+    "why": "It scores against a query that no longer mentions passport type, and a blanket preference misfires."
+   },
+   {
+    "t": "The answer prompt, so that it lists every passport category",
+    "ok": false,
+    "why": "The model has only ordinary-passport evidence, so listing categories would invite guesses."
+   }
+  ],
+  "takeaway": "Check the query that was actually searched, not only the one the user asked.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Per-stage metrics when end-to-end score is flat",
+  "difficulty": "hard",
+  "stem": "A bank team changed chunking and the end-to-end answer score stayed at 71 percent. One member concludes chunking does not matter. The team's labeled set records which passage answers each question. Which two checks would test that conclusion? (Select TWO.)",
+  "options": [
+   {
+    "t": "Compare retrieval recall for the old and new chunking on the labeled set",
+    "ok": true,
+    "why": "Retrieval may have improved or worsened while something downstream held the final score steady."
+   },
+   {
+    "t": "List the questions whose outcome flipped between the two runs",
+    "ok": true,
+    "why": "Equal totals can hide gains on some questions offset by losses on others."
+   },
+   {
+    "t": "Run the new chunking again and average the two end-to-end scores",
+    "ok": false,
+    "why": "Averaging reduces noise but still cannot show where in the pipeline anything changed."
+   },
+   {
+    "t": "Upgrade the answering model and see whether the score rises",
+    "ok": false,
+    "why": "This changes a different component and so says nothing about what the chunking change actually did."
+   },
+   {
+    "t": "Accept the conclusion if token usage per request also stayed flat",
+    "ok": false,
+    "why": "Token usage is a cost measure and does not indicate retrieval quality."
+   }
+  ],
+  "takeaway": "A flat total can hide real movement inside the pipeline.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Search agent stops early without sufficiency criteria",
+  "difficulty": "hard",
+  "stem": "A compliance agent with a good search tool often answers after its first search, missing later amendments that override the original rule. Run traces show searches for amendments succeed when it tries them. Which two changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "State that an answer requires checking for later amendments to each rule",
+    "ok": true,
+    "why": "The agent can find amendments but has no criterion telling it that the first hit is insufficient."
+   },
+   {
+    "t": "Have search results mark each rule that has amendments, with their IDs",
+    "ok": true,
+    "why": "The signal appears where the agent is reading, so a superseded rule prompts the follow-up."
+   },
+   {
+    "t": "Return fifty results per search so amendments are likely to be included",
+    "ok": false,
+    "why": "It floods context and still does not tell the agent which text overrides which."
+   },
+   {
+    "t": "Replace the agent with a single retrieval pass over the rule texts",
+    "ok": false,
+    "why": "One pass removes the ability to follow up, which is exactly what is needed."
+   },
+   {
+    "t": "Raise max_tokens so the agent has room to write longer answers",
+    "ok": false,
+    "why": "The answers are not being truncated; the problem is that the agent stops searching too soon."
+   }
+  ],
+  "takeaway": "Tell a search agent what counts as enough evidence.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Signal truncated search results to the agent",
+  "difficulty": "medium",
+  "stem": "A procurement agent is asked for all agreements expiring this quarter. Its contract search tool accepts only a free-text query and replies as shown, and the agent reports 20 expiring contracts. Full result sets are sometimes too large to load at once. Which two changes help? (Select TWO.)",
+  "options": [
+   {
+    "t": "Return the total match count and a cursor with each page of results",
+    "ok": true,
+    "why": "The agent learns that more contracts exist and can page through them without loading everything at once."
+   },
+   {
+    "t": "Add an expiry date range filter so the search matches the question",
+    "ok": true,
+    "why": "A structured filter returns the contracts that truly expire in the quarter instead of loose text matches."
+   },
+   {
+    "t": "Raise the fixed limit from 20 to 100 so that this query is fully covered",
+    "ok": false,
+    "why": "It covers 63 today but still truncates silently once the matches exceed the new limit."
+   },
+   {
+    "t": "State in the tool description that results are limited to 20 per call",
+    "ok": false,
+    "why": "The agent would know of a limit but still has no way to retrieve the remaining matches."
+   },
+   {
+    "t": "Return every match in one response, whatever the size of the result",
+    "ok": false,
+    "why": "The stem says that full result sets are sometimes too large to load into context at once."
+   }
+  ],
+  "takeaway": "Never truncate silently; tell the agent what it has not seen.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Tool result (63 contracts actually match)",
+   "lang": "json",
+   "code": "{\n  \"contracts\": [\n    \"... 20 entries ...\"\n  ]\n}"
+  }
+ }
+]

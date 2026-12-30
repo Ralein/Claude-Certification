@@ -1,226 +1,702 @@
 [
-{"objective":"2.3","angle":"Reverse proxy buffering delays streamed progress events","difficulty":"medium",
-"stem":"A geospatial MCP server streams progress notifications during long map renders. In local testing they arrive steadily. Behind the company's reverse proxy, clients see nothing for two minutes, then every notification and the result arrive together. What is the best fix?",
-"options":[
-{"t":"Disable response buffering for the stream, for example by sending X-Accel-Buffering: no","ok":true,"why":"Messages arriving in one burst is the signature of a proxy buffering the stream. The header or proxy setting lets each event pass through."},
-{"t":"Raise the proxy's idle timeout so long renders are not cut off partway through the call","ok":false,"why":"The call already completes successfully. A longer timeout does not change when buffered events are released to the client."},
-{"t":"Have the server send progress notifications far more often so the proxy flushes sooner","ok":false,"why":"This adds traffic and may fill the buffer faster, but delivery would still be batched and unpredictable."},
-{"t":"Replace progress notifications with a second tool that the model polls for render status","ok":false,"why":"Polling costs model turns and tokens to work around a proxy setting that can be corrected directly."}],
-"takeaway":"Events that arrive all at once point to buffering between server and client.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"},
-
-{"objective":"2.3","angle":"Route by MCP request headers without parsing bodies","difficulty":"medium",
-"stem":"A payments company runs remote MCP servers on protocol 2026-07-28. The network team wants its gateway to apply a stricter rate limit to the issue_refund tool. The gateway handles headers cheaply, but parsing request bodies adds too much latency. What should the developer advise?",
-"options":[
-{"t":"Match on the Mcp-Method and Mcp-Name headers that clients must send","ok":true,"why":"Compliant clients mirror the method and tool name into these headers, so the gateway can target refund calls without reading the body."},
-{"t":"Give the refund tool a separate URL query string that the model appends","ok":false,"why":"The model supplies tool arguments, not the request URL, so it cannot control the query string the client uses."},
-{"t":"Track each client's protocol session ID and limit sessions that issue refunds","ok":false,"why":"This protocol version has no protocol-level sessions, and a session would not identify which tool a request calls."},
-{"t":"Limit every tool on that server to the stricter refund rate at the gateway","ok":false,"why":"It protects refunds but needlessly throttles harmless lookups, when the headers allow a targeted rule."}],
-"takeaway":"Streamable HTTP exposes method and tool name in headers so intermediaries can act on them.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"},
-
-{"objective":"2.3","angle":"Gateway body rewrite causes header and body mismatch","difficulty":"hard",
-"stem":"A media firm adds a gateway rule that renames tools in request bodies so agents can use a short alias, search, for search_archive_v2. Calls through the gateway now fail, while direct calls work. The server log shows the entry below. What is the root cause?",
-"exhibit":{"title":"MCP server log","lang":"text","code":"POST /mcp  400\nMcp-Method: tools/call\nMcp-Name: search\nbody.params.name: search_archive_v2\nerror: -32020 HeaderMismatch"},
-"options":[
-{"t":"The gateway rewrote the body name but left the Mcp-Name header unchanged","ok":true,"why":"The server must reject requests whose headers disagree with the body. A rewriting intermediary has to keep both consistent."},
-{"t":"The server does not implement the protocol version that the client declared","ok":false,"why":"A version problem returns an unsupported protocol version error listing supported versions, not a header mismatch."},
-{"t":"The tool name in the body is not present in the server's tool list","ok":false,"why":"The body carries the real tool name. An unknown tool would produce a different protocol error than the one logged."},
-{"t":"The client omitted the Accept header for event streams on the request","ok":false,"why":"The logged code specifically reports disagreement between mirrored headers and body values, which the two names show."}],
-"takeaway":"An intermediary that rewrites MCP bodies must update the mirrored headers too.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"},
-
-{"objective":"2.3","angle":"Long jobs need a handle and status tool","difficulty":"medium",
-"stem":"A genomics lab exposes a run_alignment MCP tool that takes 25 to 40 minutes. Calls through the lab's load balancer are cut off at its ten-minute limit, and agents then start duplicate runs. The limit cannot be raised. What design works best?",
-"options":[
-{"t":"Start the job, return a job ID at once, and add a tool that reports status and results","ok":true,"why":"Each request is short, so the limit no longer matters, and the ID lets the agent check the existing run instead of starting another."},
-{"t":"Send progress notifications during the run so the load balancer keeps the connection","ok":false,"why":"Progress events help with idle timeouts, but the stated limit is a cap that cannot be raised, and a dropped call still duplicates work."},
-{"t":"Tell the model in the tool description never to call run_alignment more than once","ok":false,"why":"The agent receives a failure and reasonably retries. An instruction does not give it any way to find the first run."},
-{"t":"Split the alignment into smaller tool calls that the model chains in sequence","ok":false,"why":"This pushes pipeline orchestration into the model and assumes the computation splits cleanly, which the stem does not suggest."}],
-"takeaway":"For work longer than a request can live, return a handle and let the client check on it.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
-
-{"objective":"2.3","angle":"Private network server reached through outbound-only tunnel","difficulty":"medium",
-"stem":"A utility wants the Messages API MCP connector to use an MCP server that reads its asset database. The server sits inside a private network, and security policy forbids opening any inbound port or publishing a public endpoint. Which option meets both constraints?",
-"options":[
-{"t":"Connect through an MCP tunnel, which uses an outbound-only link","ok":true,"why":"Tunnels let Claude reach a server inside a private network over a connection started from inside, so no inbound port is opened."},
-{"t":"Publish the server behind a public reverse proxy that requires OAuth","ok":false,"why":"Authentication protects it, but this is still a public endpoint with inbound access, which the policy forbids."},
-{"t":"Run the server over stdio and pass its launch command in mcp_servers","ok":false,"why":"The connector takes HTTPS URLs and cannot launch or connect to a local stdio process on the utility's network."},
-{"t":"Allowlist Anthropic's address ranges on an inbound firewall rule","ok":false,"why":"Restricting sources reduces exposure but still opens an inbound port, breaking the stated security requirement."}],
-"takeaway":"Use an outbound-only tunnel when Claude must reach a private MCP server without inbound access.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/overview"},
-
-{"objective":"2.3","angle":"Connector supports tools only, not prompts or resources","difficulty":"medium",
-"stem":"A law firm built an MCP server that offers tools, reusable prompt templates, and contract files as resources. A developer plans to replace the firm's own MCP client with the Messages API connector to remove code. Lawyers rely on the templates and files. What should the developer conclude?",
-"options":[
-{"t":"Keep running an MCP client, using SDK helpers for prompts and resources","ok":true,"why":"The connector currently supports only tool calls, so templates and resources need a client the firm runs, which helpers can simplify."},
-{"t":"Adopt the connector, since it loads prompts and resources along with tools","ok":false,"why":"It does not. Only MCP tool calls are supported through the connector, so the templates and files would disappear."},
-{"t":"Adopt the connector and ask Claude to request the resource files by name","ok":false,"why":"Claude cannot issue resource reads through the connector, so naming a file in chat retrieves nothing from the server."},
-{"t":"Rewrite the server to use the legacy HTTP+SSE transport before switching","ok":false,"why":"The transport does not change which MCP features the connector supports, and it moves to a deprecated option."}],
-"takeaway":"Check which MCP primitives a managed connector supports before removing your own client.",
-"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
-
-{"objective":"2.3","angle":"Upstream API calls need a separate token","difficulty":"medium",
-"stem":"An MCP server for a field-service company receives the technician's access token and sends that same token on to the dispatch API. The API team wants this stopped before launch, and dispatch actions must still be attributed to each technician. What should the server do?",
-"options":[
-{"t":"Obtain its own token for the dispatch API that represents the technician","ok":true,"why":"Passthrough is forbidden. A separate token issued for the dispatch API keeps audiences correct while preserving who is acting."},
-{"t":"Call the dispatch API with one shared service key for every technician","ok":false,"why":"It ends passthrough but loses per-technician attribution and gives every caller the same broad rights."},
-{"t":"Keep forwarding the token and have the API accept both audience values","ok":false,"why":"Widening accepted audiences legitimizes passthrough, so a token meant for one service works against another."},
-{"t":"Send the technician's ID in a custom header without any upstream token","ok":false,"why":"The API cannot trust an unsigned identifier, so anyone able to reach it could act as any technician."}],
-"takeaway":"An MCP server must not relay the client's token; it gets a separate one for each upstream.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations"},
-
-{"objective":"2.3","angle":"Insufficient scope response enables step-up authorization","difficulty":"medium",
-"stem":"A university's MCP server issues read scope at sign-in. When a registrar calls update_grade without write scope, the server returns a tool result saying access is denied, and the client has no way to ask for more access. How should the server respond instead?",
-"options":[
-{"t":"Return HTTP 403 with insufficient_scope and name the required scope in the challenge","ok":true,"why":"The challenge tells the client which scope to request, so it can run step-up authorization and retry the operation."},
-{"t":"Grant write scope to every user at sign-in so this failure cannot occur during work","ok":false,"why":"It removes the error by abandoning least privilege, giving grade-changing rights to people who only read."},
-{"t":"Return HTTP 500 so that the client's retry logic sends the request again later on","ok":false,"why":"This is not a server fault. Retrying with the same token fails again and hides the authorization cause."},
-{"t":"Add a sentence to the tool description telling the model which users may call it","ok":false,"why":"The model cannot grant scopes, and a description does not trigger any authorization flow in the client."}],
-"takeaway":"Signal missing permissions with 403 insufficient_scope so clients can request just what is needed.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"},
-
-{"objective":"2.3","angle":"Vault credentials per session, not in agent definition","difficulty":"easy",
-"stem":"A consultancy defines one Managed Agent that uses a project-tracker MCP server. Each consultant must act under their own tracker account, and the agent definition is reviewed and shared widely. Where should the tracker credentials go?",
-"options":[
-{"t":"In a vault referenced when each consultant's session is created","ok":true,"why":"The agent declares only the server name and URL. Each session supplies its user's credentials from a vault, keeping secrets out."},
-{"t":"In the server URL on the agent definition as a query parameter","ok":false,"why":"The definition is widely shared, so every reader would see the secret, and all sessions would use one identity."},
-{"t":"In the system prompt, with instructions to include it in calls","ok":false,"why":"Secrets in prompts can be echoed or extracted, and the model is not how the connection authenticates."},
-{"t":"In one agent definition per consultant holding that token","ok":false,"why":"This multiplies definitions to maintain and still stores secrets where configuration reviewers can read them."}],
-"takeaway":"Define the server on the agent; supply each user's credential when the session starts.",
-"source":"https://platform.claude.com/docs/en/managed-agents/mcp-connector"},
-
-{"objective":"2.3","angle":"Rename tools by running old and new in parallel","difficulty":"medium",
-"stem":"An airline wants to rename the MCP tool lookup to lookup_booking to reduce selection errors. Several deployed agents name lookup in their system prompts and allowlists, and conversations run for hours. What rollout is safest?",
-"options":[
-{"t":"Add lookup_booking, keep lookup working, migrate callers, then remove it when unused","ok":true,"why":"Existing prompts, allowlists and live conversations keep working while callers move, and usage logs show when removal is safe."},
-{"t":"Rename the tool in one release and send a list_changed notification to clients","ok":false,"why":"Clients learn the new list, but allowlists and prompts still name the old tool, so those agents break."},
-{"t":"Keep the name lookup and change its parameters to match the new booking semantics","ok":false,"why":"This breaks callers that send the old parameters and does nothing about the unclear name causing selection errors."},
-{"t":"Rename the tool overnight when traffic is lowest and watch error dashboards","ok":false,"why":"Low traffic reduces the number of failures, not the cause. Dependent configuration would still be wrong afterward."}],
-"takeaway":"Treat a tool rename as a removal plus an addition, with an overlap period.",
-"source":"Exam guide"},
-
-{"objective":"2.3","angle":"Silent semantic change of a field is breaking","difficulty":"hard",
-"stem":"A subscription company's charge tool takes amount as an integer. The billing team changes its meaning from dollars to cents in a server release. The schema is unchanged, contract tests pass, and older agents keep running. What should the developer have done?",
-"options":[
-{"t":"Introduce a new field such as amount_cents and reject ambiguous old calls clearly","ok":true,"why":"A new name makes the unit explicit, so an old caller fails visibly instead of charging a hundredth of the intended sum."},
-{"t":"Update the amount description to say cents and deploy the server as planned","ok":false,"why":"The model may adapt on new requests, but code callers, cached tool lists and prompts still send dollars with no error."},
-{"t":"Add an output schema so that clients validate the structure of each response","ok":false,"why":"Response structure checks cannot tell whether an input integer was meant as dollars or cents."},
-{"t":"Raise the field's maximum value so larger cent amounts are accepted by it","ok":false,"why":"This accommodates new callers while old dollar values still pass validation and charge the wrong amount."}],
-"takeaway":"Never change what an existing field means; give the new meaning a new name.",
-"source":"Exam guide"},
-
-{"objective":"2.3","angle":"Deterministic tool order preserves prompt cache hits","difficulty":"hard",
-"stem":"A SaaS team caches a long prompt that includes 30 tools from its own MCP server. After the server moved from a fixed list to a hash map of handlers, cache reads fell sharply although no tool was added or changed. What should the team fix?",
-"exhibit":{"title":"Two tools/list responses, one minute apart","lang":"text","code":"10:00  create_ticket, close_ticket, search_kb, ...\n10:01  search_kb, create_ticket, close_ticket, ..."},
-"options":[
-{"t":"Return tools from the server in a stable order on every list request","ok":true,"why":"Tool definitions sit at the start of the cached prefix, so reordering changes the prefix and forces a new cache write."},
-{"t":"Extend the cache lifetime from five minutes to one hour for these calls","ok":false,"why":"Entries are not expiring. A reordered prefix does not match an earlier entry however long that entry lives."},
-{"t":"Add a cache breakpoint after each tool definition in the request prefix","ok":false,"why":"Only a few breakpoints are allowed, and each still depends on the preceding bytes matching exactly."},
-{"t":"Move the tool definitions so they come after the system prompt text","ok":false,"why":"The API builds the prefix as tools, then system, then messages. Callers cannot reorder those sections."}],
-"takeaway":"MCP servers should list tools deterministically, because order is part of the cached prefix.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
-
-{"objective":"2.3","angle":"Tool description edits need selection evals","difficulty":"easy",
-"stem":"A grocery chain's MCP team rewrites the descriptions of two inventory tools to read better. Names and schemas are identical, so the pipeline treats the change as documentation only and ships it without tests. What is the main risk?",
-"options":[
-{"t":"Claude may choose between the tools differently, so selection should be evaluated","ok":true,"why":"Descriptions guide which tool the model calls. Changing them changes behavior, much like editing a prompt."},
-{"t":"Clients will reject the tools because their schemas no longer match the descriptions","ok":false,"why":"Clients validate arguments against schemas, not against prose, so reworded descriptions cause no rejection."},
-{"t":"Existing access tokens will be invalidated because the server's tool metadata changed","ok":false,"why":"Token validity depends on issuer, audience, scope and expiry, none of which involve tool description text."},
-{"t":"The server must declare a new protocol version before clients will accept the change","ok":false,"why":"Protocol versions describe the MCP specification in use, not revisions to an individual server's tool wording."}],
-"takeaway":"Treat tool descriptions as prompt text: version them and test them.",
-"source":"Exam guide"},
-
-{"objective":"2.3","angle":"Support old and new protocol eras during transition","difficulty":"hard",
-"stem":"A shipping company upgrades its remote MCP server to protocol 2026-07-28 only. Partners' clients, built on 2025-11-25, stop working that morning. Partners need three months to upgrade. The log shows their requests. What should the company do?",
-"exhibit":{"title":"Partner request","lang":"json","code":"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\"protocolVersion\": \"2025-11-25\"}\n}"},
-"options":[
-{"t":"Run a dual-era server that also answers the initialize handshake","ok":true,"why":"Older clients open with initialize. Serving both styles keeps partners working while newer clients use per-request metadata."},
-{"t":"Return the unsupported version error listing 2026-07-28 to these clients","ok":false,"why":"That error is informative, but clients that cannot speak the new version still cannot work for three months."},
-{"t":"Ask partners to add the MCP-Protocol-Version header to their current calls","ok":false,"why":"A header does not make a legacy client follow the new per-request format or skip its handshake."},
-{"t":"Keep the new server and raise client timeouts until partners have upgraded","ok":false,"why":"The requests are not timing out. They use a handshake that this server no longer implements."}],
-"takeaway":"When clients upgrade on their own schedule, serve both protocol eras until they move.",
-"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning"},
-
-{"objective":"2.3","angle":"Behavior shift on unchanged model ID points to infrastructure","difficulty":"hard",
-"stem":"A grading platform uses a current-generation, dateless model ID. One week, a few outputs begin to differ slightly in format, though prompts, parameters and code are unchanged. A manager says Anthropic must have silently upgraded the weights behind the ID. What is the best response?",
-"options":[
-{"t":"The ID's weights are fixed; check serving-side effects and rerun evals to measure the change","ok":true,"why":"Each ID is a pinned snapshot, but routing, classifiers or sampling infrastructure can cause small differences worth measuring."},
-{"t":"Switch to a dated snapshot ID, since dateless IDs move to newer weights over time","ok":false,"why":"For current generations the dateless ID is itself the snapshot, not an evergreen alias, so this rests on a false premise."},
-{"t":"Set a sampling seed so every request produces the same output as it did before","ok":false,"why":"No sampling setting guarantees identical output, and it would not explain or measure what changed."},
-{"t":"Treat the difference as random noise and stop monitoring formatting for this model","ok":false,"why":"Variation is possible, but dropping monitoring would hide a real regression affecting downstream parsing."}],
-"takeaway":"A model ID pins weights, not all serving behavior, so keep measuring.",
-"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
-
-{"objective":"2.3","angle":"Replace thinking token budgets with adaptive thinking","difficulty":"easy",
-"stem":"A tax software vendor is moving from Claude Haiku 4.5 to Haiku 5.5. Requests that set a thinking budget of 4,000 tokens now return 400 errors. The vendor still wants control over how much the model thinks. What should replace the budget?",
-"options":[
-{"t":"Adaptive thinking, with depth tuned through the effort setting and checked on evals","ok":true,"why":"budget_tokens is rejected on this model. Effort is now the main control over how much it thinks."},
-{"t":"A smaller thinking budget that fits within the newer model's permitted range","ok":false,"why":"Any budget_tokens value returns an error on this model, so lowering the number does not help."},
-{"t":"A lower max_tokens value, which caps thinking while leaving answers untouched","ok":false,"why":"max_tokens caps thinking and answer together, so a tight value truncates responses rather than steering depth."},
-{"t":"A system prompt line that states the exact number of tokens to spend thinking","ok":false,"why":"Prose does not enforce a token count, and it is not the supported control for thinking depth."}],
-"takeaway":"On current models, steer thinking with effort rather than a token budget.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5"},
-
-{"objective":"2.3","angle":"Replace removed prefill with structured outputs","difficulty":"medium",
-"stem":"A logistics parser forced JSON by ending each request with a partial assistant message containing an opening brace. After upgrading to a current model, every call returns a 400 error. Downstream code needs output matching a fixed set of fields. What is the best change?",
-"options":[
-{"t":"Define a JSON schema through structured outputs and remove the prefilled turn","ok":true,"why":"Prefill on the last assistant turn is unsupported on current models. A schema constrains the shape directly."},
-{"t":"Move the opening brace to the end of the user message and keep the old parser","ok":false,"why":"A brace in user text is only a hint, so output may include preamble or omit fields."},
-{"t":"Add an instruction to reply in JSON and strip anything outside the braces","ok":false,"why":"This often works but does not guarantee the field set, leaving the parser to fail on variations."},
-{"t":"Pin the service to the older model permanently so the prefill keeps working","ok":false,"why":"It postpones the migration and runs into retirement later without fixing the dependency."}],
-"takeaway":"Use structured outputs where old code relied on prefilling.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
-
-{"objective":"2.3","angle":"Change model and prompt separately to attribute effects","difficulty":"easy",
-"stem":"A recruiting firm upgrades the model and rewrites its screening prompt in one release. Afterward, candidate summaries miss certifications more often. The team cannot agree whether the model or the new wording is responsible. What practice would have avoided this?",
-"options":[
-{"t":"Evaluate the new model with the old prompt first, then change the prompt separately","ok":true,"why":"Changing one variable at a time against the same test set shows which change caused any regression."},
-{"t":"Release both changes together but to a smaller share of candidates at the start","ok":false,"why":"A small rollout limits harm, but the two changes remain mixed, so the cause stays unknown."},
-{"t":"Ask the new model to explain why it omitted certifications from summaries","ok":false,"why":"A model's account of its own omission is not reliable evidence for separating two changes."},
-{"t":"Raise the effort level at the same time as the upgrade to improve recall","ok":false,"why":"This adds a third simultaneous change, making attribution harder still."}],
-"takeaway":"Change one thing at a time against a fixed eval set.",
-"source":"Exam guide"},
-
-{"objective":"2.3","angle":"Gateway rewriting history breaks thinking-block replay","difficulty":"hard",
-"stem":"A consulting firm's gateway redacts project code names from every message before forwarding it, including earlier turns on resend. The redaction list is updated daily. Long agent conversations now sometimes fail with a 400 about thinking blocks. Which two changes address the cause? (Select TWO.)",
-"options":[
-{"t":"Redact text once when it first enters the conversation, then store that version","ok":true,"why":"Earlier content then stays identical on every resend, so later thinking blocks still match what preceded them."},
-{"t":"Apply a new redaction list only to new turns and new conversations","ok":true,"why":"This avoids rewriting history mid-conversation, which is what invalidates the preserved thinking that follows it."},
-{"t":"Raise max_tokens so that thinking blocks are not truncated on resend","ok":false,"why":"Input history is not truncated by max_tokens. The failure comes from edits before the thinking blocks."},
-{"t":"Retry the rejected request with the same body after a short delay","ok":false,"why":"A 400 for altered history is deterministic for that body, so a delayed retry fails identically."},
-{"t":"Extend the prompt cache lifetime to one hour on the gateway's requests","ok":false,"why":"Cache lifetime affects cost and latency, not whether edited history passes the thinking block check."}],
-"takeaway":"Intermediaries must not rewrite history that later thinking blocks depend on.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6"},
-
-{"objective":"2.3","angle":"Staging must mirror production platform for parity","difficulty":"medium",
-"stem":"A health insurer develops and tests against the Claude API, but production runs through Amazon Bedrock for contractual reasons. A release passed every test and then failed in production because a request option behaved differently there. Which two changes most reduce this risk? (Select TWO.)",
-"options":[
-{"t":"Run the release test suite against Bedrock before promoting a build","ok":true,"why":"Testing on the production platform exposes differences in model IDs, features and request handling before users do."},
-{"t":"Keep a per-platform list of supported features and check new code against it","ok":true,"why":"Feature availability differs by platform, so an explicit check catches unsupported options at design time."},
-{"t":"Use the same model ID string in both environments to guarantee equal behavior","ok":false,"why":"ID formats differ on Bedrock, and a matching model does not imply the same supported features."},
-{"t":"Add automatic retries around every production call that returns an error","ok":false,"why":"An unsupported option fails the same way each time, so retries add delay without removing the gap."},
-{"t":"Increase the number of test cases that run against the Claude API in staging","ok":false,"why":"More cases on the wrong platform cannot reveal behavior that only the production platform shows."}],
-"takeaway":"Test where you deploy, and track feature parity per platform.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/overview"},
-
-{"objective":"2.3","angle":"Version prompt, model and tools as one release","difficulty":"medium",
-"stem":"A food delivery company stores its prompt in a flag service, its model ID in environment variables, and tool schemas in a separate repository. A rollback after a bad release restored the old prompt only, and it then referred to a tool that no longer existed. What should change?",
-"options":[
-{"t":"Release prompt, model ID and tool schemas as one versioned bundle that rolls back together","ok":true,"why":"These parts depend on each other. A single version guarantees that rollback restores a combination that was tested."},
-{"t":"Freeze tool schemas permanently so that any older prompt remains compatible with them","ok":false,"why":"Tools must evolve, and freezing them avoids the coordination problem by blocking legitimate changes."},
-{"t":"Add a runbook step reminding on-call engineers to check which tools each prompt names","ok":false,"why":"Manual checks under incident pressure are easy to miss and do not stop incompatible combinations."},
-{"t":"Roll forward with a new prompt instead of ever restoring an earlier configuration","ok":false,"why":"Writing a fix during an incident is slower and riskier than returning to a known good state."}],
-"takeaway":"Version together whatever must be compatible together.",
-"source":"Exam guide"},
-
-{"objective":"2.3","angle":"Sticky canary assignment per conversation, not request","difficulty":"medium",
-"stem":"A mortgage lender canaries a new prompt by sending a random 5 percent of API requests to it. Borrowers in multi-turn chats report that the assistant's tone and required disclosures change from one reply to the next. How should the canary be assigned?",
-"options":[
-{"t":"By conversation or user, so each one stays on a single version","ok":true,"why":"Sticky assignment gives a consistent experience and lets metrics be attributed cleanly to one version."},
-{"t":"By request, but with the share reduced from 5 percent to 1 percent","ok":false,"why":"Fewer switches occur, but any conversation can still flip between versions partway through."},
-{"t":"By time of day, running the new version during a quiet hour only","ok":false,"why":"Conversations spanning the boundary still switch, and quiet-hour users may not represent normal traffic."},
-{"t":"By request, with both prompts merged so their wording stays close","ok":false,"why":"A merged prompt is a third untested version and defeats the purpose of comparing old with new."}],
-"takeaway":"Assign rollout cohorts at the level of the whole conversation.",
-"source":"Exam guide"}
+ {
+  "objective": "2.3",
+  "angle": "Reverse proxy buffering delays streamed progress events",
+  "difficulty": "medium",
+  "stem": "A geospatial MCP server streams progress notifications during long map renders. In local testing they arrive steadily. Behind the company's reverse proxy, clients behave as the trace shows, although the server log confirms it sends each event on schedule. What is the best fix?",
+  "options": [
+   {
+    "t": "Disable response buffering for this stream, for example by sending X-Accel-Buffering: no",
+    "ok": true,
+    "why": "Messages arriving in one burst is the signature of a proxy buffering the stream. The header or proxy setting lets each event pass through."
+   },
+   {
+    "t": "Raise the proxy's idle timeout so that long renders are not cut off partway through the call",
+    "ok": false,
+    "why": "The call already completes successfully. A longer timeout does not change when buffered events are released to the client."
+   },
+   {
+    "t": "Have the server send progress notifications far more often so the proxy flushes sooner",
+    "ok": false,
+    "why": "This adds traffic and may fill the buffer faster, but delivery would still be batched and unpredictable."
+   },
+   {
+    "t": "Replace progress notifications with a second tool that the model polls for render status",
+    "ok": false,
+    "why": "Polling costs model turns and tokens to work around a proxy setting that can be corrected directly."
+   }
+  ],
+  "takeaway": "Events that arrive all at once point to buffering between server and client.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http",
+  "exhibit": {
+   "title": "Client receive times",
+   "lang": "text",
+   "code": "sent   received   message\n00:15  02:00      progress 12%\n00:45  02:00      progress 37%\n01:30  02:00      progress 74%\n02:00  02:00      result"
+  }
+ },
+ {
+  "objective": "2.3",
+  "angle": "Route by MCP request headers without parsing bodies",
+  "difficulty": "medium",
+  "stem": "A payments company runs remote MCP servers on protocol 2026-07-28. The network team wants its gateway to apply a stricter rate limit to the issue_refund tool. The gateway handles headers cheaply, but parsing request bodies adds too much latency. What should the developer advise?",
+  "options": [
+   {
+    "t": "Match on the Mcp-Method and Mcp-Name request headers that compliant clients must send",
+    "ok": true,
+    "why": "Compliant clients mirror the method and tool name into these headers, so the gateway can target refund calls without reading the body."
+   },
+   {
+    "t": "Give the refund tool its own URL query string that the model appends to calls",
+    "ok": false,
+    "why": "The model supplies tool arguments, not the request URL, so it cannot control the query string the client uses."
+   },
+   {
+    "t": "Track each client's protocol session ID and limit the sessions that issue refunds",
+    "ok": false,
+    "why": "This protocol version has no protocol-level sessions, and a session would not identify which tool a request calls."
+   },
+   {
+    "t": "Limit every tool on that server to the stricter refund rate at the gateway",
+    "ok": false,
+    "why": "It protects refunds but needlessly throttles harmless lookups, when the headers allow a targeted rule."
+   }
+  ],
+  "takeaway": "Streamable HTTP exposes method and tool name in headers so intermediaries can act on them.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Gateway body rewrite causes header and body mismatch",
+  "difficulty": "hard",
+  "stem": "A media firm adds a gateway rule that renames tools in request bodies so agents can use a short alias, search, for search_archive_v2. Calls through the gateway now fail, while direct calls work. The server log shows the entry below. What is the root cause?",
+  "exhibit": {
+   "title": "MCP server log",
+   "lang": "text",
+   "code": "POST /mcp  400\nMcp-Method: tools/call\nMcp-Name: search\nbody.params.name: search_archive_v2\nerror: -32020 HeaderMismatch"
+  },
+  "options": [
+   {
+    "t": "The gateway rewrote the name in the body but left the Mcp-Name header unchanged",
+    "ok": true,
+    "why": "The server must reject requests whose headers disagree with the body. A rewriting intermediary has to keep both consistent."
+   },
+   {
+    "t": "The server does not implement the protocol version that the client declared",
+    "ok": false,
+    "why": "A version problem returns an unsupported protocol version error listing supported versions, not a header mismatch."
+   },
+   {
+    "t": "The tool name sent in the body is not present in the server's published tool list",
+    "ok": false,
+    "why": "The body carries the real tool name. An unknown tool would produce a different protocol error than the one logged."
+   },
+   {
+    "t": "The client omitted the Accept header for event streams on the request",
+    "ok": false,
+    "why": "The logged code specifically reports disagreement between mirrored headers and body values, which the two names show."
+   }
+  ],
+  "takeaway": "An intermediary that rewrites MCP bodies must update the mirrored headers too.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Long jobs need a handle and status tool",
+  "difficulty": "medium",
+  "stem": "A genomics lab exposes a run_alignment MCP tool that takes 25 to 40 minutes. Calls through the lab's load balancer are cut off at its ten-minute limit, and agents then start duplicate runs. The limit cannot be raised. Which two changes work best together? (Select TWO.)",
+  "options": [
+   {
+    "t": "Start the job, return a job ID at once, and add a status tool",
+    "ok": true,
+    "why": "Each request is then short, so the limit stops mattering, and the agent can check an existing run by its ID."
+   },
+   {
+    "t": "Accept a client request key so a repeated start returns the existing job",
+    "ok": true,
+    "why": "If a start call is retried after a lost reply, the server recognizes it and does not launch a second run."
+   },
+   {
+    "t": "Send progress notifications during the run so the load balancer keeps it open",
+    "ok": false,
+    "why": "Progress helps with idle timeouts, but the stated cap cannot be raised, and a dropped call still duplicates work."
+   },
+   {
+    "t": "Tell the model in the tool description not to call run_alignment more than once",
+    "ok": false,
+    "why": "The agent receives a failure and reasonably retries. An instruction gives it no way to find the first run."
+   },
+   {
+    "t": "Split the alignment into several smaller tool calls that the model chains",
+    "ok": false,
+    "why": "This pushes orchestration into the model and assumes the computation splits cleanly, which nothing here suggests."
+   }
+  ],
+  "takeaway": "For work longer than a request can live, return a handle and let the client check on it.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Private network server reached through outbound-only tunnel",
+  "difficulty": "medium",
+  "stem": "A utility wants the Messages API MCP connector to use an MCP server that reads its asset database. The server sits inside a private network, and security policy forbids opening any inbound port or publishing a public endpoint. Which option meets both constraints?",
+  "options": [
+   {
+    "t": "Connect the server through an MCP tunnel, which uses an outbound-only link",
+    "ok": true,
+    "why": "Tunnels let Claude reach a server inside a private network over a connection started from inside, so no inbound port is opened."
+   },
+   {
+    "t": "Publish the server behind a public reverse proxy that requires OAuth tokens",
+    "ok": false,
+    "why": "Authentication protects it, but this is still a public endpoint with inbound access, which the policy forbids."
+   },
+   {
+    "t": "Run the server over stdio and pass its launch command in the mcp_servers field",
+    "ok": false,
+    "why": "The connector takes HTTPS URLs and cannot launch or connect to a local stdio process on the utility's network."
+   },
+   {
+    "t": "Allowlist Anthropic's address ranges on an inbound firewall rule",
+    "ok": false,
+    "why": "Restricting sources reduces exposure but still opens an inbound port, breaking the stated security requirement."
+   }
+  ],
+  "takeaway": "Use an outbound-only tunnel when Claude must reach a private MCP server without inbound access.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/overview"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Connector supports tools only, not prompts or resources",
+  "difficulty": "medium",
+  "stem": "A law firm built an MCP server that offers tools, reusable prompt templates, and contract files as resources. A developer plans to replace the firm's own MCP client with the Messages API connector to remove code. Lawyers rely on the templates and files. What should the developer conclude?",
+  "options": [
+   {
+    "t": "Keep running their own MCP client, using SDK helpers for prompts and resources",
+    "ok": true,
+    "why": "The connector currently supports only tool calls, so templates and resources need a client the firm runs, which helpers can simplify."
+   },
+   {
+    "t": "Adopt the connector, since it also loads prompts and resources along with the tools",
+    "ok": false,
+    "why": "It does not. Only MCP tool calls are supported through the connector, so the templates and files would disappear."
+   },
+   {
+    "t": "Adopt the connector and ask Claude in the system prompt to fetch resource files",
+    "ok": false,
+    "why": "Claude cannot issue resource reads through the connector, so naming a file in chat retrieves nothing from the server."
+   },
+   {
+    "t": "Move the server to the legacy HTTP+SSE transport, then adopt the connector",
+    "ok": false,
+    "why": "The transport does not change which MCP features the connector supports, and it moves to a deprecated option."
+   }
+  ],
+  "takeaway": "Check which MCP primitives a managed connector supports before removing your own client.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Upstream API calls need a separate token",
+  "difficulty": "medium",
+  "stem": "An MCP server for a field-service company receives the technician's access token and sends that same token on to the dispatch API. The API team wants this stopped before launch, and dispatch actions must still be attributed to each technician. What should the server do?",
+  "options": [
+   {
+    "t": "Obtain its own token for the dispatch API that represents the technician",
+    "ok": true,
+    "why": "Passthrough is forbidden. A separate token issued for the dispatch API keeps audiences correct while preserving who is acting."
+   },
+   {
+    "t": "Call the dispatch API with one shared service key and log each technician's ID",
+    "ok": false,
+    "why": "It ends passthrough but loses per-technician attribution and gives every caller the same broad rights."
+   },
+   {
+    "t": "Keep forwarding the token and have the API accept both audience values",
+    "ok": false,
+    "why": "Widening accepted audiences legitimizes passthrough, so a token meant for one service works against another."
+   },
+   {
+    "t": "Send the technician's ID in a custom header without any upstream token",
+    "ok": false,
+    "why": "The API cannot trust an unsigned identifier, so anyone able to reach it could act as any technician."
+   }
+  ],
+  "takeaway": "An MCP server must not relay the client's token; it gets a separate one for each upstream.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Insufficient scope response enables step-up authorization",
+  "difficulty": "medium",
+  "stem": "A university's MCP server issues read scope at sign-in. When a registrar who is entitled to edit grades calls update_grade, the server replies as shown, and the client never asks her for any more access. How should the server respond instead?",
+  "options": [
+   {
+    "t": "Return HTTP 403 with insufficient_scope and name the required scope in the challenge",
+    "ok": true,
+    "why": "The challenge tells the client which scope to request, so it can run step-up authorization and retry the operation."
+   },
+   {
+    "t": "Grant write scope to every user at sign-in so this failure cannot occur during work",
+    "ok": false,
+    "why": "It removes the error by abandoning least privilege, giving grade-changing rights to people who only read."
+   },
+   {
+    "t": "Return HTTP 500 so that the client's retry logic sends the request again later on",
+    "ok": false,
+    "why": "This is not a server fault. Retrying with the same token fails again and hides the authorization cause."
+   },
+   {
+    "t": "Add a sentence to the tool description telling the model which of the users may call it",
+    "ok": false,
+    "why": "The model cannot grant scopes, and a description does not trigger any authorization flow in the client."
+   }
+  ],
+  "takeaway": "Signal missing permissions with 403 insufficient_scope so clients can request just what is needed.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization",
+  "exhibit": {
+   "title": "Server reply to update_grade",
+   "lang": "json",
+   "code": "HTTP 200\n{\n  \"result\": {\n    \"isError\": true,\n    \"content\": [{\"type\": \"text\", \"text\": \"Access denied\"}]\n  }\n}"
+  }
+ },
+ {
+  "objective": "2.3",
+  "angle": "Vault credentials per session, not in agent definition",
+  "difficulty": "easy",
+  "stem": "A consultancy defines one Managed Agent that uses a project-tracker MCP server. Each consultant must act under their own tracker account, and the agent definition is reviewed and shared widely. Sessions start on demand. Where should the tracker credentials go?",
+  "options": [
+   {
+    "t": "In a vault referenced when each consultant's session is created",
+    "ok": true,
+    "why": "The agent declares only the server name and URL. Each session supplies its user's credentials from a vault, keeping secrets out."
+   },
+   {
+    "t": "In the server URL on the agent definition, passed as a query parameter",
+    "ok": false,
+    "why": "The definition is widely shared, so every reader would see the secret, and all sessions would use one identity."
+   },
+   {
+    "t": "In the system prompt, with instructions to include it in calls",
+    "ok": false,
+    "why": "Secrets in prompts can be echoed or extracted, and the model is not how the connection authenticates."
+   },
+   {
+    "t": "In one agent definition per consultant that holds that token",
+    "ok": false,
+    "why": "This multiplies definitions to maintain and still stores secrets where configuration reviewers can read them."
+   }
+  ],
+  "takeaway": "Define the server on the agent; supply each user's credential when the session starts.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/mcp-connector"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Rename tools by running old and new in parallel",
+  "difficulty": "medium",
+  "stem": "An airline wants to rename the MCP tool lookup to lookup_booking to reduce selection errors. Several deployed agents name lookup in their system prompts and allowlists, and conversations run for hours. Some of these calls change customer bookings. What rollout is safest?",
+  "options": [
+   {
+    "t": "Add lookup_booking, keep lookup working, migrate callers, then remove it when unused",
+    "ok": true,
+    "why": "Existing prompts, allowlists and live conversations keep working while callers move, and usage logs show when removal is safe."
+   },
+   {
+    "t": "Rename the tool in one release and send a list_changed notification to clients",
+    "ok": false,
+    "why": "Clients learn the new list, but allowlists and prompts still name the old tool, so those agents break."
+   },
+   {
+    "t": "Keep the name lookup and rewrite its description and parameters for bookings",
+    "ok": false,
+    "why": "This breaks callers that send the old parameters and does nothing about the unclear name causing selection errors."
+   },
+   {
+    "t": "Rename the tool overnight when traffic is lowest and watch the error dashboards",
+    "ok": false,
+    "why": "Low traffic reduces the number of failures, not the cause. Dependent configuration would still be wrong afterward."
+   }
+  ],
+  "takeaway": "Treat a tool rename as a removal plus an addition, with an overlap period.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Silent semantic change of a field is breaking",
+  "difficulty": "hard",
+  "stem": "A subscription company's charge tool takes amount as an integer. The billing team changes its meaning from dollars to cents in a server release. The schema is unchanged, contract tests pass, and older agents keep running. What should the developer have done?",
+  "options": [
+   {
+    "t": "Introduce a new field such as amount_cents and reject ambiguous old calls clearly",
+    "ok": true,
+    "why": "A new name makes the unit explicit, so an old caller fails visibly instead of charging a hundredth of the intended sum."
+   },
+   {
+    "t": "Update the amount description to say cents and deploy the server as planned",
+    "ok": false,
+    "why": "The model may adapt on new requests, but code callers, cached tool lists and prompts still send dollars with no error."
+   },
+   {
+    "t": "Add an output schema so that clients validate the structure of each response",
+    "ok": false,
+    "why": "Response structure checks cannot tell whether an input integer was meant as dollars or cents."
+   },
+   {
+    "t": "Raise the field's maximum value so larger cent amounts are accepted by it",
+    "ok": false,
+    "why": "This accommodates new callers while old dollar values still pass validation and charge the wrong amount."
+   }
+  ],
+  "takeaway": "Never change what an existing field means; give the new meaning a new name.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Deterministic tool order preserves prompt cache hits",
+  "difficulty": "hard",
+  "stem": "A SaaS team caches a long prompt that includes 30 tools from its own MCP server. After the server moved from a fixed list to a hash map of handlers, cache reads fell sharply although no tool was added or changed. What should the team fix?",
+  "exhibit": {
+   "title": "Two tools/list responses, one minute apart",
+   "lang": "text",
+   "code": "10:00  create_ticket, close_ticket, search_kb, ...\n10:01  search_kb, create_ticket, close_ticket, ..."
+  },
+  "options": [
+   {
+    "t": "Return tools from the server in a stable order on every list request",
+    "ok": true,
+    "why": "Tool definitions sit at the start of the cached prefix, so reordering changes the prefix and forces a new cache write."
+   },
+   {
+    "t": "Extend the cache lifetime from five minutes to one hour for these calls",
+    "ok": false,
+    "why": "Entries are not expiring. A reordered prefix does not match an earlier entry however long that entry lives."
+   },
+   {
+    "t": "Add a cache breakpoint after each tool definition in the request prefix",
+    "ok": false,
+    "why": "Only a few breakpoints are allowed, and each still depends on the preceding bytes matching exactly."
+   },
+   {
+    "t": "Move the tool definitions so they come after the system prompt text",
+    "ok": false,
+    "why": "The API builds the prefix as tools, then system, then messages. Callers cannot reorder those sections."
+   }
+  ],
+  "takeaway": "MCP servers should list tools deterministically, because order is part of the cached prefix.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Tool description edits need selection evals",
+  "difficulty": "easy",
+  "stem": "A grocery chain's MCP team rewrites the descriptions of two inventory tools to read better. Names and schemas are identical, so the pipeline treats the change as documentation only and ships it without tests. Store agents use both tools all day. What is the main risk?",
+  "options": [
+   {
+    "t": "Claude may choose between the tools differently, so selection should be evaluated",
+    "ok": true,
+    "why": "Descriptions guide which tool the model calls. Changing them changes behavior, much like editing a prompt."
+   },
+   {
+    "t": "Clients will reject the tools because their schemas no longer match the descriptions",
+    "ok": false,
+    "why": "Clients validate arguments against schemas, not against prose, so reworded descriptions cause no rejection."
+   },
+   {
+    "t": "Existing access tokens will be invalidated because the server's tool metadata changed",
+    "ok": false,
+    "why": "Token validity depends on issuer, audience, scope and expiry, none of which involve tool description text."
+   },
+   {
+    "t": "The server must declare a new protocol version before clients will accept the change",
+    "ok": false,
+    "why": "Protocol versions describe the MCP specification in use, not revisions to an individual server's tool wording."
+   }
+  ],
+  "takeaway": "Treat tool descriptions as prompt text: version them and test them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Support old and new protocol eras during transition",
+  "difficulty": "hard",
+  "stem": "A shipping company upgrades its remote MCP server to protocol 2026-07-28 only. Partners' clients, built on 2025-11-25, stop working that morning. Partners need three months to upgrade. The log shows their requests. Downtime costs them orders. What should the company do?",
+  "exhibit": {
+   "title": "Partner request",
+   "lang": "json",
+   "code": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\"protocolVersion\": \"2025-11-25\"}\n}"
+  },
+  "options": [
+   {
+    "t": "Run a dual-era server that also answers the initialize handshake",
+    "ok": true,
+    "why": "Older clients open with initialize. Serving both styles keeps partners working while newer clients use per-request metadata."
+   },
+   {
+    "t": "Return the unsupported version error listing 2026-07-28 to these clients",
+    "ok": false,
+    "why": "That error is informative, but clients that cannot speak the new version still cannot work for three months."
+   },
+   {
+    "t": "Ask partners to add the MCP-Protocol-Version header to their current calls",
+    "ok": false,
+    "why": "A header does not make a legacy client follow the new per-request format or skip its handshake."
+   },
+   {
+    "t": "Keep the new server and raise client timeouts until partners have upgraded",
+    "ok": false,
+    "why": "The requests are not timing out. They use a handshake that this server no longer implements."
+   }
+  ],
+  "takeaway": "When clients upgrade on their own schedule, serve both protocol eras until they move.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Behavior shift on unchanged model ID points to infrastructure",
+  "difficulty": "hard",
+  "stem": "A grading platform uses a current-generation, dateless model ID. One week, a few outputs begin to differ slightly in format, though prompts, parameters and code are unchanged. A manager says Anthropic must have silently upgraded the weights behind the ID. What is the best response?",
+  "options": [
+   {
+    "t": "The ID's weights are fixed; check serving-side effects and rerun evals to measure the change",
+    "ok": true,
+    "why": "Each ID is a pinned snapshot, but routing, classifiers or sampling infrastructure can cause small differences worth measuring."
+   },
+   {
+    "t": "Switch to a dated snapshot ID, since dateless IDs move to newer weights over time",
+    "ok": false,
+    "why": "For current generations the dateless ID is itself the snapshot, not an evergreen alias, so this rests on a false premise."
+   },
+   {
+    "t": "Set temperature to zero on each request so outputs stay identical to what they were last week",
+    "ok": false,
+    "why": "No sampling setting guarantees identical output, and it would not explain or measure what changed."
+   },
+   {
+    "t": "Treat the difference as random noise and stop monitoring formatting for this model",
+    "ok": false,
+    "why": "Variation is possible, but dropping monitoring would hide a real regression affecting downstream parsing."
+   }
+  ],
+  "takeaway": "A model ID pins weights, not all serving behavior, so keep measuring.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Replace thinking token budgets with adaptive thinking",
+  "difficulty": "easy",
+  "stem": "A tax software vendor is moving from Claude Haiku 4.5 to Haiku 5.5. Requests that set a thinking budget of 4,000 tokens now return 400 errors. The vendor still wants control over how much the model thinks. What should replace the budget?",
+  "options": [
+   {
+    "t": "Adaptive thinking, with depth tuned through the effort setting and checked on evals",
+    "ok": true,
+    "why": "budget_tokens is rejected on this model. Effort is now the main control over how much it thinks."
+   },
+   {
+    "t": "A smaller thinking budget that fits inside the newer model's permitted range",
+    "ok": false,
+    "why": "Any budget_tokens value returns an error on this model, so lowering the number does not help."
+   },
+   {
+    "t": "A lower max_tokens value, which caps thinking while leaving answers untouched",
+    "ok": false,
+    "why": "max_tokens caps thinking and answer together, so a tight value truncates responses rather than steering depth."
+   },
+   {
+    "t": "A system prompt line stating the exact number of tokens to spend thinking",
+    "ok": false,
+    "why": "Prose does not enforce a token count, and it is not the supported control for thinking depth."
+   }
+  ],
+  "takeaway": "On current models, steer thinking with effort rather than a token budget.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Replace removed prefill with structured outputs",
+  "difficulty": "medium",
+  "stem": "A logistics parser forced JSON by ending each request with a partial assistant message containing an opening brace. After upgrading to a current model, every call returns a 400 error. Downstream code needs output matching a fixed set of fields. What is the best change?",
+  "options": [
+   {
+    "t": "Define a JSON schema through structured outputs and remove the prefill",
+    "ok": true,
+    "why": "Prefill on the last assistant turn is unsupported on current models. A schema constrains the shape directly."
+   },
+   {
+    "t": "Move the opening brace to the end of the user message and keep the old parser",
+    "ok": false,
+    "why": "A brace in user text is only a hint, so output may include preamble or omit fields."
+   },
+   {
+    "t": "Add a firm instruction to reply in JSON only, and strip any text outside the braces",
+    "ok": false,
+    "why": "This often works but does not guarantee the field set, leaving the parser to fail on variations."
+   },
+   {
+    "t": "Pin the service to the older model permanently so the prefill keeps working",
+    "ok": false,
+    "why": "It postpones the migration and runs into retirement later without fixing the dependency."
+   }
+  ],
+  "takeaway": "Use structured outputs where old code relied on prefilling.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Change model and prompt separately to attribute effects",
+  "difficulty": "easy",
+  "stem": "A recruiting firm upgrades the model and rewrites its screening prompt in one release. Afterward, candidate summaries miss certifications more often. The team cannot agree whether the model or the new wording is responsible. What practice would have avoided this?",
+  "options": [
+   {
+    "t": "Evaluate the new model with the old prompt first, then change the prompt separately",
+    "ok": true,
+    "why": "Changing one variable at a time against the same test set shows which change caused any regression."
+   },
+   {
+    "t": "Release both changes together but to a smaller share of candidates at the start",
+    "ok": false,
+    "why": "A small rollout limits harm, but the two changes remain mixed, so the cause stays unknown."
+   },
+   {
+    "t": "Ask the new model to explain why it omitted certifications from summaries",
+    "ok": false,
+    "why": "A model's account of its own omission is not reliable evidence for separating two changes."
+   },
+   {
+    "t": "Raise the effort level at the same time as the upgrade to improve recall",
+    "ok": false,
+    "why": "This adds a third change to the same release, which makes working out the cause of the regression harder still."
+   }
+  ],
+  "takeaway": "Change one thing at a time against a fixed eval set.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Gateway rewriting history breaks thinking-block replay",
+  "difficulty": "hard",
+  "stem": "A consulting firm's gateway redacts project code names from every message before forwarding it, including earlier turns on resend. The redaction list is updated daily. Long agent conversations now sometimes fail with a 400 about thinking blocks. Which two changes address the cause? (Select TWO.)",
+  "options": [
+   {
+    "t": "Redact text once when it first enters the conversation, then store that version",
+    "ok": true,
+    "why": "Earlier content then stays identical on every resend, so later thinking blocks still match what preceded them."
+   },
+   {
+    "t": "Apply a new redaction list only to new turns and new conversations",
+    "ok": true,
+    "why": "This avoids rewriting history mid-conversation, which is what invalidates the preserved thinking that follows it."
+   },
+   {
+    "t": "Raise max_tokens so that thinking blocks are not truncated on resend",
+    "ok": false,
+    "why": "Input history is not truncated by max_tokens. The failure comes from edits before the thinking blocks."
+   },
+   {
+    "t": "Retry the rejected request with the same body after a short delay",
+    "ok": false,
+    "why": "A 400 for altered history is deterministic for that body, so a delayed retry fails identically."
+   },
+   {
+    "t": "Extend the prompt cache lifetime to one hour on the gateway's requests",
+    "ok": false,
+    "why": "Cache lifetime affects cost and latency, not whether edited history passes the thinking block check."
+   }
+  ],
+  "takeaway": "Intermediaries must not rewrite history that later thinking blocks depend on.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Staging must mirror production platform for parity",
+  "difficulty": "medium",
+  "stem": "A health insurer develops and tests against the Claude API, but production runs through Amazon Bedrock for contractual reasons. A release passed every test and then failed in production because a request option behaved differently there. Which two changes most reduce this risk? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run the release test suite against Bedrock before promoting a build",
+    "ok": true,
+    "why": "Testing on the production platform exposes differences in model IDs, features and request handling before users do."
+   },
+   {
+    "t": "Keep a per-platform list of supported features and check new code against it",
+    "ok": true,
+    "why": "Feature availability differs by platform, so an explicit check catches unsupported options at design time."
+   },
+   {
+    "t": "Use the same model ID string in both environments to guarantee equal behavior",
+    "ok": false,
+    "why": "ID formats differ on Bedrock, and a matching model does not imply the same supported features."
+   },
+   {
+    "t": "Add automatic retries around every production call that returns an error",
+    "ok": false,
+    "why": "An unsupported option fails the same way each time, so retries add delay without removing the gap."
+   },
+   {
+    "t": "Increase the number of test cases that run against the Claude API in staging",
+    "ok": false,
+    "why": "More cases on the wrong platform cannot reveal behavior that only the production platform shows."
+   }
+  ],
+  "takeaway": "Test where you deploy, and track feature parity per platform.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/overview"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Version prompt, model and tools as one release",
+  "difficulty": "medium",
+  "stem": "A food delivery company stores its prompt in a flag service, its model ID in environment variables, and tool schemas in a separate repository. A rollback after a bad release restored the old prompt only, and it then referred to a tool that no longer existed. What should change?",
+  "options": [
+   {
+    "t": "Release prompt, model ID and tool schemas as one versioned bundle that rolls back together",
+    "ok": true,
+    "why": "These parts depend on each other. A single version guarantees that rollback restores a combination that was tested."
+   },
+   {
+    "t": "Freeze tool schemas permanently so that any older prompt remains compatible with them",
+    "ok": false,
+    "why": "Tools must evolve, and freezing them avoids the coordination problem by blocking legitimate changes."
+   },
+   {
+    "t": "Add a runbook step reminding on-call engineers to check which tools each prompt names",
+    "ok": false,
+    "why": "Manual checks under incident pressure are easy to miss and do not stop incompatible combinations."
+   },
+   {
+    "t": "Roll forward with a new prompt instead of ever restoring an earlier configuration",
+    "ok": false,
+    "why": "Writing a fix during an incident is slower and riskier than returning to a known good state."
+   }
+  ],
+  "takeaway": "Version together whatever must be compatible together.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Sticky canary assignment per conversation, not request",
+  "difficulty": "medium",
+  "stem": "A mortgage lender canaries a new prompt by sending a random 5 percent of API requests to it. Borrowers in multi-turn chats report that the assistant's tone and required disclosures change from one reply to the next. How should the canary be assigned?",
+  "options": [
+   {
+    "t": "By conversation or user, so each one stays on a single version",
+    "ok": true,
+    "why": "Sticky assignment gives a consistent experience and lets metrics be attributed cleanly to one version."
+   },
+   {
+    "t": "By request, but with the share reduced from 5 percent to 1 percent",
+    "ok": false,
+    "why": "Fewer switches occur, but any conversation can still flip between versions partway through."
+   },
+   {
+    "t": "By time of day, running the new version during a quiet hour only",
+    "ok": false,
+    "why": "Conversations spanning the boundary still switch, and quiet-hour users may not represent normal traffic."
+   },
+   {
+    "t": "By request, with both prompts merged so their wording stays close",
+    "ok": false,
+    "why": "A merged prompt is a third untested version and defeats the purpose of comparing old with new."
+   }
+  ],
+  "takeaway": "Assign rollout cohorts at the level of the whole conversation.",
+  "source": "Exam guide"
+ }
 ]

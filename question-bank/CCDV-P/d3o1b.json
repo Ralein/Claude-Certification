@@ -1,0 +1,195 @@
+[
+{"objective":"3.1","angle":"propagate trace context into custom subagent workers","difficulty":"medium",
+"stem":"A custom orchestrator splits research tasks among subagent workers that run in separate processes, fed by a queue. Each worker traces its own model and tool calls correctly. In the tracing backend, however, nobody can tell which worker traces belong to which user request. What should the team change?",
+"options":[
+{"t":"Put the orchestrator's trace context on each queue message and continue it in the worker","ok":true,"why":"Passing the trace ID and parent span across the queue makes worker spans children of the delegating step, giving one trace per request."},
+{"t":"Give every worker the same service name so that their spans are grouped in one view","ok":false,"why":"A shared service name groups by component, not by request. Spans from thousands of requests would still be mixed together."},
+{"t":"Have the orchestrator log each worker's returned summary next to the original request","ok":false,"why":"This records results in one place, but the worker's internal spans remain disconnected from the request that caused them."},
+{"t":"Sort worker traces by start time and match them to requests that began just before","ok":false,"why":"With concurrent requests the time windows overlap, so matching by time would assign many worker traces to the wrong request."}
+],
+"takeaway":"Carry trace context across every process boundary, including queues between agents.",
+"source":"Exam guide"},
+
+{"objective":"3.1","angle":"agent run appears disconnected without active application span","difficulty":"medium",
+"stem":"A web service calls the Agent SDK while handling each request. Both the service and the agent export traces to the same backend. Agent traces arrive as separate root traces, so nobody can find the agent run behind a slow HTTP request. The service sets no trace variables for the agent. What is the fix?",
+"options":[
+{"t":"Keep an OpenTelemetry span active in the service around the call that starts the agent","ok":true,"why":"The SDK injects TRACEPARENT from the active span into the child process, so the agent's interaction span becomes a child of it."},
+{"t":"Set the agent's service name to the web service's name so the two are combined","ok":false,"why":"Matching names change how spans are labeled, not which trace they belong to. The agent would still start its own root."},
+{"t":"Add the HTTP request ID as a resource attribute on the service's own exported spans","ok":false,"why":"This tags the service side only, and even a shared attribute would give a search key, not one connected trace."},
+{"t":"Lower the trace export interval so both sets of spans reach the backend together","ok":false,"why":"Arrival time does not link traces. The parent relationship is carried in trace context, which is missing here."}
+],
+"takeaway":"The Agent SDK joins your trace only if a span is active when you call it.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"TypeScript env option replaces inherited environment","difficulty":"medium",
+"stem":"A TypeScript service added telemetry to its Agent SDK calls. Immediately afterward, every agent run fails because no API credential is found, although the variable is still set on the host. The new code is shown. What caused the failure?",
+"exhibit":{"title":"Agent options","lang":"typescript","code":"const otelEnv = {\n  CLAUDE_CODE_ENABLE_TELEMETRY: \"1\",\n  OTEL_METRICS_EXPORTER: \"otlp\",\n  OTEL_EXPORTER_OTLP_ENDPOINT: process.env.COLLECTOR_URL,\n};\n\nfor await (const msg of query({\n  prompt,\n  options: { env: otelEnv },\n})) { handle(msg); }"},
+"options":[
+{"t":"The env option replaced the whole inherited environment of the agent process","ok":true,"why":"In TypeScript, env replaces rather than merges, so the API key and PATH are gone. Spread process.env into the object."},
+{"t":"The telemetry endpoint is read from a variable that the child cannot access","ok":false,"why":"The expression is evaluated in the parent process, so the child receives the resulting string. It would not affect credentials."},
+{"t":"Enabling telemetry switches the agent to a separate credential for exporting","ok":false,"why":"Telemetry uses its own OTLP headers for the collector and does not change which credential calls the model."},
+{"t":"The metrics exporter takes over the output channel that carries SDK messages","ok":false,"why":"That risk applies to the console exporter. The otlp exporter sends over the network and leaves standard output alone."}
+],
+"takeaway":"In the TypeScript SDK, spread process.env when passing env.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"surface silent telemetry export failures","difficulty":"easy",
+"stem":"A team deployed an Agent SDK service with telemetry variables set. The agents work normally, but the backend receives nothing and the application logs show no errors. The developer suspects the collector is rejecting the authorization header. What is the quickest way to confirm this?",
+"options":[
+{"t":"Enable the OTel diagnostics to stderr variable and read them in the SDK's stderr callback","ok":true,"why":"Export errors are silent by default. CLAUDE_CODE_OTEL_DIAG_STDERR=1 surfaces them, and the SDK's stderr option delivers the text."},
+{"t":"Wrap each query call in an exception handler and log whatever the call raises","ok":false,"why":"A failed export does not raise into the application. The agent run completes normally and the telemetry is simply dropped."},
+{"t":"Set the exporter to console so the export errors are printed with the telemetry","ok":false,"why":"The SDK uses standard output as its message channel, so the console exporter must not be used through the SDK."},
+{"t":"Turn on prompt content logging so that each export carries enough data to show","ok":false,"why":"More content does not get past a rejected header, and it adds sensitive data without any diagnostic value."}
+],
+"takeaway":"Telemetry export fails silently; turn on diagnostics to see why.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"session ID label drives metric cardinality cost","difficulty":"medium",
+"stem":"A company's metrics bill jumped after it rolled out Claude Code telemetry to 2,000 developers. The vendor reports millions of distinct time series, mostly split by session.id. Dashboards only ever group by team and model. Log events, billed by volume, are used to investigate individual sessions. What should the administrator change?",
+"options":[
+{"t":"Stop including the session ID, using the cardinality setting, and keep team labels","ok":true,"why":"No dashboard groups by session, so removing it cuts series sharply. Disable it with OTEL_METRICS_INCLUDE_SESSION_ID; check that investigations have another join key such as prompt.id."},
+{"t":"Lengthen the metric export interval so that each developer sends fewer points","ok":false,"why":"A longer interval reduces data points but not the number of distinct series, which is what the vendor charges for here."},
+{"t":"Turn off the metrics exporter and rebuild the dashboards from log events","ok":false,"why":"This removes a working signal and requires new queries, when a single setting removes the label that causes the growth."},
+{"t":"Add a resource attribute for the repository so sessions can be grouped together","ok":false,"why":"Another attribute adds dimensions and series. It does not remove the per-session split that dominates the count."}
+],
+"takeaway":"Remove metric labels nobody groups by, especially per-session identifiers.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"},
+
+{"objective":"3.1","angle":"per-user detail belongs in spans not metric labels","difficulty":"easy",
+"stem":"A consumer chat service wants to investigate complaints from individual users among two million accounts. A developer proposes adding user_id as a label on the token and latency metrics. Traces already exist for a sample of requests and for every failed request. Where should the user ID go?",
+"options":[
+{"t":"On spans and log events, keeping metric labels to values with few distinct options","ok":true,"why":"Traces and logs handle many distinct values well, while each new metric label value creates another time series."},
+{"t":"On the metrics as proposed, after hashing the ID so no personal data is exposed","ok":false,"why":"Hashing helps privacy but leaves the number of distinct values unchanged, so the time series still multiply."},
+{"t":"On the metrics for paying users, with every free user merged into one label value","ok":false,"why":"Paying accounts can still be very numerous, and free users with complaints could no longer be investigated at all."},
+{"t":"On neither, since user-level questions are answered by the provider's usage reports","ok":false,"why":"Provider reports group by keys, workspaces and models. They know nothing about the service's own user accounts."}
+],
+"takeaway":"High-cardinality identifiers go in traces and logs, not metric labels.",
+"source":"Exam guide"},
+
+{"objective":"3.1","angle":"tool argument logging without tool output content","difficulty":"hard",
+"stem":"A platform team runs Claude Code on developers' machines. After a data deletion incident, security requires a record of which shell commands were run. Legal states that source file contents and command output must not reach the logging system. Commands rarely contain secrets, and the collector scrubs known token patterns. What should they enable?",
+"options":[
+{"t":"OTEL_LOG_TOOL_DETAILS, which records tool arguments such as commands and paths","ok":true,"why":"It adds commands and file paths to events without adding file contents or command output, which matches both requirements."},
+{"t":"OTEL_LOG_TOOL_CONTENT with traces, which records what each tool read and returned","ok":false,"why":"This captures file contents and command output in spans, which legal has ruled out for the logging system."},
+{"t":"OTEL_LOG_RAW_API_BODIES, which records complete request and response bodies","ok":false,"why":"Bodies include conversation history and tool results, so file contents would reach the logs along with the commands."},
+{"t":"Neither content variable, since tool result events already name each tool used","ok":false,"why":"By default the event shows that Bash ran, but not the command, so security's requirement would not be met."}
+],
+"takeaway":"Tool details records inputs; tool content records outputs. Enable only what the requirement needs.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"},
+
+{"objective":"3.1","angle":"untruncated raw bodies to files in synthetic sandbox","difficulty":"hard",
+"stem":"A team is chasing an agent bug that appears only after about 150 turns. They can reproduce it in an isolated test environment that uses entirely synthetic data. They need the exact requests sent to the API, including the long message history. Which capture setting fits?",
+"options":[
+{"t":"Set raw API bodies to a directory, so full request files are written to disk","ok":true,"why":"The file:<dir> form writes untruncated bodies. The data is synthetic, so capturing complete conversations is acceptable here."},
+{"t":"Set raw API bodies to inline mode, so each request is attached to a log event","ok":false,"why":"Inline bodies are truncated at 60 KB by default, so a history of 150 turns would be cut off."},
+{"t":"Enable prompt and tool detail logging, so each turn's inputs appear in events","ok":false,"why":"These record user prompts and tool arguments, not the exact assembled request with its system prompt and history."},
+{"t":"Keep content logging off and compare token counts per turn across failing runs","ok":false,"why":"Restraint suits sensitive data, but this data is synthetic, and token counts cannot show what the request contained."}
+],
+"takeaway":"When the data is safe and you need exact requests, write raw bodies to files to avoid truncation.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"},
+
+{"objective":"3.1","angle":"attribute agent tool activity to application end users","difficulty":"medium",
+"stem":"A multi-tenant application runs agents for its customers, all with the application's own API key. Auditors ask which end user caused a particular record deletion by an agent tool. The exported tool events show identity attributes, but they are the same for every request. What should the application do?",
+"options":[
+{"t":"Set resource attributes with the user and tenant IDs on each agent query call","ok":true,"why":"Built-in identity reflects the service credential. Per-call OTEL_RESOURCE_ATTRIBUTES, percent-encoded, tags every event with the real end user."},
+{"t":"Create a separate API key for every end user and pass it on that user's calls","ok":false,"why":"This is heavy to manage and still identifies a key, not the application's user, unless a mapping is maintained elsewhere."},
+{"t":"Ask the agent to name the requesting user in its final reply for each request","ok":false,"why":"Model text is not a reliable audit record, and it may be missing when a run fails partway through."},
+{"t":"Set the user ID as a resource attribute once when the application starts up","ok":false,"why":"One process serves many users, so a value fixed at startup would label every event with the same identity."}
+],
+"takeaway":"Telemetry identity reflects your credential; inject the end user's identity per request.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"3.1","angle":"conversation identifier links turns across traces","difficulty":"easy",
+"stem":"A support chat service creates one trace for each user message. A customer reports that the assistant contradicted itself during a long conversation yesterday. Engineers can open individual traces but cannot list all the turns of that conversation in order. What should every trace carry?",
+"options":[
+{"t":"A conversation ID shared by all turns, along with a timestamp or turn number","ok":true,"why":"One trace per turn is reasonable; a shared identifier and an order let the backend rebuild the whole conversation."},
+{"t":"The request ID returned by the API for the model call made during that turn","ok":false,"why":"Request IDs are unique to each call, so they identify single turns and cannot gather them into one conversation."},
+{"t":"The customer's account ID, so that all traces for that customer can be found","ok":false,"why":"An account may hold many conversations, so this gathers too much and does not say which turns belong together."},
+{"t":"The model ID and prompt version used to produce the answer for that turn","ok":false,"why":"These explain configuration differences between turns, but they are shared by many unrelated conversations."}
+],
+"takeaway":"Give every turn a conversation ID and an order so multi-turn failures can be replayed.",
+"source":"Exam guide"},
+
+{"objective":"3.1","angle":"server tool errors hidden inside successful responses","difficulty":"medium",
+"stem":"A market research assistant uses the web search server tool. Analysts say some answers ignore recent news. The service's error dashboard, built on HTTP status, is clean, and tool error metrics show nothing because the service executes no search itself. A response from one such call is shown. What should instrumentation add?",
+"exhibit":{"title":"Response excerpt (HTTP 200)","lang":"json","code":"{\"type\": \"web_search_tool_result\",\n \"tool_use_id\": \"srvtoolu_01Hk\",\n \"content\": {\n   \"type\": \"web_search_tool_result_error\",\n   \"error_code\": \"max_uses_exceeded\"\n }}"},
+"options":[
+{"t":"Parse server tool result blocks and record their error codes on the call's span","ok":true,"why":"Server tool failures arrive as result content inside a 200 response, so only reading those blocks makes them visible."},
+{"t":"Count responses with a pause_turn stop reason and alert when the rate goes up","ok":false,"why":"A pause_turn means the server loop paused and can continue. It does not report that a search returned an error."},
+{"t":"Wrap the Messages API call in retries so that failed searches are attempted again","ok":false,"why":"The API call succeeded, so error retries never trigger. This also hides nothing about which limit was reached."},
+{"t":"Record the number of web searches billed on each call from the usage object","ok":false,"why":"A search count shows activity and cost. It does not say that a particular search came back with an error."}
+],
+"takeaway":"Server tool errors sit inside 200 responses; inspect result blocks to count them.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"},
+
+{"objective":"3.1","angle":"null diagnostics with zero reads means no entry","difficulty":"hard",
+"stem":"An internal assistant serves a small team, with a few questions an hour. It caches a 20,000-token system prompt using the default lifetime. A developer adds cache diagnostics to find why reads are usually zero. The output for a typical follow-up turn is shown. What should the developer conclude?",
+"exhibit":{"title":"Follow-up turn, 14 minutes after the last","lang":"json","code":"{\n  \"usage\": {\n    \"input_tokens\": 85,\n    \"cache_creation_input_tokens\": 20140,\n    \"cache_read_input_tokens\": 0\n  },\n  \"diagnostics\": null\n}"},
+"options":[
+{"t":"The requests match, and the cache entry expired during the gap between turns","ok":true,"why":"A real previous ID with null diagnostics means no divergence. A 14-minute gap exceeds the five-minute lifetime, so a new entry was written."},
+{"t":"The system prompt changes on each turn and so breaks the prefix match","ok":false,"why":"A changed system prompt would be reported as system_changed. Null says nothing diverged before the last breakpoint."},
+{"t":"The prompt is below the minimum length that the model is able to cache","ok":false,"why":"A cache write of 20,140 tokens shows the prefix is long enough to be cached on this model."},
+{"t":"The comparison was still running, so the next turn has to be checked","ok":false,"why":"A pending comparison appears as an object with cache_miss_reason set to null, not as a null diagnostics field."}
+],
+"takeaway":"No divergence plus no cache read points to expiry or a too-short prefix, not to your request changing.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"},
+
+{"objective":"3.1","angle":"previous_message_not_found is not evidence of change","difficulty":"medium",
+"stem":"A developer enables cache diagnostics only on requests where cache_read_input_tokens was zero on the previous turn, to keep overhead low. Nearly every diagnosed request returns the result shown. The developer concludes that the service is rewriting history between turns. What is the right response?",
+"exhibit":{"title":"Diagnostics field","lang":"json","code":"{\n  \"cache_miss_reason\": {\n    \"type\": \"previous_message_not_found\"\n  }\n}"},
+"options":[
+{"t":"Send the diagnostics object on every turn, so there is a fingerprint to compare","ok":true,"why":"Fingerprints are stored only for requests that include the object. This result means no comparison happened, not that anything changed."},
+{"t":"Make the message history append-only, and echo past tool results back exactly","ok":false,"why":"That fixes a messages_changed result. This response performed no comparison, so history rewriting is not shown."},
+{"t":"Freeze the system prompt text and move per-request values into the user turn","ok":false,"why":"That addresses system_changed. Nothing in this output indicates that the system prompt differs between requests."},
+{"t":"Extend the cache lifetime to one hour so that earlier entries remain available","ok":false,"why":"Cache lifetime controls prompt cache entries, not the diagnostic fingerprint that was never stored here."}
+],
+"takeaway":"A missing fingerprint means no comparison was made; opt in on every turn.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"},
+
+{"objective":"3.1","angle":"correlate parallel tool executions by tool_use ID","difficulty":"medium",
+"stem":"A logistics agent often requests three calls to the same get_shipment tool in one model turn and runs them in parallel. One of them sometimes returns stale data. Logs record tool name, start time and duration, so engineers cannot tell which request produced which result. What should each tool log record?",
+"options":[
+{"t":"The tool_use ID from the model's request, alongside the trace and span IDs","ok":true,"why":"Each tool_use block has a unique ID that its result must carry, so it pairs request, execution and result exactly."},
+{"t":"The position of the call within the turn, numbered from first to last issued","ok":false,"why":"Positions repeat in every turn and every run, so a number alone cannot join an execution to its request."},
+{"t":"The request ID of the API response that asked for the group of tool calls","ok":false,"why":"All three parallel calls come from one response, so they would share the same request ID."},
+{"t":"The thread or worker ID that ran the tool, together with its queue wait time","ok":false,"why":"Workers are reused and these describe execution capacity, not which model request a result answers."}
+],
+"takeaway":"Log the tool_use ID to join each tool execution to the model's request and its result.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+
+{"objective":"3.1","angle":"streaming span marked success despite mid-stream error","difficulty":"medium",
+"stem":"A code explanation service streams responses. Its spans are marked successful as soon as the HTTP status arrives. Users report answers that stop abruptly, yet the dashboard shows no errors for those times. A captured stream is shown. How should the instrumentation decide success?",
+"exhibit":{"title":"Stream events","lang":"text","code":"HTTP/1.1 200 OK\nevent: message_start\nevent: content_block_start\nevent: content_block_delta\nevent: content_block_delta\nevent: error\ndata: {\"type\": \"error\",\n       \"error\": {\"type\": \"overloaded_error\"}}"},
+"options":[
+{"t":"Mark success only after message_stop arrives, and record any error event","ok":true,"why":"Errors can arrive after HTTP 200. The stream is complete only at message_stop, so status alone overstates success."},
+{"t":"Mark success when the first content block starts, since output has begun","ok":false,"why":"This stream had content blocks and still failed, so starting output does not show that the answer finished."},
+{"t":"Mark success by HTTP status, and add a count of characters received","ok":false,"why":"Character counts cannot separate a short complete answer from a long one that was cut off by an error."},
+{"t":"Mark success when no new delta has arrived for a fixed idle period","ok":false,"why":"Silence may mean a stall or thinking. A timeout cannot show completion when the protocol has an explicit final event."}
+],
+"takeaway":"For streams, success means message_stop was received; an error can follow HTTP 200.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
+
+{"objective":"3.1","angle":"streaming latency needs first-token and per-step timings","difficulty":"medium",
+"stem":"Users of a streaming research assistant give two complaints: \"nothing happens for ages\" and \"the whole report takes too long\". The assistant may call several tools before and during its answer. The only metric is total request duration. Which two measurements should be added? (Select TWO.)",
+"options":[
+{"t":"Time from the user's request to the first visible output on the screen","ok":true,"why":"This measures the wait behind the first complaint, including any thinking and tool calls before text appears."},
+{"t":"Duration of each model call and tool execution as spans within a request","ok":true,"why":"Total time is made of these steps. Per-step spans show which ones make long reports slow."},
+{"t":"Count of output characters that are delivered to the user per request","ok":false,"why":"Length may correlate with duration, but it measures neither the initial wait nor the time spent in tools."},
+{"t":"Number of requests in progress at the same moment across the service","ok":false,"why":"Concurrency helps with capacity questions. It does not show where one user's waiting time goes."},
+{"t":"Time taken to open the network connection from the service to the API","ok":false,"why":"Connection setup is a tiny part of either delay when runs involve several model and tool steps."}
+],
+"takeaway":"Measure what the user waits for first, then break total time into steps.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"3.1","angle":"debug records must be team-owned under zero retention","difficulty":"hard",
+"stem":"An insurer uses the API under a zero data retention agreement. Its own policy permits storing claim conversations for 30 days in an encrypted store with restricted access. Today nothing is stored, and a disputed answer cannot be reconstructed. Which two actions should the team take? (Select TWO.)",
+"options":[
+{"t":"Record each request and response in the approved store, with a 30-day expiry","ok":true,"why":"Under zero data retention the provider keeps no copy, so reconstruction needs the team's own record, within its policy."},
+{"t":"Put a pointer to the stored record on each trace, keeping content out of traces","ok":true,"why":"Traces stay searchable for engineers while the sensitive text remains only in the access-controlled store."},
+{"t":"Ask Anthropic support to retrieve a disputed conversation using its request ID","ok":false,"why":"Zero data retention means prompts and outputs are not stored after the response, so there is nothing to retrieve."},
+{"t":"Copy full conversations into span attributes so engineers can search by content","ok":false,"why":"The policy approves the encrypted restricted store. Spreading text into the tracing system goes beyond that approval."},
+{"t":"Regenerate the disputed answer later from the claim record kept in the database","ok":false,"why":"Output can differ between runs, and the claim record does not show the exact prompt or context used."}
+],
+"takeaway":"With zero data retention, you must own any record you need, stored where policy allows.",
+"source":"https://code.claude.com/docs/en/zero-data-retention"}
+]

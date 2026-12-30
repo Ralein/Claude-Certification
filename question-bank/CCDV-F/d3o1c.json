@@ -1,0 +1,542 @@
+[
+ {
+  "objective": "3.1",
+  "angle": "Sharing one session between terminals interleaves transcripts",
+  "difficulty": "medium",
+  "stem": "A developer resumed the same session ID in two terminals, using one for backend changes and one for docs. Later, resuming it shows a jumbled history with some messages missing. She wants two parallel lines of work from a shared starting point. What should she do next time?",
+  "options": [
+   {
+    "t": "Add --fork-session when resuming in the second terminal",
+    "ok": true,
+    "why": "Each process then writes to its own session ID, while both start from the same history."
+   },
+   {
+    "t": "Run /compact in both of the terminals before doing any more work",
+    "ok": false,
+    "why": "Compaction shortens history but both processes would still write to the same transcript."
+   },
+   {
+    "t": "Use --continue in the second terminal instead of the ID",
+    "ok": false,
+    "why": "This picks the most recent session, which is likely the same one and writes to it again."
+   },
+   {
+    "t": "Give each terminal a different model when resuming it",
+    "ok": false,
+    "why": "The model choice does not change which transcript file receives the messages."
+   }
+  ],
+  "takeaway": "One session, one writer; fork to work in parallel.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Chat-only instructions can be lost in compaction",
+  "difficulty": "medium",
+  "stem": "Early in a long session a developer typed: never touch the legacy auth module. After an automatic compaction, Claude proposed changes to that module. The team wants the restriction to hold in every future session as guidance. What should the developer do?",
+  "options": [
+   {
+    "t": "Add the instruction to the project root CLAUDE.md",
+    "ok": true,
+    "why": "Root CLAUDE.md is re-read after compaction and loaded in new sessions, unlike text typed into the conversation."
+   },
+   {
+    "t": "Repeat the instruction in the chat each time that compaction happens",
+    "ok": false,
+    "why": "This depends on noticing every compaction and does nothing for other sessions or teammates."
+   },
+   {
+    "t": "Put the instruction in a CLAUDE.md inside the module",
+    "ok": false,
+    "why": "Nested files load only when Claude works there and can be summarized away again."
+   },
+   {
+    "t": "Disable automatic compaction for the whole project",
+    "ok": false,
+    "why": "Long sessions would then run out of room, and new sessions still would not know the rule."
+   }
+  ],
+  "takeaway": "Instructions that must persist belong in CLAUDE.md, not in the chat.",
+  "source": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Rewind the conversation while keeping code changes",
+  "difficulty": "medium",
+  "stem": "Claude implemented an export feature that passes all tests. The developer then asked a string of side questions that filled the context with a wrong theory, which now colors Claude's replies. She wants the code exactly as it is. What should she do in the rewind menu?",
+  "options": [
+   {
+    "t": "Restore only the conversation, back to the point before the side questions",
+    "ok": true,
+    "why": "This removes the misleading messages while leaving the files as they currently are."
+   },
+   {
+    "t": "Restore both code and conversation to before the questions",
+    "ok": false,
+    "why": "This also reverts file changes made after that point, which she wants to keep."
+   },
+   {
+    "t": "Restore code only, to the point where the tests first passed",
+    "ok": false,
+    "why": "The wrong theory lives in the conversation, which this choice leaves untouched."
+   },
+   {
+    "t": "Summarize up to here, so that earlier messages are condensed",
+    "ok": false,
+    "why": "This condenses the useful early work and keeps the later side questions in full."
+   }
+  ],
+  "takeaway": "Code and conversation can be rewound separately.",
+  "source": "https://code.claude.com/docs/en/checkpointing"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Headless resume does not restore permission mode",
+  "difficulty": "hard",
+  "stem": "A developer ran an interactive session in acceptEdits mode, and a script later continues it as shown below. The settings files set no default mode. The script's edit request is denied. What explains this?",
+  "options": [
+   {
+    "t": "A -p resume takes the mode of a new -p run, rather than the saved session mode",
+    "ok": true,
+    "why": "Non-interactive resume does not carry acceptEdits over, so the run is in Manual mode and unapproved edits are denied."
+   },
+   {
+    "t": "Resuming by ID restores the history but not any tool that edits files",
+    "ok": false,
+    "why": "The edit tools are still available. The call was denied for lack of approval."
+   },
+   {
+    "t": "Sessions begun interactively are read-only when a script resumes them",
+    "ok": false,
+    "why": "There is no such restriction, and passing a permission mode would let the script edit."
+   },
+   {
+    "t": "The acceptEdits grant expired because too much time passed since use",
+    "ok": false,
+    "why": "Modes do not expire with time. The difference is that the resume is non-interactive."
+   }
+  ],
+  "takeaway": "Pass the permission mode explicitly to every headless run.",
+  "source": "https://code.claude.com/docs/en/sessions",
+  "exhibit": {
+   "title": "Follow-up script",
+   "lang": "bash",
+   "code": "claude -p --resume \"$SESSION_ID\" \\\n  \"apply the remaining renames\" \\\n  --output-format json"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Git worktrees lack the gitignored local memory file",
+  "difficulty": "hard",
+  "stem": "A developer keeps personal workflow notes in CLAUDE.local.md, which Git ignores. She now works in several worktrees of one repository, and Claude follows the notes only in the original checkout. The notes are hers alone. What is the best fix?",
+  "options": [
+   {
+    "t": "Keep them in a file in her home directory and import it from the committed CLAUDE.md",
+    "ok": true,
+    "why": "The import line is present in every worktree, while the content stays in her home directory and is never committed."
+   },
+   {
+    "t": "Commit CLAUDE.local.md to the repository so that every new worktree checks it out",
+    "ok": false,
+    "why": "Worktrees would get it, but teammates would too, and the notes are hers alone."
+   },
+   {
+    "t": "Move the notes into the committed project CLAUDE.md under a heading with her name",
+    "ok": false,
+    "why": "This reaches every worktree but also loads her personal habits for the whole team."
+   },
+   {
+    "t": "Copy CLAUDE.local.md by hand into each worktree that she creates",
+    "ok": false,
+    "why": "This works at first, but the copies drift apart and each new worktree needs another manual step."
+   }
+  ],
+  "takeaway": "Ignored files do not follow worktrees; import shared personal notes from home.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Verify which memory files loaded before debugging",
+  "difficulty": "easy",
+  "stem": "A new hire says Claude ignores the team's test naming convention, which is written in a CLAUDE.md somewhere in the repository. Before changing any wording, the lead wants to see whether that file actually loaded in the session. Which commands would show this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run /memory and look through the files that it lists",
+    "ok": true,
+    "why": "The memory command shows the instruction files for the session, so a missing one is easy to spot."
+   },
+   {
+    "t": "Run /context and check its list of memory files",
+    "ok": true,
+    "why": "The context view reports what is loaded, including memory files, which shows whether this one is present."
+   },
+   {
+    "t": "Run /permissions and look through the rules listed",
+    "ok": false,
+    "why": "This shows allow, ask and deny rules. It does not report which instruction files are in context."
+   },
+   {
+    "t": "Run /init and compare the file that it proposes",
+    "ok": false,
+    "why": "This generates or improves a CLAUDE.md from the codebase and does not tell what the session loaded."
+   },
+   {
+    "t": "Run /diff and check for recent edits to the file",
+    "ok": false,
+    "why": "This shows working tree changes, which says nothing about whether a file was loaded."
+   }
+  ],
+  "takeaway": "Confirm the instruction is loaded before changing how it is written.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Standing approvals are saved to local settings",
+  "difficulty": "medium",
+  "stem": "A developer chose \"Yes, and don't ask again\" for a build command. A teammate on the same repository is still prompted, and the team wants the command approved for everyone. What should the developer do?",
+  "options": [
+   {
+    "t": "Add the allow rule to the committed project settings",
+    "ok": true,
+    "why": "The standing approval was saved to her local settings, which teammates never receive. The shared file reaches them."
+   },
+   {
+    "t": "Ask the teammate to run the command once and then approve it the same way",
+    "ok": false,
+    "why": "This fixes one person but not new joiners, while the team wants it approved for everyone."
+   },
+   {
+    "t": "Commit .claude/settings.local.json so the team gets it",
+    "ok": false,
+    "why": "That file is personal by design and may hold other approvals that should not be shared."
+   },
+   {
+    "t": "Add the allow rule to ~/.claude/settings.json instead",
+    "ok": false,
+    "why": "User settings apply only to her account, so the teammate would still be prompted."
+   }
+  ],
+  "takeaway": "Prompt approvals are personal; shared rules go in the committed project settings.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Cloud sessions read committed, not personal, settings",
+  "difficulty": "medium",
+  "stem": "A developer's test command is allowed by a rule in ~/.claude/settings.json. In a cloud session on the same single repository, that rule has no effect. She wants cloud runs to pre-approve it. Where should the rule live?",
+  "options": [
+   {
+    "t": "In the repository's committed .claude/settings.json",
+    "ok": true,
+    "why": "A cloud session works from a fresh clone, so a committed project rule is present there."
+   },
+   {
+    "t": "In .claude/settings.local.json within her checkout",
+    "ok": false,
+    "why": "The local file is not part of the clone, so the cloud environment never sees it."
+   },
+   {
+    "t": "In a managed settings file installed on her laptop",
+    "ok": false,
+    "why": "A device file does not reach a cloud session, which runs on another machine."
+   },
+   {
+    "t": "In the project CLAUDE.md as an approval statement",
+    "ok": false,
+    "why": "CLAUDE.md is context for the model and does not grant permissions."
+   }
+  ],
+  "takeaway": "What a cloud session needs from the project must be committed.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Wildcard placement controls how much is allowed",
+  "difficulty": "hard",
+  "stem": "A developer proposes the rule below to stop prompts for git log variations. A reviewer agrees log commands should stop prompting but says pushes must still ask. With no other rules added, which allow rule should replace it?",
+  "options": [
+   {
+    "t": "Bash(git log *)",
+    "ok": true,
+    "why": "It matches log commands with their arguments, so other subcommands such as push still prompt."
+   },
+   {
+    "t": "Bash(git l*)",
+    "ok": false,
+    "why": "This also matches other subcommands starting with that letter and is looser than naming log."
+   },
+   {
+    "t": "Bash(git * main)",
+    "ok": false,
+    "why": "The wildcard stands in for the subcommand, so a push to main would be allowed."
+   },
+   {
+    "t": "Bash(git log)",
+    "ok": false,
+    "why": "Without a wildcard this matches only the exact command, so the variations still prompt."
+   }
+  ],
+  "takeaway": "Put the wildcard after the subcommand you mean to allow.",
+  "source": "https://code.claude.com/docs/en/permissions",
+  "exhibit": {
+   "title": ".claude/settings.local.json",
+   "lang": "json",
+   "code": "{\n  \"permissions\": {\n    \"allow\": [\"Bash(git *)\"]\n  }\n}"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Headless default mode denies unapproved tool calls",
+  "difficulty": "easy",
+  "stem": "A developer's script runs claude -p to run the tests, with no settings or flags that grant anything. Its output is below. The fix should add as little permission as possible. Which changes would work? (Select TWO.)",
+  "options": [
+   {
+    "t": "Pass --allowedTools \"Bash(npm test)\" on the command",
+    "ok": true,
+    "why": "Nobody can answer a prompt in -p, so pre-approving just this command for the run is enough."
+   },
+   {
+    "t": "Add an allow rule for npm test to the local project settings",
+    "ok": true,
+    "why": "A narrow allow rule approves the same single command, and -p reads it from the untracked local settings file."
+   },
+   {
+    "t": "Pass --dangerously-skip-permissions on the command",
+    "ok": false,
+    "why": "This would work but approves everything, far more than running the tests requires."
+   },
+   {
+    "t": "Pass --max-turns with a higher limit on the command",
+    "ok": false,
+    "why": "The call was denied for permission, not because the run ran out of turns."
+   },
+   {
+    "t": "Pass --append-system-prompt that asks it to run tests",
+    "ok": false,
+    "why": "Claude already tried to run them, and a prompt cannot grant permission."
+   }
+  ],
+  "takeaway": "In -p mode, pre-approve what the task needs.",
+  "source": "https://code.claude.com/docs/en/headless",
+  "exhibit": {
+   "title": "Script output",
+   "lang": "text",
+   "code": "$ claude -p \"run the tests and report failures\"\nI was not permitted to run `npm test`, so I could\nnot check the results."
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Deny rules still apply in bypass mode",
+  "difficulty": "medium",
+  "stem": "A team runs Claude Code with bypassPermissions inside a throwaway container. The project's settings deny Bash(terraform apply *). Claude decides that applying the plan is the next step. What happens to that command?",
+  "options": [
+   {
+    "t": "It is blocked, because deny rules are still enforced in every permission mode",
+    "ok": true,
+    "why": "Bypass mode skips prompts, but deny rules are still enforced."
+   },
+   {
+    "t": "It runs, since bypass mode skips the project's rule lists",
+    "ok": false,
+    "why": "Allow rules have no effect in that mode, but deny rules continue to apply."
+   },
+   {
+    "t": "It prompts the user once, because it changes infrastructure",
+    "ok": false,
+    "why": "A matching deny rule blocks outright. A prompt would come from an ask rule."
+   },
+   {
+    "t": "It runs, since the container limits any damage it could do",
+    "ok": false,
+    "why": "Claude Code does not drop rules because of the environment, and applying can change real cloud resources."
+   }
+  ],
+  "takeaway": "Bypass removes prompts, not prohibitions.",
+  "source": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Stream partial tokens from a headless run",
+  "difficulty": "medium",
+  "stem": "An internal tool wraps claude -p and shows a spinner until the whole answer arrives. Product wants words to appear as they are generated. The wrapper can read newline-delimited JSON. Which options should the command use?",
+  "options": [
+   {
+    "t": "--output-format stream-json with --verbose and --include-partial-messages",
+    "ok": true,
+    "why": "This emits events line by line, including partial deltas that the wrapper can render as they arrive."
+   },
+   {
+    "t": "--output-format json together with --verbose, so that every turn is printed out",
+    "ok": false,
+    "why": "JSON output is one result object at the end, so nothing appears token by token."
+   },
+   {
+    "t": "--input-format stream-json with --output-format text on the command",
+    "ok": false,
+    "why": "Streaming the input does not make text output arrive as incremental JSON events."
+   },
+   {
+    "t": "--output-format stream-json alone, reading only the final result line",
+    "ok": false,
+    "why": "Reading just the result still waits for completion and omits partial messages."
+   }
+  ],
+  "takeaway": "Token-level streaming needs stream-json plus partial messages.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Cap spend of an unattended headless run",
+  "difficulty": "hard",
+  "stem": "A weekly job asks claude -p to triage issues. Some weeks the backlog is large and a single turn reads many big files. Finance requires a ceiling in dollars on each run and accepts incomplete triage. Which control fits?",
+  "options": [
+   {
+    "t": "Set --max-budget-usd to the approved sum",
+    "ok": true,
+    "why": "It bounds the run by cost, which is the stated requirement, however much each turn consumes."
+   },
+   {
+    "t": "Set --max-turns to a small fixed number",
+    "ok": false,
+    "why": "Turns vary greatly in size here, so a turn cap does not guarantee any dollar ceiling."
+   },
+   {
+    "t": "Set --model to the cheapest model tier",
+    "ok": false,
+    "why": "This lowers the price per token but leaves the total unbounded when the backlog grows."
+   },
+   {
+    "t": "Set a CI timeout on the job's total minutes",
+    "ok": false,
+    "why": "Elapsed time is only loosely related to spend, so it cannot enforce an amount."
+   }
+  ],
+  "takeaway": "Limit turns to bound steps, and budget to bound cost.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Append rather than replace the default system prompt",
+  "difficulty": "medium",
+  "stem": "A team wants claude -p code reviews to also follow a short severity scale. Their script passes the scale with --system-prompt. Since then, reviews are poor at navigating the repository and using tools. What should change?",
+  "options": [
+   {
+    "t": "Use --append-system-prompt so the default guidance is kept",
+    "ok": true,
+    "why": "--system-prompt replaces the whole default prompt, including tool and coding guidance. Appending adds the scale on top."
+   },
+   {
+    "t": "Keep the flag and write the tool and repository guidance into the scale text",
+    "ok": false,
+    "why": "This tries to rebuild by hand the default guidance that appending would retain."
+   },
+   {
+    "t": "Raise --max-turns so the review has time to find files",
+    "ok": false,
+    "why": "The decline began with the prompt replacement, and more turns do not restore the lost guidance."
+   },
+   {
+    "t": "Add --allowedTools for Read so that files can be opened",
+    "ok": false,
+    "why": "Reads in the working directory are already allowed. The issue is how the model was instructed."
+   }
+  ],
+  "takeaway": "Replace the system prompt only when you intend to supply all of it.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Detect MCP servers that failed to connect headless",
+  "difficulty": "hard",
+  "stem": "A CI review uses claude -p with --mcp-config for a ticketing server. When the server is unreachable, the job still passes, as below, and the review silently skips ticket checks. The job must fail in that case. What should it do?",
+  "options": [
+   {
+    "t": "Read the system/init event in the stream and fail the job on a bad server status",
+    "ok": true,
+    "why": "The init event lists each server with its status, and skipped config entries, so the script can fail deterministically."
+   },
+   {
+    "t": "Tell Claude in the prompt to stop with an error if ticket tools are missing",
+    "ok": false,
+    "why": "This relies on the model noticing and reporting, and the process may still exit successfully."
+   },
+   {
+    "t": "Fail the job when the claude process returns a non-zero exit status",
+    "ok": false,
+    "why": "The run continues and exits cleanly when a server does not load, so the status stays zero."
+   },
+   {
+    "t": "Add --strict-mcp-config so that only the listed server can be used",
+    "ok": false,
+    "why": "This ignores other server configs but does not make an unreachable server fail the run."
+   }
+  ],
+  "takeaway": "Check the init event when a missing tool server should fail a pipeline.",
+  "source": "https://code.claude.com/docs/en/headless",
+  "exhibit": {
+   "title": "Stream excerpt",
+   "lang": "json",
+   "code": "{\"type\":\"system\",\"subtype\":\"init\",\n \"mcp_servers\":[\n   {\"name\":\"tickets\",\"status\":\"failed\"}]}\n...\n{\"type\":\"result\",\"subtype\":\"success\",\n \"is_error\":false}"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "Cloud sessions start from a fresh clone",
+  "difficulty": "medium",
+  "stem": "A developer has two hours of uncommitted changes and asks a cloud session to write tests for them. The session reports that the new functions do not exist. What is the reason?",
+  "options": [
+   {
+    "t": "The cloud session works on a clone without her local changes",
+    "ok": true,
+    "why": "Uncommitted work stays on her machine. It must be pushed, or the task run locally."
+   },
+   {
+    "t": "The cloud session reads only files listed in the CLAUDE.md",
+    "ok": false,
+    "why": "Memory files give context and do not restrict which repository files can be read."
+   },
+   {
+    "t": "The cloud session has not indexed the new functions so far",
+    "ok": false,
+    "why": "Claude reads files as they are, and these functions are not present in its copy."
+   },
+   {
+    "t": "The cloud session cannot write tests for code it did not author",
+    "ok": false,
+    "why": "It can test any code it can see. The code is simply absent from the clone."
+   }
+  ],
+  "takeaway": "Push before handing work to the cloud, or keep it local.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Choose checks before changing a mode for speed",
+  "difficulty": "hard",
+  "stem": "A developer is annoyed by frequent prompts while working on her own laptop, which holds production credentials. Nearly all prompts are for three read-only kubectl queries. No container is available. What should she do?",
+  "options": [
+   {
+    "t": "Allow those three queries and keep the current mode",
+    "ok": true,
+    "why": "This removes the specific prompts while everything else, including risky commands, is still checked."
+   },
+   {
+    "t": "Switch to bypassPermissions while running these queries",
+    "ok": false,
+    "why": "Bypass is meant for isolated containers, and her laptop holds production credentials."
+   },
+   {
+    "t": "Switch to acceptEdits so that routine work stops prompting",
+    "ok": false,
+    "why": "That mode covers edits and filesystem commands, so the kubectl queries would still prompt."
+   },
+   {
+    "t": "Add an allow rule for every kubectl command she might run",
+    "ok": false,
+    "why": "This would pre-approve deletes and applies against production, far beyond three read queries."
+   }
+  ],
+  "takeaway": "Remove the exact prompts that annoy with narrow allow rules, not a looser mode.",
+  "source": "https://code.claude.com/docs/en/permissions"
+ }
+]

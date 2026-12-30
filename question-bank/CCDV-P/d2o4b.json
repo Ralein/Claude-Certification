@@ -1,0 +1,702 @@
+[
+ {
+  "objective": "2.4",
+  "angle": "Fast-changing source code favors searching live files",
+  "difficulty": "medium",
+  "stem": "A software firm's assistant answers questions about a repository that receives hundreds of commits a day. Engineers ask about code they pushed minutes ago, and can wait half a minute for an answer. An embedding index is rebuilt each night. What retrieval approach fits best?",
+  "options": [
+   {
+    "t": "Let Claude search and read the current files with search tools at question time",
+    "ok": true,
+    "why": "Questions concern minutes-old code and latency is relaxed, so reading the live repository avoids index staleness."
+   },
+   {
+    "t": "Keep the embedding index and rebuild it hourly to narrow the window of staleness",
+    "ok": false,
+    "why": "An hour-old index still misses the commit pushed minutes ago, which is what engineers ask about."
+   },
+   {
+    "t": "Update the embedding index on each commit and retrieve from it in a single pass",
+    "ok": false,
+    "why": "This can stay fresh but adds an indexing pipeline, and latency here does not require one-pass retrieval."
+   },
+   {
+    "t": "Cache the whole repository in the prompt and refresh the cache after every commit",
+    "ok": false,
+    "why": "Constant commits would invalidate the cache repeatedly, and an active repository is unlikely to fit in context."
+   }
+  ],
+  "takeaway": "When data changes by the minute and latency allows, search the source directly.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Tight latency and large static corpus favor indexed retrieval",
+  "difficulty": "medium",
+  "stem": "An e-commerce site answers shopper questions from 3 million product manuals that change rarely. Most questions are answered by one passage, and the page budget allows two seconds end to end. The prototype uses an agent that searches five or six times. What should the developer change?",
+  "options": [
+   {
+    "t": "Precompute an index and do one retrieval pass followed by one model call",
+    "ok": true,
+    "why": "A static corpus and single-passage questions suit prebuilt retrieval, which removes the repeated round trips that break two seconds."
+   },
+   {
+    "t": "Keep the agent and run its five or six searches in parallel from the start",
+    "ok": false,
+    "why": "Later searches depend on earlier results in an agent loop, and several broad searches still need extra model turns."
+   },
+   {
+    "t": "Keep the agent and cap it at two searches before it must produce an answer",
+    "ok": false,
+    "why": "It shortens the loop but still pays multiple model round trips for questions that need one passage."
+   },
+   {
+    "t": "Keep the agent but move it to a smaller tier so that each turn is faster",
+    "ok": false,
+    "why": "Faster turns help, yet the loop structure still spends the budget on searching that an index replaces."
+   }
+  ],
+  "takeaway": "Single-hop questions over stable data with a tight budget call for precomputed retrieval.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Volatile facts should be queried live, not indexed",
+  "difficulty": "medium",
+  "stem": "A ferry operator's assistant retrieves from an index of route guides, fare tables and policies, rebuilt nightly. Guides and policies rarely change, but fares change hourly, and customers have been quoted stale prices. Fares have their own database with an API. What is the best design change?",
+  "options": [
+   {
+    "t": "Serve fares through a live lookup tool and keep the rest in the index",
+    "ok": true,
+    "why": "Only fares are volatile. Querying their system of record makes prices current without disturbing what already works."
+   },
+   {
+    "t": "Rebuild the entire index every hour so fares are never more than an hour old",
+    "ok": false,
+    "why": "It reindexes unchanging material and can still quote a price that changed within the hour."
+   },
+   {
+    "t": "Tag each fare with its index time and warn customers that prices may have changed",
+    "ok": false,
+    "why": "A warning is honest but the quoted price is still wrong when a current one is available."
+   },
+   {
+    "t": "Drop the index and have the agent search all sources live for each question",
+    "ok": false,
+    "why": "It makes the stable guides slower and costlier to reach to solve a problem confined to fares."
+   }
+  ],
+  "takeaway": "Split sources by how fast they change.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Aggregations belong in a database query tool",
+  "difficulty": "easy",
+  "stem": "A distributor's assistant retrieves invoice text by similarity. Staff ask two kinds of question: total sales to a customer last quarter, and which delivery notes describe damaged packaging in the driver's own words. Totals come out far too low. Invoice fields also live in a relational database. Which two changes fit? (Select TWO.)",
+  "options": [
+   {
+    "t": "Answer totals with a tool that runs a parameterized database query",
+    "ok": true,
+    "why": "A total needs every matching row, which the database computes exactly and similarity search cannot guarantee."
+   },
+   {
+    "t": "Keep similarity search for questions about free-text delivery notes",
+    "ok": true,
+    "why": "Descriptions in drivers' own words are what semantic retrieval handles well, and no total is required."
+   },
+   {
+    "t": "Raise the retrieval limit until all of a customer's invoices fit",
+    "ok": false,
+    "why": "Completeness stays unguaranteed as volume grows, and the model must then add figures from long text."
+   },
+   {
+    "t": "Move the delivery note questions to SQL pattern matching as well",
+    "ok": false,
+    "why": "Fixed patterns miss the many ways drivers describe damage, which semantic search already handles."
+   },
+   {
+    "t": "Add a reranker so the customer's largest invoices are ranked first",
+    "ok": false,
+    "why": "A sum depends on every invoice, so reordering a partial set still yields a low total."
+   }
+  ],
+  "takeaway": "Use structured queries for totals and counts, not similarity search.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Structure-aware chunking keeps table rows with headers",
+  "difficulty": "medium",
+  "stem": "A chemical supplier retrieves from safety data sheets using fixed 500-character chunks. Answers about exposure limits often give a number with the wrong unit or substance. Retrieved chunks show table rows separated from their column headings. The sheets contain many long tables. What should change?",
+  "options": [
+   {
+    "t": "Chunk along document structure and keep each table with its headings",
+    "ok": true,
+    "why": "The fault is that splitting cuts rows away from what defines them; structure-aware chunks keep them together."
+   },
+   {
+    "t": "Add overlap of 50 characters between neighboring chunks in the sheets",
+    "ok": false,
+    "why": "A small overlap rarely reaches back to a table's header row, especially for long tables."
+   },
+   {
+    "t": "Add keyword search so chunks containing the substance name rank higher",
+    "ok": false,
+    "why": "The retrieved rows lack headings and names, so matching better cannot restore what was cut off."
+   },
+   {
+    "t": "Ask the model to infer units from typical values for each substance",
+    "ok": false,
+    "why": "Guessing units for safety limits is dangerous and replaces evidence with assumption."
+   }
+  ],
+  "takeaway": "Chunk boundaries should follow the document's structure, especially around tables.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Overlap rescues answers split at chunk boundaries",
+  "difficulty": "easy",
+  "stem": "A news archive chunks plain transcripts, which have no headings or sections, into back-to-back windows of fixed length. Reviewers find that some answers fail because a question's answer begins at the end of one chunk and finishes in the next. What is the simplest fix?",
+  "options": [
+   {
+    "t": "Overlap neighboring chunks so boundary passages appear whole in one",
+    "ok": true,
+    "why": "With no structure to follow, overlap is the small change that keeps sentences near a boundary together."
+   },
+   {
+    "t": "Switch to chunking by headings so that related material stays together",
+    "ok": false,
+    "why": "It suits structured documents well, but these transcripts have no headings or sections to split on."
+   },
+   {
+    "t": "Make every chunk ten times longer so that boundaries occur far less often",
+    "ok": false,
+    "why": "Very large chunks dilute relevance and cost tokens, a heavy way to fix a boundary issue."
+   },
+   {
+    "t": "Add a reranker so that the two halves of a split answer are both ranked near the top",
+    "ok": false,
+    "why": "Each half may score weakly alone, and ranking does not join text that was split."
+   }
+  ],
+  "takeaway": "Overlap is the basic remedy for unstructured text split mid-thought.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Match small chunks but return the parent section",
+  "difficulty": "hard",
+  "stem": "A tax publisher finds that small chunks match questions precisely, but answers miss conditions stated elsewhere in the same section. Sections average two pages, and five of them fit the prompt comfortably. Retrieval precision must not drop. What design fits?",
+  "options": [
+   {
+    "t": "Search over small chunks, then pass each hit's whole section to the model",
+    "ok": true,
+    "why": "Small units keep matching precise while the parent section supplies the conditions, and the budget allows it."
+   },
+   {
+    "t": "Index whole sections in place of small chunks, and pass the best five to the model",
+    "ok": false,
+    "why": "This restores context but blurs each embedding across two pages, which lowers the precision that must be kept."
+   },
+   {
+    "t": "Keep small chunks and pass twenty of them to the model in place of five",
+    "ok": false,
+    "why": "More hits come from many sections and need not include the particular sentences stating the conditions."
+   },
+   {
+    "t": "Keep small chunks and add generous overlap between each neighboring pair",
+    "ok": false,
+    "why": "Overlap covers adjacent text, not a condition stated a page away in the same section."
+   }
+  ],
+  "takeaway": "The unit you match on need not be the unit you give the model.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Filter superseded document versions with metadata",
+  "difficulty": "medium",
+  "stem": "An airline's crew assistant indexes every revision of its procedures manual, because auditors need old revisions kept. Crews receive answers that mix current and withdrawn steps of the same procedure. Chunks carry the metadata shown. What should the developer do?",
+  "options": [
+   {
+    "t": "Filter retrieval to the revision in effect, using the chunk metadata",
+    "ok": true,
+    "why": "A hard filter keeps withdrawn text out of crew answers while the old revisions stay indexed for audit."
+   },
+   {
+    "t": "Delete all withdrawn revisions from both the search index and the document store",
+    "ok": false,
+    "why": "Crew answers would be clean, but this destroys the old revisions that auditors need to have kept."
+   },
+   {
+    "t": "Tell the model to prefer whichever retrieved chunk has the newer date",
+    "ok": false,
+    "why": "Withdrawn text still reaches the model, and a current step may not be retrieved at all."
+   },
+   {
+    "t": "Boost newer chunks in the ranking so current text tends to come first",
+    "ok": false,
+    "why": "A soft boost can still surface withdrawn steps, which is unsafe when validity is a yes or no."
+   }
+  ],
+  "takeaway": "Enforce validity with filters, not with ranking preferences.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Two retrieved chunks",
+   "lang": "json",
+   "code": "{\"section\": \"7.2\", \"revision\": 11,\n \"effective_from\": \"2025-03-01\", \"effective_to\": \"2026-06-30\"}\n{\"section\": \"7.2\", \"revision\": 12,\n \"effective_from\": \"2026-07-01\", \"effective_to\": null}"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Evaluate domain embedding model on labeled queries",
+  "difficulty": "hard",
+  "stem": "A veterinary software firm's semantic search misses passages where vets use clinical shorthand. A colleague read that a domain-specific embedding model scores higher on public medical benchmarks. Reindexing 8 million chunks is costly. What should the developer do before deciding?",
+  "options": [
+   {
+    "t": "Compare both models' recall on labeled vet queries over a sample of the corpus",
+    "ok": true,
+    "why": "A sample evaluation on real shorthand shows whether the gain justifies a full reindex, at a fraction of the cost."
+   },
+   {
+    "t": "Reindex everything with the domain model, since it leads on medical benchmarks",
+    "ok": false,
+    "why": "Public human medical benchmarks may not reflect veterinary shorthand, and the spend is hard to undo."
+   },
+   {
+    "t": "Embed only new documents with the domain model and keep the old vectors as they are now",
+    "ok": false,
+    "why": "Vectors from two models cannot be compared in one search, so ranking would become meaningless."
+   },
+   {
+    "t": "Fine-tune the answering model on the shorthand so retrieval quality matters less",
+    "ok": false,
+    "why": "Tuning the answering model is costly, and it still cannot use passages that retrieval never supplies."
+   }
+  ],
+  "takeaway": "Choose embeddings by measured recall on your own queries.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Fuse rankings rather than adding raw scores",
+  "difficulty": "medium",
+  "stem": "A hardware maker combines keyword and embedding search by adding their raw scores. A developer sampled one query's results, and the same pattern repeats across many others: the combined list is nearly the keyword list. What is a sound fix?",
+  "options": [
+   {
+    "t": "Merge the two lists by rank position, for example with reciprocal rank fusion",
+    "ok": true,
+    "why": "Rank-based fusion ignores incompatible score scales, so each method contributes according to how it ordered results."
+   },
+   {
+    "t": "Return keyword results first and append the embedding results underneath",
+    "ok": false,
+    "why": "This keeps keyword search dominant, so semantic matches still rarely reach the top."
+   },
+   {
+    "t": "Divide every keyword score by 40 before adding it to the similarity value",
+    "ok": false,
+    "why": "Keyword scores have no fixed maximum, so a constant divisor misbalances other queries."
+   },
+   {
+    "t": "Raise the number of keyword results so more candidates enter the sum",
+    "ok": false,
+    "why": "More keyword candidates increase its weight and do not address the scale mismatch."
+   }
+  ],
+  "takeaway": "Fuse by rank when scorers use different scales.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval",
+  "exhibit": {
+   "title": "Scores for one query",
+   "lang": "text",
+   "code": "doc   keyword   cosine   sum\nA     31.4      0.41     31.81\nB     18.0      0.38     18.38\nC     2.1       0.89     2.99"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Reranker cannot recover passages outside the candidates",
+  "difficulty": "hard",
+  "stem": "A museum archive adds a reranker over the top 50 results, and accuracy barely moves. For most failing questions, the needed passage is not among those 50. Those questions use modern place names while the documents use historical ones. What should the developer work on?",
+  "options": [
+   {
+    "t": "The first-stage recall, for example by expanding queries with historical names",
+    "ok": true,
+    "why": "A reranker only reorders what it receives. The vocabulary gap keeps the right passage out, so candidate generation must change."
+   },
+   {
+    "t": "The reranker, by trying a stronger model that judges relevance more precisely",
+    "ok": false,
+    "why": "No reranker can promote a passage that is not among its candidates."
+   },
+   {
+    "t": "The final cutoff, by passing more of the reranked passages to the model",
+    "ok": false,
+    "why": "Passing more of the 50 cannot include a passage that was never one of them."
+   },
+   {
+    "t": "The answer prompt, by asking the model to translate place names as it reads",
+    "ok": false,
+    "why": "The model reads only the retrieved text, and the stem says that text lacks the needed passage."
+   }
+  ],
+  "takeaway": "Fix recall before precision: reranking cannot add candidates.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Rewrite follow-up questions into standalone queries",
+  "difficulty": "medium",
+  "stem": "A broadband provider's chat retrieves using only the latest user message. First questions work well, but follow-ups fail. The log shows a typical case. Customers usually ask several related things in one chat, and the answering model already receives the full history. Which change addresses it?",
+  "exhibit": {
+   "title": "Retrieval log",
+   "lang": "text",
+   "code": "user turn 1: \"Does the Fibre 500 plan include a router?\"\n  top hit: Fibre 500 equipment\nuser turn 2: \"And what does it cost to cancel?\"\n  query:   \"And what does it cost to cancel?\"\n  top hit: cancelling a TV add-on"
+  },
+  "options": [
+   {
+    "t": "Rewrite each follow-up into a standalone query using the conversation",
+    "ok": true,
+    "why": "The query lost the plan name. Restoring it from history lets retrieval find the right cancellation terms."
+   },
+   {
+    "t": "Add a reranker that orders cancellation documents by their relevance",
+    "ok": false,
+    "why": "The reranker would see the same ambiguous query and has no way to know the plan."
+   },
+   {
+    "t": "Embed the entire conversation transcript and use that as each query",
+    "ok": false,
+    "why": "A long transcript mixes topics, diluting the current question, especially as chats grow."
+   },
+   {
+    "t": "Chunk the terms so every plan's cancellation fee sits in one place",
+    "ok": false,
+    "why": "It may help this question but not other follow-ups that depend on earlier turns."
+   }
+  ],
+  "takeaway": "Retrieval queries must stand alone.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Citations cannot combine with structured output format",
+  "difficulty": "hard",
+  "stem": "An auditor wants each extracted figure returned as JSON and also tied to its source passage by the API's citations. A request with citations enabled and a JSON schema in output_config.format returns a 400 error. Both requirements are firm. What should the developer do?",
+  "options": [
+   {
+    "t": "First get a cited answer, then convert it to JSON in a second schema call",
+    "ok": true,
+    "why": "The two features cannot share a request, so separating them preserves real citations and a guaranteed JSON shape."
+   },
+   {
+    "t": "Keep the schema and add a quote field that the model must fill in for each value",
+    "ok": false,
+    "why": "Model-written quotes are not API citations and are not guaranteed to exist in the source."
+   },
+   {
+    "t": "Keep citations and ask for JSON in the prompt, then parse the text blocks",
+    "ok": false,
+    "why": "Asking for JSON only tends to yield few or no citations, and the shape is not guaranteed."
+   },
+   {
+    "t": "Keep both options in one request and retry until the API accepts the pair",
+    "ok": false,
+    "why": "The combination is rejected by design, so every retry returns the same error."
+   }
+  ],
+  "takeaway": "Get citations and schema-shaped output in separate steps.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Custom retriever results cite through search result blocks",
+  "difficulty": "easy",
+  "stem": "A training company's tool returns retrieved course pages to Claude as one plain text string. Pages are long. The product must use the API's citations to show which page supports each statement, and highlight the specific paragraph, not the whole page. Which two changes are needed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Return search_result blocks with source, title and citations enabled",
+    "ok": true,
+    "why": "These blocks let Claude cite tool-retrieved content with the source and title that identify each page."
+   },
+   {
+    "t": "Split each page's content into one text block per paragraph",
+    "ok": true,
+    "why": "A text block is the smallest citable unit, so paragraph blocks give paragraph-level highlighting."
+   },
+   {
+    "t": "Write the page address after each paragraph in the plain string",
+    "ok": false,
+    "why": "The model may copy addresses into prose, but no structured or verifiable citation objects are produced."
+   },
+   {
+    "t": "Keep one block per page and ask Claude to name the paragraph",
+    "ok": false,
+    "why": "Citations then return the whole page, and a paragraph named in prose is not a verified pointer."
+   },
+   {
+    "t": "Return a JSON string that numbers each paragraph on the page",
+    "ok": false,
+    "why": "Structured text inside a string is still plain text to the API, so no citations result."
+   }
+  ],
+  "takeaway": "Return search_result blocks to get citations from your own retrieval.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Extract quotes first for long document grounding",
+  "difficulty": "medium",
+  "stem": "A consultancy asks Claude to assess a 60-page supplier contract. The whole contract is in the prompt, so retrieval is not involved, yet the analysis includes obligations the contract never states. Which two changes most directly improve grounding? (Select TWO.)",
+  "options": [
+   {
+    "t": "Have Claude pull relevant word-for-word quotes before analyzing them",
+    "ok": true,
+    "why": "Working from extracted quotes anchors the analysis in the actual contract text for long documents."
+   },
+   {
+    "t": "Let Claude state that the contract is silent when no clause applies",
+    "ok": true,
+    "why": "Permission to report absence removes the pressure to invent an obligation to fill a gap."
+   },
+   {
+    "t": "Split the contract into an index and retrieve the five closest chunks",
+    "ok": false,
+    "why": "The document fits already; retrieving fragments risks missing clauses that change the meaning."
+   },
+   {
+    "t": "Place the contract after the question so the question is read first",
+    "ok": false,
+    "why": "Guidance for long inputs is to put documents near the top and the query at the end."
+   },
+   {
+    "t": "Ask for a shorter report so there is less room for invented content",
+    "ok": false,
+    "why": "Brevity limits how much is covered without making any of the remaining claims better supported by text."
+   }
+  ],
+  "takeaway": "Quote first, and allow the answer that the text does not say.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Surface conflicting sources with their authority and date",
+  "difficulty": "medium",
+  "stem": "A benefits assistant retrieves both a signed 2025 policy and a newer draft on an intranet page that give different parental leave lengths. Drafts are not binding until approved. Answers currently pick whichever ranks higher. How should the system behave?",
+  "options": [
+   {
+    "t": "Answer from the signed policy and note that a differing draft exists",
+    "ok": true,
+    "why": "The stem makes approval decide authority, and flagging the conflict tells the employee a change may come."
+   },
+   {
+    "t": "Answer from the newer draft, since the most recent date reflects intent",
+    "ok": false,
+    "why": "Recency is often a fair rule, but not here, because drafts are not binding until they are approved."
+   },
+   {
+    "t": "Give both figures and let the employee decide which one applies to them",
+    "ok": false,
+    "why": "The system knows which is binding, so leaving the choice to the employee creates avoidable confusion."
+   },
+   {
+    "t": "Decline to answer and direct the employee to HR whenever sources differ",
+    "ok": false,
+    "why": "A binding answer exists in the signed policy, so refusing withholds information without reducing any risk."
+   }
+  ],
+  "takeaway": "Resolve conflicts by stated authority and say that they exist.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Self-reported confidence needs validation against outcomes",
+  "difficulty": "hard",
+  "stem": "A loan servicer shows an answer without human review when the model rates its own confidence 8 or higher out of 10. An audit of 200 such answers finds 17 percent unsupported by the retrieved policy. Leadership wants automation kept. What should replace the rule?",
+  "options": [
+   {
+    "t": "A check of claims against retrieved text, with its threshold set on labeled data",
+    "ok": true,
+    "why": "The signal must be tied to evidence and validated against outcomes, which self-ratings demonstrably were not."
+   },
+   {
+    "t": "The same self-rating, with the auto-send threshold raised from 8 to 9 out of 10",
+    "ok": false,
+    "why": "Without knowing that higher ratings mean fewer errors, a stricter cutoff is guesswork."
+   },
+   {
+    "t": "The average of three self-ratings that are sampled from the same model call",
+    "ok": false,
+    "why": "Averaging smooths noise but repeats the same blind spot about whether claims are supported."
+   },
+   {
+    "t": "The retrieval similarity score of the best passage, with a high cutoff value",
+    "ok": false,
+    "why": "A relevant passage can be retrieved while the answer still asserts things it does not say."
+   }
+  ],
+  "takeaway": "A confidence signal is useful only if measured to predict correctness.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Missing document means ingestion failure, not ranking",
+  "difficulty": "easy",
+  "stem": "A council's assistant cannot answer questions about the new parking permit scheme, announced and published last week. A developer proposes tuning the reranker but shows no other evidence for that. You run the checks shown below first. What should be done instead?",
+  "options": [
+   {
+    "t": "Fix the ingestion path so the announcement gets indexed, and alert on gaps",
+    "ok": true,
+    "why": "The document is absent from the index, so no search or ranking setting can return it."
+   },
+   {
+    "t": "Tune the reranker to give recently published documents a higher score",
+    "ok": false,
+    "why": "A reranker only scores retrieved candidates, and this document is not in the index at all."
+   },
+   {
+    "t": "Increase the number of candidates that are retrieved before the reranking step runs",
+    "ok": false,
+    "why": "A larger candidate set drawn from an index that lacks the document still lacks it."
+   },
+   {
+    "t": "Add the permit details to the system prompt as a permanent fix for now",
+    "ok": false,
+    "why": "It patches one topic by hand while other new documents may silently fail the same way."
+   }
+  ],
+  "takeaway": "Check that the document is indexed before tuning how it is ranked.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Checks",
+   "lang": "text",
+   "code": "source CMS:  doc 8841 'Parking permit scheme'  published\nindex get:   id=8841  ->  not found\nsync log:    8841 skipped: unsupported attachment type"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Deletions must propagate to the search index",
+  "difficulty": "medium",
+  "stem": "A pharmacy group's assistant cites a recalled dosing sheet that was removed from the document system a month ago. The nightly sync job adds and updates files. Nurses must stop receiving the sheet and future removals must take effect. Which change solves this?",
+  "options": [
+   {
+    "t": "Make the sync remove index entries for files deleted at the source",
+    "ok": true,
+    "why": "Adds and updates never purge removed files. Propagating deletions fixes this sheet and future ones."
+   },
+   {
+    "t": "Tell the model not to use documents that mention a recall notice",
+    "ok": false,
+    "why": "The withdrawn sheet itself need not mention the recall, so the model cannot recognize it."
+   },
+   {
+    "t": "Rank recently modified documents above older ones during search",
+    "ok": false,
+    "why": "The old sheet can still be retrieved when nothing newer matches the question as well."
+   },
+   {
+    "t": "Delete this one sheet from the index by hand and record the step taken",
+    "ok": false,
+    "why": "It removes today's problem but relies on someone remembering for every later withdrawal."
+   }
+  ],
+  "takeaway": "An index must mirror removals, not only additions.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Token budget trimming drops reranked passages",
+  "difficulty": "medium",
+  "stem": "A logistics assistant fails to mention a customs exception even though retrieval finds it. The trace shows what happens after reranking. The rate and route documents are long, the exception note is short, and the context budget cannot grow. What should the developer fix?",
+  "exhibit": {
+   "title": "Pipeline trace",
+   "lang": "text",
+   "code": "rerank:   1 rates (5,800 tok)  2 routes (5,500 tok)\n          3 customs exception (400 tok)\nassemble: budget 6,000 tok, add in order,\n          stop at first chunk that does not fit\nprompt:   rates"
+  },
+  "options": [
+   {
+    "t": "The context assembly step, which stops before adding the small exception",
+    "ok": true,
+    "why": "The exception ranked third but was dropped because assembly stops at the first oversize chunk."
+   },
+   {
+    "t": "The retriever, which should use hybrid search to find customs material",
+    "ok": false,
+    "why": "Retrieval and reranking both surfaced the exception, so finding it is not the problem."
+   },
+   {
+    "t": "The reranker, which should be replaced by a more accurate scoring model",
+    "ok": false,
+    "why": "The order may be reasonable; the loss happens when chunks are packed into the budget."
+   },
+   {
+    "t": "The answering prompt, which should ask about customs exceptions directly",
+    "ok": false,
+    "why": "The model never saw the exception, so no instruction can make it report it."
+   }
+  ],
+  "takeaway": "Trace what actually reaches the prompt, not only what was retrieved.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Search tool returns identifiers and snippets first",
+  "difficulty": "hard",
+  "stem": "A law firm's research agent uses a search tool that returns the full text of ten judgments per call. After three searches the context is nearly full and reasoning degrades. The agent usually needs only one or two judgments from each search. What should change?",
+  "options": [
+   {
+    "t": "Return titles, IDs and short snippets, and add a tool that fetches one judgment",
+    "ok": true,
+    "why": "The agent can screen cheaply and load full text only for the one or two it needs."
+   },
+   {
+    "t": "Return the full text of three judgments per call in place of the current ten",
+    "ok": false,
+    "why": "It shrinks each result but may exclude the needed judgment and still loads unwanted text."
+   },
+   {
+    "t": "Clear older tool results automatically whenever the context passes a threshold",
+    "ok": false,
+    "why": "This frees space after the fact while each new search still floods the context."
+   },
+   {
+    "t": "Move to a model with a larger context window and keep the tool unchanged",
+    "ok": false,
+    "why": "It delays the limit and pays to process judgments the agent never needed."
+   }
+  ],
+  "takeaway": "Let agents browse lightweight references before loading content.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Clearer search tool description and parameters",
+  "difficulty": "easy",
+  "stem": "A realtor's agent has a tool described only as \"Searches data.\" with one string parameter, q. Traces show it sending whole sentences such as \"find me homes under 400k in Leeds\", which the listing search, built for filters, handles badly. What should the developer do first?",
+  "options": [
+   {
+    "t": "Describe what it searches and expose typed filters such as city and price",
+    "ok": true,
+    "why": "The agent cannot guess how the tool works. Clear description and parameters shape the queries it sends."
+   },
+   {
+    "t": "Replace the listing search with embedding search over all the property data",
+    "ok": false,
+    "why": "It rebuilds retrieval to accommodate a tool that was simply never explained to the model."
+   },
+   {
+    "t": "Parse the sentence in server code with rules that pull out city and price",
+    "ok": false,
+    "why": "Hand-written parsing is brittle when the model could supply the fields directly."
+   },
+   {
+    "t": "Add a system prompt example showing one well-formed query for this tool",
+    "ok": false,
+    "why": "One example may help, but the vague definition and single free-text field remain."
+   }
+  ],
+  "takeaway": "Fix the search tool's interface before replacing the search.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ }
+]

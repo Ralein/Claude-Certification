@@ -1,0 +1,417 @@
+[
+ {
+  "objective": "2.6",
+  "angle": "Latency-bound chat varies effort by request difficulty",
+  "difficulty": "medium",
+  "stem": "A banking chat must answer most questions within a few seconds, while about 10% are mortgage calculations where users accept a longer wait but not errors. All run at low effort; the calculations often fail. A rule can reliably spot them. What should change?",
+  "options": [
+   {
+    "t": "Raise effort only for requests the rule flags",
+    "ok": true,
+    "why": "The calculations get deeper reasoning where latency is tolerated, while the other 90% stay fast."
+   },
+   {
+    "t": "Raise effort for all requests to a high level",
+    "ok": false,
+    "why": "This fixes the calculations but slows the routine majority past its latency limit."
+   },
+   {
+    "t": "Keep low effort and add a second checking call",
+    "ok": false,
+    "why": "The checker shares the shallow reasoning and adds delay without addressing why calculations fail."
+   },
+   {
+    "t": "Keep low effort and ask for more careful work",
+    "ok": false,
+    "why": "Wording adds little where the reasoning budget is what these multistep cases lack."
+   }
+  ],
+  "takeaway": "Where requests differ and can be told apart, set effort per request type.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Thinking cannot be disabled; lower effort instead",
+  "difficulty": "medium",
+  "stem": "A team upgrades a live-chat integration to a current model whose only thinking mode is adaptive. Their request sends thinking type \"disabled\" to keep replies quick and now gets a 400 error. They want to stay on this model and keep latency low. What should they do?",
+  "options": [
+   {
+    "t": "Remove that setting and use low effort",
+    "ok": true,
+    "why": "Omitting the unsupported value clears the error, and low effort is the control for reducing thinking and delay."
+   },
+   {
+    "t": "Keep the setting and add retry with backoff",
+    "ok": false,
+    "why": "A 400 error reports an invalid request, so every retry fails the same way."
+   },
+   {
+    "t": "Send a fixed thinking budget of zero tokens",
+    "ok": false,
+    "why": "Current models reject manual thinking budgets, so this only swaps one invalid request for another."
+   },
+   {
+    "t": "Remove the setting and cap max_tokens low",
+    "ok": false,
+    "why": "Thinking counts toward the cap, so replies could be cut off or come back empty."
+   }
+  ],
+  "takeaway": "On adaptive-only models, reduce thinking through effort.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Custom summarization prompt preserves needed compaction details",
+  "difficulty": "medium",
+  "stem": "A procurement agent uses server-side compaction. After compaction it often forgets the quoted unit prices and supplier reference numbers that later steps require, though it recalls the general plan. The session has no other persistence. The task runs for many hours. Which change targets this?",
+  "options": [
+   {
+    "t": "Supply a summarization prompt that requires them",
+    "ok": true,
+    "why": "The summary is what survives, so instructing it to keep prices and reference numbers addresses the loss directly."
+   },
+   {
+    "t": "Compact earlier, when the context is still smaller",
+    "ok": false,
+    "why": "Earlier compaction summarizes more often and does not tell the summary which details matter."
+   },
+   {
+    "t": "Raise effort on the turns that follow compaction",
+    "ok": false,
+    "why": "No amount of reasoning recovers figures that are no longer in context."
+   },
+   {
+    "t": "Clear old tool results in addition to compacting",
+    "ok": false,
+    "why": "Removing more content can only lose more of the figures, not preserve them."
+   }
+  ],
+  "takeaway": "Tell the summarizer what must survive.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/compaction"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Memory plus clearing for details needed later",
+  "difficulty": "hard",
+  "stem": "A refactoring agent edits hundreds of files and overflows its window. At the end it must report every change made, but the before-and-after detail exists only in edit results, as shown. Auditors will check that report for accuracy. Which design fits?",
+  "options": [
+   {
+    "t": "Have it note each change in memory, then clear old results",
+    "ok": true,
+    "why": "The notes persist outside the context, so results can be cleared and the final report still built."
+   },
+   {
+    "t": "Exclude every file tool from clearing so results all remain",
+    "ok": false,
+    "why": "This keeps the details but also keeps the bulk that is overflowing the window."
+   },
+   {
+    "t": "Keep only the last few results and reread files at the end",
+    "ok": false,
+    "why": "Current file contents show the new state, not what was changed from the original."
+   },
+   {
+    "t": "Clear results and ask it to recall the changes from its turns",
+    "ok": false,
+    "why": "The stem says some details appear only in the cleared results, so recall cannot supply them."
+   }
+  ],
+  "takeaway": "Write what must be remembered outside the context before clearing it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing",
+  "exhibit": {
+   "title": "One edit result",
+   "lang": "text",
+   "code": "edit_file -> ok\n  file: billing/tax.py\n  removed: rate = 0.19\n  added:   rate = lookup_rate(country, date)\n\n(about 400 such results per run; window full\n near result 150)"
+  }
+ },
+ {
+  "objective": "2.6",
+  "angle": "Fresh context with state files for multi-day work",
+  "difficulty": "medium",
+  "stem": "A coding agent works on one migration for several days. It already keeps a task list in JSON, progress notes and git commits. After many compactions it starts revisiting finished work from a muddled summary. What should the architect try?",
+  "options": [
+   {
+    "t": "Start new windows that first read the state files and git log",
+    "ok": true,
+    "why": "Accurate state already lives on disk, so a clean window can rebuild from it without a degraded chain of summaries."
+   },
+   {
+    "t": "Keep compacting but raise effort on each of the later turns",
+    "ok": false,
+    "why": "Deeper reasoning still starts from the muddled summary and so inherits its mistakes."
+   },
+   {
+    "t": "Disable compaction and let the history grow to the limit",
+    "ok": false,
+    "why": "The work spans far more than one window, so the run would hit the limit."
+   },
+   {
+    "t": "Put the whole progress history into the system prompt",
+    "ok": false,
+    "why": "It grows every day, duplicates the state files and invalidates the cache each time."
+   }
+  ],
+  "takeaway": "When state is well recorded on disk, a fresh window can beat repeated compaction.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Tell the model about auto-compaction to avoid early stopping",
+  "difficulty": "medium",
+  "stem": "A batch remediation agent runs in a harness that compacts automatically and saves progress. On long jobs the model starts wrapping up early, saying it is running low on context, with a third of the tickets untouched. What should be changed?",
+  "options": [
+   {
+    "t": "State in the prompt that context is refreshed, so keep working",
+    "ok": true,
+    "why": "The model is acting on a limit the harness already handles; telling it so removes the reason to stop."
+   },
+   {
+    "t": "Raise max_tokens so that each response can be much longer",
+    "ok": false,
+    "why": "The concern is conversation length, not the length of a single response."
+   },
+   {
+    "t": "Restart the job by hand whenever the model announces it is done",
+    "ok": false,
+    "why": "This works around the behavior with manual effort and leaves it in place."
+   },
+   {
+    "t": "Lower the compaction threshold so summaries happen far sooner",
+    "ok": false,
+    "why": "It changes when summaries occur but the model still does not know the harness will continue."
+   }
+  ],
+  "takeaway": "Tell the agent how its context is managed.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Memory handler enforces path boundary and sensitive-data filtering",
+  "difficulty": "medium",
+  "stem": "An architect reviews a memory tool handler for an agent that reads untrusted customer emails, some containing card numbers. The handler joins Claude's path onto the data folder and writes content as received. Policy says card data must never be stored. Which TWO changes are required? (Select TWO.)",
+  "options": [
+   {
+    "t": "Reject any path that resolves outside the memory directory",
+    "ok": true,
+    "why": "Injected email text could steer a traversal path, so the handler must check the resolved location itself."
+   },
+   {
+    "t": "Strip card numbers from content in the handler before writing",
+    "ok": true,
+    "why": "Policy says never stored, and a code check at the write is what can guarantee that."
+   },
+   {
+    "t": "Instruct Claude in the prompt never to save any card numbers",
+    "ok": false,
+    "why": "Claude usually avoids it, but an instruction cannot guarantee a never, especially with untrusted input."
+   },
+   {
+    "t": "Reject paths containing two dots, then join and use the rest",
+    "ok": false,
+    "why": "A string check misses absolute paths, encodings and links; the resolved location is what matters."
+   },
+   {
+    "t": "Delete memory files that have not been read for thirty days",
+    "ok": false,
+    "why": "Expiry limits growth, but card data would already have been stored in breach of policy."
+   }
+  ],
+  "takeaway": "The memory handler is your code, so enforce path and data rules there.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Thinking blocks accumulate; clear older thinking",
+  "difficulty": "hard",
+  "stem": "A planning assistant with no tools, on a model that keeps prior thinking by default, is nearing its context limit after many turns. Users rely on the exact wording of earlier answers. The token breakdown is shown. What fits best?",
+  "options": [
+   {
+    "t": "Clear older thinking blocks with context editing",
+    "ok": true,
+    "why": "Thinking is the bulk, and removing it by rule leaves every visible answer word for word."
+   },
+   {
+    "t": "Compact the whole conversation into a summary",
+    "ok": false,
+    "why": "This frees room but rewrites earlier answers, whose exact wording users depend on."
+   },
+   {
+    "t": "Clear older tool results with context editing",
+    "ok": false,
+    "why": "The assistant has no tools, so there are no tool results to clear."
+   },
+   {
+    "t": "Lower effort so that new turns think far less",
+    "ok": false,
+    "why": "It slows future growth and weakens planning, while the accumulated thinking stays in context."
+   }
+  ],
+  "takeaway": "Clear the content type that is filling the window while keeping what users rely on.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing",
+  "exhibit": {
+   "title": "Current context",
+   "lang": "text",
+   "code": "system prompt             3,000\nuser messages            11,000\nvisible answers          38,000\nprior thinking blocks   131,000"
+  }
+ },
+ {
+  "objective": "2.6",
+  "angle": "Short sessions need no lifecycle machinery",
+  "difficulty": "hard",
+  "stem": "A returns assistant averages five turns and peaks at 6% of the context window. Accuracy and latency meet targets. An engineer proposes adding compaction, tool result clearing and a memory tool \"to be production ready.\" Customers rarely come back about the same order. What should the architect advise?",
+  "options": [
+   {
+    "t": "Add none of them, and monitor context use over time",
+    "ok": true,
+    "why": "No session approaches a limit and nothing needs to persist, so each mechanism would add risk for no gain."
+   },
+   {
+    "t": "Add compaction only, as insurance for long sessions",
+    "ok": false,
+    "why": "Sessions peak at 6%, so it would not trigger; there is no observed case for it."
+   },
+   {
+    "t": "Add tool result clearing only, to trim each request",
+    "ok": false,
+    "why": "At five turns there is little to clear, and clearing can disturb caching."
+   },
+   {
+    "t": "Add memory only, to recall each customer's orders",
+    "ok": false,
+    "why": "Customers rarely return about an order, and order data already lives in business systems."
+   }
+  ],
+  "takeaway": "Do not add context management where sessions are short and targets are met.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Background compaction avoids pausing the conversation",
+  "difficulty": "hard",
+  "stem": "A live voice assistant for field engineers holds very long sessions and must never stall while a user is waiting. Summaries of older turns are acceptable. The platform supports on-demand compaction, and the team can write application code. Users speak to it throughout the working day. Which approach fits?",
+  "options": [
+   {
+    "t": "Compact in the background and swap in the result",
+    "ok": true,
+    "why": "The summary is prepared while work continues, so no user turn has to wait on it."
+   },
+   {
+    "t": "Compact automatically at a token threshold",
+    "ok": false,
+    "why": "Simple to adopt, but it runs inside the request that hits the threshold, stalling that turn."
+   },
+   {
+    "t": "Compact on demand, pausing until it returns",
+    "ok": false,
+    "why": "This gives control over timing but still makes the conversation wait for the summary."
+   },
+   {
+    "t": "Restart the session when the window fills",
+    "ok": false,
+    "why": "It avoids summarizing delay but discards the history the long session depends on."
+   }
+  ],
+  "takeaway": "When pauses are unacceptable, run compaction alongside the conversation.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/compaction"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Lower effort reduces excessive tool calls",
+  "difficulty": "medium",
+  "stem": "A facilities agent running at xhigh effort misses its time target by half on simple work orders, as the trace shows. Accuracy is well above target, and the prompt asks for no extra checking. Which TWO steps are appropriate? (Select TWO.)",
+  "options": [
+   {
+    "t": "Lower the effort level by one or two steps",
+    "ok": true,
+    "why": "Effort affects tool calls as well as thinking, so lower settings tend to make fewer of them."
+   },
+   {
+    "t": "Re-run the evals to confirm accuracy holds",
+    "ok": true,
+    "why": "The accuracy margin suggests room, and measurement shows whether the lower setting keeps it."
+   },
+   {
+    "t": "Cap the agent at two tool calls per order",
+    "ok": false,
+    "why": "A fixed cap would break the orders that truly need more calls."
+   },
+   {
+    "t": "Lower max_tokens to force shorter turns",
+    "ok": false,
+    "why": "A lower limit truncates output without reducing the model's inclination to make extra tool calls."
+   },
+   {
+    "t": "Disable thinking to remove the extra checks",
+    "ok": false,
+    "why": "The model may not allow it, and effort is the recommended control."
+   }
+  ],
+  "takeaway": "Effort governs how much the agent does, including tool use.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+  "exhibit": {
+   "title": "Typical simple order",
+   "lang": "text",
+   "code": "get_order(771)\nget_asset(\"AHU-3\")\nget_order(771)\nlist_technicians()\nget_asset(\"AHU-3\")\nget_schedule(\"tech-12\")\nget_order(771)\nassign(771, \"tech-12\")"
+  }
+ },
+ {
+  "objective": "2.6",
+  "angle": "Delegate bulky side research to a subagent",
+  "difficulty": "medium",
+  "stem": "A planning agent must keep its context focused through a long session. Midway it needs to sift about 150 pages of vendor documentation to answer one compatibility question. It will not need the pages afterward. What is the best approach?",
+  "options": [
+   {
+    "t": "Have a subagent read them and return the answer",
+    "ok": true,
+    "why": "The pages fill the subagent's separate context, and only the conclusion returns to the planner."
+   },
+   {
+    "t": "Read them in the main context and compact after",
+    "ok": false,
+    "why": "This floods the planner and then summarizes its real working history along with the pages."
+   },
+   {
+    "t": "Save all of the pages with the memory tool first",
+    "ok": false,
+    "why": "Writing and rereading them still moves the pages through the planner's context."
+   },
+   {
+    "t": "Raise effort so that it can handle the pages",
+    "ok": false,
+    "why": "Effort does not add room or stop irrelevant pages from crowding the session."
+   }
+  ],
+  "takeaway": "Isolate bulky one-off reading in a subagent.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Raise effort when shallow reasoning fails hard debugging",
+  "difficulty": "hard",
+  "stem": "A debugging agent at low effort fixes simple bugs but on intermittent race conditions patches symptoms without tracing the cause. Those cases are costly, turnaround can be hours, and the prompt already asks it to find root causes. What should change first?",
+  "options": [
+   {
+    "t": "Raise the effort level for these debugging tasks",
+    "ok": true,
+    "why": "Reasoning depth is the shortfall, latency is not a constraint, and the instruction is already present."
+   },
+   {
+    "t": "Add stronger wording about finding root causes",
+    "ok": false,
+    "why": "The prompt already asks for this; emphasis does not supply the missing investigation."
+   },
+   {
+    "t": "Compact the context more often during each task",
+    "ok": false,
+    "why": "Nothing shows context is full, and summarizing could drop the clues a race needs."
+   },
+   {
+    "t": "Add memory so that it recalls previous race bugs",
+    "ok": false,
+    "why": "This may help repeat cases but does not deepen analysis of a new one."
+   }
+  ],
+  "takeaway": "If instructions are right but reasoning is shallow, raise effort.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ }
+]

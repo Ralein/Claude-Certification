@@ -1,0 +1,145 @@
+[
+{
+"objective":"3.2",
+"angle":"Formatter that must run after every edit",
+"difficulty":"easy",
+"stem":"A mobile team's CI keeps failing on formatting. CLAUDE.md says \"run the formatter after editing a file,\" and Claude usually does, but skips it in some long sessions. The team wants the formatter to run after every file edit, without relying on Claude to remember. What should they add?",
+"options":[
+{"t":"A PostToolUse hook that matches the edit tools","ok":true,"why":"A hook fires on its lifecycle event whatever Claude decides, so each edit is followed by the formatter without any reminder."},
+{"t":"A skill whose description says to format after edits","ok":false,"why":"Claude still decides whether to load and follow a skill, which is the same weakness the CLAUDE.md line already shows."},
+{"t":"A rules file scoped to source files that repeats the step","ok":false,"why":"A scoped rule only changes when the instruction loads. It remains context that Claude may skip during a long session."},
+{"t":"A formatter subagent that Claude delegates to after editing","ok":false,"why":"Delegation is Claude's choice, so the step can still be skipped, and a model call is wasteful for running a fixed command."}
+],
+"takeaway":"If an action must happen on every event, use a hook rather than an instruction.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Path-scoped rules for conventions on scattered files",
+"difficulty":"medium",
+"stem":"A payments repository has test files named *.test.ts beside the source files in dozens of folders. The team's testing conventions are about 40 lines long and matter only when Claude works on those tests. CLAUDE.md is already crowded. Where should the conventions go so they load at the right time?",
+"options":[
+{"t":"In the root CLAUDE.md, under a clearly labeled testing heading","ok":false,"why":"Everything in the root file loads in every session, which adds to the crowding even when nobody touches a test."},
+{"t":"In a .claude/rules/ file with a paths pattern for **/*.test.ts","ok":true,"why":"A path-scoped rule loads when Claude works with a matching file, wherever that file sits, and stays out of context otherwise."},
+{"t":"In a CLAUDE.md file placed in each folder that contains tests","ok":false,"why":"Nested files do load on demand, but dozens of copies must be kept in step and new folders are easily missed."},
+{"t":"In a separate file that the root CLAUDE.md pulls in with @path","ok":false,"why":"An import tidies the file but the imported text still loads at session start, so context use does not change."}
+],
+"takeaway":"Use paths-scoped rules for conventions tied to a file pattern spread across the tree.",
+"source":"https://code.claude.com/docs/en/memory"
+},
+{
+"objective":"3.2",
+"angle":"Repeatedly pasted procedure becomes a skill",
+"difficulty":"easy",
+"stem":"A release manager pastes the same 60-line release checklist into Claude Code every other week. The steps need judgment, such as deciding which changes belong in the notes. Between releases nobody wants the checklist taking up context. Which mechanism fits best?",
+"options":[
+{"t":"A section in the project CLAUDE.md holding the full checklist","ok":false,"why":"CLAUDE.md loads in every session, so the checklist would occupy context during all the weeks without a release."},
+{"t":"A Stop hook that prints the checklist when Claude finishes","ok":false,"why":"A Stop hook fires at the end of turns, not when a release starts, so the text would arrive often and late."},
+{"t":"A skill containing the checklist, run by name at release time","ok":true,"why":"A skill's body loads only when used, it can be invoked by name, and Claude can apply judgment to each step."},
+{"t":"A shell script that runs every checklist step in a fixed order","ok":false,"why":"A script suits mechanical steps. Choosing which changes belong in the notes needs judgment that a fixed script lacks."}
+],
+"takeaway":"A multi-step procedure you keep pasting belongs in a skill that loads on demand.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Verbose investigation delegated to protect main context",
+"difficulty":"medium",
+"stem":"During an incident, engineers often ask Claude to search several hundred megabytes of service logs while they continue designing a fix in the same session. The log output crowds the conversation, and only a short list of suspicious events is ever used afterward. Which approach fits this workflow?",
+"options":[
+{"t":"A skill that documents the log locations and the search commands to use","ok":false,"why":"It would help Claude search well, but the output still lands in the main conversation, which is the stated problem."},
+{"t":"A PostToolUse hook that writes each search result to a file for audit","ok":false,"why":"Saving a copy elsewhere does not by itself keep the results out of the conversation that Claude is reasoning in."},
+{"t":"A CLAUDE.md instruction asking Claude to keep its log summaries short","ok":false,"why":"Shorter replies from Claude do not shrink the raw tool output that each search adds to the context."},
+{"t":"A log-analysis subagent that searches in its own context and returns the key findings","ok":true,"why":"A subagent has a separate context window, so the noisy output stays there and only the short list returns."}
+],
+"takeaway":"Send high-volume side work to a subagent when only its conclusions matter.",
+"source":"https://code.claude.com/docs/en/sub-agents"
+},
+{
+"objective":"3.2",
+"angle":"Sharing one setup across many repositories with updates",
+"difficulty":"hard",
+"stem":"A platform group has two skills, a hook and an MCP server definition that 14 service teams want. Each team decides for itself whether to adopt them. The group ships fixes about twice a month and needs adopters to receive them without copying files. How should the setup be distributed?",
+"options":[
+{"t":"Commit the files under .claude/ in a template repository that each team copies once","ok":false,"why":"A copy is a snapshot. The twice-monthly fixes would not reach teams unless someone copied the files again."},
+{"t":"Package them as a plugin and list it in a marketplace that the teams can add","ok":true,"why":"A plugin bundles these components, each team opts in by installing it, and new versions come through the marketplace."},
+{"t":"Deploy them to every developer machine through the organization's managed settings","ok":false,"why":"Managed deployment suits mandatory policy. Here adoption is each team's choice, so forcing the setup on everyone conflicts with that."},
+{"t":"Ask each developer to place the skills and hook in their own ~/.claude/ directory","ok":false,"why":"Personal installs drift apart and every fix must be repeated by hand on each machine."}
+],
+"takeaway":"For opt-in reuse across repositories with updates, publish a plugin through a marketplace.",
+"source":"https://code.claude.com/docs/en/plugins/overview"
+},
+{
+"objective":"3.2",
+"angle":"Stopping Claude from starting a side-effect skill",
+"difficulty":"medium",
+"stem":"A team's /deploy-staging skill works well. Last week Claude decided on its own to run it after finishing a bug fix, which interrupted a QA session. Engineers still want to type /deploy-staging when they choose. What is the most direct change?",
+"options":[
+{"t":"Set user-invocable: false in the skill's frontmatter","ok":false,"why":"This does the reverse: it hides the skill from engineers and leaves Claude free to invoke it."},
+{"t":"Add a PreToolUse hook that rejects the deploy command","ok":false,"why":"A hook on the command would also block the deploys that engineers ask for, unless it gained extra logic to tell them apart."},
+{"t":"Set disable-model-invocation: true in the frontmatter","ok":true,"why":"This keeps Claude from loading the skill by itself while engineers can still run it by name."},
+{"t":"Reword the description to say it runs only when a person asks","ok":false,"why":"Better wording lowers the chance but still leaves the decision with Claude, and a frontmatter field settles it directly."}
+],
+"takeaway":"Use disable-model-invocation for workflows that only a person should start.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Style preference favors instructions over a blocking hook",
+"difficulty":"hard",
+"stem":"A data team likes commit subjects written in the imperative mood, such as \"Add retry logic.\" Claude follows this most of the time. The lead says an occasional miss is harmless, the rule needs judgment about wording, and nobody wants commits rejected over it. What should the team do?",
+"options":[
+{"t":"State the preference with two examples in the project CLAUDE.md","ok":true,"why":"A soft wording preference belongs in instructions. Examples improve adherence, and the lead has said rare misses cost nothing."},
+{"t":"Add a PreToolUse command hook that rejects non-imperative subjects","ok":false,"why":"It would block commits, which nobody wants, and a script cannot reliably judge grammatical mood."},
+{"t":"Add a PreToolUse prompt hook where a model judges subjects","ok":false,"why":"A model can judge mood, but this adds a call per check and denies commits, against the lead's wish."},
+{"t":"Create a commit-writer subagent that every commit must go through","ok":false,"why":"Delegating each commit adds cost and delay, and Claude would still choose whether to delegate."}
+],
+"takeaway":"Enforce with hooks what must never slip; express soft preferences as instructions.",
+"source":"https://code.claude.com/docs/en/features-overview"
+},
+{
+"objective":"3.2",
+"angle":"Conditional file protection needs a scripted hook",
+"difficulty":"hard",
+"stem":"A logistics team must stop Claude from changing database migrations that already exist on the main branch. Claude must still be able to create and revise new migration files in the same folder. A CLAUDE.md warning was ignored once and corrupted a release. What should they implement?",
+"options":[
+{"t":"A permissions deny rule covering edits to every file in the migrations folder","ok":false,"why":"It enforces reliably but also blocks creating and revising new migrations, which the team still needs."},
+{"t":"A stronger CLAUDE.md section that lists which existing migrations are frozen","ok":false,"why":"Instructions remain advisory, and one miss has already caused damage. The list would also go stale."},
+{"t":"A PostToolUse hook that reports an error after a merged migration is edited","ok":false,"why":"PostToolUse runs after the edit has happened, so it can report the damage but not prevent it."},
+{"t":"A PreToolUse hook whose script blocks edits to files already present on main","ok":true,"why":"The script can check the branch before each edit and block only merged migrations, which a path pattern cannot express."}
+],
+"takeaway":"When a block depends on runtime state, use a PreToolUse hook that checks it.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Skill not triggering because its description is vague",
+"difficulty":"medium",
+"stem":"A support engineering team wrote a skill for triaging customer bug reports. Running /triage works well, yet Claude never loads it when an engineer pastes a report and says \"can you look at this customer issue?\" What should they change first?",
+"exhibit":{"title":".claude/skills/triage/SKILL.md","lang":"yaml","code":"---\nname: triage\ndescription: Internal helper, version 2.\n---\n1. Extract product, version and steps to reproduce.\n2. Search for duplicate issues.\n3. Assign a severity from P1 to P4.\n4. Draft a reply to the reporter."},
+"options":[
+{"t":"Add a CLAUDE.md line telling Claude to run /triage for every message","ok":false,"why":"It would fire on unrelated requests and works around a description that should carry this information."},
+{"t":"Add context: fork so the skill runs in a separate subagent","ok":false,"why":"This changes where the skill runs once chosen. It does nothing to help Claude recognize when to choose it."},
+{"t":"Rewrite the description to say it triages customer bug reports and when to use it","ok":true,"why":"Claude matches requests against the description, and the current one says nothing about bugs, customers or triage."},
+{"t":"Add more detailed steps and examples to the body of the skill file","ok":false,"why":"The body loads only after the skill is selected, so it cannot influence whether Claude selects it."}
+],
+"takeaway":"Claude picks skills from their descriptions, so say what each does and when to use it.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"What changes when .claude setup becomes a plugin",
+"difficulty":"medium",
+"stem":"A team converts its .claude/ setup into the ops-kit plugin shown below and publishes it. Teammates install it, and some already have a personal /review skill. Which TWO behaviors should the team expect? (Select TWO.)",
+"exhibit":{"title":"Plugin directory","lang":"text","code":"ops-kit/\n  .claude-plugin/\n    plugin.json        # name: ops-kit\n  skills/\n    review/\n      SKILL.md         # has a description\n  CLAUDE.md            # copied from the project"},
+"options":[
+{"t":"The review skill is invoked as /ops-kit:review rather than /review","ok":true,"why":"Plugin skills are namespaced with the plugin name, which lets several plugins coexist without clashes."},
+{"t":"The CLAUDE.md in the plugin folder does not load as project context","ok":true,"why":"Claude Code does not load a CLAUDE.md at a plugin root. Guidance meant to ship with a plugin belongs in a skill."},
+{"t":"The CLAUDE.md text is appended to each user's personal memory file","ok":false,"why":"Installing a plugin does not rewrite a user's ~/.claude/CLAUDE.md, and the plugin's file is simply not loaded."},
+{"t":"A teammate's own /review skill is replaced by the one in the plugin","ok":false,"why":"Both remain available, because the plugin version carries its namespace and does not collide with the personal name."},
+{"t":"The skill loses its description matching and must be typed by name","ok":false,"why":"Plugin skills can still be loaded by Claude when the description matches, unless their frontmatter says otherwise."}
+],
+"takeaway":"Plugin skills are namespaced, and a plugin's root CLAUDE.md is not loaded.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+}
+]

@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "2.6",
+  "angle": "Tool result clearing for bulky stale results",
+  "difficulty": "medium",
+  "stem": "A code migration agent runs for hours, opening hundreds of files. Old file contents dominate its context. Once a file is edited it is rarely needed, and can be reread from disk. The discussion itself is short. Which lifecycle strategy fits best?",
+  "options": [
+   {
+    "t": "Clear older tool results with context editing",
+    "ok": true,
+    "why": "The bulk is stale results that can be fetched again, which is exactly what clearing by rule removes."
+   },
+   {
+    "t": "Compact the conversation into a summary",
+    "ok": false,
+    "why": "This suits long discussion, but it spends a summarizing pass and may blur details when the bulk is re-readable files."
+   },
+   {
+    "t": "Save each file's contents to the memory tool",
+    "ok": false,
+    "why": "Files already persist on disk, so copying them into memory adds writes and keeps no new knowledge."
+   },
+   {
+    "t": "Clear older thinking blocks with context editing",
+    "ok": false,
+    "why": "Thinking is not what fills this context; file contents returned by tools are."
+   }
+  ],
+  "takeaway": "Clear bulky tool results that can be fetched again.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Memory tool persists learning across separate sessions",
+  "difficulty": "easy",
+  "stem": "A support engineering agent handles each incident in a new session. Engineers complain that it rediscovers the same quirks of their deployment every time, such as which service logs in a different time zone. Each session currently starts with no knowledge of earlier ones. Which mechanism addresses this?",
+  "options": [
+   {
+    "t": "Give it the memory tool backed by durable storage",
+    "ok": true,
+    "why": "It can record lessons as files and read them at the start of later sessions, which share no context otherwise."
+   },
+   {
+    "t": "Enable server-side compaction on every session",
+    "ok": false,
+    "why": "Compaction summarizes within one conversation and carries nothing into a new one."
+   },
+   {
+    "t": "Raise the effort level used for each new incident",
+    "ok": false,
+    "why": "More reasoning may rediscover a quirk faster but does not remember it next time."
+   },
+   {
+    "t": "Clear old tool results less often in each session",
+    "ok": false,
+    "why": "Keeping results longer helps only within one session, which then ends with the knowledge lost."
+   }
+  ],
+  "takeaway": "Use memory for knowledge that must outlive a session.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Compaction for long dialogue where turns matter",
+  "difficulty": "medium",
+  "stem": "A two-hour design assistant session is mostly discussion with few tool calls. It approaches the context limit. Later turns depend on decisions and their reasons from throughout the session, but not on exact wording. The team wants the session to continue without interruption. Which strategy fits?",
+  "options": [
+   {
+    "t": "Compact older turns into a summary",
+    "ok": true,
+    "why": "The bulk is dialogue whose gist matters, which a summary preserves while freeing room."
+   },
+   {
+    "t": "Clear old tool results by rule and continue",
+    "ok": false,
+    "why": "There are few tool calls, so clearing them would free almost nothing."
+   },
+   {
+    "t": "Drop the oldest turns as new ones arrive",
+    "ok": false,
+    "why": "Early decisions and reasons, which later turns depend on, would simply vanish."
+   },
+   {
+    "t": "Start a fresh session with no summary",
+    "ok": false,
+    "why": "All prior decisions would be lost, and users would have to restate them."
+   }
+  ],
+  "takeaway": "Compaction keeps the gist of long conversations; clearing removes specific bulk.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/compaction"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Frequent small clearing keeps breaking the cache",
+  "difficulty": "hard",
+  "stem": "An agent uses prompt caching and tool result clearing. Since clearing was enabled, cost per task has risen, although the window has ample headroom. The usage log is shown. The task runs for hundreds of turns. Which change addresses this?",
+  "options": [
+   {
+    "t": "Require a large clear_at_least for each pass",
+    "ok": true,
+    "why": "Each clear invalidates the cached prefix, so clearing rarely and in bulk lets many later turns reuse it."
+   },
+   {
+    "t": "Lower the trigger so clearing starts sooner",
+    "ok": false,
+    "why": "Clearing would begin sooner and happen on more turns, breaking the cache even more often."
+   },
+   {
+    "t": "Keep fewer recent tool results after clearing",
+    "ok": false,
+    "why": "It frees a little more now, but each pass still invalidates the cache and risks needed results."
+   },
+   {
+    "t": "Turn caching off so rewrites are not billed",
+    "ok": false,
+    "why": "Without caching the whole history is billed at the base rate on every turn, which costs more."
+   }
+  ],
+  "takeaway": "Make each cache-breaking clear large enough to pay for itself.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing",
+  "exhibit": {
+   "title": "Usage by turn",
+   "lang": "text",
+   "code": "turn  tool results cleared   cache_read   cache_write\n 41        1  (900 tok)          6,000       80,000\n 42        1  (700 tok)          6,000       80,400\n 43        1  (1,100 tok)        6,000       80,100"
+  }
+ },
+ {
+  "objective": "2.6",
+  "angle": "Exclude critical tool results from clearing",
+  "difficulty": "medium",
+  "stem": "A compliance agent loads a rules extract once, through a get_rules tool, then reviews hundreds of files. After tool result clearing was enabled, it began applying rules from memory and got some wrong. File results are large; the extract is small. What should change?",
+  "options": [
+   {
+    "t": "Add get_rules to the tools excluded from clearing",
+    "ok": true,
+    "why": "The small extract stays in context for the whole run while the large file results are still cleared."
+   },
+   {
+    "t": "Disable clearing so that nothing is ever removed",
+    "ok": false,
+    "why": "The hundreds of large file results would then overflow the window again."
+   },
+   {
+    "t": "Raise the number of recent results that are kept",
+    "ok": false,
+    "why": "The extract was loaded first, so hundreds of later results would still push it out."
+   },
+   {
+    "t": "Have the agent call get_rules again for each file",
+    "ok": false,
+    "why": "It works but repeats the same content hundreds of times when a setting can simply retain it."
+   }
+  ],
+  "takeaway": "Protect small, long-lived results from rule-based clearing.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Allocate effort per role in multi-agent work",
+  "difficulty": "medium",
+  "stem": "A research system has an orchestrator that plans and reconciles findings, and many subagents that each look up one fact. All run at high effort. Quality is good, but cost and elapsed time are over target. The evaluation is shown. The orchestrator runs once per research question. What should change first?",
+  "options": [
+   {
+    "t": "Lower subagent effort and keep the orchestrator high",
+    "ok": true,
+    "why": "Savings come from the many easy calls, while the hard planning and reconciliation keep their depth."
+   },
+   {
+    "t": "Lower orchestrator effort and keep subagents high",
+    "ok": false,
+    "why": "This weakens the one hard reasoning role and leaves the many costly calls unchanged."
+   },
+   {
+    "t": "Lower effort for every agent in the system at once",
+    "ok": false,
+    "why": "It saves more but risks the reconciliation step, where nothing shows there is spare capability."
+   },
+   {
+    "t": "Run the subagents one after another, not together",
+    "ok": false,
+    "why": "Total tokens stay the same, so cost does not fall, and the elapsed time gets longer."
+   }
+  ],
+  "takeaway": "Spend effort where the reasoning is hard.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+  "exhibit": {
+   "title": "Accuracy by role and effort",
+   "lang": "text",
+   "code": "role            calls/run   high    low\nfact lookup         60      98%     97%\nreconciliation       1      92%     78%"
+  }
+ },
+ {
+  "objective": "2.6",
+  "angle": "Per-message effort change preserves the prompt cache",
+  "difficulty": "hard",
+  "stem": "A coding assistant's long sessions alternate between routine edits and occasional hard design questions. The model supports per-message effort, and the history is large and cached. Latency on routine turns matters, as does depth on design turns. What is the best design?",
+  "options": [
+   {
+    "t": "Change effort with per-message updates",
+    "ok": true,
+    "why": "Each turn gets suitable depth while everything before the change stays byte-identical, so the cache still matches."
+   },
+   {
+    "t": "Change the top-level effort value by turn",
+    "ok": false,
+    "why": "It matches depth to turns, but changing the top-level value can invalidate the large cached history."
+   },
+   {
+    "t": "Hold effort high for the whole of every session",
+    "ok": false,
+    "why": "The cache is safe and design turns are deep, but routine turns pay latency the user notices."
+   },
+   {
+    "t": "Start a new low-effort session for each routine edit",
+    "ok": false,
+    "why": "The new session lacks the history and its cache, so it must rebuild context each time."
+   }
+  ],
+  "takeaway": "Vary effort with per-message changes when the cache matters.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort-per-message"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Thinking consumes max_tokens before any answer",
+  "difficulty": "medium",
+  "stem": "An analysis service began returning empty answers on its hardest inputs after effort was raised to max. A failing response is shown. Evals had found high effort just as accurate as max on these inputs. What should the architect do?",
+  "exhibit": {
+   "title": "Response (abridged)",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"max_tokens\",\n  \"content\": [\n    {\"type\": \"thinking\", \"thinking\": \"\",\n     \"signature\": \"EqQB...\"}\n  ],\n  \"usage\": {\"output_tokens\": 16000}\n}"
+  },
+  "options": [
+   {
+    "t": "Return to high effort and keep room for the answer",
+    "ok": true,
+    "why": "Thinking used the whole limit. High effort was measured as equally accurate and spends far less on thinking."
+   },
+   {
+    "t": "Keep max effort and raise max_tokens several times",
+    "ok": false,
+    "why": "It could produce answers, but pays for extra thinking that evals show buys no accuracy."
+   },
+   {
+    "t": "Keep max effort and retry each empty response",
+    "ok": false,
+    "why": "The same limit and depth are likely to truncate again, doubling the cost."
+   },
+   {
+    "t": "Keep max effort and compact the input history",
+    "ok": false,
+    "why": "The limit reached is on output; freeing input space does not stop thinking from using it."
+   }
+  ],
+  "takeaway": "Thinking counts toward max_tokens, so match effort and limit to the task.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Task budget lets the loop finish gracefully",
+  "difficulty": "medium",
+  "stem": "A due diligence agent's long runs sometimes exceed the token spend planned per matter. Cutting them off in code leaves no report. The business wants a report of findings so far, at a roughly predictable spend. The model supports task budgets. What fits?",
+  "options": [
+   {
+    "t": "Give the agent's whole loop a task budget",
+    "ok": true,
+    "why": "The model sees a running countdown and can prioritize and wrap up with a report as the budget runs down."
+   },
+   {
+    "t": "Set a small max_tokens on every request",
+    "ok": false,
+    "why": "This caps a single response, not the loop, and truncates mid-thought without a final report."
+   },
+   {
+    "t": "Set a lower cap on the number of turns",
+    "ok": false,
+    "why": "The loop stops abruptly at the cap, with nothing prompting the agent to report first."
+   },
+   {
+    "t": "Set the lowest effort level on every turn",
+    "ok": false,
+    "why": "It reduces spend but gives no budget signal and may weaken the diligence itself."
+   }
+  ],
+  "takeaway": "Use a task budget when the agent should pace itself and finish cleanly.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/task-budgets"
+ },
+ {
+  "objective": "2.6",
+  "angle": "Effort sweep on evals before carrying over settings",
+  "difficulty": "hard",
+  "stem": "A team is moving a long-running agent to a newer model. The old one ran at high effort. Release has two weeks of slack, an evaluation suite exists, and targets cover both accuracy and time per task. How should effort be chosen?",
+  "options": [
+   {
+    "t": "Run the suite at several levels and pick by both targets",
+    "ok": true,
+    "why": "Levels are calibrated per model, and both targets can be measured in the time available."
+   },
+   {
+    "t": "Keep high effort, since it met both targets on the old model",
+    "ok": false,
+    "why": "The same label does not produce the same thinking on a newer model, so past results do not transfer."
+   },
+   {
+    "t": "Use the new model's default level and watch production",
+    "ok": false,
+    "why": "A sensible starting point, but there is time and a suite to check it before users are affected."
+   },
+   {
+    "t": "Use max effort first and lower it if users report delays",
+    "ok": false,
+    "why": "This treats users as the latency test and may carry large cost for little gain."
+   }
+  ],
+  "takeaway": "Re-measure effort on each new model against your own targets.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ }
+]

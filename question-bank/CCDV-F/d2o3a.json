@@ -3,7 +3,7 @@
   "objective": "2.3",
   "angle": "Shared team permissions go in committed project settings",
   "difficulty": "easy",
-  "stem": "A team wants every developer who clones the repository to be allowed to run the project's test command without a prompt, once they trust the folder. Personal preferences should stay personal. Where should the allow rule go?",
+  "stem": "A team wants every developer who clones the repository to be allowed to run the project's test command without a prompt, once they trust the folder. Developers' other personal preferences should stay on their own machines. Where should the allow rule go?",
   "options": [
    {
     "t": "In .claude/settings.json, committed to the repository",
@@ -23,7 +23,7 @@
    {
     "t": "In CLAUDE.md, as a note that tests are pre-approved",
     "ok": false,
-    "why": "CLAUDE.md is context for the model and grants no permission."
+    "why": "CLAUDE.md is context that guides the model. It does not grant any permission to run commands."
    }
   ],
   "takeaway": "Team configuration belongs in the committed project settings file.",
@@ -63,7 +63,7 @@
   "objective": "2.3",
   "angle": "Dateless model IDs are already pinned snapshots",
   "difficulty": "medium",
-  "stem": "During release review, an engineer blocks a config that sets model to claude-sonnet-5-6: 'There is no date in it, so it will silently move to newer weights.' The config targets the Claude API. What is the correct response?",
+  "stem": "During release review, an engineer blocks a config that sets model to claude-sonnet-5-6: 'There is no date in it, so it will silently move to newer weights.' The configuration in question targets the Claude API directly. What is the correct response?",
   "options": [
    {
     "t": "Agree, and append today's date to the ID so that the weights are frozen",
@@ -93,7 +93,7 @@
   "objective": "2.3",
   "angle": "Version prompts and gate changes with evaluations",
   "difficulty": "easy",
-  "stem": "A support team edits its production system prompt directly in an admin screen. Last week quality dropped, and nobody could say what had changed or restore the earlier text. Which two practices best prevent a repeat? (Select TWO.)",
+  "stem": "A support team edits its production system prompt directly in an web admin screen. Last week answer quality dropped, and nobody could say what had changed or restore the earlier text. Which two practices best prevent a repeat? (Select TWO.)",
   "options": [
    {
     "t": "Keep the prompt in version control and deploy it from there",
@@ -158,7 +158,7 @@
   "objective": "2.3",
   "angle": "Unconstrained plugin dependency breaks on upstream rename",
   "difficulty": "medium",
-  "stem": "A team's deploy plugin calls an MCP tool from another plugin. It stopped working for everyone who updated, after the other plugin's new major release renamed the tool. The manifest is shown. What change prevents this kind of break?",
+  "stem": "A team's deploy plugin calls an MCP tool from another plugin. It stopped working for everyone who updated, after the other plugin's new major release renamed the tool. The deploy plugin's current manifest is shown. What change prevents this kind of break?",
   "exhibit": {
    "title": ".claude-plugin/plugin.json",
    "lang": "json",
@@ -173,7 +173,7 @@
    {
     "t": "Copy the dependency's tool names into the deploy plugin's description",
     "ok": false,
-    "why": "A description has no effect on which dependency version is installed."
+    "why": "A description is informational and has no effect on which dependency version gets installed."
    },
    {
     "t": "Declare a version range for secrets-vault that covers the tested releases",
@@ -193,7 +193,7 @@
   "objective": "2.3",
   "angle": "Local settings override shared project values",
   "difficulty": "medium",
-  "stem": "A developer pulls a teammate's commit that changes the project's model, but her sessions still start on the old one. She sets no environment variables or flags, and there are no managed settings. The files are shown. Why?",
+  "stem": "A developer pulls a teammate's commit that changes the project's model, but her sessions still start on the old one. She sets no environment variables or flags, and there are no managed settings. The three settings files in play are shown. Why does this happen?",
   "exhibit": {
    "title": "Settings files",
    "lang": "text",
@@ -228,7 +228,7 @@
   "objective": "2.3",
   "angle": "Project deny cannot be overridden by user allow",
   "difficulty": "medium",
-  "stem": "A repository's .claude/settings.json denies Bash(terraform apply *). A platform engineer adds an allow rule for the same command to her ~/.claude/settings.json so she can apply from this repository. What happens when Claude tries to run it?",
+  "stem": "A repository's .claude/settings.json denies Bash(terraform apply *). A platform engineer adds an allow rule for the same command to her ~/.claude/settings.json so she can apply from this repository. She has trusted the folder. What happens when Claude then tries to run that command?",
   "options": [
    {
     "t": "It runs, because user rules are personal and override the shared project file",
@@ -243,7 +243,7 @@
    {
     "t": "It prompts her, because a conflict between files is resolved by asking",
     "ok": false,
-    "why": "Conflicts are not turned into prompts. The deny rule decides."
+    "why": "Conflicting rules from different files are not turned into a prompt. The deny rule decides."
    },
    {
     "t": "It runs once, then the project rule applies again in later sessions",
@@ -273,7 +273,7 @@
    {
     "t": "Add a line to the project CLAUDE.md file saying that all test commands are approved",
     "ok": false,
-    "why": "Instructions in CLAUDE.md do not grant permission to run commands."
+    "why": "Instructions in CLAUDE.md shape behavior but do not grant permission to run a command."
    },
    {
     "t": "Pass --allowedTools listing the test command and the file tools it needs",
@@ -283,7 +283,7 @@
    {
     "t": "Raise --max-turns so Claude can retry the command until it succeeds",
     "ok": false,
-    "why": "A refused command stays refused however many turns are available."
+    "why": "A command refused for lack of permission stays refused, however many turns are available."
    }
   ],
   "takeaway": "Headless jobs must pre-approve the tools they need.",
@@ -293,7 +293,7 @@
   "objective": "2.3",
   "angle": "Model key edits do not reach running sessions",
   "difficulty": "hard",
-  "stem": "A developer edits .claude/settings.local.json during a running session, adding a deny rule and changing the model key. Claude is refused by the new deny rule at once, yet the session keeps using the old model. What explains this?",
+  "stem": "A developer edits .claude/settings.local.json during a running session, adding a deny rule and changing the model key. Claude is refused by the new deny rule at once, yet the session keeps using the old model. The file has no other errors. What explains this?",
   "options": [
    {
     "t": "The model value is read at session start, so switching now needs /model",
@@ -313,7 +313,7 @@
    {
     "t": "The model changes only after the conversation is compacted for the first time",
     "ok": false,
-    "why": "Compaction summarizes history and does not reload the model setting."
+    "why": "Compaction summarizes the conversation history. It does not re-read the model key from settings."
    }
   ],
   "takeaway": "Permissions reload live; some keys, including model, apply at session start.",

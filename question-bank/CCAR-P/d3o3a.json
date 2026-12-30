@@ -1,0 +1,146 @@
+[
+{
+ "objective":"3.3",
+ "angle":"answer chunk ranks below the retrieval cutoff",
+ "difficulty":"medium",
+ "stem":"A policy assistant misses its accuracy target. Latency has 900 ms of headroom. A reranker over 30 candidates adds about 250 ms. The team analyzed failed questions as shown. Which change should they make?",
+ "exhibit":{"title":"Failure analysis (200 failed questions)","lang":"text","code":"retriever: top_k = 5\nanswer chunk in top 5 ............ 14\nanswer chunk ranked 6-30 ......... 163\nanswer chunk not in top 30 ....... 23"},
+ "options":[
+  {"t":"Retrieve 30 candidates and rerank them, passing only the best five to the model","ok":true,"why":"Most failures have the answer just below the cutoff, and reranking surfaces it within the latency headroom."},
+  {"t":"Raise reasoning effort so the model reads the five chunks more closely","ok":false,"why":"In most failures the answer is not among the five chunks, so closer reading cannot find it."},
+  {"t":"Move to a higher model tier and keep retrieving the same five chunks","ok":false,"why":"A stronger model helps when the evidence is present, which holds for only 14 of the 200 failures."},
+  {"t":"Re-embed the whole corpus with smaller chunks and keep top_k at five","ok":false,"why":"Re-chunking might help the 23 missing cases, but most answers are already found and merely ranked too low."}
+ ],
+ "takeaway":"Locate where the answer ranks before choosing a retrieval fix.",
+ "source":"Exam guide"
+},
+{
+ "objective":"3.3",
+ "angle":"evidence retrieved yet reasoning across it fails",
+ "difficulty":"hard",
+ "stem":"An insurance assistant misses its accuracy target. In 92% of failures, every relevant clause was in the context, but the answer applied an exclusion and its exception in the wrong order. Response time has ample slack, and cost per query is modest. What should be tried first?",
+ "options":[
+  {"t":"Raise the reasoning effort and rerun the failed cases in the evaluation set","ok":true,"why":"The evidence is present and the errors are multi-step reasoning, so more effort targets the constraint using the available latency slack."},
+  {"t":"Retrieve three times as many clauses so that nothing relevant can be missed","ok":false,"why":"Missing evidence would justify this, but 92% of failures already had every relevant clause available."},
+  {"t":"Add a reranker so that the exclusion and exception appear first in context","ok":false,"why":"Reordering helps when relevant text is buried or cut off. Here the model saw it and misapplied it."},
+  {"t":"Rewrite the chunking so each exclusion sits in one chunk with its exception","ok":false,"why":"That suits failures where the pair was split and one half was missed, but both halves were present."}
+ ],
+ "takeaway":"When the evidence is in context and reasoning fails, spend on reasoning, not retrieval.",
+ "source":"https://platform.claude.com/docs/en/build-with-claude/effort"
+},
+{
+ "objective":"3.3",
+ "angle":"independent tool calls run one after another",
+ "difficulty":"easy",
+ "stem":"A travel assistant exceeds its latency target. Its answers are accurate. The trace shows one typical request. The tools are read-only and none needs another's result. Which change reduces latency most without risking accuracy?",
+ "exhibit":{"title":"Request trace","lang":"text","code":"llm turn 1            0.9 s  -> get_flights\nget_flights           1.8 s\nllm turn 2            0.9 s  -> get_hotels\nget_hotels            1.7 s\nllm turn 3            0.9 s  -> get_weather\nget_weather           1.6 s\nllm turn 4 (answer)   1.4 s"},
+ "options":[
+  {"t":"Have Claude request the three tools in one turn and execute them concurrently","ok":true,"why":"This removes two model turns and overlaps the tool waits, with the same information reaching the answer."},
+  {"t":"Move the assistant to a faster tier so that each of the four turns is shorter","ok":false,"why":"It trims model time but leaves the tools sequential, and risks the accuracy that is currently fine."},
+  {"t":"Cache the system prompt so that each of the four model turns starts sooner","ok":false,"why":"Caching helps input processing somewhat, yet tool waits and extra turns dominate this trace."},
+  {"t":"Set a one-second timeout on each tool and answer with whatever has arrived","ok":false,"why":"Every tool takes over a second, so this would drop data and damage the answers."}
+ ],
+ "takeaway":"Run independent, read-only tool calls in parallel.",
+ "source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+},
+{
+ "objective":"3.3",
+ "angle":"large static prefix drives time to first token",
+ "difficulty":"medium",
+ "stem":"A compliance assistant sends the same 60,000-token rulebook and instructions with every question, several times a minute. Time to first token is the complaint; output is short and accuracy meets target. Usage shows no cache reads or writes. Which change should the architect make?",
+ "options":[
+  {"t":"Add a cache breakpoint after the rulebook, keeping questions after it","ok":true,"why":"Frequent calls share a large stable prefix, so cache reads cut processing time without changing what the model sees."},
+  {"t":"Retrieve just the rulebook sections that match each incoming question","ok":false,"why":"This shrinks input, but risks dropping relevant rules when accuracy is already meeting target."},
+  {"t":"Summarize the rulebook to a fifth of its size and send the summary","ok":false,"why":"Faster, but a summary loses rule detail and puts the accuracy target at risk."},
+  {"t":"Lower the output limit so that each response finishes being generated","ok":false,"why":"Output is already short, and the complaint is the wait before the first token appears."}
+ ],
+ "takeaway":"A large, stable, frequently reused prefix is the case for prompt caching.",
+ "source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+},
+{
+ "objective":"3.3",
+ "angle":"streaming addresses perceived wait for long drafts",
+ "difficulty":"medium",
+ "stem":"Lawyers wait 25 seconds staring at a blank screen while the assistant drafts a two-page clause memo. They want the full memo at its current quality, and they usually start reading from the top at once. The application is not streaming. What is the best change?",
+ "options":[
+  {"t":"Stream the response so that the memo's text appears while it is still being generated","ok":true,"why":"Lawyers can read from the start almost immediately, and neither the model nor the memo changes."},
+  {"t":"Ask for a one-page memo so that generation takes about half the time","ok":false,"why":"This would be right if readers wanted less, but they want the full two-page memo."},
+  {"t":"Switch to a smaller model tier that generates the same memo faster","ok":false,"why":"It risks the quality the lawyers want to keep, to shorten a wait that streaming hides."},
+  {"t":"Lower reasoning effort so that the model starts writing much sooner","ok":false,"why":"This may reduce quality, and the screen would still stay blank until the whole memo is done."}
+ ],
+ "takeaway":"Streaming improves perceived latency without trading away quality.",
+ "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+},
+{
+ "objective":"3.3",
+ "angle":"unused verbose output is the latency source",
+ "difficulty":"medium",
+ "stem":"A fraud screen calls Claude during checkout and must answer within two seconds. It currently takes six. The service reads only a risk label, yet the prompt asks for the label followed by a detailed narrative that nobody reads or stores. Labels are accurate. What should change?",
+ "options":[
+  {"t":"Ask for just the risk label and confirm that accuracy still holds on the test set","ok":true,"why":"Generation time scales with output, so dropping unused narrative removes most of the delay at little risk."},
+  {"t":"Stream the response and act as soon as the label text has arrived","ok":false,"why":"This helps if the narrative is needed later, but nobody uses it and it still costs time and money."},
+  {"t":"Move to the fastest model tier and keep the narrative in the prompt","ok":false,"why":"It may miss the accuracy currently achieved, while still generating text that nobody reads."},
+  {"t":"Cache the instructions so that the request is processed more quickly","ok":false,"why":"Input processing is not where six seconds go when the model writes a long narrative."}
+ ],
+ "takeaway":"Do not pay latency for output nothing consumes.",
+ "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+},
+{
+ "objective":"3.3",
+ "angle":"lower effort before changing tier when accuracy has margin",
+ "difficulty":"hard",
+ "stem":"A code-review assistant on the Opus tier at medium effort scores 96% on its eval set against a 92% target. Developers say it is too slow. Time is mostly thinking. An earlier trial of the Sonnet tier scored 85%. What should the architect try first?",
+ "options":[
+  {"t":"Set effort to low on the current tier and rerun the evaluation set","ok":true,"why":"There is accuracy margin and thinking dominates time, so lower effort targets latency while keeping the tier that passes."},
+  {"t":"Switch to the Sonnet tier and raise its effort until accuracy recovers","ok":false,"why":"The smaller tier started well below target, and raising effort gives back the latency the switch was meant to save."},
+  {"t":"Cache the system prompt and repository guide across review requests","ok":false,"why":"Worth doing for input-heavy latency, but the stem says time is mostly thinking."},
+  {"t":"Keep the settings and stream results so developers see progress sooner","ok":false,"why":"Streaming changes perception only, and there is measured accuracy margin available to buy real speed."}
+ ],
+ "takeaway":"With accuracy headroom and slow thinking, lower effort and re-measure.",
+ "source":"https://platform.claude.com/docs/en/build-with-claude/effort"
+},
+{
+ "objective":"3.3",
+ "angle":"smaller tier passes the eval for simple routing",
+ "difficulty":"easy",
+ "stem":"An IVR system classifies caller text into 12 intents and must respond within one second. It runs on the Opus tier and takes 2.5 seconds. On 2,000 labeled calls, the Haiku tier scores 97.1% against Opus at 97.4%, with a 95% requirement. Which change is best?",
+ "options":[
+  {"t":"Move intent classification to the Haiku tier and monitor accuracy","ok":true,"why":"It clears the accuracy bar with room to spare and is built for fast, high-volume work."},
+  {"t":"Keep Opus and set effort to low so each classification runs faster","ok":false,"why":"This may help, but a tier that already passes the eval gives a much surer path under one second."},
+  {"t":"Keep Opus and play a filler message while the classifier is working","ok":false,"why":"A filler hides the delay without meeting the stated one-second response requirement."},
+  {"t":"Run Haiku and Opus together and use Opus whenever the two disagree","ok":false,"why":"Waiting for Opus keeps the slow path, adding cost for a 0.3 point gain above what is required."}
+ ],
+ "takeaway":"Choose the fastest tier that meets the accuracy requirement on your own data.",
+ "source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+},
+{
+ "objective":"3.3",
+ "angle":"pick best candidate inside a hard latency limit",
+ "difficulty":"medium",
+ "stem":"A voice-support product has a hard limit of 3.0 seconds at p95; a slower response is cut off and counts as a failed call. Within that limit, higher answer accuracy is better. Cost differences are negligible. Which configuration should ship?",
+ "exhibit":{"title":"Evaluation results","lang":"text","code":"config                       accuracy  p50    p95\nA  small tier, top_k 5          86%    1.1s   1.9s\nB  small tier, top_k 20+rerank  91%    1.6s   2.8s\nC  mid tier,   top_k 20+rerank  94%    2.4s   4.1s\nD  mid tier,   top_k 5          89%    2.0s   3.4s"},
+ "options":[
+  {"t":"Config B, the most accurate option that keeps p95 within the limit","ok":true,"why":"Its p95 of 2.8 seconds meets the limit, and 91% beats the only other compliant choice."},
+  {"t":"Config C, the most accurate option, whose typical call is 2.4 seconds","ok":false,"why":"The limit is on p95, and at 4.1 seconds many calls would be cut off."},
+  {"t":"Config A, the fastest option, which leaves the most headroom for spikes","ok":false,"why":"Extra headroom has no stated value here, and it gives up five accuracy points."},
+  {"t":"Config D, which uses the stronger tier with a light retrieval stage","ok":false,"why":"Its p95 of 3.4 seconds breaks the limit and it is less accurate than B."}
+ ],
+ "takeaway":"Filter by the hard constraint first, then maximize the other measure.",
+ "source":"Exam guide"
+},
+{
+ "objective":"3.3",
+ "angle":"two independent latency fixes with accuracy unchanged",
+ "difficulty":"medium",
+ "stem":"A claims assistant takes 9 seconds against a 4-second target. It makes three independent, read-only lookups in separate turns, and it sends a fixed 40,000-token manual uncached on every turn. Accuracy just meets target. Which changes should the architect make? (Select TWO.)",
+ "options":[
+  {"t":"Issue the three lookups in one turn and run them concurrently","ok":true,"why":"Fewer model turns and overlapping waits cut latency while the model receives the same data."},
+  {"t":"Cache the fixed manual so later turns and requests read it from cache","ok":true,"why":"A large unchanging prefix is reprocessed each turn today; cache reads reduce that without altering content."},
+  {"t":"Drop the manual's rarely used chapters from the system prompt","ok":false,"why":"This saves time but accuracy has no margin, and rare chapters may matter for some claims."},
+  {"t":"Move the assistant to a smaller and faster model tier for all claims","ok":false,"why":"With accuracy only just meeting target, a weaker tier is likely to push it below."},
+  {"t":"Summarize each lookup result with another model call before answering","ok":false,"why":"This adds model calls to a latency-bound flow and may lose details from the results."}
+ ],
+ "takeaway":"Prefer latency changes that leave what the model knows and how it reasons intact.",
+ "source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+}
+]

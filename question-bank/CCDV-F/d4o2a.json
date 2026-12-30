@@ -1,0 +1,144 @@
+[
+{
+"objective":"4.2",
+"angle":"Truncated JSON parsed without checking stop_reason",
+"difficulty":"easy",
+"stem":"A claims service asks Claude for a JSON summary of each claim file. Short files parse fine. About 6% of long files fail with a JSON parse error, and the service logs the output as \"malformed model response\". What is the most likely cause and fix?",
+"exhibit":{"title":"Log of one failed request","lang":"json","code":"{\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": {\n    \"input_tokens\": 18400,\n    \"output_tokens\": 1024\n  },\n  \"text_tail\": \"...\\\"injuries\\\": [\\\"left wrist\\\", \\\"lower ba\"\n}"},
+"options":[
+{"t":"The output hit the token limit; raise max_tokens and check stop_reason before parsing","ok":true,"why":"The stop reason is max_tokens and output is exactly 1,024 tokens, so the JSON was cut off. The service should detect that rather than parse it."},
+{"t":"The model drifted from the format; add two example JSON summaries to the system prompt","ok":false,"why":"The text is well-formed up to the point where it stops. Examples cannot help output that is cut off by a limit."},
+{"t":"The input is too long for the model; split each claim file into parts before sending","ok":false,"why":"An 18,400-token input is small and was accepted. The failure is in the output length, which splitting the input does not directly address."},
+{"t":"The parser is too strict; add a repair step that closes any open brackets and quotes","ok":false,"why":"Closing brackets yields valid JSON with missing or half-written injuries, so incomplete claim data would flow downstream without any warning."}
+],
+"takeaway":"Check stop_reason before parsing; max_tokens means the output is incomplete.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+},
+{
+"objective":"4.2",
+"angle":"Swallowed tool error makes model invent order status",
+"difficulty":"medium",
+"stem":"A retail support bot sometimes tells customers an order \"shipped yesterday\" when it has not. In every bad transcript, the order API had timed out. The application code catches the timeout and returns a tool_result with an empty string as content. What should the developer fix first?",
+"options":[
+{"t":"Add a system prompt line telling the model never to guess the status of an order","ok":false,"why":"This may reduce guessing, but the model still cannot tell that the lookup failed. The wrong signal comes from the integration code."},
+{"t":"Return the failure as a tool_result with is_error true and say the lookup timed out","ok":true,"why":"An empty success result hides the failure. An explicit error tells the model what happened so it can retry or tell the customer honestly."},
+{"t":"Add an output check that blocks replies mentioning shipping when the result was empty","ok":false,"why":"This patches one symptom after generation and misses other invented details. The model should be told about the failure in the first place."},
+{"t":"Raise the effort level so the model reasons more about whether the data is complete","ok":false,"why":"More reasoning cannot recover information the integration threw away, and it adds cost and latency to every conversation."}
+],
+"takeaway":"A failed tool call must look like a failure to the model, not like an empty success.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+},
+{
+"objective":"4.2",
+"angle":"Under-acting because the request only asks for suggestions",
+"difficulty":"easy",
+"stem":"A developer's internal tool gives Claude file-editing tools and sends the user message \"Can you suggest some changes to speed up this query builder?\" Claude reads the files and lists good ideas, but edits nothing. The team expected the files to be changed. What is the best fix?",
+"options":[
+{"t":"Set tool_choice to any so that every response has to include a call to some tool","ok":false,"why":"A forced call could be another file read. It does not express the intent to edit, and it blocks a normal final answer."},
+{"t":"Raise the effort level so the model is more willing to go beyond the literal request","ok":false,"why":"The model understood the files and produced good ideas. Depth was not the problem, and the wording still asks for suggestions."},
+{"t":"Say plainly in the prompt that Claude should make the changes, not just suggest them","ok":true,"why":"Current models follow instructions closely. The request asked for suggestions, so stating that edits are wanted addresses the cause directly."},
+{"t":"Split the edit tool into several narrow tools so each kind of change is easier to pick","ok":false,"why":"Nothing shows the model struggled to choose or use the edit tool. It never tried, because it was not asked to change anything."}
+],
+"takeaway":"If you want action, ask for action; a request for suggestions gets suggestions.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+},
+{
+"objective":"4.2",
+"angle":"Refusal returned as HTTP 200 treated as empty answer",
+"difficulty":"medium",
+"stem":"A security-training platform logs \"empty reply, retrying\" several times a day. Each affected request returns HTTP 200 with stop_reason \"refusal\". The code retries the same request on the same model five times, and users then see a blank page. Which change addresses the failure?",
+"options":[
+{"t":"Keep the retry loop but add exponential backoff with jitter between the five attempts","ok":false,"why":"Backoff suits rate limits and overload. A refusal is a decision about the content, and waiting does not change the request."},
+{"t":"Treat any response with no text as an API error and alert the on-call engineer to it","ok":false,"why":"A refusal is not an API failure. Alerting on it as one misdiagnoses the cause and leaves users with a blank page."},
+{"t":"Raise max_tokens so that the model has enough room to finish the answer it was writing","ok":false,"why":"The stop reason is refusal, not max_tokens, so the output limit played no part in the empty reply."},
+{"t":"Branch on the refusal, show a clear message or fall back to another permitted model","ok":true,"why":"The same model usually declines the same request again. Code should read stop_details and either explain to the user or use a fallback."}
+],
+"takeaway":"A refusal is a successful HTTP response with its own handling path, not a transient error.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+},
+{
+"objective":"4.2",
+"angle":"Hallucinated answer when the document lacks it",
+"difficulty":"medium",
+"stem":"An HR assistant answers from a supplied handbook. Traces show the handbook is passed correctly and in full. When staff ask about topics the handbook does not cover, such as sabbaticals, the assistant gives a confident, plausible policy that does not exist. Which change targets this failure?",
+"options":[
+{"t":"Tell it to quote the supporting passage first, and to say when the handbook is silent","ok":true,"why":"It gives the model an allowed way to say the answer is missing and ties each claim to text, which targets invention on uncovered topics."},
+{"t":"Move the handbook to the end of the prompt so that it sits closest to the question","ok":false,"why":"The handbook is already read correctly on covered topics. Reordering does not tell the model what to do when content is absent."},
+{"t":"Split the handbook into sections and send only the one that best matches the question","ok":false,"why":"For uncovered topics no section matches, so the model gets a loosely related one and can still fill the gap with invention."},
+{"t":"Add a closing line to every answer asking staff to confirm the details with HR","ok":false,"why":"A disclaimer leaves the invented policy on screen. It shifts the work to staff without reducing how often false answers appear."}
+],
+"takeaway":"Give the model permission to say the source does not cover it, and require quotes.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+},
+{
+"objective":"4.2",
+"angle":"Inspect raw request and response before editing prompts",
+"difficulty":"medium",
+"stem":"Since last week, a travel app's itinerary assistant sometimes ignores the traveler's dietary restrictions. Between the chat screen and the API sit a profile service, a history trimmer and a prompt template, all edited recently. A product manager asks for a stronger instruction today. What should the developer do first?",
+"options":[
+{"t":"Add an emphatic system instruction to respect every dietary restriction listed","ok":false,"why":"If the restriction never reaches the model, no wording helps. This acts before knowing whether the fault is in the prompt or the pipeline."},
+{"t":"Move the app to a larger model tier and compare complaint rates over a week","ok":false,"why":"This is slow and costly, and a bigger model cannot honor data that one of the three changed components may have dropped."},
+{"t":"Capture the exact API payload and response for a failing case and read them","ok":true,"why":"It shows whether the restriction was actually sent, which separates an integration fault from a model output fault before anything is changed."},
+{"t":"Build a 200-case evaluation set for dietary restrictions and score the current prompt","ok":false,"why":"A useful later step, but a large set takes time and does not by itself reveal what a failing request actually contained."}
+],
+"takeaway":"First find out what the model actually received; then decide where the fault is.",
+"source":"Exam guide"
+},
+{
+"objective":"4.2",
+"angle":"Forgetting caused by sending only the latest message",
+"difficulty":"easy",
+"stem":"A banking chatbot passes single-question tests, but users complain that it forgets what they said one message earlier. For example, after a user names an account, the follow-up \"what's its balance?\" gets \"Which account do you mean?\" What explains this?",
+"exhibit":{"title":"Request handler","lang":"python","code":"def reply(session, user_text):\n    session.log.append(user_text)\n    response = client.messages.create(\n        model=MODEL,\n        max_tokens=1000,\n        system=SYSTEM,\n        messages=[{\"role\": \"user\",\n                   \"content\": user_text}],\n    )\n    return response"},
+"options":[
+{"t":"The model's context window is filling up and dropping the earliest turns of each chat","ok":false,"why":"Each request holds one message, so the window is nowhere near full. Nothing earlier is being sent at all."},
+{"t":"The API is stateless and the handler sends only the newest message, not the history","ok":true,"why":"The log is stored locally but never placed in messages, so each call starts with no knowledge of the earlier turn."},
+{"t":"The system prompt is resent on every call, which resets the conversation each time","ok":false,"why":"Resending the system prompt is required and normal. It does not erase anything, because the API keeps no conversation to erase."},
+{"t":"The model is reading \"its\" too literally and needs a prompt about resolving pronouns","ok":false,"why":"With the earlier message missing, there is nothing for the pronoun to refer to. Asking which account is the correct response."}
+],
+"takeaway":"The Messages API keeps no memory; send the full relevant history on each call.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"
+},
+{
+"objective":"4.2",
+"angle":"Format drift breaks a downstream parser",
+"difficulty":"medium",
+"stem":"A logistics tool parses each Claude reply as JSON. The system prompt describes the format well, and early turns parse. After many turns of casual chat from dispatchers, some replies start with a friendly sentence before the JSON. The model in use supports structured outputs. What is the most reliable fix?",
+"options":[
+{"t":"Repeat the JSON instruction at the end of each user message before sending it","ok":false,"why":"Reminders lower the drift rate but do not guarantee the shape, and the parser needs every reply to parse."},
+{"t":"Prefill the assistant turn with an opening brace so that the reply starts as JSON","ok":false,"why":"Prefilling the last assistant turn is rejected with a 400 error on current models, so this would break every request."},
+{"t":"Restart the conversation every few turns so that earlier chat cannot pile up","ok":false,"why":"This throws away context dispatchers rely on, and drift can still occur within the shorter conversations."},
+{"t":"Set a JSON schema in output_config.format so the text block follows that shape","ok":true,"why":"Structured outputs constrain the reply to the schema, so conversational drift cannot add a sentence before the JSON."}
+],
+"takeaway":"When code parses the output, constrain the format with structured outputs instead of relying on wording.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+},
+{
+"objective":"4.2",
+"angle":"Inconsistent labels from undefined category boundaries",
+"difficulty":"medium",
+"stem":"A support team labels tickets as \"bug\", \"question\" or \"request\" with Claude. Rerunning the same ticket sometimes flips its label. The flips cluster on tickets like \"Export is missing a date column\", and two human leads also disagree on those. What should the developer do?",
+"options":[
+{"t":"Define each label with boundary rules and examples that settle these mixed tickets","ok":true,"why":"Humans disagree too, so the labels are underspecified. Clear criteria remove the ambiguity that lets the output flip between runs."},
+{"t":"Run each ticket five times and keep whichever label comes back most often","ok":false,"why":"Voting hides the instability at five times the cost, and a near-even split still reflects no agreed rule."},
+{"t":"Ask the model to reply with a single word so that there is less room to vary","ok":false,"why":"The variation is in which label is chosen, not in the wording around it. A one-word reply can still flip."},
+{"t":"Move to a larger model tier, which should judge the mixed tickets more reliably","ok":false,"why":"A larger model still has to guess a rule the team has not decided. Even the two leads cannot agree."}
+],
+"takeaway":"Flips on cases where people also disagree point to missing criteria, not a weak model.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.2",
+"angle":"pause_turn treated as a finished answer",
+"difficulty":"hard",
+"stem":"A market-research app uses the server-side web search tool. On broad questions, users get a reply that stops after a few searches with no conclusion. The logs show HTTP 200, stop_reason \"pause_turn\", and output well below max_tokens. The app renders whatever text it received. What fixes the problem?",
+"options":[
+{"t":"Raise max_tokens so that the model can finish searching and write its conclusion","ok":false,"why":"Output is well below the limit and the stop reason is not max_tokens. More headroom would change nothing."},
+{"t":"Send the assistant content back in a new request so the server loop can continue","ok":true,"why":"pause_turn means the server-side tool loop reached its iteration limit. Returning the content as it is lets the model carry on."},
+{"t":"Return a tool_result for each search call so that the model receives the findings","ok":false,"why":"Web search runs on Anthropic's servers and returns its own result blocks. The client does not supply results for it."},
+{"t":"Add a prompt line asking the model to finish its research before it replies","ok":false,"why":"The model did not choose to stop. The server loop paused it, so the application has to continue the turn."}
+],
+"takeaway":"On pause_turn, send the assistant content back to continue; the turn is not finished.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+}
+]

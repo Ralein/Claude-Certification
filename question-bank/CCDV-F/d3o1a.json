@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "3.1",
+  "angle": "Resume a particular named session, not the latest",
+  "difficulty": "easy",
+  "stem": "A developer named a session \"invoice-rounding\" on Monday. Since then she has run two other sessions in the same directory. Today she wants to carry on the rounding work with its full history. Which approaches would work? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run claude --resume invoice-rounding from the shell",
+    "ok": true,
+    "why": "Resuming by name opens that specific session, whatever has run in the directory since."
+   },
+   {
+    "t": "Run /resume invoice-rounding inside a new session",
+    "ok": true,
+    "why": "The slash command switches from the current session to the named one, restoring its conversation."
+   },
+   {
+    "t": "Run claude --continue in the same directory",
+    "ok": false,
+    "why": "This reopens the most recent session in the directory, which is one of the two later ones."
+   },
+   {
+    "t": "Start claude --name invoice-rounding again",
+    "ok": false,
+    "why": "This sets a display name on a new session. It does not load the earlier conversation."
+   },
+   {
+    "t": "Run claude --continue --fork-session",
+    "ok": false,
+    "why": "This copies the latest session into a new one, which is still not Monday's rounding work."
+   }
+  ],
+  "takeaway": "Use --continue for the latest session and --resume for a chosen one.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Subdirectory CLAUDE.md loads only when files are read",
+  "difficulty": "medium",
+  "stem": "In a monorepo, a developer starts Claude Code at the root. The rules in services/billing/CLAUDE.md do not appear under Memory files at launch. The developer is about to ask for a change to billing code. What will happen with those rules?",
+  "options": [
+   {
+    "t": "They load once Claude reads or edits a file under services/billing",
+    "ok": true,
+    "why": "CLAUDE.md files in subdirectories of the working directory load on demand, so their absence at launch is expected."
+   },
+   {
+    "t": "They never load unless the session is restarted inside services/billing",
+    "ok": false,
+    "why": "Starting there would load them at launch, but it is not required. Working with files in the folder loads them."
+   },
+   {
+    "t": "They load only if the root CLAUDE.md imports the billing file with @",
+    "ok": false,
+    "why": "An import would load them at launch for every task. Without it they still arrive on demand."
+   },
+   {
+    "t": "They were skipped because the root CLAUDE.md overrides nested files",
+    "ok": false,
+    "why": "Memory files are concatenated rather than overriding each other, so a root file does not suppress a nested one."
+   }
+  ],
+  "takeaway": "Parent CLAUDE.md files load at launch; subdirectory ones load when Claude works there.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Personal override belongs in project local settings",
+  "difficulty": "medium",
+  "stem": "A team's committed .claude/settings.json sets a default model. One developer wants a different model for this project only, without changing what teammates get or affecting her other projects. Where should she put the setting?",
+  "options": [
+   {
+    "t": ".claude/settings.local.json in the project",
+    "ok": true,
+    "why": "It applies to her alone in this project and takes precedence over the shared project file."
+   },
+   {
+    "t": "~/.claude/settings.json in her home folder",
+    "ok": false,
+    "why": "The shared project file outranks user settings, so the team default would still apply here, and other projects would change."
+   },
+   {
+    "t": ".claude/settings.json on a private branch",
+    "ok": false,
+    "why": "This edits the shared file and risks merging into the team's copy. It also applies only while that branch is checked out."
+   },
+   {
+    "t": "A managed settings file on her laptop",
+    "ok": false,
+    "why": "Managed settings are for organization policy and apply to every project, which is far wider than she wants."
+   }
+  ],
+  "takeaway": "Local settings override shared project settings for one person in one project.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Plan mode for exploring before any edits",
+  "difficulty": "medium",
+  "stem": "A developer joins a payments codebase she has never seen. A refactor touching many files is planned, and her lead wants to review the approach before any source file changes. Which way of starting Claude Code fits best?",
+  "options": [
+   {
+    "t": "Start in plan mode, review the written plan, then approve the work",
+    "ok": true,
+    "why": "Plan mode researches and proposes first, and edits through file tools wait for approval, which gives the lead a plan to review."
+   },
+   {
+    "t": "Start in acceptEdits mode and review the whole diff with git after",
+    "ok": false,
+    "why": "This suits trusted iteration, but files change before anyone has reviewed the approach."
+   },
+   {
+    "t": "Start in manual mode and reject each edit until the approach looks right",
+    "ok": false,
+    "why": "This prevents changes, but it gives no coherent plan and reviews the refactor one fragment at a time."
+   },
+   {
+    "t": "Start in dontAsk mode with read and edit tools pre-approved",
+    "ok": false,
+    "why": "Pre-approving edits lets files change immediately, which is the opposite of what the lead asked."
+   }
+  ],
+  "takeaway": "Use plan mode when the approach needs agreement before changes.",
+  "source": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Schema-validated output from headless mode",
+  "difficulty": "medium",
+  "stem": "A release script runs claude -p to classify each commit. It needs the fields category and risk in a form a parser can rely on, plus the session ID for audit logs. Occasional free text around the answer has broken the parser. Which change fits?",
+  "options": [
+   {
+    "t": "Use --output-format json with --json-schema and read structured_output",
+    "ok": true,
+    "why": "The result carries metadata including the session ID, and the schema-validated object arrives in its own field."
+   },
+   {
+    "t": "Use --output-format json and parse the JSON found in the result field",
+    "ok": false,
+    "why": "This gives the session ID, but the result text is still free-form, so surrounding words can still break parsing."
+   },
+   {
+    "t": "Keep text output and ask in the prompt for nothing but a JSON object",
+    "ok": false,
+    "why": "An instruction makes extra text less likely but does not guarantee it, and text output carries no session ID."
+   },
+   {
+    "t": "Use --output-format stream-json and join the text of every event",
+    "ok": false,
+    "why": "Streaming changes delivery, not the shape of the answer, and adds assembly work to a simple script."
+   }
+  ],
+  "takeaway": "For parseable fields from claude -p, combine JSON output with a JSON schema.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Pull a cloud session into the local terminal",
+  "difficulty": "easy",
+  "stem": "A developer started a task as a cloud session from his phone on the train. At his desk he wants that same conversation in his terminal, with his local debugger available. What should he use?",
+  "options": [
+   {
+    "t": "Run claude --teleport and pick the session",
+    "ok": true,
+    "why": "Teleport loads a cloud session into the local terminal, so he can continue it with local tools."
+   },
+   {
+    "t": "Run claude --continue in the repository",
+    "ok": false,
+    "why": "This reopens the most recent local conversation in the directory, not one that ran in the cloud."
+   },
+   {
+    "t": "Run /remote-control in a new local session",
+    "ok": false,
+    "why": "Remote Control lets other devices drive a local session. It does not bring a cloud one down."
+   },
+   {
+    "t": "Run claude --cloud with the same task text",
+    "ok": false,
+    "why": "This creates a new cloud session, so the conversation so far is not carried into the terminal."
+   }
+  ],
+  "takeaway": "Teleport moves a cloud session down to the terminal.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Clear context between unrelated tasks",
+  "difficulty": "medium",
+  "stem": "After two hours fixing a flaky test, a developer turns to an unrelated task: writing a data retention notice. The test work is committed and will not be needed again today. The context is large and replies have begun mixing in test details. What should she do?",
+  "options": [
+   {
+    "t": "Run /clear to begin the new task with an empty context",
+    "ok": true,
+    "why": "Nothing from the old task is needed, so a fresh context removes the noise. The old session can still be resumed."
+   },
+   {
+    "t": "Run /compact so the test work is summarized before moving on",
+    "ok": false,
+    "why": "Compaction keeps a summary of work that is unrelated and no longer needed, which can still bleed into replies."
+   },
+   {
+    "t": "Run /rewind and restore both code and conversation to the start",
+    "ok": false,
+    "why": "Restoring code could revert the test fix she made, when all she wants is a clean conversation."
+   },
+   {
+    "t": "Tell Claude to ignore everything about the test from now on",
+    "ok": false,
+    "why": "The old material stays in context and keeps costing tokens, and an instruction to ignore it is unreliable."
+   }
+  ],
+  "takeaway": "Clear between unrelated tasks; compact when you need to keep the thread.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Contradictory memory files should be reconciled",
+  "difficulty": "hard",
+  "stem": "A team's root CLAUDE.md says to use npm. A CLAUDE.md in web/, added later, says to use pnpm everywhere. In sessions that touch web/, Claude sometimes runs npm and sometimes pnpm there. The team has confirmed web/ uses pnpm and the rest uses npm. What is the best fix?",
+  "options": [
+   {
+    "t": "Reword both files so each states which folders its package manager covers",
+    "ok": true,
+    "why": "Both files are concatenated, so conflicting statements may be picked arbitrarily. Scoped wording removes the contradiction."
+   },
+   {
+    "t": "Move the pnpm line to CLAUDE.local.md so that it is read last at launch",
+    "ok": false,
+    "why": "A local file is personal and uncommitted, so teammates lose the rule, and the root statement still conflicts."
+   },
+   {
+    "t": "Add a PreToolUse hook that blocks every npm command in the repository",
+    "ok": false,
+    "why": "The stem says the rest of the repository uses npm, so a blanket block would break correct work."
+   },
+   {
+    "t": "Keep the files and add IMPORTANT in capitals to the nested pnpm rule",
+    "ok": false,
+    "why": "Emphasis on one of two contradicting instructions leaves the conflict in context and does not define the scope."
+   }
+  ],
+  "takeaway": "CLAUDE.md files add up; write them so they cannot contradict.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Allowed tools pre-approve but do not restrict",
+  "difficulty": "hard",
+  "stem": "A CI job must let Claude read the repository and nothing else: no editing and no shell, even though the runner's settings files contain broad allow rules. The job currently passes --allowedTools \"Read\". A test run still edited a file. What should change?",
+  "exhibit": {
+   "title": "Current step",
+   "lang": "yaml",
+   "code": "- run: |\n    claude -p \"Audit for dead code\" \\\n      --allowedTools \"Read\" \\\n      --output-format json"
+  },
+  "options": [
+   {
+    "t": "Add --tools \"Read\" so that other built-in tools are not available",
+    "ok": true,
+    "why": "--allowedTools only pre-approves. --tools restricts which built-ins exist, so existing allow rules cannot enable editing."
+   },
+   {
+    "t": "Add --permission-mode dontAsk and keep the allowedTools flag as is",
+    "ok": false,
+    "why": "dontAsk denies what would prompt, but the runner's allow rules pre-approve tools, so those would still run."
+   },
+   {
+    "t": "Add --max-turns 1 so that no edit can follow the first read",
+    "ok": false,
+    "why": "This would stop the audit after one step and does not control which tool that step uses."
+   },
+   {
+    "t": "Append a system prompt line saying that files must not be changed",
+    "ok": false,
+    "why": "An instruction is not enforcement, and the requirement is that editing be impossible."
+   }
+  ],
+  "takeaway": "--allowedTools grants approval; --tools limits what exists.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.1",
+  "angle": "Project settings cannot set auto or bypass modes",
+  "difficulty": "hard",
+  "stem": "To start the whole team in bypass mode inside their disposable dev containers, a lead commits the setting below. Sessions still start in Manual mode. The team wants no per-developer settings edits and already uses a shared container launch script. What should the lead do?",
+  "exhibit": {
+   "title": ".claude/settings.json",
+   "lang": "json",
+   "code": "{\n  \"permissions\": {\n    \"defaultMode\": \"bypassPermissions\"\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Pass the bypass permission mode flag from the shared launch script",
+    "ok": true,
+    "why": "Project files cannot turn on bypassPermissions. A command line flag can, and the shared script reaches everyone without personal edits."
+   },
+   {
+    "t": "Move the same key into .claude/settings.local.json and commit it",
+    "ok": false,
+    "why": "That file also cannot set bypass mode, and it is meant to stay personal and uncommitted."
+   },
+   {
+    "t": "Add broad allow rules to the committed settings and remove the key",
+    "ok": false,
+    "why": "This reduces prompts but is not bypass mode, and it would also apply to sessions outside the disposable containers."
+   },
+   {
+    "t": "Ask each developer to add the key to their user settings file",
+    "ok": false,
+    "why": "User settings can set it, but the stem rules out per-developer edits, and it would apply outside containers too."
+   }
+  ],
+  "takeaway": "A repository cannot switch on bypass mode; launch flags or user and managed settings can.",
+  "source": "https://code.claude.com/docs/en/permission-modes"
+ }
+]

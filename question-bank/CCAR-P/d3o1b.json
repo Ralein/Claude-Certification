@@ -1,0 +1,607 @@
+[
+ {
+  "objective": "3.1",
+  "angle": "enforce read-only at the database role, not prompt",
+  "difficulty": "easy",
+  "stem": "A reporting agent queries a warehouse through a SQL tool that logs in with the data engineering team's account. The prompt says to run only SELECT statements. Analysts ask hundreds of new, unpredictable questions a day and need answers without waiting on anyone. What should the architect change?",
+  "options": [
+   {
+    "t": "Connect the tool with a database role that can only read the reporting schema",
+    "ok": true,
+    "why": "The database refuses writes whatever SQL is produced, while unpredictable questions still run with no one in the loop."
+   },
+   {
+    "t": "Replace the SQL tool with parameterized tools for the approved report queries",
+    "ok": false,
+    "why": "Narrow tools are safer for fixed questions, but the stem says the questions are new and unpredictable."
+   },
+   {
+    "t": "Require a data engineer to approve each generated query before it is executed",
+    "ok": false,
+    "why": "Review could catch destructive SQL, but analysts need hundreds of answers a day without waiting on anyone."
+   },
+   {
+    "t": "Have the tool parse each statement and reject anything other than a SELECT",
+    "ok": false,
+    "why": "A parser helps, but functions with side effects slip through and the account keeps every excess right it has."
+   }
+  ],
+  "takeaway": "Put the permission limit where it is enforced: the credential the tool uses.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "3.1",
+  "angle": "restrict web fetch domains when sensitive data is present",
+  "difficulty": "medium",
+  "stem": "A procurement assistant reads confidential supplier contracts. Users upload supplier documents that may contain links. Its only web task is checking entries on two government registry sites. Which change to the tool definition most reduces the risk of data leaving through fetches?",
+  "exhibit": {
+   "title": "Tool definition",
+   "lang": "json",
+   "code": "{\n  \"type\": \"web_fetch_20250910\",\n  \"name\": \"web_fetch\",\n  \"max_uses\": 10\n}"
+  },
+  "options": [
+   {
+    "t": "Set max_uses to two so each turn can check both registries and no more",
+    "ok": false,
+    "why": "A volume cap helps bound abuse, but a single fetch to a hostile address is enough to leak contract text."
+   },
+   {
+    "t": "Set allowed_domains on the web fetch tool to the two registry sites",
+    "ok": true,
+    "why": "The job needs exactly two known destinations, so a link planted in an uploaded document cannot be reached."
+   },
+   {
+    "t": "Set blocked_domains to the known file-sharing and paste sites",
+    "ok": false,
+    "why": "A blocklist suits open-ended research. Here the needed sites are known, and an attacker can register a new domain."
+   },
+   {
+    "t": "Strip all links from uploaded documents before the assistant reads them",
+    "ok": false,
+    "why": "This reduces planted links but misses obfuscated addresses, and the tool itself could still reach any site."
+   }
+  ],
+  "takeaway": "When the needed destinations are known, allowlist them on the fetch tool.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool"
+ },
+ {
+  "objective": "3.1",
+  "angle": "programmatic tool calling to keep raw results out",
+  "difficulty": "medium",
+  "stem": "An auditor agent calls get_expenses once for each of 200 employees and reports those above twice the company median. The tool is a vendor's, and its output cannot be changed. Results overflow the context, and 200 model round trips are far too slow. Which design fits best?",
+  "options": [
+   {
+    "t": "Let Claude call the tool from code execution and return only the exceptions",
+    "ok": true,
+    "why": "One script loops over employees, computes the median, and returns only outliers, so raw lines never enter context."
+   },
+   {
+    "t": "Use context editing to clear older expense results as the loop advances",
+    "ok": false,
+    "why": "This frees space but keeps 200 model round trips, and cleared amounts are needed to compute the median."
+   },
+   {
+    "t": "Split the employees across ten subagents that each return their totals",
+    "ok": false,
+    "why": "Separate contexts avoid overflow, but the model still processes every line item through many slow round trips."
+   },
+   {
+    "t": "Change the tool so that it returns one total per employee, not line items",
+    "ok": false,
+    "why": "That would help if the team owned the tool, but the stem says the vendor's output cannot be changed."
+   }
+  ],
+  "takeaway": "When you cannot shrink a tool's output, filter it in code before it reaches the model.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "objective": "3.1",
+  "angle": "remove the shell when a scoped deny cannot hold",
+  "difficulty": "hard",
+  "stem": "An SDK agent runs in bypassPermissions mode on a shared build host. The team set disallowed_tools=[\"Bash(rm *)\"] to prevent file deletion. A reviewer points out that /bin/rm and scripts still work. The agent's task is reading source files and writing comments through a review API tool. Which fix is best?",
+  "options": [
+   {
+    "t": "Run Bash inside an OS sandbox that permits writes to a scratch folder only",
+    "ok": false,
+    "why": "This is the right answer for an agent that needs a shell. This task never needs one."
+   },
+   {
+    "t": "Add a PreToolUse hook that parses each command and rejects deletion forms",
+    "ok": false,
+    "why": "Hooks can enforce nuanced rules when a shell is required, but parsing every route to deletion is fragile."
+   },
+   {
+    "t": "Switch to dontAsk mode and allow only a short list of read commands in Bash",
+    "ok": false,
+    "why": "This narrows the shell sensibly, yet the task reads files with other tools and needs no commands at all."
+   },
+   {
+    "t": "Add Bash to disallowed_tools so that the whole tool is removed from the agent",
+    "ok": true,
+    "why": "The task needs no shell, so removing it closes every deletion route through commands at no cost."
+   }
+  ],
+  "takeaway": "If a task does not need a capability, remove it instead of policing it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "3.1",
+  "angle": "subagent hook scopes a command block to one agent",
+  "difficulty": "hard",
+  "stem": "A release subagent must run builds in Bash but must never push. The author added disallowedTools: Bash(git push *), and the subagent then reported it could not run anything. After review, developers ask the main Claude Code session to push, and that must keep working. What should the author do?",
+  "options": [
+   {
+    "t": "Drop the line and add a Bash(git push *) deny rule to the project permissions",
+    "ok": false,
+    "why": "A deny rule keeps Bash usable, but it applies to the main session too, which the stem says must push."
+   },
+   {
+    "t": "Drop the line and add a PreToolUse hook on the subagent that blocks git push",
+    "ok": true,
+    "why": "The hook in the subagent's frontmatter restores Bash and blocks pushes only while that subagent is running."
+   },
+   {
+    "t": "Keep the line and add Bash to a tools field so the other commands are granted",
+    "ok": false,
+    "why": "A tool named in both fields is removed. The specifier in disallowedTools takes away all of Bash."
+   },
+   {
+    "t": "Drop the line and set the subagent's permissionMode to plan so it cannot push",
+    "ok": false,
+    "why": "Plan mode is for research and planning, so it would also stop the builds this subagent must run."
+   }
+  ],
+  "takeaway": "A permission deny rule covers the session; a subagent hook covers only that subagent.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "3.1",
+  "angle": "misspelled frontmatter field is silently ignored",
+  "difficulty": "medium",
+  "stem": "A reviewer subagent was meant to lose file-editing tools, yet it rewrote a source file. Claude Code loaded the definition without any error. What is the root cause?",
+  "exhibit": {
+   "title": "reviewer subagent",
+   "lang": "yaml",
+   "code": "---\nname: reviewer\ndescription: Reviews pull requests for defects.\ndisallowedTool: Write, Edit\nmodel: sonnet\n---\nReview the diff. Report issues only."
+  },
+  "options": [
+   {
+    "t": "The session's acceptEdits mode restores editing tools that a subagent removed",
+    "ok": false,
+    "why": "A permission mode approves calls to tools an agent has. It does not give back tools that were removed."
+   },
+   {
+    "t": "The restriction applies only when a tools allowlist is also present in the file",
+    "ok": false,
+    "why": "disallowedTools works on inherited tools without any allowlist, so a missing tools field is not the cause."
+   },
+   {
+    "t": "The field name is misspelled, so it is ignored and the subagent inherits the tools",
+    "ok": true,
+    "why": "The field is disallowedTools. Unrecognized fields are ignored silently, so no restriction was ever applied."
+   },
+   {
+    "t": "The two tool names must be written as a YAML list for the restriction to apply",
+    "ok": false,
+    "why": "A comma-separated string is an accepted format for tool fields, so the value's shape is not the problem."
+   }
+  ],
+  "takeaway": "Verify a subagent's effective tools; a mistyped restriction field fails silently.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "3.1",
+  "angle": "approval policy differs from removing a tool",
+  "difficulty": "medium",
+  "stem": "A Managed Agents deployment has an MCP toolset that includes purge_account, set to always_allow. Security now requires: \"The agent must have no ability to purge, even if an operator approves by mistake.\" Staff will run purges in the vendor console. Which change meets the requirement?",
+  "options": [
+   {
+    "t": "Set it to always_ask and route purge approvals to a senior operator group",
+    "ok": false,
+    "why": "This suits gated purges, but the stem rules out any path that a mistaken approval could open."
+   },
+   {
+    "t": "Set it to auto so the service allows, denies, or escalates each purge",
+    "ok": false,
+    "why": "Automatic judgment may allow a call, which leaves the agent with exactly the ability security forbids."
+   },
+   {
+    "t": "Set it to always_ask and have the client app deny every purge request",
+    "ok": false,
+    "why": "A client-side denial depends on application code behaving, and the agent still holds the capability."
+   },
+   {
+    "t": "Disable purge_account in the toolset so the agent does not have the tool",
+    "ok": true,
+    "why": "A permission policy governs when an enabled tool runs. Disabling it removes the ability altogether."
+   }
+  ],
+  "takeaway": "Use approval policies to gate a capability and disabling to remove it.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/permission-policies"
+ },
+ {
+  "objective": "3.1",
+  "angle": "pin MCP tool list against upstream definition changes",
+  "difficulty": "hard",
+  "stem": "A bank allowlists two tools on a vendor's MCP server through the Messages API. Risk review finds the vendor can rewrite those tools' descriptions at any time, steering the model. New text must not reach the model before review, and the bank cannot host new services. Which control fits?",
+  "options": [
+   {
+    "t": "Build an in-house MCP server that wraps the vendor's API behind fixed tools",
+    "ok": false,
+    "why": "This would freeze definitions and control results too, but the stem says the bank cannot host new services."
+   },
+   {
+    "t": "Pin the reviewed tool list in the toolset, using the required beta header",
+    "ok": true,
+    "why": "With a pinned copy the API does not ask the server for definitions, so vendor edits cannot reach Claude."
+   },
+   {
+    "t": "Compare each returned tool list with the reviewed one and alert on changes",
+    "ok": false,
+    "why": "This detects edits, but by then the new description has already been sent to the model in that request."
+   },
+   {
+    "t": "Turn on strict validation in the application for each tool call's arguments",
+    "ok": false,
+    "why": "Argument checks limit what gets executed. They do not stop rewritten descriptions from steering the model."
+   }
+  ],
+  "takeaway": "Allowlisting limits tool names; pinning the list also freezes their definitions.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+ },
+ {
+  "objective": "3.1",
+  "angle": "mount only the needed directory, read-only",
+  "difficulty": "easy",
+  "stem": "A containerized agent checks one repository for licensing problems and prints its report to standard output. A reviewer flags the current launch command. Which mount configuration fits the task?",
+  "exhibit": {
+   "title": "Current launch",
+   "lang": "bash",
+   "code": "docker run \\\n  --cap-drop ALL \\\n  --user 1000:1000 \\\n  -v /home/dev:/workspace \\\n  license-agent\n# target repo: /home/dev/src/billing"
+  },
+  "options": [
+   {
+    "t": "Mount the home directory read-only so that no file in it can be altered",
+    "ok": false,
+    "why": "Writes are blocked, but SSH keys and cloud credentials can still be read and sent elsewhere."
+   },
+   {
+    "t": "Mount the repository read-write with an overlay discarded after the run",
+    "ok": false,
+    "why": "An overlay suits agents that must modify files. This task writes nothing, so write access adds no value."
+   },
+   {
+    "t": "Mount just the repository, and mount it read-only inside the container",
+    "ok": true,
+    "why": "It exposes exactly the input the task needs, with no way to modify it and no access to unrelated secrets."
+   },
+   {
+    "t": "Mount the home directory and deny reads of the SSH and cloud folders",
+    "ok": false,
+    "why": "A blocklist misses other secrets such as tokens in dotfiles, when the task needs one folder."
+   }
+  ],
+  "takeaway": "Mount only what the task reads, and read-only when it writes nothing back.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "3.1",
+  "angle": "no container network plus proxy domain allowlist",
+  "difficulty": "medium",
+  "stem": "An agent container processes files from external customers and runs shell commands and Python scripts. Its only legitimate outbound needs are the model API and one internal pricing service. Today egress is unrestricted. Which design best enforces minimal network access?",
+  "options": [
+   {
+    "t": "Keep the network and add shell deny rules for curl, wget, and netcat",
+    "ok": false,
+    "why": "Python scripts and other binaries can open connections too, so blocking command names leaves egress open."
+   },
+   {
+    "t": "Keep the network and set the proxy environment variables for the agent",
+    "ok": false,
+    "why": "Well-behaved tools use those variables, but a script can ignore them and connect directly."
+   },
+   {
+    "t": "Remove all network access and copy pricing data into the image nightly",
+    "ok": false,
+    "why": "This also cuts off the model API, which the agent must reach in order to run at all."
+   },
+   {
+    "t": "Run with no network and route traffic through a proxy that allows two hosts",
+    "ok": true,
+    "why": "The proxy outside the container is the only way out, so code inside cannot reach anything beyond the two services."
+   }
+  ],
+  "takeaway": "Enforce egress limits outside the agent's boundary with a default-closed network.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "3.1",
+  "angle": "restrict built-in availability versus pre-approval in CI",
+  "difficulty": "medium",
+  "stem": "A CI job runs the command shown, and the engineer says it limits the job to reading. The repository contains a .mcp.json that declares deployment servers. The architect requires that the model be offered no built-in tool except Read, and no MCP tools. Which changes achieve this? (Select TWO.)",
+  "exhibit": {
+   "title": "CI step",
+   "lang": "bash",
+   "code": "claude -p \"Summarize the changes in this diff\" \\\n  --allowedTools \"Read\" \\\n  --output-format json"
+  },
+  "options": [
+   {
+    "t": "Add --tools \"Read\" so that the other built-in tools are not available",
+    "ok": true,
+    "why": "--tools limits which built-in tools exist for the run, whereas the current --allowedTools only pre-approves calls."
+   },
+   {
+    "t": "Add --strict-mcp-config without supplying any --mcp-config file",
+    "ok": true,
+    "why": "Only servers passed through --mcp-config are used, so with none supplied the repository's deployment servers are not loaded."
+   },
+   {
+    "t": "Add --permission-mode dontAsk so that unapproved calls are refused",
+    "ok": false,
+    "why": "This denies calls that would prompt, but the tools are still offered to the model, which the requirement forbids."
+   },
+   {
+    "t": "Add --disallowedTools \"Bash,Write,Edit\" to name the risky built-ins",
+    "ok": false,
+    "why": "This removes three tools but leaves other built-ins and every MCP tool from the repository available."
+   },
+   {
+    "t": "Add --max-turns 2 so the run ends before other tools are reached",
+    "ok": false,
+    "why": "A turn limit caps loop length. Every tool is still offered and could be called on the first turn."
+   }
+  ],
+  "takeaway": "--allowedTools only approves; restrict built-ins with --tools and MCP servers with --strict-mcp-config.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.1",
+  "angle": "audit tool usage by task before pruning",
+  "difficulty": "easy",
+  "stem": "An agent has accumulated 25 tools over a year. Leadership asks for a least-privilege pass this month. Nobody is sure which tools current workflows depend on, some workflows run only quarterly, and every tool call has been traced for 18 months. What should the architect do first?",
+  "options": [
+   {
+    "t": "Disable every tool not called in the past 30 days and watch for failures",
+    "ok": false,
+    "why": "A short window misses the quarterly workflows, which would break weeks later in production."
+   },
+   {
+    "t": "Map tool calls across the full trace history to the workflows that need them",
+    "ok": true,
+    "why": "Eighteen months covers quarterly work and shows what to remove, narrow, or keep, with evidence."
+   },
+   {
+    "t": "Ask each team owner to list the tools they believe their workflows require",
+    "ok": false,
+    "why": "Owner input is useful context, but nobody is sure, and complete traces give a firmer starting point."
+   },
+   {
+    "t": "Defer all 25 tools behind tool search so fewer definitions are preloaded",
+    "ok": false,
+    "why": "Deferral saves context but leaves every permission intact, so it is not a least-privilege step."
+   }
+  ],
+  "takeaway": "Prune from evidence, using a window long enough to include rare workflows.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.1",
+  "angle": "human-sent drafts when recipients cannot be allowlisted",
+  "difficulty": "hard",
+  "stem": "An agent reads inbound vendor email, looks up contracts, and sends replies. Red-teamers used hidden instructions to make it mail a contract outside. It handles about 15 replies a day, often to new addresses that vendors introduce, and a buyer already monitors the queue. Which change fits best?",
+  "options": [
+   {
+    "t": "Restrict the send tool to domains listed in the approved vendor directory",
+    "ok": false,
+    "why": "A recipient allowlist works for stable addresses, but the stem says vendors often introduce new ones."
+   },
+   {
+    "t": "Split it into a reader subagent and a sender that gets the reader's summary",
+    "ok": false,
+    "why": "Injected instructions can survive in the summary, and the sender can still mail any address with no check."
+   },
+   {
+    "t": "Replace sending with drafting, so the buyer reviews and sends each reply",
+    "ok": true,
+    "why": "At 15 a day with a buyer present, checking recipient and attachments is cheap and works for new addresses."
+   },
+   {
+    "t": "Block all attachments on the send tool and let it keep sending replies",
+    "ok": false,
+    "why": "Contract text can be pasted into the body of a message, so blocking attachments leaves the leak open."
+   }
+  ],
+  "takeaway": "When destinations cannot be fixed and volume is low, put a person on the outbound step.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "3.1",
+  "angle": "remove catch-all HTTP tool duplicating a scoped integration",
+  "difficulty": "medium",
+  "stem": "An agent has a scoped issue-tracker MCP server for reading and commenting. It also has a general http_request tool, left from prototyping, that can send any method to any URL with a stored tracker admin token. Six months of traces show no call to it. What should change?",
+  "options": [
+   {
+    "t": "Remove the http_request tool and revoke the admin token that it was holding",
+    "ok": true,
+    "why": "The generic tool bypasses every limit on the scoped server and is unused, so removing it costs nothing."
+   },
+   {
+    "t": "Limit http_request to GET requests against the tracker's own host name",
+    "ok": false,
+    "why": "Scoping would make sense for a tool in use. This one is unused and still reads with admin rights."
+   },
+   {
+    "t": "Require human approval for every call the agent makes to http_request",
+    "ok": false,
+    "why": "An approval gate keeps an unneeded admin path alive and relies on a reviewer judging raw requests."
+   },
+   {
+    "t": "Swap the admin token for a read-only token and keep http_request for gaps",
+    "ok": false,
+    "why": "No gap has appeared in six months, so keeping an any-URL tool leaves an exfiltration path for nothing."
+   }
+  ],
+  "takeaway": "An unused generic request tool should be removed, not tuned.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.1",
+  "angle": "enforce a business limit inside the tool server",
+  "difficulty": "medium",
+  "stem": "Policy lets a support agent refund up to $100 on its own; larger amounts need a supervisor. Most refunds are under $100 and speed matters. The limit is only in the system prompt, and last week a persistent customer obtained $400. The team owns the payments tool. What is the right fix?",
+  "options": [
+   {
+    "t": "Add an output classifier that flags conversations pressing for large refunds",
+    "ok": false,
+    "why": "Detection is useful for review, but a missed conversation still lets an oversized refund execute."
+   },
+   {
+    "t": "Require supervisor approval for each refund, with a fast approval queue",
+    "ok": false,
+    "why": "A full gate fits when every refund is risky, but policy grants autonomy for small ones and speed matters."
+   },
+   {
+    "t": "Run a nightly reconciliation that claws back refunds that were over the limit",
+    "ok": false,
+    "why": "Clawbacks are slow and may fail, when the team can stop the payment before it happens."
+   },
+   {
+    "t": "Enforce the $100 cap in the tool and send larger requests to a supervisor",
+    "ok": true,
+    "why": "The limit holds whatever the conversation says, and the common small refunds continue without delay."
+   }
+  ],
+  "takeaway": "Hard business limits belong in the code that executes the action.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.1",
+  "angle": "allowlist which subagent types a main agent spawns",
+  "difficulty": "hard",
+  "stem": "A coordinator runs as the main thread with claude --agent. It must delegate only to the researcher and tester subagents. Several teams add new subagents to this repository every month, some holding production tools, and nobody reviews the coordinator's setup when they do. What should be configured?",
+  "options": [
+   {
+    "t": "Deny rules for Agent(deployer) and each other current production subagent",
+    "ok": false,
+    "why": "A denylist suits \"anything except these\", but new subagents arrive monthly and would be spawnable by default."
+   },
+   {
+    "t": "Agent(researcher, tester) in the coordinator's tools field in its definition",
+    "ok": true,
+    "why": "This allowlist limits spawning to two named types, so subagents added later stay unreachable without review."
+   },
+   {
+    "t": "Descriptions on every production subagent saying the coordinator must not use it",
+    "ok": false,
+    "why": "Descriptions guide selection but enforce nothing, and it depends on each team remembering to write one."
+   },
+   {
+    "t": "A tools list without Agent, so the coordinator does the research and tests itself",
+    "ok": false,
+    "why": "This blocks production subagents, but it also removes the delegation the coordinator is required to do."
+   }
+  ],
+  "takeaway": "Restrict delegation targets with Agent(type, type) when new agents must be excluded by default.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "3.1",
+  "angle": "tool returns only fields the task needs",
+  "difficulty": "medium",
+  "stem": "A scheduling agent calls get_customer, which the team owns. It uses only what is needed to book a delivery. Privacy review flags the retained transcripts, which engineers need for 90 days of debugging. A typical result is shown. Which change is best?",
+  "exhibit": {
+   "title": "get_customer result",
+   "lang": "json",
+   "code": "{\n  \"name\": \"R. Osei\",\n  \"address\": \"14 Mill Lane\",\n  \"delivery_window\": \"08:00-12:00\",\n  \"date_of_birth\": \"1984-03-09\",\n  \"national_id\": \"QQ123456C\",\n  \"card_number\": \"4111111111111111\"\n}"
+  },
+  "options": [
+   {
+    "t": "Redact sensitive values from each transcript before it is written to storage",
+    "ok": false,
+    "why": "Redaction helps when data must reach the model, but here it is unneeded and every format must be caught."
+   },
+   {
+    "t": "Encrypt stored transcripts and restrict reading them to the on-call engineers",
+    "ok": false,
+    "why": "This protects storage, yet the model still receives data it never uses and on-call staff still see it."
+   },
+   {
+    "t": "Return only the name, address, and delivery window from the tool",
+    "ok": true,
+    "why": "Unneeded data never reaches the model or the transcripts, and engineers keep their 90 days of history."
+   },
+   {
+    "t": "Cut transcript retention to seven days so that exposure ends much sooner",
+    "ok": false,
+    "why": "The stem says engineers need 90 days, and the excess data would still be collected."
+   }
+  ],
+  "takeaway": "Least privilege covers tool outputs: return the minimum data the task uses.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.1",
+  "angle": "SDK setting sources for an untrusted repository",
+  "difficulty": "medium",
+  "stem": "A service uses the Agent SDK to review repositories that the public submits. It sets cwd to each clone, leaves settingSources unset, and exports a long-lived API key into the agent's environment. A submission arrived with a hook in .claude/settings.json. Which changes should the architect make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Set the setting sources to user only, so the clone's settings and servers are skipped",
+    "ok": true,
+    "why": "Project settings from an untrusted directory can run hooks and start MCP servers. Excluding them stops that."
+   },
+   {
+    "t": "Keep the key outside the sandbox and have a proxy add it to outbound model requests",
+    "ok": true,
+    "why": "Repository content can still steer the agent, so a key it cannot read cannot be stolen."
+   },
+   {
+    "t": "Set allowed_tools to Read and Grep so that nothing else is approved for the session",
+    "ok": false,
+    "why": "Pre-approval of tools does not stop a project's hooks or servers from starting with the session."
+   },
+   {
+    "t": "Scan each clone for hook entries and reject the submissions that contain any of them",
+    "ok": false,
+    "why": "This misses MCP and other settings, and rejects legitimate repositories that simply use hooks."
+   },
+   {
+    "t": "Set the permission mode to plan so the review explores the files without editing them",
+    "ok": false,
+    "why": "A permission mode governs the model's tool calls, not hooks that the harness runs from project settings."
+   }
+  ],
+  "takeaway": "Do not load an untrusted directory's settings, and keep secrets out of the agent's reach.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "3.1",
+  "angle": "keep rare privileged tool out of always-on agent",
+  "difficulty": "medium",
+  "stem": "A platform team's always-on assistant answers infrastructure questions all day. About once a quarter, an engineer asks it to run a schema migration, so it permanently holds a migration tool with production owner rights. The team wants to keep agent-run migrations. Which arrangement is best?",
+  "options": [
+   {
+    "t": "Keep the tool on the assistant and set it to require approval for each call",
+    "ok": false,
+    "why": "A gate suits a capability used often. Here owner rights would stand all quarter for a rare task."
+   },
+   {
+    "t": "Keep the tool on the assistant with a role limited to schema changes",
+    "ok": false,
+    "why": "Narrower rights help, but schema changes in production remain available to everyday conversations."
+   },
+   {
+    "t": "Remove the tool and have engineers write and run each migration by hand",
+    "ok": false,
+    "why": "This is the tightest choice, but the stem says the team wants agents to keep running migrations."
+   },
+   {
+    "t": "Move migrations to a separate session that gets the tool only when approved",
+    "ok": true,
+    "why": "The everyday assistant holds no owner rights, and the privilege exists only during an approved run."
+   }
+  ],
+  "takeaway": "Grant rare, high-impact capability just in time, not as a standing tool.",
+  "source": "Exam guide"
+ }
+]

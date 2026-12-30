@@ -1,0 +1,692 @@
+[
+ {
+  "objective": "2.4",
+  "angle": "Sharp traffic jumps trigger ramp limit errors",
+  "difficulty": "hard",
+  "stem": "A ticketing company moved a feature from a pilot to all users at once. Requests began returning 429 with error code \"ramp_limit_exceeded\", although token usage was far below the per-minute limits. Every prompt is unique, and the next regional launch is a week away. What should the plan for that launch be?",
+  "options": [
+   {
+    "t": "Raise traffic to the new region in several stages ahead of launch day",
+    "ok": true,
+    "why": "A ramp limit restrains how fast usage can grow above its recent peak. Successful traffic raises that peak, so staged rollout avoids the errors."
+   },
+   {
+    "t": "Request higher per-minute token limits from Anthropic ahead of the launch",
+    "ok": false,
+    "why": "Usage was already far below the per-minute limits, so raising the ceiling does not change how fast usage may climb toward it."
+   },
+   {
+    "t": "Add prompt cache breakpoints so that fewer tokens count against the limit",
+    "ok": false,
+    "why": "Cache reads do help with this limit, but the stem says every prompt is unique, so there is nothing to read back."
+   },
+   {
+    "t": "Launch all at once and rely on exponential backoff to absorb the errors",
+    "ok": false,
+    "why": "Backoff would eventually get requests through, but users at launch would see long delays that a planned ramp avoids."
+   }
+  ],
+  "takeaway": "A ramp limit is about the speed of growth, so roll large traffic increases out gradually.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Per-minute request limits are enforced over short intervals",
+  "difficulty": "medium",
+  "stem": "A grading script sends 50 requests in the same second, then waits for the rest of the minute. The organization's limit is well above 50 requests per minute, yet many calls get 429 errors that name the request limit. What should the developer change?",
+  "options": [
+   {
+    "t": "Pace the requests evenly across the minute with limited concurrency",
+    "ok": true,
+    "why": "Limits can be enforced over shorter intervals and refill continuously, so a burst can be rejected even when the minute total is fine."
+   },
+   {
+    "t": "Move the pause so that the script waits before sending each group of 50",
+    "ok": false,
+    "why": "The 50 calls still arrive together. The position of the pause does not change the burst."
+   },
+   {
+    "t": "Combine the 50 essays into one prompt and ask for 50 grades in the answer",
+    "ok": false,
+    "why": "This cuts the request count but changes grading behavior and risks truncation, when pacing solves the problem."
+   },
+   {
+    "t": "Lower max_tokens on each request so that the burst uses less capacity",
+    "ok": false,
+    "why": "The error names the request limit, which counts calls and is unaffected by the output ceiling."
+   }
+  ],
+  "takeaway": "Smooth bursts, because a per-minute limit is not a fresh bucket at the start of each minute.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Read rate limit headers to find the exhausted limit",
+  "difficulty": "medium",
+  "stem": "A report generator receives 429 errors. Its prompts are short and already cached, and reports run to many thousands of tokens. Readers use only the first summary section of each report. What is the most effective change?",
+  "exhibit": {
+   "title": "429 response headers",
+   "lang": "text",
+   "code": "retry-after: 12\nanthropic-ratelimit-requests-remaining: 940\nanthropic-ratelimit-input-tokens-remaining: 1800000\nanthropic-ratelimit-output-tokens-remaining: 0"
+  },
+  "options": [
+   {
+    "t": "Generate only the summary section that readers use",
+    "ok": true,
+    "why": "Output tokens are the exhausted limit, and most of the generated text is unused. Producing less directly frees capacity."
+   },
+   {
+    "t": "Add more cache breakpoints to the shared prompt text",
+    "ok": false,
+    "why": "Input capacity is nearly untouched and the prompts are already cached, so this does not address the limit that ran out."
+   },
+   {
+    "t": "Spread the same calls across several more API keys",
+    "ok": false,
+    "why": "Limits apply to the organization, so extra keys share the same output allowance."
+   },
+   {
+    "t": "Send fewer requests by batching reports into one call",
+    "ok": false,
+    "why": "The request limit has plenty of room. One large call would still generate the same number of output tokens."
+   }
+  ],
+  "takeaway": "Find which limit reads zero before choosing a fix.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Cache reads relieve input token rate limits",
+  "difficulty": "hard",
+  "stem": "A policy assistant hits its input tokens per minute limit at peak. Each request sends the same 30,000-token handbook plus a short question, without caching. Answers must use the whole handbook, and users expect replies within seconds. Which change should the developer make?",
+  "options": [
+   {
+    "t": "Cache the handbook prefix so that repeat reads stop counting as input",
+    "ok": true,
+    "why": "Cached reads do not count toward input tokens per minute by default, so the identical handbook stops consuming most of the allowance."
+   },
+   {
+    "t": "Send the questions through the Message Batches API to use a separate queue",
+    "ok": false,
+    "why": "Batches would ease peak pressure, but results can take up to a day, which the seconds-level expectation rules out."
+   },
+   {
+    "t": "Retrieve only the handbook sections that look relevant to each question",
+    "ok": false,
+    "why": "This lowers input tokens, but the stem requires that answers use the whole handbook."
+   },
+   {
+    "t": "Queue peak requests on the client and release them under the limit",
+    "ok": false,
+    "why": "This prevents errors but makes users wait, while caching removes most of the pressure without delay."
+   }
+  ],
+  "takeaway": "For a large repeated prefix, caching raises effective input throughput, not just lowers cost.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Respect the x-should-retry response header",
+  "difficulty": "medium",
+  "stem": "A team wrote its own HTTP client without an SDK. It retries every 500 five times. One response arrived as shown, and all five retries failed the same way. What should the client do with such responses?",
+  "exhibit": {
+   "title": "Response",
+   "lang": "text",
+   "code": "HTTP/1.1 500\nx-should-retry: false\nrequest-id: req_018EeWyXxfu5\n\n{\"type\":\"error\",\n \"error\":{\"type\":\"api_error\", ...}}"
+  },
+  "options": [
+   {
+    "t": "Do not retry it, and record the request ID for follow-up",
+    "ok": true,
+    "why": "The server says a retry is not advised, which overrides the general rule for 500s. The request ID lets support trace the failure."
+   },
+   {
+    "t": "Retry it with longer backoff, since a 500 is a server fault",
+    "ok": false,
+    "why": "500s are usually retryable, but this response explicitly says not to retry, and five attempts already failed."
+   },
+   {
+    "t": "Treat it as a 400 and have the code rewrite the messages",
+    "ok": false,
+    "why": "Nothing indicates the request is malformed, and altering messages without knowing the cause may corrupt the conversation."
+   },
+   {
+    "t": "Switch to streaming so that the same request can complete",
+    "ok": false,
+    "why": "Streaming helps with long-running requests. Nothing here points to a timeout, and the header advises against retrying."
+   }
+  ],
+  "takeaway": "When the response says x-should-retry false, believe it over the status code rule.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Log request IDs to support failure investigation",
+  "difficulty": "easy",
+  "stem": "A bank's integration shows rare, unexplained 500 errors. The team plans to open a support case but its logs contain only the status code and a timestamp. What should the team add to its error logging?",
+  "options": [
+   {
+    "t": "The request ID returned with each API response",
+    "ok": true,
+    "why": "Each response carries a unique request ID that support can use to find the exact call on the server side."
+   },
+   {
+    "t": "The full API key that was used to send the call",
+    "ok": false,
+    "why": "Keys are secrets and must never be logged. A key also does not identify one particular request."
+   },
+   {
+    "t": "The complete prompt and response for every call",
+    "ok": false,
+    "why": "This may store sensitive banking data and still gives support no direct handle on the failed request."
+   },
+   {
+    "t": "The model ID and max_tokens sent with the call",
+    "ok": false,
+    "why": "These help reproduce a request, but they are shared by many calls and do not identify the failed one."
+   }
+  ],
+  "takeaway": "Always capture the request ID of failed calls.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Refusals are invisible to error rate monitoring",
+  "difficulty": "medium",
+  "stem": "A biotech helpdesk alerts on the share of non-200 responses. Users report many blank answers, but the dashboard shows a 0.1 percent error rate. Traces show the blank answers have stop_reason \"refusal\" and were not caught by fallback. Which changes should be made? (Select TWO.)",
+  "options": [
+   {
+    "t": "Count and alert on refusals as their own metric",
+    "ok": true,
+    "why": "Refusals are 200 responses, so an HTTP error rate never includes them. A separate count makes the gap visible."
+   },
+   {
+    "t": "Handle the refusal stop reason with a fallback path",
+    "ok": true,
+    "why": "Error handlers and automatic retries do not fire on a 200. Code must check the stop reason and retry on another model."
+   },
+   {
+    "t": "Raise the SDK retry count so refusals are retried",
+    "ok": false,
+    "why": "The SDK retries failed requests, and a refusal is a successful response, so the setting never applies."
+   },
+   {
+    "t": "Lower the alert threshold on the HTTP error rate",
+    "ok": false,
+    "why": "The blank answers are all 200s. A tighter threshold only adds noise from unrelated errors."
+   },
+   {
+    "t": "Catch exceptions around the call and log them all",
+    "ok": false,
+    "why": "No exception is raised for a refusal, so this would log nothing about the blank answers."
+   }
+  ],
+  "takeaway": "Monitor stop reasons, not only status codes.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Fallback handling must cover every request path",
+  "difficulty": "medium",
+  "stem": "A security vendor added refusal fallback to its chat endpoint, and chat now recovers well. Users still see empty results from a nightly report worker and from a tool that calls the model to summarize logs. What explains this?",
+  "options": [
+   {
+    "t": "Those other model calls were never given any fallback of their own",
+    "ok": true,
+    "why": "Fallback applies per request. Workers, subagents and model calls inside tools each need it."
+   },
+   {
+    "t": "Fallback works only for the first request that each API key sends",
+    "ok": false,
+    "why": "No such restriction exists. Chat continues to recover across many requests."
+   },
+   {
+    "t": "Background jobs receive refusals as errors that the SDK will not retry",
+    "ok": false,
+    "why": "A refusal has the same 200 shape in any job. The difference is which code handles it."
+   },
+   {
+    "t": "The chat endpoint has used up the fallback capacity for the whole day",
+    "ok": false,
+    "why": "There is no daily fallback quota. The pattern follows the code paths, not the time of day."
+   }
+  ],
+  "takeaway": "Set fallback on every request path, including tools and background jobs.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Broad exception class swallows its narrower subclass",
+  "difficulty": "hard",
+  "stem": "A team added a dedicated handler to page finance when the spend cap is reached. During the last incident nobody was paged, and jobs kept retrying. The SDK's spend cap class is a subclass of the rate limit class. What is the defect?",
+  "exhibit": {
+   "title": "Handler",
+   "lang": "python",
+   "code": "try:\n    resp = client.messages.create(**req)\nexcept anthropic.RateLimitError:\n    schedule_retry(req)\nexcept anthropic.EnforcedSpendLimitReachedError:\n    page_finance()"
+  },
+  "options": [
+   {
+    "t": "The broad rate limit clause comes first and also catches the subclass",
+    "ok": true,
+    "why": "Python takes the first matching clause. The subclass must be listed before its parent, or its handler never runs."
+   },
+   {
+    "t": "The spend cap arrives as a 400, so a bad request clause should catch it",
+    "ok": false,
+    "why": "A tier spend cap returns 429. A 400 is used for limits that you set yourself, and the retries show a 429 path."
+   },
+   {
+    "t": "The SDK retries spend cap errors forever, so no exception reaches the code",
+    "ok": false,
+    "why": "SDK retries are limited, after which the exception is raised and caught by whichever clause matches first."
+   },
+   {
+    "t": "The handler needs a retry-after check before it can raise the spend cap class",
+    "ok": false,
+    "why": "The class comes from the response's error code. The spend cap response carries no retry-after header at all."
+   }
+  ],
+  "takeaway": "Catch the narrow exception class before the broad one.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Branch on error type or code, not message",
+  "difficulty": "medium",
+  "stem": "A payment support bot decides whether to retry by searching the error message for the words \"try again\". After a period of working, some overloads are no longer retried and some bad requests are. What is the best correction?",
+  "options": [
+   {
+    "t": "Branch on the status, error type and error code, or the SDK's typed classes",
+    "ok": true,
+    "why": "These fields are the stable contract for classifying failures. Message wording is meant for people and can change."
+   },
+   {
+    "t": "Extend the list of matched phrases to cover the new messages seen in the logs",
+    "ok": false,
+    "why": "This works until wording changes again, which is the fault that just occurred."
+   },
+   {
+    "t": "Retry every error a few times so that the message text no longer matters",
+    "ok": false,
+    "why": "Bad requests would be retried every time, which wastes calls and delays a needed code fix."
+   },
+   {
+    "t": "Ask a small model to read each error message and decide whether to retry",
+    "ok": false,
+    "why": "This adds latency, cost and another failing dependency to a decision that structured fields already answer."
+   }
+  ],
+  "takeaway": "Classify errors by their structured fields.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Retrying a turn can repeat tool side effects",
+  "difficulty": "hard",
+  "stem": "An agent issues gift cards through a tool. When any step of a run fails, a job restarts the run from the first message. One customer received two cards after a 529 on the call that followed the tool result. Restarting from scratch must remain possible. What prevents this?",
+  "options": [
+   {
+    "t": "Make the issuing tool idempotent, so a repeat for an order does nothing",
+    "ok": true,
+    "why": "A restart may issue the same call again, so the tool itself must recognize the order and return the earlier result."
+   },
+   {
+    "t": "Save the history after each step and resume from the last saved tool result",
+    "ok": false,
+    "why": "This avoids most repeats, but the stem requires restarting from scratch, which would still call the tool again."
+   },
+   {
+    "t": "Retry the failed model call more times before the job gives up on the run",
+    "ok": false,
+    "why": "Fewer restarts reduce the odds but do not stop a duplicate when a restart does happen."
+   },
+   {
+    "t": "Tell the model in the system prompt to issue one gift card for each order",
+    "ok": false,
+    "why": "A restarted run has no record of the first attempt, so the model cannot know a card was already issued."
+   }
+  ],
+  "takeaway": "Any action that can be replayed needs idempotency in the tool, not in the prompt.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Reset rendered partial text before retrying a stream",
+  "difficulty": "medium",
+  "stem": "A recipe app retries a stream from the start when it receives an error event. Users sometimes see the opening steps twice, followed by the full recipe. The retry itself succeeds. Which fix addresses this?",
+  "options": [
+   {
+    "t": "Clear the text from the failed attempt before rendering the retry",
+    "ok": true,
+    "why": "The new response is a complete answer. Appending it to the old partial text duplicates the opening."
+   },
+   {
+    "t": "Skip the first few deltas of the retry to avoid overlapping text",
+    "ok": false,
+    "why": "The second response will not match the first chunk for chunk, so this can lose or repeat text."
+   },
+   {
+    "t": "Add a prompt line asking the model not to repeat earlier steps",
+    "ok": false,
+    "why": "The new request has no knowledge of what was rendered. The duplication happens in the client."
+   },
+   {
+    "t": "Stop retrying streams and show the partial recipe with an error",
+    "ok": false,
+    "why": "This avoids duplication by giving up a retry that currently succeeds and leaves users with half a recipe."
+   }
+  ],
+  "takeaway": "A from-the-start retry replaces the partial output; it does not extend it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Stop calling during a prolonged outage",
+  "difficulty": "hard",
+  "stem": "A checkout page uses the model for an optional product tip. During an extended run of 529 errors, every page load still waits through all retries, and checkout conversion drops. The page works without the tip. Which changes fit this feature? (Select TWO.)",
+  "options": [
+   {
+    "t": "Put a short overall deadline on the call and render without the tip",
+    "ok": true,
+    "why": "The tip is optional, so checkout should not wait on it. A deadline bounds the delay for every user."
+   },
+   {
+    "t": "Open a circuit breaker after repeated failures and probe periodically",
+    "ok": true,
+    "why": "During a sustained outage, skipping calls removes wasted waiting and load, and probing restores the feature when the service recovers."
+   },
+   {
+    "t": "Lengthen the backoff and allow more attempts before giving up",
+    "ok": false,
+    "why": "This is for work that must finish. Here it lengthens the wait that is already hurting conversion."
+   },
+   {
+    "t": "Queue each page load until the model can produce the tip",
+    "ok": false,
+    "why": "Shoppers cannot be held at checkout for an optional sentence."
+   },
+   {
+    "t": "Send each request twice and use whichever answers first",
+    "ok": false,
+    "why": "Both copies face the same overload, and the extra traffic makes recovery harder."
+   }
+  ],
+  "takeaway": "For optional features, fail fast and stop calling while the dependency is down.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Retry budget should match the caller's latency needs",
+  "difficulty": "hard",
+  "stem": "A team shares one API helper with one retry and a 5-second limit, tuned for its live chat. An overnight job reusing it drops about 3 percent of documents during brief overloads. The job has six hours of slack and must process every document. What should change?",
+  "options": [
+   {
+    "t": "Give the job its own retry policy, with longer backoff and a requeue",
+    "ok": true,
+    "why": "Its deadline allows waiting, unlike chat. A separate policy and a requeue for leftovers meet the completeness requirement."
+   },
+   {
+    "t": "Raise the retries and limit in the shared helper for every caller to use",
+    "ok": false,
+    "why": "This helps the job but makes live chat users wait much longer, which the helper was tuned to avoid."
+   },
+   {
+    "t": "Fall back to a smaller model in the helper whenever a call is overloaded",
+    "ok": false,
+    "why": "This changes output quality and can also be overloaded, while the job can simply afford to wait."
+   },
+   {
+    "t": "Run the job at double concurrency so it finishes before overloads occur",
+    "ok": false,
+    "why": "Overloads are unpredictable, and more concurrent traffic is likely to raise the number of failures."
+   }
+  ],
+  "takeaway": "Set retry policy by how long the caller can wait and what a lost item costs.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Many distinct schemas exhaust compilation capacity",
+  "difficulty": "medium",
+  "stem": "A form builder generates a new output schema for every request by embedding the customer's name in a field description. Under load it gets 429 errors with code \"schema_compilation_rate_limit_exceeded\", while token limits have room. What is the best fix?",
+  "options": [
+   {
+    "t": "Keep the schema identical across requests and put the name in the prompt",
+    "ok": true,
+    "why": "Any schema change, including a description, triggers compilation. A stable schema greatly reduces compile work."
+   },
+   {
+    "t": "Request higher input and output token limits for the organization",
+    "ok": false,
+    "why": "Token limits have room. The exhausted resource is the organization's share of schema compile time."
+   },
+   {
+    "t": "Cache the system prompt so that each request needs less processing",
+    "ok": false,
+    "why": "Prompt caching does not avoid compiling a schema that differs on every request."
+   },
+   {
+    "t": "Turn on strict tool use in place of the structured output format",
+    "ok": false,
+    "why": "Strict tool schemas are compiled too, so a per-customer schema would likely hit the same kind of limit."
+   }
+  ],
+  "takeaway": "Keep output schemas stable and pass variable text in messages.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Fallback request must be valid for the fallback model",
+  "difficulty": "medium",
+  "stem": "A contract tool forces a tool call with tool_choice any. Its fallback reuses the same parameters with another model. During a drill, every fallback call returned 400 with a message that this tool_choice type is not supported for the model. What should the team do?",
+  "options": [
+   {
+    "t": "Adapt the request for the fallback model, using auto and a clear instruction",
+    "ok": true,
+    "why": "Some models reject forced tool use. The fallback path needs parameters that its model accepts, tested in advance."
+   },
+   {
+    "t": "Retry the fallback call with backoff until the fallback model accepts it",
+    "ok": false,
+    "why": "A 400 is deterministic. The same unsupported parameter is rejected every time."
+   },
+   {
+    "t": "Add a second fallback model that receives the very same parameters",
+    "ok": false,
+    "why": "This adds another untested path and may fail the same way. The mismatch in parameters is the fault."
+   },
+   {
+    "t": "Remove the tool from the fallback call and parse whatever text returns",
+    "ok": false,
+    "why": "This drops the structured contract the tool relies on, when auto can still call the tool."
+   }
+  ],
+  "takeaway": "A fallback is a different request; verify its parameters against its model.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Test failure paths by injecting errors deliberately",
+  "difficulty": "medium",
+  "stem": "A team has written handlers for 429, 529 and mid-stream errors. Production rarely produces them, and a reviewer notes that none of the branches has ever run. A release is due next week. What is the most useful step?",
+  "options": [
+   {
+    "t": "Simulate each failure in tests with a stubbed client and check the behavior",
+    "ok": true,
+    "why": "Injected errors exercise every branch on demand, so defects show before real incidents do."
+   },
+   {
+    "t": "Send heavy traffic at the live API until it returns the needed errors",
+    "ok": false,
+    "why": "This spends quota, affects other users of the organization's limits, and cannot reliably produce an overload or stream error."
+   },
+   {
+    "t": "Review the handlers line by line and ship if two engineers approve them",
+    "ok": false,
+    "why": "Review helps, but it does not show the branches behave correctly when run with real error shapes."
+   },
+   {
+    "t": "Ship with verbose logging and fix the handlers after the first incident",
+    "ok": false,
+    "why": "Users would be the test. The failures can be simulated cheaply before release."
+   }
+  ],
+  "takeaway": "Exercise error handling on purpose; rare errors will not test it for you.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Resent base64 attachments grow requests past limits",
+  "difficulty": "medium",
+  "stem": "A claims chat lets adjusters attach large photo sets. Each turn resends the whole history, including base64 image data. After several turns, calls fail with 413 request_too_large although the token count is within the context window. What is the best fix?",
+  "options": [
+   {
+    "t": "Upload each image once and reference it by file_id in the history",
+    "ok": true,
+    "why": "The limit is on request bytes. A file_id keeps the payload small while the image stays part of the conversation."
+   },
+   {
+    "t": "Retry the call with exponential backoff until the request is accepted",
+    "ok": false,
+    "why": "The payload is the same each time, so it remains over the size limit."
+   },
+   {
+    "t": "Lower max_tokens so that the response leaves more room for input",
+    "ok": false,
+    "why": "The error is about the size of the request body, not the output or the context window."
+   },
+   {
+    "t": "Move the images into the system prompt so that they are sent once",
+    "ok": false,
+    "why": "The API is stateless, so the system prompt is sent on every call, and the bytes remain."
+   }
+  ],
+  "takeaway": "Inline base64 is resent every turn; reference uploaded files instead.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "CSV files sent as document blocks need plain text",
+  "difficulty": "easy",
+  "stem": "A sales tool uploads small CSV exports with the content type text/csv and places each file_id in a document block. The requests fail with a file type error. The model only needs to read the rows. What should the developer change?",
+  "options": [
+   {
+    "t": "Upload the CSV file with an explicit text/plain type",
+    "ok": true,
+    "why": "Document blocks accept plain text and PDF. A CSV is plain text, so declaring it as text/plain lets the block take it."
+   },
+   {
+    "t": "Place the same CSV file_id in an image block instead",
+    "ok": false,
+    "why": "Image blocks accept image formats only, so a CSV would fail there too."
+   },
+   {
+    "t": "Convert the CSV to a .xlsx workbook before uploading it",
+    "ok": false,
+    "why": "Document blocks do not support .xlsx, so this moves further from a readable format."
+   },
+   {
+    "t": "Add a title and context field to the document block",
+    "ok": false,
+    "why": "Those fields describe the document and do not change which file types the block accepts."
+   }
+  ],
+  "takeaway": "For text-based data in a document block, declare it as text/plain.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Oversized images need resizing before upload",
+  "difficulty": "easy",
+  "stem": "A construction app sends site photos as base64 image blocks to the Claude API. Photos from a new camera fail with invalid_request_error because each exceeds the per-image size limit. The inspectors only need to identify visible safety hazards. What should the app do?",
+  "options": [
+   {
+    "t": "Resize or recompress each photo before sending it",
+    "ok": true,
+    "why": "A smaller image fits the limit and large images are downscaled anyway. Check that hazards stay visible at the new size."
+   },
+   {
+    "t": "Retry each rejected photo with backoff and jitter",
+    "ok": false,
+    "why": "The photo does not shrink between attempts, so it is rejected each time."
+   },
+   {
+    "t": "Split each photo's base64 string across two blocks",
+    "ok": false,
+    "why": "Half of an encoded file is not a valid image, so neither block can be decoded."
+   },
+   {
+    "t": "Send each photo inside a document block instead",
+    "ok": false,
+    "why": "Document blocks take PDFs and plain text, not photo formats."
+   }
+  ],
+  "takeaway": "Resize images on your side to stay within request limits.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Only the first frame of animations is read",
+  "difficulty": "easy",
+  "stem": "A support desk accepts screen recordings as animated GIFs and sends them in image blocks. Calls succeed, but Claude describes only the starting screen and misses the error that appears later. What is the fix?",
+  "options": [
+   {
+    "t": "Extract the key frames and send each as its own image",
+    "ok": true,
+    "why": "Animations are not supported and only the first frame is used. Separate frames show the later states."
+   },
+   {
+    "t": "Ask in the prompt for a review of the whole animation",
+    "ok": false,
+    "why": "Only the first frame reaches the model, so an instruction cannot reveal the others."
+   },
+   {
+    "t": "Upload the GIF through the Files API and pass its ID",
+    "ok": false,
+    "why": "The delivery method changes, but the model still processes only the first frame."
+   },
+   {
+    "t": "Raise max_tokens so the description has more room",
+    "ok": false,
+    "why": "The later screens are never seen, so extra output space cannot describe them."
+   }
+  ],
+  "takeaway": "Send frames, not animations, when motion or later states matter.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.4",
+  "angle": "File listing pagination changed without the beta header",
+  "difficulty": "medium",
+  "stem": "A cleanup job pages through uploaded files. After the team removed the old Files API beta header, the job deletes one page of expired files and then stops, leaving thousands behind. No errors are logged. What is the defect?",
+  "exhibit": {
+   "title": "Cleanup loop",
+   "lang": "python",
+   "code": "r = http.get(\"/v1/files\").json()\nwhile True:\n    purge(r[\"data\"])\n    if not r.get(\"has_more\"):\n        break\n    r = http.get(\"/v1/files\",\n        params={\"after_id\": r[\"last_id\"]}\n    ).json()"
+  },
+  "options": [
+   {
+    "t": "The response now returns next_page, so the loop must follow that cursor",
+    "ok": true,
+    "why": "Without the header there is no has_more, so the loop exits after one page. Pass next_page back as the page parameter."
+   },
+   {
+    "t": "The job needs a larger limit value so that one page holds every file",
+    "ok": false,
+    "why": "A page has a maximum size, and there can be more files than that. The loop still has to follow the cursor."
+   },
+   {
+    "t": "The deletes invalidate the after_id cursor, so purge after listing all",
+    "ok": false,
+    "why": "The loop never reaches a second request, because has_more is missing and the check ends it first."
+   },
+   {
+    "t": "Expired files are hidden from lists without the header, so none remain",
+    "ok": false,
+    "why": "Expired files still appear in lists for a time, and thousands are known to remain."
+   }
+  ],
+  "takeaway": "When you drop a beta header, check that response shapes your code relies on still exist.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ }
+]

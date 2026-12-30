@@ -1,0 +1,231 @@
+[
+{
+"objective":"3.2",
+"angle":"Live authenticated system access calls for MCP",
+"difficulty":"medium",
+"stem":"A support engineering team wants Claude Code to search and update tickets in its hosted ticketing product. The vendor runs an HTTP MCP server with per-user sign-in. Ticket data changes minute by minute, and access must follow each user's permissions. Which extension should the team add first?",
+"options":[
+{"t":"A skill that describes the ticket fields and the triage process","ok":false,"why":"It adds knowledge about tickets but no connection, so Claude could not search or update live records."},
+{"t":"A nightly export of tickets into Markdown files in the repository","ok":false,"why":"Data would be up to a day old, updates could not flow back, and user permissions would be lost."},
+{"t":"The vendor's MCP server, configured with each user's own sign-in","ok":true,"why":"MCP supplies live tools for reading and writing, and per-user sign-in keeps actions within each person's permissions."},
+{"t":"A subagent that specializes in questions about support tickets","ok":false,"why":"A subagent without a connection has no way to reach the ticket system, however well it is instructed."}
+],
+"takeaway":"Use MCP to connect Claude to live external data and actions.",
+"source":"https://code.claude.com/docs/en/mcp"
+},
+{
+"objective":"3.2",
+"angle":"Skill teaches how to use a connected server",
+"difficulty":"medium",
+"stem":"An analytics team has a database MCP server connected and working. Claude runs queries successfully but often picks deprecated tables and forgets the team's rule for excluding test accounts. These details are long and needed only for data questions. What should the team add?",
+"options":[
+{"t":"A second MCP server that exposes only the current production tables","ok":false,"why":"It duplicates a working connection to hide tables and still does not express the test-account rule."},
+{"t":"A skill documenting the schema, preferred tables and query rules","ok":true,"why":"The connection already works; a skill supplies the usage knowledge and loads when a data question needs it."},
+{"t":"The full schema and query rules pasted into the project CLAUDE.md","ok":false,"why":"It would reach Claude, but the long detail would load in every session, including ones with no data work."},
+{"t":"A PostToolUse hook that rejects results from deprecated tables","ok":false,"why":"By then the query has run, and a rejection does not teach Claude which tables or filters to choose."}
+],
+"takeaway":"MCP provides access; a skill provides the knowledge to use it well.",
+"source":"https://code.claude.com/docs/en/features-overview"
+},
+{
+"objective":"3.2",
+"angle":"Output style for a session-wide response format",
+"difficulty":"easy",
+"stem":"A developer who is learning a new codebase wants every Claude Code reply to explain the reasoning before showing changes, and wants to switch this off easily once familiar. It is about how Claude responds, not about facts of the project. What fits best?",
+"options":[
+{"t":"A custom output style that the developer can switch on and off","ok":true,"why":"Output styles set response format and role for a session and can be switched, which matches both needs."},
+{"t":"A line added to the team's shared project CLAUDE.md file","ok":false,"why":"It would impose one person's learning preference on everyone and is awkward to turn off."},
+{"t":"A skill that the developer invokes before each new request","ok":false,"why":"It must be invoked repeatedly and is meant for task content, not a standing style for every reply."},
+{"t":"A Stop hook that asks Claude to add an explanation at the end","ok":false,"why":"It forces extra turns and places reasoning after the changes, the opposite of the requested order."}
+],
+"takeaway":"Use an output style for how Claude answers, and CLAUDE.md for project facts.",
+"source":"https://code.claude.com/docs/en/features-overview"
+},
+{
+"objective":"3.2",
+"angle":"Personal cross-project skill location",
+"difficulty":"easy",
+"stem":"An engineer built a skill that drafts their daily standup notes from recent commits. They want it in every repository they work on, without adding anything to repositories that teammates share. Where should the skill folder go?",
+"options":[
+{"t":"In .claude/skills/ inside each repository they use","ok":false,"why":"This must be repeated per repository and would add files to shared codebases."},
+{"t":"In a plugin published to the company marketplace","ok":false,"why":"Publishing serves distribution to others, which the engineer does not want for a personal habit."},
+{"t":"In ~/.claude/skills/ on their own machine","ok":true,"why":"Personal skills there are available in all their projects and are not committed to any repository."},
+{"t":"In the organization's managed settings directory","ok":false,"why":"Managed locations push configuration to everyone in the organization and need administrator control."}
+],
+"takeaway":"Personal skills live in ~/.claude/skills/ and follow you across projects.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Splitting a large skill into supporting files",
+"difficulty":"easy",
+"stem":"A skill for calling an internal billing API has a SKILL.md of 900 lines, most of it a field-by-field reference. Most uses need only the short workflow and one or two endpoints, yet the whole file enters the conversation each time. What is the best restructuring?",
+"options":[
+{"t":"Move the reference into the project CLAUDE.md and shorten the skill","ok":false,"why":"The reference would then load in every session, costing more context than it does now."},
+{"t":"Keep one file and add headings so that Claude can skim the sections","ok":false,"why":"Headings help reading, but the entire body still enters context when the skill loads."},
+{"t":"Create a separate skill with its own description for every endpoint","ok":false,"why":"This adds many descriptions to every session and makes it harder for Claude to pick the right one."},
+{"t":"Keep the workflow in SKILL.md and link to reference files it can read","ok":true,"why":"Supporting files are read only when needed, so the usual invocation loads just the short instructions."}
+],
+"takeaway":"Keep SKILL.md focused and move bulky reference into supporting files.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Personal skill shadows same-named project skill",
+"difficulty":"medium",
+"stem":"One developer says /deploy asks different questions on their laptop than for everyone else, although their checkout is up to date. The files found on that laptop are listed. What explains the difference?",
+"exhibit":{"title":"Skills found on the laptop","lang":"text","code":"~/.claude/skills/deploy/SKILL.md          last edited 7 months ago\n<repo>/.claude/skills/deploy/SKILL.md     last edited last week"},
+"options":[
+{"t":"The two files are merged, with the older steps being listed first","ok":false,"why":"Same-named skills are not concatenated; one of them is chosen to run."},
+{"t":"The personal skill takes precedence over the project skill","ok":true,"why":"With the same name in both places, the personal one runs, so this developer is using the old personal copy."},
+{"t":"The project skill runs only after the folder has been trusted again","ok":false,"why":"A trust prompt would not produce a different set of questions from a week-old project file."},
+{"t":"Claude Code picks whichever of the two files was edited first","ok":false,"why":"Precedence depends on location, not on modification dates."}
+],
+"takeaway":"A personal skill overrides a project skill of the same name.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Worktree isolation for parallel writing subagents",
+"difficulty":"medium",
+"stem":"A team runs three subagents in parallel to apply separate refactors. Their edits overwrite one another, and test runs see half-finished changes from the other agents. The refactors are otherwise independent and will be merged afterward. What should the team change in the subagent definitions?",
+"options":[
+{"t":"Set isolation: worktree on each of the refactoring subagents","ok":true,"why":"Each subagent then edits and tests in its own temporary copy of the repository, so changes no longer collide."},
+{"t":"Remove the Edit and Write tools from two of the three subagents","ok":false,"why":"This stops the collisions only by stopping the work those two agents exist to do."},
+{"t":"Add a prompt line telling each subagent to avoid the others' files","ok":false,"why":"Instructions cannot separate a shared working tree, and test runs would still see partial edits."},
+{"t":"Give each subagent a larger model so that it plans edits more carefully","ok":false,"why":"Planning quality is not the problem; all three are writing into the same directory at once."}
+],
+"takeaway":"Give parallel writers their own worktrees.",
+"source":"https://code.claude.com/docs/en/sub-agents"
+},
+{
+"objective":"3.2",
+"angle":"Preloading a skill into a subagent",
+"difficulty":"hard",
+"stem":"A custom reviewer subagent can discover the team's security-checklist skill, yet in about a third of reviews it never loads it. Every review must apply the checklist from its first step. The main conversation rarely needs it. What is the best change?",
+"options":[
+{"t":"Move the checklist text into the project CLAUDE.md for all agents","ok":false,"why":"The reviewer would see it, but so would every session, although the main conversation rarely needs it."},
+{"t":"Reword the skill description so that it mentions code reviews","ok":false,"why":"This may raise the trigger rate, but loading remains the reviewer's choice and every review needs it."},
+{"t":"List the skill in the skills field of the reviewer's definition","ok":true,"why":"Listed skills have their full content injected at startup, so the checklist is present in every review."},
+{"t":"Set context: fork on the skill so it runs apart from the reviewer","ok":false,"why":"The checklist would execute in another context instead of guiding the reviewer's own work."}
+],
+"takeaway":"Preload skills a subagent must always apply through its skills field.",
+"source":"https://code.claude.com/docs/en/sub-agents"
+},
+{
+"objective":"3.2",
+"angle":"Forking a guidelines-only skill yields nothing useful",
+"difficulty":"hard",
+"stem":"A developer added context: fork to the skill shown below to keep it out of the main conversation. Now, when Claude invokes it during API work, the result says little of use and the code ignores the conventions. What should the developer do?",
+"exhibit":{"title":".claude/skills/api-conventions/SKILL.md","lang":"yaml","code":"---\nname: api-conventions\ndescription: API design conventions for this service.\ncontext: fork\n---\n- Use kebab-case paths.\n- Return errors as { code, message }.\n- Version routes under /v1."},
+"options":[
+{"t":"Set background: false so the caller waits for the forked result","ok":false,"why":"Waiting changes timing only. The forked agent would still have guidelines and no task to perform."},
+{"t":"Set agent to a more capable subagent type for the forked run","ok":false,"why":"No agent type can produce useful work from a list of conventions with nothing to do."},
+{"t":"Add disable-model-invocation: true so developers call it by name","ok":false,"why":"Manual invocation would fork in the same way and still keep the conventions away from the main work."},
+{"t":"Remove context: fork so the conventions load where code is written","ok":true,"why":"Reference guidance must sit in the context doing the work. Forking suits skills that carry an explicit task."}
+],
+"takeaway":"Fork only skills that contain a task; keep reference skills inline.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Narrowing hook execution by tool arguments",
+"difficulty":"medium",
+"stem":"A hook that checks git commands runs before every shell command, adding two seconds to each one. It must still be able to block a bad git command. Given the configuration, which change fits?",
+"exhibit":{"title":".claude/settings.json (excerpt)","lang":"json","code":"\"PreToolUse\": [{\n  \"matcher\": \"Bash\",\n  \"hooks\": [{\n    \"type\": \"command\",\n    \"command\": \".claude/hooks/check-git.sh\"\n  }]\n}]"},
+"options":[
+{"t":"Change the matcher value from Bash to git so it matches less","ok":false,"why":"The matcher filters tool names, and there is no tool called git, so the check would stop running."},
+{"t":"Add an if condition of Bash(git *) to the hook handler","ok":true,"why":"The if field filters by tool arguments, so the script starts for git commands and can still block them."},
+{"t":"Run the hook asynchronously so that commands need not wait","ok":false,"why":"An asynchronous hook cannot block the call, which removes the protection the team requires."},
+{"t":"Move the check to PostToolUse so it runs after the command","ok":false,"why":"The bad command would already have executed, and the hook would still run for every shell call."}
+],
+"takeaway":"Use the if field to start a tool hook only for matching arguments.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Catching file changes made through shell commands",
+"difficulty":"hard",
+"stem":"A regulated team must check every changed source file for a license header before work is handed back. Its PostToolUse hook matches Edit|Write, yet files generated by shell commands slip through. Checking once per turn is soon enough. What should the team implement?",
+"options":[
+{"t":"Add a CLAUDE.md rule asking Claude to create files with the editor tools","ok":false,"why":"Generators and scripts will still write files, and an instruction cannot guarantee how Claude produces them."},
+{"t":"Extend the matcher to Bash and parse each command for output file names","ok":false,"why":"Parsing arbitrary commands is unreliable, since generators can write files that never appear in the command text."},
+{"t":"Add a Stop hook that scans the working tree for changed files each turn","ok":true,"why":"Inspecting the tree catches changes however they were made, and the team accepts a per-turn check."},
+{"t":"Deny the Bash tool so that every file change goes through Edit or Write","ok":false,"why":"It closes the gap but removes the builds and generators the team needs in order to work."}
+],
+"takeaway":"To see every change, inspect the working tree rather than only edit tools.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Judgment check calls for a prompt-based hook",
+"difficulty":"hard",
+"stem":"A consultancy wants Claude kept working when it tries to finish while parts of the user's request remain unaddressed, such as a requested doc note. Requests are free-form, so no script or test can list what was asked. Which mechanism fits?",
+"options":[
+{"t":"A Stop hook of type command that runs the project's test suite","ok":false,"why":"Tests verify behavior they cover. They cannot tell whether a free-form request, such as a doc note, was fulfilled."},
+{"t":"A CLAUDE.md line telling Claude to recheck the request before ending","ok":false,"why":"It is advisory, so Claude can still finish early, which is the behavior the team wants stopped."},
+{"t":"A review skill that the user runs after each response is complete","ok":false,"why":"It relies on the user remembering and does not keep Claude working at the moment it tries to stop."},
+{"t":"A Stop hook of type prompt that has a model judge completeness","ok":true,"why":"A prompt hook runs automatically at Stop and uses model judgment, returning a reason that keeps Claude working."}
+],
+"takeaway":"Use prompt-based hooks when an automatic check needs judgment.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Organization-wide plugin rollout through managed settings",
+"difficulty":"medium",
+"stem":"A bank's security group requires its guardrail plugin on every developer machine for all repositories, including new ones, and developers must not be able to turn it off. The plugin is in an internal marketplace. How should it be rolled out?",
+"options":[
+{"t":"Register the marketplace and enable the plugin in managed settings","ok":true,"why":"Managed settings apply on each machine across projects and take precedence over user and project choices."},
+{"t":"Add the marketplace and plugin to each repository's .claude/settings.json","ok":false,"why":"It misses new or unconfigured repositories, and developers can override project settings locally."},
+{"t":"Ask each developer to install the plugin at user scope on their machine","ok":false,"why":"Installation is voluntary and reversible, so coverage could not be guaranteed."},
+{"t":"Describe the required install step in a CLAUDE.md template for projects","ok":false,"why":"CLAUDE.md is context for Claude, not a mechanism that installs or locks plugins."}
+],
+"takeaway":"Mandatory plugins are deployed and locked through managed settings.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"3.2",
+"angle":"Constraining a plugin dependency's version",
+"difficulty":"medium",
+"stem":"A deploy plugin depends on a secrets plugin from a git-backed source and declares it with version \"~2.1.0\". The secrets team plans a 2.2 release that renames a tool. Which TWO statements are correct? (Select TWO.)",
+"options":[
+{"t":"Users keep receiving 2.1 patch releases and are not moved to 2.2","ok":true,"why":"A tilde range on 2.1.0 allows patch updates within 2.1, shielding users from the rename."},
+{"t":"The secrets team must tag releases so the range can resolve","ok":true,"why":"Constraints on git-backed dependencies are resolved against release tags such as secrets-vault--v2.1.0."},
+{"t":"The range also accepts 2.1 pre-release builds by default","ok":false,"why":"Ranges skip pre-releases unless the range itself opts in with a pre-release suffix."},
+{"t":"Writing just the plugin name would hold the first installed version","ok":false,"why":"A bare name accepts any version, so users could move to 2.2 and break."},
+{"t":"The deploy plugin moves to 2.2 once its own version is bumped","ok":false,"why":"Bumping the dependent plugin does not widen the range; the author must change the constraint after testing."}
+],
+"takeaway":"Constrain dependencies with a tested range and tag releases so it can resolve.",
+"source":"https://code.claude.com/docs/en/plugins/dependencies"
+},
+{
+"objective":"3.2",
+"angle":"Existing custom commands after skills merge",
+"difficulty":"medium",
+"stem":"A team has /release in .claude/commands/release.md. They now want it to run a bundled helper script kept next to its instructions, and ask what happens to the existing file. Which TWO statements are correct? (Select TWO.)",
+"options":[
+{"t":"The current command file keeps working as /release for now","ok":true,"why":"Custom commands were merged into skills, and existing files under .claude/commands/ continue to work."},
+{"t":"A skill folder named release can hold the script with SKILL.md","ok":true,"why":"Skills have their own directory for supporting files, and the folder name keeps the command name /release."},
+{"t":"Claude can run the command file only when a person types it","ok":false,"why":"Claude can invoke command files on its own unless frontmatter disables model invocation."},
+{"t":"If both exist, the command file wins over the new skill","ok":false,"why":"When a skill and a command file share a name, the skill is the one that runs."},
+{"t":"Converting to a skill turns it into a subagent on each run","ok":false,"why":"A skill runs in the current conversation unless it sets context: fork."}
+],
+"takeaway":"Commands still work; convert to a skill when you need supporting files.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Waiting before codifying a one-off slip",
+"difficulty":"hard",
+"stem":"In one exploratory session, Claude used an older date helper in a throwaway script. The team has not seen this in normal work. Its CLAUDE.md is at 198 lines, and the lead has been removing low-value entries because adherence had slipped. What is the best response?",
+"options":[
+{"t":"Add a rule about the date helper near the top of CLAUDE.md","ok":false,"why":"It spends scarce space on a single slip in throwaway code, against the effort to restore adherence."},
+{"t":"Add a PreToolUse hook that blocks imports of the older helper","ok":false,"why":"Enforcement and maintenance for one harmless occurrence is far more than the evidence justifies."},
+{"t":"Correct it in that session and add guidance only if it recurs","ok":true,"why":"A single harmless slip is not yet a pattern. Repeated mistakes are the trigger for persistent instructions."},
+{"t":"Create a date-handling skill that documents the helpers","ok":false,"why":"A new skill adds a description to each session to solve a problem seen once in disposable code."}
+],
+"takeaway":"Add persistent guidance when a mistake recurs or matters, not after one trivial slip.",
+"source":"https://code.claude.com/docs/en/features-overview"
+}
+]

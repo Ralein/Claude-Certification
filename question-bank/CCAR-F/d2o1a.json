@@ -1,0 +1,332 @@
+[
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "boundary text for lookup tools on separate systems",
+  "difficulty": "medium",
+  "stem": "Order status and carrier tracking come from separate systems with different owners, so the two tools must stay separate. Both accept an order number. The agent often picks the wrong one for \"Where is my package?\" What should be tried first?",
+  "exhibit": {
+   "title": "Tool definitions",
+   "lang": "json",
+   "code": "{\"name\": \"lookup_order\",\n \"description\": \"Gets order information.\"}\n{\"name\": \"track_shipment\",\n \"description\": \"Gets shipping information.\"}"
+  },
+  "options": [
+   {
+    "t": "Expand both descriptions to say what each returns and when to use it over the other",
+    "ok": true,
+    "why": "Selection rests on descriptions, and these give no way to tell which system answers a location question."
+   },
+   {
+    "t": "Merge the two into one tool that queries both systems and returns a combined record",
+    "ok": false,
+    "why": "A reasonable design when one owner controls both, but the stem says the systems must stay separate tools."
+   },
+   {
+    "t": "Add a system prompt rule that sends any message mentioning a package to tracking",
+    "ok": false,
+    "why": "A keyword rule misroutes package questions about billing or returns and leaves the descriptions unclear."
+   },
+   {
+    "t": "Add few-shot examples to the system prompt that show correct choices between them",
+    "ok": false,
+    "why": "Examples can help afterward, but they patch around descriptions that currently say almost nothing."
+   }
+  ],
+  "takeaway": "Fix thin descriptions before adding rules or examples around them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "system prompt keyword instruction overrides good descriptions",
+  "difficulty": "hard",
+  "stem": "Both tool descriptions are detailed and state clear boundaries. Yet for \"Why was my account charged twice for order 5531?\" the agent calls get_customer repeatedly and never lookup_order. The system prompt says, \"For anything about an account, use get_customer.\" What should change first?",
+  "options": [
+   {
+    "t": "Rewrite the prompt line so it states the goal without tying a word to a tool",
+    "ok": true,
+    "why": "A keyword-triggered instruction is overriding the descriptions, so the word \"account\" decides the call."
+   },
+   {
+    "t": "Lengthen the lookup_order description to say that it also covers account charges",
+    "ok": false,
+    "why": "Descriptions are already detailed here, and the prompt would still direct every account message elsewhere."
+   },
+   {
+    "t": "Add a few-shot example of a double charge in which lookup_order is called first",
+    "ok": false,
+    "why": "The example would contradict a standing instruction, leaving the agent with conflicting guidance."
+   },
+   {
+    "t": "Merge get_customer and lookup_order so that the account wording cannot misroute",
+    "ok": false,
+    "why": "This removes a useful separation to work around one sentence that can simply be fixed."
+   }
+  ],
+  "takeaway": "Check the system prompt for keyword rules that override tool descriptions.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "state expected ID format in tool description",
+  "difficulty": "easy",
+  "stem": "Customers paste order references like \"Order #A-10442 (web)\". The agent passes that whole string to lookup_order, which accepts just the form A-10442 and returns \"not found\". The parameter is described as \"the order\". What is the best fix?",
+  "options": [
+   {
+    "t": "Describe the parameter's exact ID format with an example in the tool definition",
+    "ok": true,
+    "why": "The agent cannot know the accepted format unless told; a concrete example shows what to strip."
+   },
+   {
+    "t": "Have the agent ask each customer to retype the bare order number before lookup",
+    "ok": false,
+    "why": "This pushes work onto customers when the number is already present and easy to extract."
+   },
+   {
+    "t": "Tell the agent in the system prompt to retry with variations until one succeeds",
+    "ok": false,
+    "why": "Guessing wastes calls and might match a different order; the format can simply be stated."
+   },
+   {
+    "t": "Split lookup_order into separate tools for web orders and for in-store orders",
+    "ok": false,
+    "why": "The problem is the string format, not two different operations, so splitting adds choice without clarity."
+   }
+  ],
+  "takeaway": "Say exactly what form each input must take.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 2,
+  "angle": "ambiguous parameter name invites wrong value",
+  "difficulty": "medium",
+  "stem": "A custom MCP tool assigns code review tickets. Its only parameter is named `user`, described as \"the user\". Claude Code sometimes passes a display name, sometimes an email address, and the API accepts only the internal employee ID. What is the best change?",
+  "options": [
+   {
+    "t": "Rename it employee_id and describe the format and where to look it up",
+    "ok": true,
+    "why": "A precise name plus its source tells the agent both what to send and how to obtain it."
+   },
+   {
+    "t": "Keep the names and add a routing table for both to the coordinator prompt",
+    "ok": false,
+    "why": "Guessing from names can assign tickets to the wrong person, which is hard to notice."
+   },
+   {
+    "t": "Add a CLAUDE.md note that asks developers to type IDs, not names",
+    "ok": false,
+    "why": "This relies on people remembering and leaves the tool definition misleading for every other request."
+   },
+   {
+    "t": "Add an enum listing the employee IDs, keeping the name `user`",
+    "ok": false,
+    "why": "An enum limits values but opaque IDs do not show which person is which, and staff lists change."
+   }
+  ],
+  "takeaway": "Name parameters for the exact thing they expect.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "rename near-duplicate analysis tools to show purpose",
+  "difficulty": "medium",
+  "stem": "The system has one tool meant for web search results and another meant for uploaded files. Based on the definitions and call log, what is the best change?",
+  "options": [
+   {
+    "t": "Rename them for their sources and rewrite each description around that input",
+    "ok": true,
+    "why": "Both the name and the description then signal which input belongs where, removing the overlap."
+   },
+   {
+    "t": "Keep the names and add a routing table for them in the coordinator prompt",
+    "ok": false,
+    "why": "The subagents choose the tools, and the confusing names and descriptions would remain."
+   },
+   {
+    "t": "Merge them into one tool that inspects its input to work out what it received",
+    "ok": false,
+    "why": "Possible, but the two inputs need different handling and a clear split is cheaper than auto-detection."
+   },
+   {
+    "t": "Keep both and let each subagent call the two tools and compare the outputs",
+    "ok": false,
+    "why": "This doubles work on every item and leaves disagreements to be resolved."
+   }
+  ],
+  "takeaway": "Names and descriptions should make overlapping tools visibly different.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Definitions and call log",
+   "lang": "text",
+   "code": "analyze_content:  \"Analyzes content and returns insights.\"\nanalyze_document: \"Analyzes content and returns insights.\"\n\ncall log (correct source -> tool called)\n web result    -> analyze_document   x17\n uploaded file -> analyze_content    x14\n calls in total: 92"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "split generic analyzer into contract-specific tools",
+  "difficulty": "medium",
+  "stem": "One analyze_document tool serves three jobs, chosen by a free-text `task` field: pulling figures, summarizing, and checking a claim. Output shape varies by wording, and the synthesis agent often fails to parse it. What is the best redesign?",
+  "options": [
+   {
+    "t": "Provide three tools, each with defined inputs and its own output shape",
+    "ok": true,
+    "why": "Each job gets a clear contract, so callers know what to send and what will come back."
+   },
+   {
+    "t": "Keep the names and instruct the agent to try `search` first, then `find`",
+    "ok": false,
+    "why": "Phrasing stays free text, so output shape can still drift from one call to the next."
+   },
+   {
+    "t": "Keep one tool and have the synthesis agent accept any output layout",
+    "ok": false,
+    "why": "This moves the burden downstream, where ambiguity about what was done still remains."
+   },
+   {
+    "t": "Provide three subagents that each call the same generic analyzer",
+    "ok": false,
+    "why": "More agents do not give the underlying tool a defined input or output contract."
+   }
+  ],
+  "takeaway": "Split a generic tool when its modes need different contracts.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "rename vague tool names on owned server",
+  "difficulty": "easy",
+  "stem": "An in-house MCP server that the team owns offers `search` and `find`. One searches source code and the other searches the engineering wiki. Their descriptions are one word each, and the agent picks between them almost at random. What should the team do?",
+  "options": [
+   {
+    "t": "Rename them search_code and search_wiki and describe what each covers",
+    "ok": true,
+    "why": "Specific names and descriptions tell the agent which corpus each tool reaches."
+   },
+   {
+    "t": "Keep one tool and list the recommended task phrasings in its description",
+    "ok": false,
+    "why": "A fixed order wastes calls on the wrong corpus and does not say what either tool covers."
+   },
+   {
+    "t": "Keep the names and remove `find` so that one search tool is left",
+    "ok": false,
+    "why": "Removing it loses access to one of the two corpora that engineers need."
+   },
+   {
+    "t": "Keep the names and add the difference to each user's first prompt",
+    "ok": false,
+    "why": "This depends on every user repeating it, while the server can state it once."
+   }
+  ],
+  "takeaway": "A tool's name should say what it acts on.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "description discloses what tool does not return",
+  "difficulty": "hard",
+  "stem": "A find_references tool returns direct static references only; calls made through reflection are missed. The agent treats an empty result as proof that code is unused and has proposed deleting a plugin loaded by name. The tool cannot be extended. What should change?",
+  "options": [
+   {
+    "t": "State the limit in the description and say to Grep for the name before removal",
+    "ok": true,
+    "why": "The agent needs to know what an empty result does not show and how to cover that gap."
+   },
+   {
+    "t": "Remove the tool and have the agent rely on Grep for every reference question",
+    "ok": false,
+    "why": "This would work if the tool were wrong, but it is accurate for static calls and saves effort there."
+   },
+   {
+    "t": "Have the tool return an error result whenever it finds no static references",
+    "ok": false,
+    "why": "An empty result is a valid outcome; calling it an error misstates what happened."
+   },
+   {
+    "t": "Forbid the agent from proposing deletions anywhere in this codebase",
+    "ok": false,
+    "why": "This blocks legitimate cleanup when a simple statement of the limit and a check would suffice."
+   }
+  ],
+  "takeaway": "Say what a tool cannot see, so absence is not read as proof.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 5,
+  "angle": "when-not-to-use guidance for expensive test tool",
+  "difficulty": "medium",
+  "stem": "A review agent has two test tools. Integration tests are still needed for database changes. Based on the log, what is the best fix?",
+  "options": [
+   {
+    "t": "Describe each tool's scope and cost, and which kinds of change call for it",
+    "ok": true,
+    "why": "The agent can then match the tool to the change, keeping integration tests for the cases that need them."
+   },
+   {
+    "t": "Remove the integration tool from the agent and leave it to a nightly job",
+    "ok": false,
+    "why": "Database changes would then merge without the check the stem says they need."
+   },
+   {
+    "t": "Limit the agent to one test tool call for each pull request it reviews",
+    "ok": false,
+    "why": "A call cap does not help it choose the right one and can block a legitimate second run."
+   },
+   {
+    "t": "Make the integration tool ask for a confirmation argument set to true",
+    "ok": false,
+    "why": "The agent can set the flag itself, so nothing about its judgment improves."
+   }
+  ],
+  "takeaway": "Tell the model when a tool is worth its cost and when it is not.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "exhibit": {
+   "title": "Tools and recent calls",
+   "lang": "text",
+   "code": "run_unit_tests         \"Runs tests.\"   ~1 min\nrun_integration_tests  \"Runs tests.\"   ~25 min\n\nPR 812 (comments only)   -> run_integration_tests\nPR 815 (README typo)     -> run_integration_tests\nPR 817 (schema change)   -> run_unit_tests"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 6,
+  "angle": "tool declares supported document types and rejects others",
+  "difficulty": "hard",
+  "stem": "extract_invoice_fields is described as \"Extracts fields from a document.\" The agent also sends it receipts and purchase orders, and it returns half-filled invoice records that flow downstream. The team owns the tool. Which two changes help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "Say in the description that it handles invoices and not other types",
+    "ok": true,
+    "why": "The agent can rule the tool out before calling it, which the current generic wording does not allow."
+   },
+   {
+    "t": "Have the tool report an unsupported type instead of a partial record",
+    "ok": true,
+    "why": "A wrong call then fails visibly, so junk records stop reaching downstream systems."
+   },
+   {
+    "t": "Make every invoice field optional so partial records pass validation",
+    "ok": false,
+    "why": "This legitimizes half-filled records from documents that are not invoices, so more junk would reach downstream systems."
+   },
+   {
+    "t": "Ask the agent in the prompt to double-check each returned record",
+    "ok": false,
+    "why": "A partial record can look acceptable, and the agent still lacks the tool's scope."
+   },
+   {
+    "t": "Have the tool fill missing fields with defaults such as zero",
+    "ok": false,
+    "why": "Defaults make bad records look complete and hide the wrong document type."
+   }
+  ],
+  "takeaway": "State a tool's scope, and make out-of-scope calls fail clearly.",
+  "source": "Exam guide"
+ }
+]

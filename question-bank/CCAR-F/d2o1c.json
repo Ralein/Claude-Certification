@@ -1,0 +1,497 @@
+[
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "add boundary case for one residual misrouting phrasing",
+  "difficulty": "hard",
+  "stem": "Descriptions for lookup_order and process_refund are detailed, and refunds are separately gated in code, so no money can be paid wrongly. Based on the eval, what is the best next step?",
+  "options": [
+   {
+    "t": "Add that phrasing to both descriptions as a case that starts with lookup",
+    "ok": true,
+    "why": "One identified boundary case is missing, so naming it where selection happens is targeted and cheap."
+   },
+   {
+    "t": "Add a second code gate that hides process_refund until a lookup succeeds",
+    "ok": false,
+    "why": "Refunds are already gated, so money is safe; the remaining issue is which tool is tried first."
+   },
+   {
+    "t": "Add a classifier in front that picks the tool from the customer's wording",
+    "ok": false,
+    "why": "A new component is heavy for one known phrasing when most selections already work."
+   },
+   {
+    "t": "Merge the two tools so one call checks eligibility and then pays refunds",
+    "ok": false,
+    "why": "Merging a read with a payment blurs their contracts to fix a single misread question."
+   }
+  ],
+  "takeaway": "When misses cluster on one phrasing, state that edge case in the descriptions.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Tool selection eval",
+   "lang": "text",
+   "code": "cases 300   first tool correct 291 (97%)\nmisses 9\n  8x \"can I get my money back for order X?\"\n     chose process_refund, expected lookup_order\n  1x other"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "escalation tool description lacks when-not-to-use boundary",
+  "difficulty": "medium",
+  "stem": "The system prompt says nothing about escalation. escalate_to_human is described as \"Use this to get help with a customer issue.\" The agent escalates ordinary order-status questions it could answer with lookup_order. What should be changed first?",
+  "options": [
+   {
+    "t": "State in its description which cases need a person and which do not",
+    "ok": true,
+    "why": "The current wording invites use for any issue, and there is no other guidance narrowing it."
+   },
+   {
+    "t": "Remove the tool and let customers ask for a person by phone instead",
+    "ok": false,
+    "why": "Legitimate escalations would have no path, which trades one failure for a worse one."
+   },
+   {
+    "t": "Block escalation until the agent has made three other tool calls",
+    "ok": false,
+    "why": "A call count does not measure whether a case needs a person and delays urgent ones."
+   },
+   {
+    "t": "Rename it last_resort and keep the one-line description as it is",
+    "ok": false,
+    "why": "The name hints at restraint but still does not say which cases qualify."
+   }
+  ],
+  "takeaway": "A tool description should say when not to call it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "remove duplicate legacy tool instead of describing it",
+  "difficulty": "medium",
+  "stem": "The server exposes get_customer and fetch_client, a leftover from a migration. Both return the same data from the same database, but fetch_client uses old field names that break later steps. No other system calls it from this server. What is the best fix?",
+  "options": [
+   {
+    "t": "Remove fetch_client from the tools offered to the agent",
+    "ok": true,
+    "why": "Two tools for one job create needless choice, and nothing depends on keeping the old one here."
+   },
+   {
+    "t": "Describe fetch_client as legacy and ask the agent to avoid it",
+    "ok": false,
+    "why": "Reasonable if something still needed it, but nothing does, and the agent may still pick it."
+   },
+   {
+    "t": "Add a mapping step that renames the old fields after each call",
+    "ok": false,
+    "why": "This keeps redundant code and the ambiguous choice in order to repair avoidable output."
+   },
+   {
+    "t": "Give each tool a list of example queries to separate them",
+    "ok": false,
+    "why": "There is no real difference in purpose between these tools, so example queries would have nothing to express."
+   }
+  ],
+  "takeaway": "The cleanest fix for functional overlap is often to delete one tool.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "describe multiple-match behavior of customer lookup",
+  "difficulty": "hard",
+  "stem": "The agent has started reading orders from the wrong account. get_customer searches by name, and its description says \"Finds a customer.\" Based on the trace, which change to the tool best addresses this?",
+  "options": [
+   {
+    "t": "Return a match count and say that several matches need another identifier",
+    "ok": true,
+    "why": "The result flags ambiguity and the description says how to resolve it before any account data is used."
+   },
+   {
+    "t": "Return only the most recently active match so the choice is made already",
+    "ok": false,
+    "why": "This hides the ambiguity and picks a customer by a heuristic that is often wrong."
+   },
+   {
+    "t": "Remove name search so that customers can be found by email address only",
+    "ok": false,
+    "why": "It is safe but drops a lookup path for customers who do not have their email at hand."
+   },
+   {
+    "t": "Describe the results as sorted by relevance so the first one is preferred",
+    "ok": false,
+    "why": "This endorses the current behavior, which is to take the first record and read the wrong customer's orders."
+   }
+  ],
+  "takeaway": "Say how ambiguous results look and what the agent should do with them.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Trace",
+   "lang": "json",
+   "code": "get_customer({\"name\": \"J. Silva\"})\n-> [{\"id\": \"C-88\", \"email\": \"js@...\"},\n    {\"id\": \"C-341\", \"email\": \"joao@...\"},\n    {\"id\": \"C-902\", \"email\": \"jsilva@...\"}]\nlookup_order({\"customer_id\": \"C-88\"})"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 2,
+  "angle": "cross-tool workflow guidance belongs in project instructions",
+  "difficulty": "hard",
+  "stem": "For releases, the team wants Claude Code to query the tracker tool, then the deploy-status tool, then draft notes. The two tools come from third-party MCP servers the team cannot edit. Each is selected correctly on its own, but the order is often missed. Where should the guidance go?",
+  "options": [
+   {
+    "t": "In the project's CLAUDE.md, as a short release procedure naming both",
+    "ok": true,
+    "why": "The guidance spans tools the team cannot edit, so project instructions are the place to state the workflow."
+   },
+   {
+    "t": "In the descriptions of the two tools, each naming the other as next",
+    "ok": false,
+    "why": "A good choice for owned tools, but the team cannot edit these third-party servers."
+   },
+   {
+    "t": "In a custom wrapper server that republishes both under new names",
+    "ok": false,
+    "why": "This adds a component to maintain merely to carry a few sentences of workflow."
+   },
+   {
+    "t": "In each developer's prompt, typed whenever a release is prepared",
+    "ok": false,
+    "why": "It relies on memory and varies by person, while the procedure is standing team knowledge."
+   }
+  ],
+  "takeaway": "Per-tool facts go in descriptions; multi-tool procedure goes in instructions.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 2,
+  "angle": "adding new tool requires updating neighbor's boundary",
+  "difficulty": "medium",
+  "stem": "A run_migration_dry_run tool was added beside run_migration, described as \"Runs database migrations.\" The new tool is fully described, yet Claude still sometimes calls run_migration when asked to check a migration. The team owns both. Which two changes help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "State in the old description that it applies changes to the database",
+    "ok": true,
+    "why": "The consequence is what separates it from checking, and the old wording never mentions it."
+   },
+   {
+    "t": "Rename the old tool to apply_migration so its name shows the effect",
+    "ok": true,
+    "why": "The new name signals a change to data at the moment of selection, unlike a generic run."
+   },
+   {
+    "t": "Add several more sample reports to the dry run tool's description",
+    "ok": false,
+    "why": "That tool is already fully described; the pull comes from the other one."
+   },
+   {
+    "t": "Remove the old tool so that only the dry run remains available",
+    "ok": false,
+    "why": "Real migrations still have to run, so this loses a needed capability."
+   },
+   {
+    "t": "List the dry run first among the tools so it is considered first",
+    "ok": false,
+    "why": "List position is not a dependable way to express which tool fits."
+   }
+  ],
+  "takeaway": "When you add a similar tool, sharpen the existing one too.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "rename tool whose name contradicts its behavior",
+  "difficulty": "easy",
+  "stem": "A tool named search_web actually searches the company's internal research index. Its description says so in the second sentence. Subagents still call it for current public news and get nothing. The team owns the tool. What is the best change?",
+  "options": [
+   {
+    "t": "Rename it search_internal_index and lead the description with its scope",
+    "ok": true,
+    "why": "The misleading name is what drives the calls, and it is cheap to correct since the team owns it."
+   },
+   {
+    "t": "Keep the name and move the existing sentence about scope to the very top",
+    "ok": false,
+    "why": "This helps a little, but the name keeps asserting the opposite of the description."
+   },
+   {
+    "t": "Keep the name and have it forward news queries to a public search service",
+    "ok": false,
+    "why": "This changes what the tool does to fit a mistaken label and mixes two sources."
+   },
+   {
+    "t": "Keep the name and warn the subagents about it in the coordinator's prompt",
+    "ok": false,
+    "why": "Subagents do not necessarily see it, and the warning patches a name that can be changed."
+   }
+  ],
+  "takeaway": "A tool's name must not contradict its description.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "split flag-driven tool returning different shapes",
+  "difficulty": "medium",
+  "stem": "get_study_data has a `mode` flag: in one mode it returns a table of measurements, in another a prose summary, and in a third a list of authors. Callers often omit the flag and then misread whatever comes back. What is the best redesign?",
+  "options": [
+   {
+    "t": "Make three tools, each named for and documenting its one return shape",
+    "ok": true,
+    "why": "The three uses differ in output, so separate tools remove the hidden default and make each result predictable."
+   },
+   {
+    "t": "Keep one tool, make `mode` required and describe all three return shapes",
+    "ok": false,
+    "why": "It fixes omission, but one description still covers unrelated contracts that are easy to confuse."
+   },
+   {
+    "t": "Keep one tool and return the table, summary and authors on every call",
+    "ok": false,
+    "why": "Callers no longer pick wrongly but pay for much unneeded content on each call."
+   },
+   {
+    "t": "Keep one tool and tell the synthesis agent to inspect each result first",
+    "ok": false,
+    "why": "This moves interpretation to the consuming agent while the confusing three-way contract remains in place."
+   }
+  ],
+  "takeaway": "Different return shapes are a sign of different tools.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "description explains asynchronous job handle result",
+  "difficulty": "medium",
+  "stem": "start_deep_search returns a job ID; results come later from get_search_results. The first tool is described as \"Searches deeply for a topic.\" Subagents sometimes report \"no findings\" immediately after receiving the ID. What should be fixed?",
+  "options": [
+   {
+    "t": "Say it returns a job ID and that results come from the second tool",
+    "ok": true,
+    "why": "Subagents cannot know the two-step contract from the current wording, which promises a search result."
+   },
+   {
+    "t": "Have the coordinator wait a fixed time before reading any subagent output",
+    "ok": false,
+    "why": "Waiting does not make a subagent call the second tool after it has already concluded."
+   },
+   {
+    "t": "Have the first tool return an error so the subagent calls it once again",
+    "ok": false,
+    "why": "Starting the job succeeded. Reporting a failure would likely spawn duplicate searches without fetching any results."
+   },
+   {
+    "t": "Tell the report agent to discard any section that says there are no findings",
+    "ok": false,
+    "why": "This hides missing research instead of getting the results that are waiting."
+   }
+  ],
+  "takeaway": "Describe what a call returns, especially when it is not yet the answer.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "example queries map user wording to a tool",
+  "difficulty": "medium",
+  "stem": "query_ci_history answers questions such as which tests are flaky or when a build first broke. Its description, \"Queries the CI results store,\" is accurate, yet the agent reads log files with Bash instead when engineers ask those questions. What would help most?",
+  "options": [
+   {
+    "t": "Add to the description the kinds of questions it answers, with examples",
+    "ok": true,
+    "why": "The agent does not connect everyday questions with a results store unless the description makes the link."
+   },
+   {
+    "t": "Remove Bash from the agent so that the history tool is the remaining route",
+    "ok": false,
+    "why": "Bash is needed for much other development work and removing it is far too broad."
+   },
+   {
+    "t": "Delete the old log files so that reading them no longer returns anything",
+    "ok": false,
+    "why": "This destroys data engineers may need in order to steer behavior that better wording can steer."
+   },
+   {
+    "t": "Rename the tool to ci and shorten its description to stay easy to scan",
+    "ok": false,
+    "why": "Less information makes it even harder to see when the tool applies."
+   }
+  ],
+  "takeaway": "Include example questions so users' wording maps to the right tool.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "replace interacting boolean flags with one enum",
+  "difficulty": "medium",
+  "stem": "A scaffold tool takes booleans `is_service`, `is_library` and `is_cli`. The agent sometimes sets two of them, or none, and the tool then silently generates a service. Exactly one project type is valid. What is the best change?",
+  "options": [
+   {
+    "t": "Replace them with one required `project_type` enum of three values",
+    "ok": true,
+    "why": "The schema then expresses exactly one choice, so the invalid combinations cannot be stated."
+   },
+   {
+    "t": "Keep the booleans and explain in the description to set exactly one",
+    "ok": false,
+    "why": "It may reduce mistakes, but the schema still permits the combinations that fail."
+   },
+   {
+    "t": "Keep the booleans and pick a priority order when several are set",
+    "ok": false,
+    "why": "Silently choosing for the caller produces projects nobody asked for and hides the invalid input."
+   },
+   {
+    "t": "Provide one scaffold tool per type, each with the same parameters",
+    "ok": false,
+    "why": "Workable, but three near-identical tools add selection overlap where one field suffices."
+   }
+  ],
+  "takeaway": "Make invalid states impossible to express in the input schema.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 5,
+  "angle": "structured comment fields instead of one text blob",
+  "difficulty": "medium",
+  "stem": "post_review_comment takes a single `body` string, and a script places each comment inline by parsing the location out of it. Based on the log, which change best fixes this?",
+  "options": [
+   {
+    "t": "Give the tool separate required fields for file, line and message",
+    "ok": true,
+    "why": "Typed fields carry the location directly, so nothing has to be parsed out of prose."
+   },
+   {
+    "t": "Make the script's parser accept each new location style it meets",
+    "ok": false,
+    "why": "Styles will keep varying, so each parser fix is reactive and some comments will still fail."
+   },
+   {
+    "t": "Show a sample comment layout in the tool's description text",
+    "ok": false,
+    "why": "This raises consistency but still depends on formatting free text correctly each time."
+   },
+   {
+    "t": "Post comments that fail to parse on the pull request as a whole",
+    "ok": false,
+    "why": "A useful fallback, but it leaves a fifth of findings detached from their lines."
+   }
+  ],
+  "takeaway": "If code needs a value, give it its own field.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "exhibit": {
+   "title": "Placement script log",
+   "lang": "text",
+   "code": "body=\"src/auth.py:42 token not checked\"    placed\nbody=\"In auth.py, around line 42, ...\"    FAILED\nbody=\"Line 7 of db/pool.py leaks ...\"     FAILED\n30 days: 1,904 posted, 387 failed to place"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 5,
+  "angle": "leave working tool design alone",
+  "difficulty": "hard",
+  "stem": "A teammate proposes splitting get_pr_context, which returns the diff, description and linked issue together, into three tools. Based on the sampled runs, what should the team do?",
+  "options": [
+   {
+    "t": "Keep the single tool, since no observed problem justifies the split",
+    "ok": true,
+    "why": "The parts are used together, selection works and output is small, so splitting would add calls for nothing."
+   },
+   {
+    "t": "Split it into three, since single-purpose tools are easier to select",
+    "ok": false,
+    "why": "Selection already succeeds in the sample, and three calls would replace one."
+   },
+   {
+    "t": "Split it into three and keep the original as a fourth combined tool",
+    "ok": false,
+    "why": "This creates overlapping tools and a new selection problem where none exists."
+   },
+   {
+    "t": "Keep the tool but add a flag choosing which of the parts to return",
+    "ok": false,
+    "why": "Nearly every review uses all parts, so the flag adds a decision with little benefit."
+   }
+  ],
+  "takeaway": "Change tool boundaries because of evidence, not tidiness.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "200 sampled review runs",
+   "lang": "text",
+   "code": "get_pr_context called when needed      200 / 200\nreviews using diff                     100%\nreviews using description               97%\nreviews using linked issue              94%\nmedian response size             2.1k tokens"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 6,
+  "angle": "disambiguate same parameter name across tools",
+  "difficulty": "medium",
+  "stem": "search_rates and convert_amount each take a parameter called `date`. In one it means the invoice date; in the other, the day whose exchange rate applies, usually payment date. The agent often passes the invoice date to both. Which two changes help? (Select TWO.)",
+  "options": [
+   {
+    "t": "Rename the parameters invoice_date and rate_date",
+    "ok": true,
+    "why": "Distinct names show that the two values differ and cannot be copied across."
+   },
+   {
+    "t": "Describe for each which date on the document to use",
+    "ok": true,
+    "why": "The description supplies the business rule, such as payment date for the rate."
+   },
+   {
+    "t": "Make both parameters optional with today as default",
+    "ok": false,
+    "why": "Today's rate is rarely the right one, so errors would become silent."
+   },
+   {
+    "t": "Validate that both parameters use the ISO date form",
+    "ok": false,
+    "why": "The invoice date is correctly formatted. It is simply the wrong date for an exchange rate."
+   },
+   {
+    "t": "Force the conversion tool to run before the rate search",
+    "ok": false,
+    "why": "Order has no bearing on which date is chosen for each call."
+   }
+  ],
+  "takeaway": "Give different concepts different names and say which value each needs.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 6,
+  "angle": "pass document reference instead of pasted text",
+  "difficulty": "hard",
+  "stem": "check_totals takes `document_text`. For long invoices the agent retypes the text into the call, and rows are sometimes dropped or altered, causing false mismatches. The tool's server can read the document store. What is the best change?",
+  "options": [
+   {
+    "t": "Have the tool accept a document ID and load the content itself",
+    "ok": true,
+    "why": "The server reads the exact source, so nothing depends on the model reproducing long text faithfully."
+   },
+   {
+    "t": "Say in the description that the full text must be copied exactly",
+    "ok": false,
+    "why": "It asks for care on a task that is error-prone by nature and unnecessary here."
+   },
+   {
+    "t": "Split long invoices into chunks and call the tool on each one",
+    "ok": false,
+    "why": "Totals span chunks, and the model would still retype every row, so copy errors remain."
+   },
+   {
+    "t": "Accept a tolerance on totals so small differences are ignored",
+    "ok": false,
+    "why": "This would also hide real mismatches, which the check exists to catch."
+   }
+  ],
+  "takeaway": "Pass references, not copies, when the tool can fetch the data itself.",
+  "source": "Exam guide"
+ }
+]

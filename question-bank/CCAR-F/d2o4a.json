@@ -1,0 +1,104 @@
+[
+{"objective":"2.4","scenario":1,"angle":"shared server config with per-developer secret expansion","difficulty":"easy",
+"stem":"Five engineers building the support agent need the same order-system MCP server configured in their checkout. Each has a personal API token that must not enter version control. The setup should arrive with a git pull. What should they do?",
+"options":[
+{"t":"Commit .mcp.json with the header set to ${ORDERS_TOKEN}, set by each developer","ok":true,"why":"Project scope shares the server through git, and expansion keeps each secret in the developer's own environment."},
+{"t":"Commit .mcp.json with one shared team token written directly in the header","ok":false,"why":"A secret in the repository is exposed to everyone with access and stays in history."},
+{"t":"Have each developer add the server at user scope with their own token","ok":false,"why":"It protects tokens, but nothing arrives with a pull and configurations drift apart."},
+{"t":"Commit the server details to CLAUDE.md and let each developer paste a token","ok":false,"why":"CLAUDE.md is context for Claude and does not configure MCP servers."}
+],
+"takeaway":"Share servers in .mcp.json and keep secrets in environment variables.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":1,"angle":"local scope for a private experiment in one project","difficulty":"medium",
+"stem":"A developer wants to try an experimental refund-simulation MCP server. It is useful only in the support agent repository, and teammates should not get it yet. Its setup includes her private sandbox key. Which scope fits?",
+"options":[
+{"t":"Project scope, stored in .mcp.json, with the key moved into a variable","ok":false,"why":"The key is protected, but every teammate still receives the experimental server."},
+{"t":"Local scope, the default, stored privately for this one project","ok":true,"why":"It loads only here and only for her, which matches both constraints."},
+{"t":"User scope, so it is stored in her home directory and not in the repository","ok":false,"why":"This would suit a tool she wants in all projects. It is useful in just this one."},
+{"t":"Managed configuration, so that the rollout can be controlled centrally","ok":false,"why":"That is for administrators deploying to users, not for one person's trial."}
+],
+"takeaway":"Local scope is private to you and limited to the current project.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":1,"angle":"expose policy catalog as resources to cut exploration","difficulty":"medium",
+"stem":"Before answering a policy question, the support agent calls list_policies, then get_policy on several entries just to learn what exists. The application controls what goes into context. The policy set is small and changes weekly. What would reduce these exploratory calls?",
+"options":[
+{"t":"Paste the full text of every policy into the system prompt at build time","ok":false,"why":"It bloats every conversation and goes stale between builds, although policies change weekly."},
+{"t":"Merge the two tools into one that returns all policy text on each call","ok":false,"why":"It saves a round trip but loads everything whenever any policy is needed."},
+{"t":"Expose the policy list as an MCP resource that the application includes","ok":true,"why":"The agent can see what exists up front and fetch just the relevant policy."},
+{"t":"Add a prompt instruction to guess the policy name and fetch it directly","ok":false,"why":"Guessing fails whenever names change, and causes extra calls of its own."}
+],
+"takeaway":"Resources give an agent a map of available content without exploratory calls.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/resources"},
+
+{"objective":"2.4","scenario":2,"angle":"use community server for standard issue tracker","difficulty":"medium",
+"stem":"A team wants Claude Code to read Jira tickets, add comments and move them between statuses. A maintained, reputable community Jira MCP server covers all three. The team has one engineer-week spare and no unusual Jira workflow. What should they do?",
+"options":[
+{"t":"Write their own Jira server, so that tool names match the team's vocabulary","ok":false,"why":"Naming preference does not justify building and maintaining a standard integration."},
+{"t":"Have Claude call the Jira REST API with curl through Bash as each need arises","ok":false,"why":"This spends turns rediscovering the API and puts credentials into shell commands."},
+{"t":"Adopt the community server now and spend custom effort on team-specific tools","ok":true,"why":"Standard needs are covered, so building is better saved for workflows nobody else provides."},
+{"t":"Paste ticket text into the chat until Jira publishes a server of its own","ok":false,"why":"This keeps manual work when a suitable server already exists."}
+],
+"takeaway":"Use existing servers for standard integrations and build for team-specific needs.","source":"Exam guide"},
+
+{"objective":"2.4","scenario":3,"angle":"same-named tools from two servers stay distinct","difficulty":"easy",
+"stem":"The research system connects a web server and an internal archive server, and each exposes a tool called search. A developer expects the second server configured to replace the first tool. What actually happens?",
+"options":[
+{"t":"The last server configured wins, so only its search tool is available","ok":false,"why":"Tools are qualified by server name, so one does not overwrite the other."},
+{"t":"Both are available at once, each named with its own server as a prefix","ok":true,"why":"They appear as separate mcp__server__search tools that the agent can use side by side."},
+{"t":"The two are merged into one tool that queries both servers on each call","ok":false,"why":"No merging happens. Each call goes to one specific server."},
+{"t":"Neither is loaded until one of the servers renames its conflicting tool","ok":false,"why":"A shared tool name across servers is not an error in this setup."}
+],
+"takeaway":"Tools from all configured servers are available together, namespaced by server.","source":"https://code.claude.com/docs/en/agent-sdk/mcp"},
+
+{"objective":"2.4","scenario":3,"angle":"connected MCP tools still need permission","difficulty":"medium",
+"stem":"The document analysis agent sees the archive tools but every call is refused. The run is unattended, so nobody can approve prompts. The configuration is shown. What is missing?",
+"exhibit":{"title":"Agent options","lang":"python","code":"ClaudeAgentOptions(\n  mcp_servers={\"archive\": {\n    \"type\": \"http\",\n    \"url\": \"https://archive.example/mcp\"}},\n  allowed_tools=[\"Read\", \"Grep\"],\n)"},
+"options":[
+{"t":"An allowed_tools entry that permits the archive server's tools","ok":true,"why":"Connecting a server exposes its tools, but calls need permission, for example mcp__archive__*."},
+{"t":"A command and args entry, so that the server process can be started","ok":false,"why":"This is a remote HTTP server, and the agent can already see its tools."},
+{"t":"A project setting source, so that the server definition gets loaded","ok":false,"why":"The server is defined in code and is evidently loaded."},
+{"t":"A tools list naming the archive tools, to add them to the context","ok":false,"why":"The tools are already visible. The failure is permission, not availability."}
+],
+"takeaway":"Allow MCP tools explicitly, because seeing a tool is not permission to call it.","source":"https://code.claude.com/docs/en/agent-sdk/mcp"},
+
+{"objective":"2.4","scenario":4,"angle":"richer MCP description so agent stops preferring Grep","difficulty":"medium",
+"stem":"A code-intelligence MCP tool resolves every caller of a function across aliases and re-exports. Its description reads \"Searches code\". The agent keeps using Grep and misses indirect callers. Both tools are permitted. What is the best first change?",
+"options":[
+{"t":"Deny Grep, so that the agent has to use the MCP tool for every code search","ok":false,"why":"Grep is still right for plain text searches, and denying it breaks those."},
+{"t":"Describe what the tool resolves, what it returns and when it beats Grep","ok":true,"why":"Claude chooses from descriptions, and this one gives no reason to prefer the richer tool."},
+{"t":"Rename the tool to grep_plus, so that the agent links it with searching","ok":false,"why":"A name suggesting a similar tool hides the difference that matters."},
+{"t":"Add a hook that redirects each Grep call to the MCP tool automatically","ok":false,"why":"It forces the change for all searches and hides the choice instead of informing it."}
+],
+"takeaway":"Explain an MCP tool's capabilities and outputs so it can compete with built-ins.","source":"Exam guide"},
+
+{"objective":"2.4","scenario":4,"angle":"unset variable is left unexpanded in config","difficulty":"medium",
+"stem":"On a new laptop, a developer's repository MCP server answers every call with 401. The same committed configuration works for colleagues. The output below is from claude mcp list. What is the likely cause?",
+"exhibit":{"title":"claude mcp list","lang":"text","code":"Warning: missing environment variable:\n  CODEHOST_TOKEN (server \"codehost\")\ncodehost: https://mcp.codehost.example/mcp"},
+"options":[
+{"t":"The variable is not set here, so the literal placeholder is being sent","ok":true,"why":"An unset variable with no default is left unexpanded, and the server rejects that text as a token."},
+{"t":"The variable is not set here, so Claude Code skipped loading the server","ok":false,"why":"Claude Code warns but still loads the server, which explains why calls reach it."},
+{"t":"Variables are not expanded in headers, so the token must be written in","ok":false,"why":"Expansion works in headers, and colleagues use this same file successfully."},
+{"t":"The server still awaits approval, so calls are sent without any headers","ok":false,"why":"A pending server is not connected at all, and the warning names a variable."}
+],
+"takeaway":"A missing variable leaves the placeholder text in place, so check the warning first.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":5,"angle":"restrict headless run to an explicit server set","difficulty":"hard",
+"stem":"A headless review job must use one reporting MCP server supplied by the pipeline, and no other server, even if a contributor adds entries to the repository's .mcp.json. The job should still follow the project's other settings. What should you do?",
+"options":[
+{"t":"Pass the server with --mcp-config and add --strict-mcp-config","ok":true,"why":"Only the servers passed on the command line load, while other project settings still apply."},
+{"t":"List known unwanted servers in disabledMcpjsonServers for the job","ok":false,"why":"This works for named servers but cannot anticipate whatever a contributor adds."},
+{"t":"Exclude project settings with --setting-sources and use --mcp-config","ok":false,"why":"It keeps repository servers out but also drops the project settings the job should follow."},
+{"t":"Rely on the approval prompt, which holds new project servers back","ok":false,"why":"In headless runs no prompt can be shown, so project servers load without asking."}
+],
+"takeaway":"Use --strict-mcp-config to load exactly the servers you pass.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":6,"angle":"which extraction server offerings are resources","difficulty":"medium",
+"stem":"A team designs an MCP server for the extraction pipeline. The application will choose what reference material to load. Which two offerings are best exposed as resources rather than tools? (Select TWO.)",
+"options":[
+{"t":"The catalog of target database schemas and their field meanings","ok":true,"why":"It is read-only reference content that gives the model visibility without action calls."},
+{"t":"Inserting a validated record into the downstream database","ok":false,"why":"This changes state and is an action the model invokes, so it is a tool."},
+{"t":"The index of document templates with a short note on each","ok":true,"why":"A browsable content catalog is what resources are designed to publish."},
+{"t":"Checking a submitted record against the current business rules","ok":false,"why":"It computes a result from arguments the model supplies, which calls for a tool."},
+{"t":"Sending a notice to the review team about a doubtful document","ok":false,"why":"Sending a notice has a side effect and must be an explicit tool call."}
+],
+"takeaway":"Resources publish content to read; tools perform actions.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/resources"}
+]

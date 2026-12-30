@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "2.4",
+  "angle": "Small stable corpus fits in cached prompt",
+  "difficulty": "medium",
+  "stem": "A clinic group wants staff to ask questions about its operating manual, about 120 pages that change twice a year. Staff query it many times an hour, and answers often depend on combining distant sections. No search infrastructure exists yet. What should the developer build first?",
+  "options": [
+   {
+    "t": "Put the whole manual in the prompt and cache it across requests",
+    "ok": true,
+    "why": "It fits comfortably in context, rarely changes and is reused constantly, so caching serves it cheaply with nothing lost to retrieval."
+   },
+   {
+    "t": "Build a vector index of the manual and retrieve the top five chunks",
+    "ok": false,
+    "why": "Retrieval suits corpora too large for context. Here it adds infrastructure and can miss one of the distant sections."
+   },
+   {
+    "t": "Give Claude a search tool over the manual so it can look up sections",
+    "ok": false,
+    "why": "Agentic search helps with large or changing sources, but adds several round trips to read a small stable document."
+   },
+   {
+    "t": "Summarize the manual once and answer every question from the summary",
+    "ok": false,
+    "why": "A summary drops the details and exceptions staff ask about, although the full text would fit."
+   }
+  ],
+  "takeaway": "If the whole knowledge base fits and is reused, caching it can beat building retrieval.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Multi-hop lookups favor agentic search",
+  "difficulty": "medium",
+  "stem": "An equipment lessor's assistant answers from 200,000 maintenance records. A typical question asks why a unit keeps failing: find its work orders, note the replaced part, then find that part's bulletins. One-shot retrieval on the question rarely reaches the bulletins. Latency of a minute is acceptable. What design fits?",
+  "options": [
+   {
+    "t": "Let Claude search iteratively, using each result to form the next query",
+    "ok": true,
+    "why": "The bulletin query depends on a part number learned mid-task, which a single retrieval on the question cannot know."
+   },
+   {
+    "t": "Retrieve many more chunks in one pass so that the bulletins are included",
+    "ok": false,
+    "why": "Bulletins do not resemble the original question, so a larger result set mostly adds noise about the unit."
+   },
+   {
+    "t": "Add a reranker that reorders the first-pass results before the model reads",
+    "ok": false,
+    "why": "Reranking can only reorder candidates, and the bulletins are not among those retrieved."
+   },
+   {
+    "t": "Cache all 200,000 records in the prompt so nothing has to be searched",
+    "ok": false,
+    "why": "That volume far exceeds what fits in context, however cheaply cached tokens are billed."
+   }
+  ],
+  "takeaway": "When the next query depends on the last result, let the model search in a loop.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Add chunk-situating context before indexing",
+  "difficulty": "medium",
+  "stem": "A financial research tool retrieves from thousands of earnings filings. Failed queries often return the right kind of sentence for the wrong company or quarter, because chunks such as the one shown do not say whose figures they are. What change addresses this?",
+  "exhibit": {
+   "title": "Retrieved chunk",
+   "lang": "text",
+   "code": "Revenue grew 3% over the previous quarter,\ndriven mainly by the services segment."
+  },
+  "options": [
+   {
+    "t": "Prepend a short description of each chunk's company and period before indexing",
+    "ok": true,
+    "why": "Situating text is then part of both embeddings and keyword index, so queries naming a company or quarter can match."
+   },
+   {
+    "t": "Instruct the model to use only chunks that match the company in the question",
+    "ok": false,
+    "why": "The chunk carries no company name, so the model has nothing to check it against."
+   },
+   {
+    "t": "Switch to a larger embedding model that captures more of each chunk's meaning",
+    "ok": false,
+    "why": "No model can recover a company or quarter that the chunk text never mentions."
+   },
+   {
+    "t": "Retrieve many more chunks for every query so that the correct company's figures are included",
+    "ok": false,
+    "why": "The right chunk may appear, but the model still cannot tell which figures belong to whom."
+   }
+  ],
+  "takeaway": "A chunk must carry enough context to be found and understood on its own.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Exact identifiers need keyword search alongside embeddings",
+  "difficulty": "easy",
+  "stem": "A networking vendor's help bot retrieves articles by embedding similarity. Questions that quote an exact error code, such as NX-40317, often return articles about similar but different codes. Descriptive questions, such as symptoms of a failing link, work well. What should the developer change?",
+  "options": [
+   {
+    "t": "Add keyword search such as BM25 and combine its results with the embedding results",
+    "ok": true,
+    "why": "Lexical matching finds exact strings that embeddings blur together, while semantic search keeps handling descriptive questions."
+   },
+   {
+    "t": "Replace embedding search entirely with keyword search for every type of question",
+    "ok": false,
+    "why": "Codes would match, but the descriptive questions that work today would suffer from wording mismatches."
+   },
+   {
+    "t": "Make chunks much smaller so each embedding covers a single error code",
+    "ok": false,
+    "why": "Similar codes still produce nearly identical vectors, however small the surrounding chunk is."
+   },
+   {
+    "t": "Ask the model to disregard articles whose error code differs",
+    "ok": false,
+    "why": "This filters wrong results but cannot bring in the right article when it was never retrieved."
+   }
+  ],
+  "takeaway": "Use hybrid search when users quote exact identifiers.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Reranking when the answer sits low in candidates",
+  "difficulty": "medium",
+  "stem": "A patent team evaluates its retriever on 300 labeled questions and gets the results shown. Only 5 passages fit the prompt budget, the corpus is costly to reindex, and a few hundred extra milliseconds per query are acceptable. What should the developer add?",
+  "options": [
+   {
+    "t": "A reranker that rescores the 50 candidates and keeps the best 5",
+    "ok": true,
+    "why": "The first stage already finds the passage. A more precise second stage can move it into the few slots available."
+   },
+   {
+    "t": "A stronger embedding model, with the whole patent corpus embedded again",
+    "ok": false,
+    "why": "Recall at 50 is already high, so this large rebuild targets the stage that is mostly working."
+   },
+   {
+    "t": "Smaller chunks, so that many more passages fit in the budget",
+    "ok": false,
+    "why": "It changes what is indexed and scored, with no evidence that chunk size is causing the ranking gap."
+   },
+   {
+    "t": "A prompt asking the model to say when passages look weak",
+    "ok": false,
+    "why": "Useful for honesty, but it does not move the right passage into the top five."
+   }
+  ],
+  "takeaway": "High recall at large k but low at small k calls for reranking.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval",
+  "exhibit": {
+   "title": "Retrieval evaluation",
+   "lang": "text",
+   "code": "correct passage found within   share of questions\ntop 5                          58%\ntop 20                         86%\ntop 50                         94%"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Citations feature returns verifiable pointers",
+  "difficulty": "easy",
+  "stem": "A compliance team requires that every claim in an assistant's answer link to the exact passage in the supplied policy documents. The current prompt asks Claude to type out supporting quotes, and reviewers sometimes find quotes that do not appear in any document. What should the developer use?",
+  "options": [
+   {
+    "t": "Enable citations on the document blocks and render the returned locations",
+    "ok": true,
+    "why": "The API extracts cited text from the supplied documents, so each pointer refers to text that really exists there."
+   },
+   {
+    "t": "Strengthen the prompt to require that every quote is copied exactly, word for word",
+    "ok": false,
+    "why": "It may reduce errors, but generated quotes remain model output with no built-in guarantee."
+   },
+   {
+    "t": "Lower the effort level so the model stays closer to the source text",
+    "ok": false,
+    "why": "Effort governs how much the model thinks, not whether quoted text is verbatim."
+   },
+   {
+    "t": "Ask for document titles only, so there are no quotes left to get wrong",
+    "ok": false,
+    "why": "Naming only titles removes the passage-level traceability that the compliance team explicitly requires."
+   }
+  ],
+  "takeaway": "Use the citations feature when quotes must be traceable to real source text.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Permit and define answering when evidence is absent",
+  "difficulty": "easy",
+  "stem": "An appliance maker's support bot retrieves manual passages. For discontinued models, retrieval returns nothing relevant, yet the bot gives confident reset instructions from general knowledge, some of them wrong. The company would rather send customers to support than guess. What is the most direct fix?",
+  "options": [
+   {
+    "t": "Instruct it to use only the passages and to say when they do not cover the question",
+    "ok": true,
+    "why": "Restricting sources and giving explicit permission to admit a gap targets the ungrounded answers directly."
+   },
+   {
+    "t": "Lower the retrieval threshold so that some passages are returned for every question",
+    "ok": false,
+    "why": "Passages about other models would be offered as evidence and could make wrong answers look grounded."
+   },
+   {
+    "t": "Move to a larger model tier that knows more about older appliances",
+    "ok": false,
+    "why": "More general knowledge is still not the manual, and errors would be harder to spot."
+   },
+   {
+    "t": "Add a footer to every answer advising customers to check the printed manual",
+    "ok": false,
+    "why": "A disclaimer leaves the wrong instructions in place and applies equally to well-grounded answers."
+   }
+  ],
+  "takeaway": "Tell the model what to do when the evidence is missing.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Measure retrieval and generation separately first",
+  "difficulty": "hard",
+  "stem": "A university's policy assistant has a 30 percent wrong-answer rate. One engineer wants to change chunking, another to rewrite the answer prompt, a third to upgrade the model. No one has inspected which passages were retrieved for the failing questions. What should happen first?",
+  "options": [
+   {
+    "t": "Label a sample of failures by whether the needed passage reached the model",
+    "ok": true,
+    "why": "This splits failures into retrieval and generation, which decides which of the three proposals can help."
+   },
+   {
+    "t": "Try all three changes together and keep them if the error rate drops",
+    "ok": false,
+    "why": "A combined change hides which part helped and may carry costly changes that did nothing."
+   },
+   {
+    "t": "Upgrade the model, which is the quickest of the three changes to try",
+    "ok": false,
+    "why": "It is quick, but cannot help if the needed passage never reaches the model."
+   },
+   {
+    "t": "Rebuild the index with smaller chunks, since poor chunking causes most retrieval errors",
+    "ok": false,
+    "why": "That is an assumption; nothing yet shows retrieval is at fault for these questions."
+   }
+  ],
+  "takeaway": "Locate the failing stage before changing any stage.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Correct passage retrieved but misread points to generation",
+  "difficulty": "hard",
+  "stem": "An HR bot wrongly told an employee she had 25 days of leave, although she has two years of service. The trace shows everything that reached the model for her question, along with its reply. Where should the fix go?",
+  "options": [
+   {
+    "t": "The answering step: require it to match tenure to the table row before answering",
+    "ok": true,
+    "why": "Both the evidence and the tenure reached the model, so the failure is in how it applied them."
+   },
+   {
+    "t": "The retriever: add keyword search so the leave table is matched more reliably",
+    "ok": false,
+    "why": "The table already ranked first, so better matching would return the same input."
+   },
+   {
+    "t": "The index: split the table into one chunk per row so only one row returns",
+    "ok": false,
+    "why": "Retrieval does not know her tenure, and splitting could separate rows from their column headings."
+   },
+   {
+    "t": "The ingestion step: re-parse the policy file to repair a damaged table",
+    "ok": false,
+    "why": "Nothing indicates damage; the trace shows the table arrived with its values intact."
+   }
+  ],
+  "takeaway": "If the right evidence reached the model, fix how the answer is produced.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Request trace",
+   "lang": "text",
+   "code": "system: employee tenure = 2 years\nretrieved #1 (score 0.91): leave-policy table\n  service under 3 years   | 20 days\n  service 3 to 4 years    | 22 days\n  service 5 years or more | 25 days\nanswer: You have 25 days of leave."
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Changing embedding model requires re-embedding the corpus",
+  "difficulty": "hard",
+  "stem": "A recipe platform switched its query embedding call to a newer model to save money. Document vectors from the older model were left in place to avoid a costly reindex. Both models output vectors of equal length, and no errors appear, but results are now nearly random. What is the fix?",
+  "options": [
+   {
+    "t": "Embed documents and queries with the same model, re-embedding the corpus",
+    "ok": true,
+    "why": "Vectors from different models live in unrelated spaces, so equal length does not make their similarity meaningful."
+   },
+   {
+    "t": "Normalize all vectors to unit length before computing their similarity",
+    "ok": false,
+    "why": "Normalization adjusts magnitude only; it cannot align the meanings of two models' dimensions."
+   },
+   {
+    "t": "Add a reranker after retrieval to sort out the nearly random first-stage results",
+    "ok": false,
+    "why": "A reranker cannot recover documents that a meaningless first stage fails to retrieve."
+   },
+   {
+    "t": "Raise the number of results so relevant recipes are more likely included",
+    "ok": false,
+    "why": "With essentially random ordering, returning more results mainly adds irrelevant text and cost."
+   }
+  ],
+  "takeaway": "Query and document embeddings must come from the same model.",
+  "source": "Exam guide"
+ }
+]

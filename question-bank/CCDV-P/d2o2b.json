@@ -1,0 +1,732 @@
+[
+ {
+  "objective": "2.2",
+  "angle": "Request-count limit binds with many tiny calls",
+  "difficulty": "medium",
+  "stem": "A news aggregator tags headlines, one call per headline. It is rejected on requests per minute while token usage is under 5% of limits. Tags must appear within a few seconds of publication, and the publication surge lasts all day. What change raises throughput most directly?",
+  "options": [
+   {
+    "t": "Group the headlines that arrive within a second into one request",
+    "ok": true,
+    "why": "Request count is the exhausted resource. Small groups use idle token capacity and add only about a second of delay."
+   },
+   {
+    "t": "Collect the headlines into Message Batches submitted every minute",
+    "ok": false,
+    "why": "Batches carry no completion guarantee, so tags could not be promised within a few seconds."
+   },
+   {
+    "t": "Put requests in a paced queue that releases them at the limit",
+    "ok": false,
+    "why": "Pacing suits short bursts, but this surge lasts all day, so the queue would grow and tags arrive late."
+   },
+   {
+    "t": "Cache the tagging instruction so each request sends fewer tokens",
+    "ok": false,
+    "why": "Tokens are under 5% of limits, so saving them does nothing for the request count."
+   }
+  ],
+  "takeaway": "When request count binds and tokens sit idle, put more work in each request.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Workspace limits cannot exceed the organization's limit",
+  "difficulty": "easy",
+  "stem": "To get more throughput, a platform engineer proposes creating four new workspaces and giving each a token limit equal to the organization's current limit. The organization is already at that limit at peak. What should the team expect?",
+  "options": [
+   {
+    "t": "About five times the throughput, as each workspace holds its own bucket",
+    "ok": false,
+    "why": "Workspace limits subdivide what the organization has. They do not create new organization-level capacity."
+   },
+   {
+    "t": "Slightly more throughput, as idle workspaces lend limit to busy ones",
+    "ok": false,
+    "why": "Nothing is lent above the organization's ceiling, which is already fully used at peak."
+   },
+   {
+    "t": "No added capacity, since the organization's limit still applies to all of them",
+    "ok": true,
+    "why": "Workspace limits cannot raise organization limits, so total usage across workspaces is still capped."
+   },
+   {
+    "t": "Lower throughput, as each request is charged once for every workspace",
+    "ok": false,
+    "why": "A request counts in the workspace it runs in. It is not multiplied across the others."
+   }
+  ],
+  "takeaway": "Workspaces divide capacity for isolation; they do not add to it.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Choose a capacity lever when a same-row split adds nothing",
+  "difficulty": "hard",
+  "stem": "A code-review company will exceed its Opus token limit in six weeks. Each request carries a different diff with little repeated text. Evaluations show the Sonnet tier misses too many defects. The relevant limit rows are shown. What should the capacity plan do?",
+  "exhibit": {
+   "title": "Rate limit rows (Build tier)",
+   "lang": "text",
+   "code": "row                               ITPM       OTPM\nClaude Opus 5.6 and Opus 5.5    5,000,000  1,000,000\nClaude Sonnet 5.6 and Sonnet 5.5  5,000,000  1,000,000"
+  },
+  "options": [
+   {
+    "t": "Request higher Opus limits now, using the usage forecast as evidence",
+    "ok": true,
+    "why": "No repeated content, no acceptable other model and no separate Opus bucket leave a limit increase as the real lever."
+   },
+   {
+    "t": "Send half the traffic to Opus 5.5 to draw on a second set of limits",
+    "ok": false,
+    "why": "The table puts both Opus models in one row, so they share one limit and the split adds nothing."
+   },
+   {
+    "t": "Move half the reviews to the Sonnet tier, which has its own limits",
+    "ok": false,
+    "why": "Separate limits would help, but evaluations already show this tier misses too many defects."
+   },
+   {
+    "t": "Add cache breakpoints so that fewer input tokens count toward limits",
+    "ok": false,
+    "why": "Caching helps repeated prefixes, and these requests have little text in common to reuse."
+   }
+  ],
+  "takeaway": "Pick the capacity lever the workload's facts leave open.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Inference geography options draw from one limit pool",
+  "difficulty": "medium",
+  "stem": "A consultancy calls the first-party API with `inference_geo` set to `us` for some clients and `global` for others. Planning for growth, a manager assumes the two settings give two separate token budgets. Which statement should the capacity plan use?",
+  "options": [
+   {
+    "t": "Both settings draw on one rate limit pool, so size the combined demand",
+    "ok": true,
+    "why": "Rate limits are shared across inference geography values, so the two client groups compete for one budget."
+   },
+   {
+    "t": "Each setting has its own pool, so size each group against the full limit",
+    "ok": false,
+    "why": "This double counts capacity, and peaks from the two groups would collide in production."
+   },
+   {
+    "t": "Only US requests count against limits, so direct growth to global ones",
+    "ok": false,
+    "why": "Global requests count as well. Changing the setting does not free any capacity."
+   },
+   {
+    "t": "Limits follow client location, so capacity grows as clients spread out",
+    "ok": false,
+    "why": "Limits are set for the organization and model, not by where its customers are."
+   }
+  ],
+  "takeaway": "Changing inference_geo does not give you more rate limit.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Batch results must be matched by custom_id",
+  "difficulty": "easy",
+  "stem": "A clinic network batches discharge summaries and writes each result back to a patient chart. Some charts receive another patient's summary. The write-back code is shown. What is the fix?",
+  "exhibit": {
+   "title": "Write-back code",
+   "lang": "python",
+   "code": "results = list(client.messages.batches.results(batch_id))\nfor patient, result in zip(patients, results):\n    chart.save(patient.id, result.result.message)"
+  },
+  "options": [
+   {
+    "t": "Submit small batches so that results return in the order sent",
+    "ok": false,
+    "why": "Order is not guaranteed for any batch size, so small batches only make the mistake rarer."
+   },
+   {
+    "t": "Set each request's custom_id and match results to patients by it",
+    "ok": true,
+    "why": "Results can arrive in any order. The custom_id is the reliable link between a request and its result."
+   },
+   {
+    "t": "Sort results by completion time before pairing them with patients",
+    "ok": false,
+    "why": "Completion time depends on processing and has no dependable relation to submission order."
+   },
+   {
+    "t": "Poll until the batch has ended before downloading any result",
+    "ok": false,
+    "why": "The code already reads results after the batch ends. Waiting does not restore submission order."
+   }
+  ],
+  "takeaway": "Never match batch results by position.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Resubmit only the requests that expired",
+  "difficulty": "medium",
+  "stem": "A market-research firm's batch ended at its 24-hour window during a busy period. The counts are shown. The client needs every response, but not for another five days, and the budget is tight. What should the pipeline do next?",
+  "exhibit": {
+   "title": "request_counts",
+   "lang": "json",
+   "code": "{\n  \"processing\": 0,\n  \"succeeded\": 61200,\n  \"errored\": 0,\n  \"canceled\": 0,\n  \"expired\": 8800\n}"
+  },
+  "options": [
+   {
+    "t": "Keep the successes and put only the expired requests in a new batch",
+    "ok": true,
+    "why": "Expired requests were not billed, and with five days left the batch discount is worth keeping."
+   },
+   {
+    "t": "Keep the successes and run the expired requests synchronously now",
+    "ok": false,
+    "why": "This would suit an urgent deadline, but five days remain and synchronous calls cost twice as much."
+   },
+   {
+    "t": "Resubmit the whole batch so all results come from one consistent run",
+    "ok": false,
+    "why": "Succeeded results remain valid, so repeating them pays a second time for 61,200 responses."
+   },
+   {
+    "t": "Poll the original batch until the expired requests have been processed",
+    "ok": false,
+    "why": "The batch has ended, and expired requests are never processed later within it."
+   }
+  ],
+  "takeaway": "Rerun only what expired, on the path your deadline and budget support.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Invalid batch requests need fixing before resubmission",
+  "difficulty": "easy",
+  "stem": "An e-commerce batch of 20,000 requests returns 400 results with type `errored` and `invalid_request_error`, all for listings whose description field was empty. The retry job automatically resubmits every errored request. What should it do instead?",
+  "options": [
+   {
+    "t": "Resubmit those requests in a new batch after waiting an hour",
+    "ok": false,
+    "why": "The request body is invalid, so any later attempt with the same body fails the same way."
+   },
+   {
+    "t": "Resubmit them synchronously, where input rules are more lenient",
+    "ok": false,
+    "why": "The synchronous endpoint validates the same request shape and would reject them too."
+   },
+   {
+    "t": "Fix or filter the empty inputs, and retry unchanged only server errors",
+    "ok": true,
+    "why": "Errored results differ by cause: invalid requests need a change, while server errors can be sent again."
+   },
+   {
+    "t": "Resubmit the whole batch so that any transient problem is cleared",
+    "ok": false,
+    "why": "This repays 19,600 successful requests and still fails on the 400 invalid ones."
+   }
+  ],
+  "takeaway": "Separate invalid requests from transient failures before retrying a batch.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Test one request shape before a large batch",
+  "difficulty": "medium",
+  "stem": "A tax-software team waited eleven hours for a 90,000-request batch, then found every result errored because of one misnamed parameter. A new request template is ready for tonight's run, with little slack before the deadline. What is the most useful precaution?",
+  "options": [
+   {
+    "t": "Send one request built from the template to the Messages API first",
+    "ok": true,
+    "why": "Batch parameters are validated asynchronously, so one synchronous call surfaces shape errors in seconds."
+   },
+   {
+    "t": "Confirm that the batch's creation call returns without any error",
+    "ok": false,
+    "why": "Creation can succeed while individual requests are invalid, because their parameters are validated later."
+   },
+   {
+    "t": "Split the job into nine batches so a bad template costs less time",
+    "ok": false,
+    "why": "All nine would share the template and run at once, so every one would fail the same way."
+   },
+   {
+    "t": "Poll the batch every minute and cancel it when errors first appear",
+    "ok": false,
+    "why": "Validation errors are returned when processing ends, so polling does not reveal them earlier."
+   }
+  ],
+  "takeaway": "Dry run one request synchronously before submitting many.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Batch byte limit forces splitting below the count limit",
+  "difficulty": "medium",
+  "stem": "An archive project submits 70,000 requests, each carrying about 6 KB of base64 image data, about 420 MB in total. The single batch submission fails with 413 `request_too_large`. What is the right adjustment?",
+  "options": [
+   {
+    "t": "Retry the submission, since 70,000 is under the 100,000 request limit",
+    "ok": false,
+    "why": "A batch is limited by whichever comes first, count or bytes, and this one exceeds the byte limit."
+   },
+   {
+    "t": "Lower max_tokens in each request so the batch becomes small enough",
+    "ok": false,
+    "why": "The size is dominated by the image data sent, which the output cap does not change."
+   },
+   {
+    "t": "Divide the work into several batches that each stay under 256 MB",
+    "ok": true,
+    "why": "The batch byte limit is 256 MB, so 420 MB must go as at least two batches."
+   },
+   {
+    "t": "Stream the batch upload so the server can accept the data in pieces",
+    "ok": false,
+    "why": "The limit applies to the size of the batch itself, however the bytes are transmitted."
+   }
+  ],
+  "takeaway": "Plan batches against both the request-count and the byte limit.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Batch results expire after the retention window",
+  "difficulty": "easy",
+  "stem": "A nonprofit runs quarterly batches of grant assessments. Reviewers open results from the API by batch ID when they get to them, sometimes six weeks later. This quarter the downloads failed. What design change is needed?",
+  "options": [
+   {
+    "t": "Download results when each batch ends and keep them in the team's own store",
+    "ok": true,
+    "why": "Results are available for 29 days after batch creation, so later review needs a copy the team holds."
+   },
+   {
+    "t": "Require reviewers to start within 29 days of when processing ended",
+    "ok": false,
+    "why": "The window runs from batch creation, and relying on reviewers' timing stays fragile."
+   },
+   {
+    "t": "Use the one-hour cache duration so that results stay available longer",
+    "ok": false,
+    "why": "Cache lifetime concerns input prefixes and has nothing to do with batch result storage."
+   },
+   {
+    "t": "Cancel each batch once it ends so its results are frozen and kept",
+    "ok": false,
+    "why": "Cancellation applies to batches still processing and does not extend result retention."
+   }
+  ],
+  "takeaway": "Treat batch results as temporary and save them when they are ready.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Improve cache hits inside a batch",
+  "difficulty": "medium",
+  "stem": "An insurer's 50,000-request batch sends a 30,000-token underwriting guide in every request with a default cache breakpoint. Only 25% of requests read it from cache. Some developers add the policy number above the guide, and the batch runs about 50 minutes. Which two changes are most likely to help? (Select TWO.)",
+  "options": [
+   {
+    "t": "Use the one-hour cache duration on the shared guide",
+    "ok": true,
+    "why": "Batch requests can be processed more than five minutes apart, so a longer lifetime keeps the entry available."
+   },
+   {
+    "t": "Move the policy number so it follows the guide",
+    "ok": true,
+    "why": "Text that varies ahead of the breakpoint gives each request a different prefix, which prevents hits."
+   },
+   {
+    "t": "Add a max_tokens 0 pre-warm request to the batch",
+    "ok": false,
+    "why": "That value is rejected inside a batch, so the pre-warm request would only return an error."
+   },
+   {
+    "t": "Split the run into many batches of 500 requests",
+    "ok": false,
+    "why": "Smaller batches do not make prefixes match or make cache entries live any longer."
+   },
+   {
+    "t": "Add a second breakpoint at the end of each case",
+    "ok": false,
+    "why": "Case text is unique, so caching it adds write cost that no other request can reuse."
+   }
+  ],
+  "takeaway": "In batches, keep the shared prefix identical and give it a longer lifetime.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Warm the cache before parallel fan-out",
+  "difficulty": "hard",
+  "stem": "A due-diligence service fires 200 questions at once against one 150,000-token data room, with a cache breakpoint after it. Nearly every call reports a cache write and no read, and the burst is rejected on input tokens. The whole set must finish within two minutes. What should the orchestration do?",
+  "options": [
+   {
+    "t": "Send one question first, then the rest once its response has started",
+    "ok": true,
+    "why": "An entry becomes usable only after a first response begins; then the others read it and barely touch the input limit."
+   },
+   {
+    "t": "Release the 200 questions at a steady pace that fits the input limit",
+    "ok": false,
+    "why": "If each call still sends the data room uncached, pacing within the limit cannot finish inside two minutes."
+   },
+   {
+    "t": "Submit the 200 questions as one batch with a one-hour cache breakpoint",
+    "ok": false,
+    "why": "Batches have no completion guarantee, which the two-minute requirement rules out."
+   },
+   {
+    "t": "Give the breakpoint a one-hour lifetime and keep the parallel launch",
+    "ok": false,
+    "why": "The entry does not exist when the calls arrive together, so lifetime is not the problem."
+   }
+  ],
+  "takeaway": "Let one request create the cache before sending the rest in parallel.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Hard deadline rules out best-effort batch timing",
+  "difficulty": "hard",
+  "stem": "A trading desk needs 3,000 filing summaries within 90 minutes of market close. Each late day costs far more than a month of model usage. Interactive limits have ample headroom at that hour. Which design fits?",
+  "options": [
+   {
+    "t": "Paced synchronous calls that stay under the rate limits until done",
+    "ok": true,
+    "why": "The team controls the pace, headroom is available, and the penalty dwarfs the saving a batch would offer."
+   },
+   {
+    "t": "One batch at close, since most finish within an hour at half price",
+    "ok": false,
+    "why": "Typical timing is not a guarantee. A batch may take up to 24 hours, and late days are very costly."
+   },
+   {
+    "t": "A batch at close, cancelled at minute 60 with the rest run live",
+    "ok": false,
+    "why": "It adds cancellation timing and two code paths on a deadline where the saving is trivial beside the penalty."
+   },
+   {
+    "t": "Many small batches at close, so that each one finishes sooner",
+    "ok": false,
+    "why": "Small batches carry no completion guarantee either, however the work is divided."
+   }
+  ],
+  "takeaway": "A discount without a latency guarantee does not fit an expensive deadline.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Dependent client tool loops need a synchronous path",
+  "difficulty": "hard",
+  "stem": "A logistics firm must investigate 4,000 shipments by end of day. Claude calls a tracking tool inside the firm's private network, which permits no inbound or tunneled connections. A shipment often needs six lookups, each depending on the last result. Rate limits have spare room. What design fits?",
+  "options": [
+   {
+    "t": "Run the tool loop synchronously with a paced pool of workers",
+    "ok": true,
+    "why": "Each step needs the firm's code to run before the next, and spare limits let workers finish today."
+   },
+   {
+    "t": "Prefetch each shipment's records and place them in one batch request",
+    "ok": false,
+    "why": "Which records are needed depends on earlier results, so they cannot be gathered in advance."
+   },
+   {
+    "t": "Run one batch per tool turn, executing tools between the batches",
+    "ok": false,
+    "why": "About six sequential batches, each with no timing guarantee, could easily run past end of day."
+   },
+   {
+    "t": "Batch the requests and reach tracking through the MCP connector",
+    "ok": false,
+    "why": "A server-side connector must reach the tool from outside, and this network permits no such connection."
+   }
+  ],
+  "takeaway": "Multi-step client tool loops belong on the synchronous path when steps depend on each other.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Paused turn inside a batch result is incomplete",
+  "difficulty": "medium",
+  "stem": "A competitive-intelligence batch uses the web search server tool. The pipeline publishes every result of type `succeeded`. Some published reports stop mid-research, and their stop_reason is `pause_turn`. What should the pipeline do?",
+  "options": [
+   {
+    "t": "Turn off web search so that requests can finish without pausing",
+    "ok": false,
+    "why": "This removes the capability the reports depend on instead of handling an expected stop reason."
+   },
+   {
+    "t": "Count them as expired and submit the original questions again",
+    "ok": false,
+    "why": "This discards the research already done and may pause at the same point again."
+   },
+   {
+    "t": "Raise max_tokens so that each search loop can run for longer",
+    "ok": false,
+    "why": "The pause comes from the server loop's iteration limit, not from the output budget."
+   },
+   {
+    "t": "Send the paused content back in a follow-up request to finish",
+    "ok": true,
+    "why": "A succeeded result can still be an unfinished turn. A batch or synchronous follow-up completes it."
+   }
+  ],
+  "takeaway": "Check stop_reason even on succeeded batch results.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Batch processing queue has its own cap",
+  "difficulty": "hard",
+  "stem": "A media-monitoring firm is importing a one-off archive in batches of 100,000. With several in flight, new submissions are rejected. Each batch is within size limits, live chat shares the organization's limits, and the archive has no deadline. What should the pipeline do?",
+  "options": [
+   {
+    "t": "Track queued requests and submit more only as earlier ones finish",
+    "ok": true,
+    "why": "Each tier caps batch requests waiting in the queue, and with no deadline pacing submissions costs nothing."
+   },
+   {
+    "t": "Request a higher usage tier before submitting any further batches",
+    "ok": false,
+    "why": "A larger queue would help an urgent import, but this one has no deadline, so waiting is enough."
+   },
+   {
+    "t": "Send the overflow as synchronous calls while the queue stays full",
+    "ok": false,
+    "why": "Synchronous calls would compete with live chat for the organization's Messages limits and cost twice as much."
+   },
+   {
+    "t": "Submit the overflow under another model, which has its own queue",
+    "ok": false,
+    "why": "Batch API limits are shared across models, so changing model opens no new queue."
+   }
+  ],
+  "takeaway": "Pace batch submissions against the in-queue request cap.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Shared rate limiter across independent workers",
+  "difficulty": "medium",
+  "stem": "Sixty stateless workers each throttle themselves to one sixtieth of the token limit. Traffic is uneven, so busy workers hit their own cap while much of the limit sits idle. When the fleet scales to 90 workers, 429s appear. Which two changes fix this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Draw every worker's calls from one shared budget",
+    "ok": true,
+    "why": "A central limiter lets busy workers use idle capacity and stays correct at any worker count."
+   },
+   {
+    "t": "Correct the estimates using rate-limit headers",
+    "ok": true,
+    "why": "Headers report what actually remains, covering estimation error and other users of the same limit."
+   },
+   {
+    "t": "Give each worker a larger fixed share of it",
+    "ok": false,
+    "why": "Shares adding up to more than the limit cause rejections whenever several workers are busy."
+   },
+   {
+    "t": "Give each worker its own API key and budget",
+    "ok": false,
+    "why": "Keys do not receive separate capacity, so the same organization limit is split just as rigidly."
+   },
+   {
+    "t": "Keep the fleet fixed at sixty workers for good",
+    "ok": false,
+    "why": "This avoids the over-allocation but leaves busy workers throttled while capacity sits idle."
+   }
+  ],
+  "takeaway": "Rate limit at the fleet level, not with fixed per-worker shares.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Own service pushes backpressure to its callers",
+  "difficulty": "medium",
+  "stem": "An internal AI gateway accepts every request and queues it until capacity is free. Under load, callers with 30-second timeouts give up and resend, and the queue fills with duplicates. Which two behaviors should the gateway add? (Select TWO.)",
+  "options": [
+   {
+    "t": "Reject early with a retry hint when the wait is too long",
+    "ok": true,
+    "why": "Callers learn quickly there is no capacity and can back off, instead of timing out and resending."
+   },
+   {
+    "t": "Discard queued work whose deadline has already passed",
+    "ok": true,
+    "why": "Nobody is waiting for those answers, so processing them wastes capacity that live requests need."
+   },
+   {
+    "t": "Store the queue durably so restarts do not lose any work",
+    "ok": false,
+    "why": "Durability helps deferred jobs, but these callers give up after 30 seconds, so stale work has no value."
+   },
+   {
+    "t": "Add gateway instances so the queue is drained faster",
+    "ok": false,
+    "why": "Throughput is set by the upstream capacity, which more gateway instances do not increase."
+   },
+   {
+    "t": "Retry rejected upstream calls at once, without waiting",
+    "ok": false,
+    "why": "Immediate retries add rejected traffic and leave the queue just as long."
+   }
+  ],
+  "takeaway": "A gateway should refuse or drop what it cannot serve in time.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Token counting for admission control of large inputs",
+  "difficulty": "medium",
+  "stem": "A document-chat product lets users attach anything. Occasional huge uploads drain the input token budget for a minute and stall everyone. Large files are legitimate and must still be processed. Size in megabytes predicts token count badly. What should the service do?",
+  "options": [
+   {
+    "t": "Count tokens before sending, and schedule large requests to fit",
+    "ok": true,
+    "why": "Token counting gives a close estimate, is free and has its own limit, so it can gate requests cheaply."
+   },
+   {
+    "t": "Reject any attachment above a fixed size in megabytes up front",
+    "ok": false,
+    "why": "Large files must still be processed, and megabytes predict token count badly here."
+   },
+   {
+    "t": "Send each request and throttle the user afterwards from usage",
+    "ok": false,
+    "why": "By then the budget is consumed, so the first huge upload from anyone still stalls everyone."
+   },
+   {
+    "t": "Set a small max_tokens so one request cannot drain the budget",
+    "ok": false,
+    "why": "The cap limits generated output and has no effect on how many input tokens are sent."
+   }
+  ],
+  "takeaway": "Count tokens before admitting big requests.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Autoscaling past a fixed rate limit",
+  "difficulty": "hard",
+  "stem": "A consumer autoscales on queue depth while processing a data migration. Nobody is waiting on the results, the limit cannot be raised this month, and the contract forbids Message Batches. Metrics are shown. What should change?",
+  "exhibit": {
+   "title": "Consumer metrics",
+   "lang": "text",
+   "code": "time   consumers  completed/min  429s/min  queue\n10:00         10            190         2    400\n10:20         25            200       160    900\n10:40         50            198       610   1800\n11:00         80            195      1300   3100"
+  },
+  "options": [
+   {
+    "t": "Cap consumers near the level that reaches the limit and let the queue wait",
+    "ok": true,
+    "why": "Completions are flat at about 200 a minute, so more consumers add only rejections, and waiting harms nobody."
+   },
+   {
+    "t": "Move the queued work to Message Batches, which have their own limits",
+    "ok": false,
+    "why": "This would suit unhurried work, but the contract forbids batches."
+   },
+   {
+    "t": "Keep scaling, and give each consumer longer jittered backoff on 429s",
+    "ok": false,
+    "why": "Backoff softens collisions, but dozens of surplus consumers still do no extra work at a fixed limit."
+   },
+   {
+    "t": "Keep scaling, and ask for a higher limit so consumers can be used",
+    "ok": false,
+    "why": "The stem says the limit cannot be raised this month."
+   }
+  ],
+  "takeaway": "Do not autoscale past a downstream rate limit.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Monthly spend cap as the capacity constraint",
+  "difficulty": "hard",
+  "stem": "A startup's forecast for next month is shown. Prompts share little text, evaluations rule out a cheaper model, and the work is interactive. What should the capacity plan do?",
+  "exhibit": {
+   "title": "Forecast",
+   "lang": "text",
+   "code": "peak use of per-minute limits   30%\nforecast usage, list price      $2,400 / month\ntier monthly spend cap          $1,000"
+  },
+  "options": [
+   {
+    "t": "Arrange a higher spend cap before the month starts",
+    "ok": true,
+    "why": "The forecast is over twice the cap, API use would pause mid-month, and no cost lever described here closes the gap."
+   },
+   {
+    "t": "Add prompt caching so that the month's cost falls under the cap",
+    "ok": false,
+    "why": "Prompts share little text, so caching cannot remove the roughly $1,400 excess."
+   },
+   {
+    "t": "Route most traffic to a smaller tier to cut the month's cost",
+    "ok": false,
+    "why": "Evaluations already rule out a cheaper model for this work."
+   },
+   {
+    "t": "Move the traffic to Message Batches to halve the month's cost",
+    "ok": false,
+    "why": "The work is interactive, so asynchronous processing does not fit, and half of $2,400 still exceeds the cap."
+   }
+  ],
+  "takeaway": "Capacity planning covers spend caps as well as per-minute limits.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Workspace spend limit surfaces as a 400 error",
+  "difficulty": "medium",
+  "stem": "An agency gives each client its own workspace with a monthly spend limit. Late in the month, one client's integration fails on every call with 400 `invalid_request_error`, although no code changed and other clients are fine. What is the most likely cause?",
+  "options": [
+   {
+    "t": "Its requests hit a per-minute token limit set on that workspace",
+    "ok": false,
+    "why": "A per-minute limit produces a 429 with capacity returning shortly, not a persistent 400."
+   },
+   {
+    "t": "The model was retired, which broke just that client's workspace",
+    "ok": false,
+    "why": "A retired model would return not-found and affect every client using that model."
+   },
+   {
+    "t": "Its API key was revoked, so each request is treated as malformed",
+    "ok": false,
+    "why": "A revoked key produces an authentication error with status 401."
+   },
+   {
+    "t": "The workspace reached its spend limit, as the message will say",
+    "ok": true,
+    "why": "A spend limit you set returns 400 with a message naming the workspace limit and when access resumes."
+   }
+  ],
+  "takeaway": "Read the message on a 400: it may be your own spend limit.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Cache shared tool definitions ahead of per-user text",
+  "difficulty": "medium",
+  "stem": "An agent platform is at its input token limit. Every call sends the same 25,000 tokens of tool definitions, nearly all of which get used, then a system prompt that differs per user. Nothing is cached. What change frees the most capacity with least redesign?",
+  "options": [
+   {
+    "t": "Put a cache breakpoint at the end of the tool definitions",
+    "ok": true,
+    "why": "Tools come first in the prefix, so all users can share that entry despite different system prompts."
+   },
+   {
+    "t": "Put a single cache breakpoint at the end of the system prompt",
+    "ok": false,
+    "why": "That prefix includes per-user text, so different users cannot share the entry."
+   },
+   {
+    "t": "Defer the tool definitions behind tool search for every call",
+    "ok": false,
+    "why": "It suits large catalogs with few tools used, but nearly all these are used and it needs redesign."
+   },
+   {
+    "t": "Request a higher input token limit sized to current demand",
+    "ok": false,
+    "why": "This may help later, but an unused caching option frees most of the capacity immediately."
+   }
+  ],
+  "takeaway": "Cache the stable front of the prefix and keep per-user text after it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ }
+]

@@ -1,0 +1,412 @@
+[
+ {
+  "objective": "2.5",
+  "angle": "Split large Skill into on-demand reference files",
+  "difficulty": "medium",
+  "stem": "A tax Skill's SKILL.md has grown to 1,400 lines covering twelve jurisdictions. Each conversation concerns one jurisdiction, and token use jumps sharply whenever the Skill triggers. All the content is still accurate and needed by someone. What is the best restructuring?",
+  "options": [
+   {
+    "t": "Keep a short SKILL.md that links to one file per jurisdiction",
+    "ok": true,
+    "why": "The body loads on trigger, but linked files are read only when needed, so one conversation pays for one jurisdiction."
+   },
+   {
+    "t": "Split it into twelve separate Skills, one for each jurisdiction",
+    "ok": false,
+    "why": "This also isolates content but adds twelve descriptions to every conversation and duplicates the shared workflow."
+   },
+   {
+    "t": "Cut each jurisdiction's section to a one-paragraph summary",
+    "ok": false,
+    "why": "The detail is still needed, so compressing it loses information rather than deferring it."
+   },
+   {
+    "t": "Move all twelve sections into the system prompt and cache it",
+    "ok": false,
+    "why": "Every conversation would then carry all 1,400 lines, including those that never touch tax."
+   }
+  ],
+  "takeaway": "Keep SKILL.md lean and put conditional detail in files it links to.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Nested references get partially read; flatten them",
+  "difficulty": "medium",
+  "stem": "A Skill's SKILL.md links to guide.md, which links to limits.md, which holds the actual approval limits. Claude sometimes quotes a wrong limit, and traces show it only previewed the first lines of limits.md. The Skill is otherwise triggering correctly. What should change?",
+  "options": [
+   {
+    "t": "Link limits.md directly from SKILL.md",
+    "ok": true,
+    "why": "Files referenced through other files may be only partly read; references one level from SKILL.md are read fully when needed."
+   },
+   {
+    "t": "Add a rule in guide.md to read it all",
+    "ok": false,
+    "why": "The instruction sits inside the nested chain that is already being skimmed, which keeps the structure that causes it."
+   },
+   {
+    "t": "Raise the effort level for Skill use",
+    "ok": false,
+    "why": "It adds cost to every use and does not change how deeply the reference is buried."
+   },
+   {
+    "t": "Inline the limits into the system prompt",
+    "ok": false,
+    "why": "This makes every conversation carry them and splits the Skill's knowledge into two places to maintain."
+   }
+  ],
+  "takeaway": "Keep Skill references one level deep.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Bundled script for deterministic repeated operation",
+  "difficulty": "medium",
+  "stem": "A logistics Skill includes written rules for a check-digit calculation on container codes. Claude follows them but rewrites the code each time and occasionally slips. The rules are fixed and the result must be exact. What should the Skill bundle?",
+  "options": [
+   {
+    "t": "A tested script that Claude runs to do the check",
+    "ok": true,
+    "why": "The script gives the same result each time, and only its output enters context, not its code."
+   },
+   {
+    "t": "Twenty solved codes as examples of the calculation",
+    "ok": false,
+    "why": "Examples help Claude imitate the method but still leave the arithmetic to be done, and occasionally botched, each time."
+   },
+   {
+    "t": "A longer and more detailed statement of the rules",
+    "ok": false,
+    "why": "Claude already follows the rules; the slips come from redoing the computation by hand each time."
+   },
+   {
+    "t": "A request to double check every computed digit",
+    "ok": false,
+    "why": "A second pass by the same method costs tokens and still cannot guarantee exactness."
+   }
+  ],
+  "takeaway": "Put exact, repeatable operations in scripts rather than in prose.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Universal rule belongs in system prompt, not Skill",
+  "difficulty": "hard",
+  "stem": "A bank packaged its rule against giving personal investment advice as a Skill, to save tokens. In testing, the Skill loads for direct investment questions but not when advice is sought in passing during mortgage chats. The rule is 150 words. Where should it go?",
+  "options": [
+   {
+    "t": "In the system prompt, where it applies to every turn",
+    "ok": true,
+    "why": "A rule that must hold in any conversation cannot depend on triggering, and 150 words cost little."
+   },
+   {
+    "t": "In the Skill, with a broader and more forceful description",
+    "ok": false,
+    "why": "A better description raises the trigger rate but still leaves a compliance rule depending on being selected."
+   },
+   {
+    "t": "In a reference file that the Skill's SKILL.md links to",
+    "ok": false,
+    "why": "This sits one step further from context and is read only after the Skill has already triggered."
+   },
+   {
+    "t": "In each mortgage Skill, as a repeated closing section",
+    "ok": false,
+    "why": "It covers only chats that load those Skills and creates copies that can drift apart."
+   }
+  ],
+  "takeaway": "Skills suit occasional knowledge; rules that always apply belong in the system prompt.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Pre-warm with breakpoint on the shared prefix",
+  "difficulty": "medium",
+  "stem": "A trading-desk assistant has a long system prompt, and the first question each morning is slow. A developer added the pre-warm call shown, but the first real question still writes the cache instead of reading it. The system prompt is identical each day. What should change?",
+  "options": [
+   {
+    "t": "Put an explicit breakpoint on the last system block",
+    "ok": true,
+    "why": "Automatic caching placed the entry on the placeholder message, so real questions never matched it."
+   },
+   {
+    "t": "Send the pre-warm with a small non-zero max_tokens",
+    "ok": false,
+    "why": "Generating output does not move the breakpoint; the entry would still end at the placeholder message."
+   },
+   {
+    "t": "Give the automatic cache entry a 1-hour lifetime",
+    "ok": false,
+    "why": "The entry lasts longer but is still keyed to a message that real requests do not contain."
+   },
+   {
+    "t": "Send the warm-up twice, a few seconds apart",
+    "ok": false,
+    "why": "The second call reads the placeholder entry, which remains useless to real questions."
+   }
+  ],
+  "takeaway": "Pre-warm with the breakpoint at the end of the shared prefix, not on the placeholder.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+  "exhibit": {
+   "title": "Pre-warm request",
+   "lang": "json",
+   "code": "{\n  \"max_tokens\": 0,\n  \"cache_control\": {\"type\": \"ephemeral\"},\n  \"system\": [{\"type\": \"text\", \"text\": \"<long desk rules>\"}],\n  \"messages\": [\n    {\"role\": \"user\", \"content\": \"warmup\"}\n  ]\n}"
+  }
+ },
+ {
+  "objective": "2.5",
+  "angle": "Automatic caching suits growing conversations",
+  "difficulty": "medium",
+  "stem": "A tutoring chat has a short system prompt below the cacheable minimum. Conversations run 30 to 50 short turns, each a few seconds apart, with history growing by one question and answer per turn. Nothing earlier is ever edited. Which caching setup fits best?",
+  "options": [
+   {
+    "t": "Automatic caching, so the breakpoint advances each turn",
+    "ok": true,
+    "why": "Each request extends the last one, so a moving breakpoint reads all earlier turns and writes only the new part."
+   },
+   {
+    "t": "One explicit breakpoint fixed on the system prompt",
+    "ok": false,
+    "why": "The system prompt is below the minimum, and the growing history, the large part, would stay uncached."
+   },
+   {
+    "t": "One explicit breakpoint fixed on the first user message",
+    "ok": false,
+    "why": "That prefix is tiny, so later turns would be resent at full price."
+   },
+   {
+    "t": "Four explicit breakpoints placed on the first four turns",
+    "ok": false,
+    "why": "These cover only the start, leaving the dozens of later turns uncached on every request."
+   }
+  ],
+  "takeaway": "For append-only conversations, let automatic caching move the breakpoint forward.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Workspaces do not share prompt caches",
+  "difficulty": "hard",
+  "stem": "A company on the Claude API moved each of 30 departments into its own workspace for spend reporting. All send the same 50,000-token handbook, each only a few times an hour. Cache reads fell sharply and input cost rose. Which explanation and remedy are right?",
+  "options": [
+   {
+    "t": "Caches are per workspace; pool traffic and tag spend in the app",
+    "ok": true,
+    "why": "Thirty isolated caches each see too little traffic. One workspace shares the entry, while departments are tracked separately."
+   },
+   {
+    "t": "Caches are per workspace; keep all thirty warm with timed pings",
+    "ok": false,
+    "why": "That suits mandatory separation, but here workspaces exist only for reporting, and pings pay thirty times over."
+   },
+   {
+    "t": "Entries expire too soon; give every workspace the one hour lifetime",
+    "ok": false,
+    "why": "That helps each workspace a little but still writes thirty copies at double price, and isolation was the change."
+   },
+   {
+    "t": "The handbook now differs; pin its exact bytes across all workspaces",
+    "ok": false,
+    "why": "The stem says all send the same handbook, and identical content is still not shared across workspaces."
+   }
+  ],
+  "takeaway": "Prompt caches are isolated by workspace, so splitting traffic splits the cache.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Unstable key ordering in serialized tool calls",
+  "difficulty": "hard",
+  "stem": "A Go service rebuilds message history from its database before each agent request. Cache reads cover tools and system prompt but never the history past the first tool call, although the key-sorted debug logs look identical. Raw bytes are shown. What is the cause?",
+  "options": [
+   {
+    "t": "Tool input keys are serialized in varying order",
+    "ok": true,
+    "why": "Matching is byte exact, and reordered keys in a tool_use block change the prefix while looking the same when sorted."
+   },
+   {
+    "t": "Tool definitions are being changed between calls",
+    "ok": false,
+    "why": "That would break the tools and system entries too, but those are still being read."
+   },
+   {
+    "t": "History has grown past the number of breakpoints",
+    "ok": false,
+    "why": "Breakpoint count does not explain a miss that always begins exactly at the first tool call."
+   },
+   {
+    "t": "The cache entry expires before each next request",
+    "ok": false,
+    "why": "Expiry would lose the tools and system entries as well, yet those are still being read."
+   }
+  ],
+  "takeaway": "Serialize history deterministically, because the cache compares exact content.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+  "exhibit": {
+   "title": "Raw bytes of the same past block in two requests",
+   "lang": "text",
+   "code": "req 1: {\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"lookup\",\n        \"input\":{\"region\":\"EU\",\"account\":\"8812\"}}\nreq 2: {\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"lookup\",\n        \"input\":{\"account\":\"8812\",\"region\":\"EU\"}}"
+  }
+ },
+ {
+  "objective": "2.5",
+  "angle": "Toggling tool_choice invalidates cached message history",
+  "difficulty": "medium",
+  "stem": "An intake agent alternates tool_choice between \"auto\" and a forced tool on every other turn, to make sure a record is saved. Its usage log is shown, with turns seconds apart. The save tool is needed only on some turns. Which change preserves the history cache?",
+  "options": [
+   {
+    "t": "Keep tool_choice auto and instruct when to save",
+    "ok": true,
+    "why": "Changing tool_choice invalidates message blocks, so holding it constant keeps the history readable."
+   },
+   {
+    "t": "Force the save tool on every turn of the chat",
+    "ok": false,
+    "why": "It is constant, but the agent could no longer reply normally on turns with nothing to save."
+   },
+   {
+    "t": "Add a second breakpoint inside the history",
+    "ok": false,
+    "why": "All message entries are affected by the switch, wherever the breakpoints sit."
+   },
+   {
+    "t": "Remove the save tool on the turns without it",
+    "ok": false,
+    "why": "Changing the tool list invalidates the entire cache, which is worse than the present miss."
+   }
+  ],
+  "takeaway": "Hold request settings such as tool_choice constant across cached turns.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+  "exhibit": {
+   "title": "Usage by turn",
+   "lang": "text",
+   "code": "turn  tool_choice         cache_read  cache_write\n 1    auto                     9,000       40,000\n 2    tool: save_record        9,000       41,500\n 3    auto                     9,000       43,000\n\ntools + system = 9,000 tokens"
+  }
+ },
+ {
+  "objective": "2.5",
+  "angle": "Automatic caching needs a free breakpoint slot",
+  "difficulty": "medium",
+  "stem": "A platform already marks explicit breakpoints on its tools, system prompt, style guide and product catalog. A developer adds top-level cache_control to cache the conversation too, and every request fails with a 400 error. Catalog and style guide change together, weekly. What is the fix?",
+  "options": [
+   {
+    "t": "Drop the style guide breakpoint to free a slot",
+    "ok": true,
+    "why": "Only four breakpoints are allowed. Catalog and style guide change together, so one marker after both loses little."
+   },
+   {
+    "t": "Remove the top-level field and leave the history",
+    "ok": false,
+    "why": "The error clears, but the growing conversation, which the change meant to cache, stays uncached."
+   },
+   {
+    "t": "Give the top-level field a 1-hour lifetime",
+    "ok": false,
+    "why": "A different lifetime does not create a fifth slot, and ordering rules would add another error."
+   },
+   {
+    "t": "Add a fifth explicit breakpoint on the history",
+    "ok": false,
+    "why": "This uses the same number of slots as before plus one, which exceeds the limit."
+   }
+  ],
+  "takeaway": "Automatic caching uses one of the four breakpoint slots.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Shared core before tenant block in modular prompt",
+  "difficulty": "medium",
+  "stem": "A SaaS vendor assembles each prompt from a tenant's branding block, 500 tokens, followed by 20,000 tokens of shared product instructions. It has 800 tenants, most with light traffic. The two blocks are independent. Which TWO changes raise cache reuse? (Select TWO.)",
+  "options": [
+   {
+    "t": "Place the shared instructions before the tenant block",
+    "ok": true,
+    "why": "A common leading prefix can then match across all tenants, instead of being preceded by differing text."
+   },
+   {
+    "t": "Set a breakpoint at the end of the shared instructions",
+    "ok": true,
+    "why": "An entry written at that point is what other tenants' requests can read, whatever follows it."
+   },
+   {
+    "t": "Give each tenant its own copy of the instructions",
+    "ok": false,
+    "why": "Separate copies cannot share entries, and light tenants would rarely reuse their own."
+   },
+   {
+    "t": "Set a breakpoint on each tenant's branding block only",
+    "ok": false,
+    "why": "With branding first, only same-tenant requests could match, and that block is small."
+   },
+   {
+    "t": "Pad the branding block so that every tenant's matches",
+    "ok": false,
+    "why": "Equal length does not make content identical, so the prefixes would still differ."
+   }
+  ],
+  "takeaway": "Shared content goes first and gets its own breakpoint; tenant content follows.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.5",
+  "angle": "One versioned Skill replaces drifting pasted copies",
+  "difficulty": "medium",
+  "stem": "Six agents each paste their own copy of a 3,000-token brand-and-legal writing guide into their prompts. Copies have diverged, and only some requests involve customer-facing writing. Agents run where Skills are supported. One legal team owns the content. What should the architect propose?",
+  "options": [
+   {
+    "t": "Publish one versioned Skill that all six agents load",
+    "ok": true,
+    "why": "One source ends the drift, and the guide enters context only when a request involves writing."
+   },
+   {
+    "t": "Nominate one copy and have teams paste it quarterly",
+    "ok": false,
+    "why": "Manual syncing lets copies drift again, and the tokens are still sent on every request."
+   },
+   {
+    "t": "Cache each agent's prompt, including its current copy",
+    "ok": false,
+    "why": "This lowers price but keeps six divergent versions of the legal guidance."
+   },
+   {
+    "t": "Route all writing requests to a seventh agent",
+    "ok": false,
+    "why": "It centralizes the guide but adds handoffs and a new service for what packaging can do."
+   }
+  ],
+  "takeaway": "Package shared expertise once as a Skill and version it.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+ },
+ {
+  "objective": "2.5",
+  "angle": "Skill metadata is cheap; bodies load on trigger",
+  "difficulty": "easy",
+  "stem": "An HR assistant carries 30 procedures, about 2,000 tokens each, in its system prompt. A typical conversation needs one. A manager asks what context each request would carry at the start if the procedures became 30 Skills. What is the right answer?",
+  "options": [
+   {
+    "t": "About 3,000 tokens of names and descriptions",
+    "ok": true,
+    "why": "Only metadata, roughly 100 tokens per Skill, loads up front; a body loads when its Skill triggers."
+   },
+   {
+    "t": "About 60,000 tokens, the same as at present",
+    "ok": false,
+    "why": "Skill bodies are not preloaded; they stay on the filesystem until triggered."
+   },
+   {
+    "t": "About 2,000 tokens for one likely procedure",
+    "ok": false,
+    "why": "No procedure is preloaded by guess; Claude first sees every Skill's description."
+   },
+   {
+    "t": "Nothing until a user names a Skill directly",
+    "ok": false,
+    "why": "Claude must see descriptions to choose, and users need not name a Skill."
+   }
+  ],
+  "takeaway": "Unused Skills cost only their metadata.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ }
+]

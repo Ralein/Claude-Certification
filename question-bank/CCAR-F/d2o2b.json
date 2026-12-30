@@ -1,0 +1,155 @@
+[
+{"objective":"2.2","scenario":1,"angle":"refund timeout leaves outcome unknown, verify before retrying","difficulty":"hard",
+"stem":"process_refund sometimes times out after the request has reached the payment system. The payment API does not deduplicate repeated requests, but it offers a status lookup by request ID. The tool now says \"timeout, please retry\". What should it return instead?",
+"options":[
+{"t":"An error saying the outcome is unknown, giving the request ID to check before any retry","ok":true,"why":"Without deduplication a blind retry can pay twice. The status lookup lets the agent find out what happened first."},
+{"t":"An error marked retriable after a short delay, telling the agent to reuse the same request ID","ok":false,"why":"This would be safe if the payment API deduplicated by ID. The stem says it does not, so money can move twice."},
+{"t":"A handler that retries with backoff and returns a structured error if every attempt fails","ok":false,"why":"Local retry suits safe-to-repeat calls. Each attempt here could create another refund, because nothing deduplicates them."},
+{"t":"A non-retriable error that tells the agent to escalate the refund to a human specialist","ok":false,"why":"That fits a payment system with no way to check status. Here a lookup can settle most cases without a person."}
+],
+"takeaway":"When a non-deduplicated write times out, report the outcome as unknown and verify before retrying.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+
+{"objective":"2.2","scenario":1,"angle":"failed escalation must not be reported as done","difficulty":"medium",
+"stem":"The ticket system behind escalate_to_human is sometimes down for an hour. The tool then returns \"queue unavailable\" as a normal result, and the agent promises a specialist callback. No ticket is stored anywhere. The company runs a staffed support phone line. What should the tool do during an outage?",
+"options":[
+{"t":"Retry with backoff for several minutes, then return a normal result noting the delay","ok":false,"why":"An hour-long outage outlasts the retries, and a normal result still reads as a handoff that happened."},
+{"t":"Return success with a pending status, so the agent can say the request is queued","ok":false,"why":"That would be honest with a durable queue to hold the request. The stem says nothing is stored anywhere."},
+{"t":"Return an error saying no ticket exists, with the phone line as the fallback route","ok":true,"why":"The agent learns the handoff did not happen and can give the customer a route that works now."},
+{"t":"Return an error marked retriable, so the agent keeps the customer waiting and retries","ok":false,"why":"Waiting could work for a blip of seconds. Keeping a customer in chat for an hour helps nobody."}
+],
+"takeaway":"A handoff that did not happen must come back as an explicit error with a working fallback.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":1,"angle":"multiple customer matches are a successful result","difficulty":"easy",
+"stem":"get_customer searches by name and email domain, and sometimes finds three matching accounts. A developer proposes returning isError true with \"ambiguous customer\" so that the agent will not guess. What is the better design?",
+"options":[
+{"t":"Return isError true and mark it retriable, so that the agent searches once more","ok":false,"why":"The same search returns the same three accounts. Nothing failed, and nothing will change on a retry."},
+{"t":"Return the most recently active account as a success, with a note about the others","ok":false,"why":"The agent is likely to act on the returned account, which risks refunds or private details going to the wrong person."},
+{"t":"Return a success listing the matches and saying which identifier would separate them","ok":true,"why":"The query worked. The matches and the distinguishing field let the agent ask the customer a precise question."},
+{"t":"Return a validation error telling the agent that the search terms were too broad","ok":false,"why":"The terms were valid and were searched. Calling them invalid hides the matches the agent could use."}
+],
+"takeaway":"Several matches are a valid answer to clarify, not a failure.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":1,"angle":"separate customer-safe explanation from internal diagnostics","difficulty":"medium",
+"stem":"A support lead reports that the agent told a customer, \"I hit a constraint violation on table billing_ledger_v2.\" Your team owns the MCP server, which passes database exception text through as the error message. What should change?",
+"options":[
+{"t":"Add a system prompt rule that internal system names must never appear in replies","ok":false,"why":"The raw text still enters the context, and a prompt rule can miss hostnames or other internals."},
+{"t":"Replace every database exception with one generic message that asks the agent to escalate","ok":false,"why":"It hides internals but removes the cause and retry signal, so fixable cases also go to people."},
+{"t":"Add a second model pass that rewrites each customer reply to remove technical terms","ok":false,"why":"This filters late and adds cost, while the server you control keeps emitting the internal text."},
+{"t":"Return a category and plain explanation, and write the raw exception to server logs","ok":true,"why":"The agent gets what it needs to act and explain, and internal details stay with the engineers."}
+],
+"takeaway":"Send the agent an actionable explanation and keep raw internals in server logs.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":2,"angle":"failing tests are a successful run, not isError","difficulty":"medium",
+"stem":"A run_tests MCP tool sets isError true whenever any test fails. Claude Code then often reruns the command \"to get past the error\" before reading the failures. Developers mainly use the tool to see what is broken. When should it set isError?",
+"options":[
+{"t":"When any test fails, with a message telling Claude to read failures before rerunning","ok":false,"why":"The result still says the tool broke. The stem shows the findings are what developers asked for."},
+{"t":"When the run itself could not happen, while test failures return as normal results","ok":true,"why":"Failing tests are the requested information. The flag is then reserved for a runner that did not work."},
+{"t":"When more than half of the tests fail, since that suggests a broken environment","ok":false,"why":"A ratio is a guess. A large refactor can break many tests while the runner works correctly."},
+{"t":"When a test fails for the first time, but not for failures already seen before","ok":false,"why":"This makes the flag depend on history, so the same outcome means different things on different calls."}
+],
+"takeaway":"isError describes whether the tool did its job, not whether the news is good.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+
+{"objective":"2.2","scenario":3,"angle":"exhausted daily quota is not worth retrying","difficulty":"medium",
+"stem":"A web search provider rejects calls because the account's daily quota is used up. It resets at midnight UTC, nine hours away, and research runs must finish within twenty minutes. The subagent also has a second, smaller search tool. What should the failing tool return?",
+"options":[
+{"t":"A retriable error that states the number of seconds until the quota resets","ok":false,"why":"This suits a limit that clears within the run. A nine-hour wait cannot fit a twenty-minute deadline."},
+{"t":"A retriable error, with the handler backing off a few times before reporting it","ok":false,"why":"Backoff helps brief throttling. An exhausted daily quota fails identically on every attempt until midnight."},
+{"t":"A non-retriable error naming the exhausted quota and suggesting the other search tool","ok":true,"why":"For this run the failure is permanent, so the useful signal is to stop and switch sources."},
+{"t":"A successful empty result, so the subagent moves on to the remaining subtopics","ok":false,"why":"The subagent would report that nothing exists on the topic, which is false and invisible downstream."}
+],
+"takeaway":"Retryability depends on whether the condition can clear within the time the task has.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":3,"angle":"query syntax error mislabeled as transient","difficulty":"medium",
+"stem":"A patent search tool wraps every failure as shown. In one run the search subagent sent the same query eleven times. The database log shows that each attempt was rejected at once for an unbalanced parenthesis. What is the fix?",
+"exhibit":{"title":"Result for each attempt","lang":"json","code":"{\n  \"isError\": true,\n  \"errorCategory\": \"transient\",\n  \"isRetryable\": true,\n  \"message\": \"Search unavailable\"\n}"},
+"options":[
+{"t":"Keep the labels but cap retriable failures at three attempts per query","ok":false,"why":"This trims the waste, yet the subagent still never learns that the query itself needs correcting."},
+{"t":"Report syntax rejections as validation errors that say what is malformed","ok":true,"why":"The label and message show that repeating is useless and that rewriting the query will work."},
+{"t":"Add exponential backoff in the handler before reporting the failure","ok":false,"why":"The log shows an immediate rejection, so waiting longer cannot change how the query parses."},
+{"t":"Repair parentheses in the handler and run whatever query results","ok":false,"why":"Guessing the intended grouping can silently change the search, and the subagent would not know."}
+],
+"takeaway":"The error category must match the real cause or recovery goes wrong.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":4,"angle":"uncaught exception in SDK tool becomes error result","difficulty":"medium",
+"stem":"A custom in-process SDK tool looks up a module's owner. Its handler has no error handling, and during an agent run it throws a lookup exception for an unlisted module. What happens next?",
+"options":[
+{"t":"The query ends with an exception that the calling application must catch","ok":false,"why":"A handler error does not stop the agent loop. The SDK's in-process server catches it first."},
+{"t":"Claude receives an empty successful result and reports there is no owner","ok":false,"why":"The exception is not turned into an empty success. It is reported as an error with its message."},
+{"t":"The SDK reruns the handler until it succeeds or the turn limit is reached","ok":false,"why":"The SDK does not retry handlers by itself. Claude decides what to do after reading the error."},
+{"t":"Claude receives the raw exception text as an error result, and carries on","ok":true,"why":"The server converts the exception into an error result, so Claude can retry, switch tools or explain."}
+],
+"takeaway":"An uncaught handler exception reaches Claude as an error result with the raw message.","source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"},
+
+{"objective":"2.2","scenario":4,"angle":"catch exceptions to compose an actionable message","difficulty":"easy",
+"stem":"A custom SDK tool that fetches ticket details surfaces the error below when a ticket has moved to the archive. The agent also has a search_archive tool but rarely tries it after this error. What is the best change?",
+"exhibit":{"title":"Error text seen by Claude","lang":"text","code":"KeyError: 'assignee'"},
+"options":[
+{"t":"Catch the case and return an error that says the ticket is archived and names search_archive","ok":true,"why":"A composed message supplies the context and next step that the raw exception lacks."},
+{"t":"Catch the case and return a successful record in which the assignee field is left blank","ok":false,"why":"The agent would report an unassigned ticket and never look where the data actually is."},
+{"t":"Mention in the ticket tool's description that errors can occur for some older tickets","ok":false,"why":"A general warning does not tell the agent that this particular failure means the ticket is archived."},
+{"t":"Catch the case and return an error that says the lookup failed and should be retried","ok":false,"why":"An archived ticket stays archived, so retrying the same lookup fails in the same way."}
+],
+"takeaway":"Catch expected failures and say what happened and what to try next.","source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"},
+
+{"objective":"2.2","scenario":4,"angle":"errors returned as success invisible to failure tracking","difficulty":"hard",
+"stem":"A team counts tool failures with a PostToolUseFailure hook. The count for their own deploy-info tool has been zero for a month, yet the agent keeps quoting \"status: failed\" lookup errors from it. The handler returns those objects as ordinary content. What should change?",
+"options":[
+{"t":"Add a PostToolUse hook that reads the status field and records those calls as failures","ok":false,"why":"This would suit a tool you cannot modify. The team owns this handler, and Claude would still see success."},
+{"t":"Define an output schema for the tool that lists status as a required, enumerated field","ok":false,"why":"A schema describes the shape of results. It does not mark a call as failed for Claude or the hook."},
+{"t":"Explain in the tool description that a status of failed means the lookup did not work","ok":false,"why":"Claude may interpret results better, but the runtime still records each call as a success."},
+{"t":"Set the error flag in the handler's return whenever the lookup did not actually work","ok":true,"why":"The flag tells Claude and the harness that the call failed, which fixes behavior and the count together."}
+],
+"takeaway":"Flag failures in the result itself so the model and the tooling both see them.","source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"},
+
+{"objective":"2.2","scenario":4,"angle":"identify which outcomes warrant isError true","difficulty":"medium",
+"stem":"A team is writing return rules for a server that searches code and inspects a staging database. Which outcomes should come back with isError true? (Select TWO.)",
+"options":[
+{"t":"A symbol search completes and finds no references anywhere in the repository","ok":false,"why":"This is a valid finding, often the answer to whether code is dead. The search worked."},
+{"t":"The database refuses the connection, so the schema could not be inspected","ok":true,"why":"The tool could not do its job, and the agent must know it has no schema information."},
+{"t":"A query against the staging database runs correctly and returns zero rows","ok":false,"why":"Zero rows is a real answer about the data and should be reported as a success."},
+{"t":"The search pattern is not a valid regular expression, so nothing was searched","ok":true,"why":"No search happened. An error with the reason lets the agent correct the pattern."},
+{"t":"A file listing succeeds and shows that the legacy folder contains no tests","ok":false,"why":"The absence of tests is exactly what the agent needs to learn, not a malfunction."}
+],
+"takeaway":"Errors are for operations that could not be performed, not for empty answers.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":5,"angle":"unavailable required scan must block the merge gate","difficulty":"medium",
+"stem":"A CI review calls an MCP security scanner. Company policy says no change may merge without a completed scan. Yesterday the scanner was offline, the tool returned an empty findings list, and a pull request merged. How should an outage be handled?",
+"options":[
+{"t":"Return an error, post the review with the scan marked as not run, and pass the check","ok":false,"why":"Right for an advisory scan. The stem's policy forbids merging when no scan has completed."},
+{"t":"Return an error and have the pipeline fail the required check until a scan completes","ok":true,"why":"The outage is visible and the policy is enforced by the gate, so nothing merges unscanned."},
+{"t":"Return the findings from the previous commit's scan, clearly labeled with that commit","ok":false,"why":"Even labeled, an old scan has not examined the new changes, so it cannot satisfy the policy."},
+{"t":"Return an error and have Claude review the diff for security issues in its place","ok":false,"why":"A model review may add value, but it is not the completed scan that the policy requires."}
+],
+"takeaway":"How a failed check affects the pipeline depends on whether that check is mandatory.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":5,"angle":"which failures to retry inside the handler","difficulty":"medium",
+"stem":"A team wants its CI MCP tools to recover quietly, with a few backed-off retries inside the handler, wherever that is safe and likely to work. Which failures qualify? (Select TWO.)",
+"options":[
+{"t":"A momentary gateway error while downloading the coverage report","ok":true,"why":"Downloading is a safe read and the fault is brief, so a local retry is likely to succeed."},
+{"t":"A permission refusal because the job token cannot read that artifact","ok":false,"why":"The token's rights will not change between attempts. Report it as a non-retriable permission error."},
+{"t":"A timeout after sending a new review comment, with no duplicate detection","ok":false,"why":"The comment may already exist, so retrying blindly can post it twice."},
+{"t":"A connection reset while looking up the current status of a build","ok":true,"why":"A status lookup changes nothing and a reset is usually brief, so repeating it is safe."},
+{"t":"A rejection because the branch name argument does not match any branch","ok":false,"why":"The same argument fails again. The model needs the reason so it can correct the name."}
+],
+"takeaway":"Retry locally only when the fault is likely to pass and repeating the call is harmless.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":6,"angle":"per-record status for partially successful batch","difficulty":"hard",
+"stem":"A save_records tool writes 50 independent invoices per call, and the database commits each one separately. When three break a constraint, the other 47 stay saved, but the tool reports only \"batch failed\". The agent then resends all 50. What should the tool return?",
+"options":[
+{"t":"A validation error listing the three bad invoices and telling the agent to resend the batch","ok":false,"why":"This fits an all-or-nothing transaction. Here 47 are already committed, so resending the batch duplicates them."},
+{"t":"A per-invoice outcome showing which 47 were saved and why each of the other three was not","ok":true,"why":"The agent can repair and resend just the three, without duplicating invoices that are already stored."},
+{"t":"A non-retriable error saying the batch failed, so that the agent sends the file to review","ok":false,"why":"It stops the duplicates but hides that 47 were saved, so a reviewer may enter them again."},
+{"t":"A success result with a count of 47 saved, leaving the three rejects in a server log","ok":false,"why":"The agent cannot repair records it cannot identify, so three invoices are silently missing downstream."}
+],
+"takeaway":"Report partial success item by item so only the failed work is repeated.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":6,"angle":"duplicate rejection should return the existing record","difficulty":"medium",
+"stem":"A downstream system rejects an extracted purchase order because its number already exists. The tool returns \"insert error\", so the agent alters the number slightly, succeeds, and creates a bad record. What should the error contain?",
+"options":[
+{"t":"A transient label with a retry delay, so the agent waits for the conflict to clear","ok":false,"why":"The existing record will not disappear, and repeated failures may push the agent to alter fields again."},
+{"t":"A validation label asking the agent to supply a different purchase order number","ok":false,"why":"The number comes from the source document, so asking for another one invites invented data."},
+{"t":"The raw constraint name and the SQL statement, so the agent sees why it failed","ok":false,"why":"These expose internals without saying that the number must be kept or what to do with the duplicate."},
+{"t":"A non-retriable duplicate notice, the existing record's ID, and a review route","ok":true,"why":"The agent learns not to change source data and can compare the two records or pass them to a person."}
+],
+"takeaway":"A rejection should explain the rule and close off workarounds that corrupt data.","source":"Exam guide"}
+]

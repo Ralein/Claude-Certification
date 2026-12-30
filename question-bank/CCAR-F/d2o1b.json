@@ -1,0 +1,497 @@
+[
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "input examples for complex nested tool parameter",
+  "difficulty": "hard",
+  "stem": "process_refund takes a list of line items, each with a nested adjustment object used only for partial refunds. The description and per-field text are thorough, and the types validate. The agent still often nests the adjustment at the wrong level or adds it to full refunds. What is the best next step?",
+  "options": [
+   {
+    "t": "Add input examples showing a full refund and a partial refund call",
+    "ok": true,
+    "why": "The wording is already thorough; concrete calls show the nesting and when the optional object belongs."
+   },
+   {
+    "t": "Rewrite the description at greater length to restate the nesting rules",
+    "ok": false,
+    "why": "The stem says descriptions are already thorough, so more prose is unlikely to show structure any better."
+   },
+   {
+    "t": "Flatten the input so that only one line item can be refunded per call",
+    "ok": false,
+    "why": "This removes the nesting but forces many calls and changes behavior to fix a formatting problem."
+   },
+   {
+    "t": "Add a backend check that silently moves a misplaced object into place",
+    "ok": false,
+    "why": "Silent repair guesses intent on a money operation and cannot decide whether a full refund was meant."
+   }
+  ],
+  "takeaway": "When prose is clear but complex inputs still go wrong, show valid examples.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "name where a required identifier comes from",
+  "difficulty": "medium",
+  "stem": "In a read-only status flow, the agent sometimes passes the customer's email to lookup_order, whose parameter is `customer`, described as \"the customer\". The call fails harmlessly and the agent recovers after an extra turn. get_customer returns a field called customer_id. What is the best fix?",
+  "options": [
+   {
+    "t": "Rename it customer_id and say it is the value get_customer returns",
+    "ok": true,
+    "why": "The agent learns what to send and where to get it, which addresses the confusion at its source."
+   },
+   {
+    "t": "Block lookup_order in code until get_customer has already succeeded",
+    "ok": false,
+    "why": "A gate suits risky operations, but this flow is harmless and a gate would not explain which value to pass."
+   },
+   {
+    "t": "Have lookup_order accept an email or an ID and work out which it got",
+    "ok": false,
+    "why": "Reasonable if customers can only be identified by email, but the ID is readily available from an existing tool."
+   },
+   {
+    "t": "Add a system prompt example that calls the two tools in sequence",
+    "ok": false,
+    "why": "An example helps with order, yet the parameter would still not say which value it expects."
+   }
+  ],
+  "takeaway": "Say which tool produces an identifier that another tool consumes.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 1,
+  "angle": "constrain fixed category values with enum",
+  "difficulty": "easy",
+  "stem": "escalate_to_human has a `reason` string that the routing system consumes. Based on the router log, what is the best change to the tool?",
+  "options": [
+   {
+    "t": "Make reason an enum of the six codes and explain each one",
+    "ok": true,
+    "why": "The schema limits the choices to valid values, and the explanations say which fits which case."
+   },
+   {
+    "t": "Keep a free string and map each phrase to the nearest code",
+    "ok": false,
+    "why": "Fuzzy mapping can send a case to the wrong queue without anyone noticing."
+   },
+   {
+    "t": "List the six codes in the system prompt as preferred values",
+    "ok": false,
+    "why": "This helps, but the schema still accepts any phrase, so drops can continue."
+   },
+   {
+    "t": "Add a second free-text field where the agent explains itself",
+    "ok": false,
+    "why": "Extra detail may help the human but leaves the routed field just as invalid."
+   }
+  ],
+  "takeaway": "When the valid values are fixed, put them in the schema.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "exhibit": {
+   "title": "Router log",
+   "lang": "text",
+   "code": "accepted codes: BILLING, FRAUD, DAMAGE,\n                POLICY, ACCOUNT, OTHER\nreason=\"BILLING\"                       routed\nreason=\"customer upset about billing\"  dropped\nreason=\"possible fraud on card\"        dropped\nreason=\"Damage\"                        dropped"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 2,
+  "angle": "make description and tool behavior agree",
+  "difficulty": "medium",
+  "stem": "A custom check_code tool is described as \"Runs type checks and the linter.\" It only runs type checks, and Claude Code then reports that lint passed. The team does not mind where linting happens. Which two changes would each stop the false report on its own? (Select TWO.)",
+  "options": [
+   {
+    "t": "Correct the description so it claims type checking and nothing else",
+    "ok": true,
+    "why": "With no claim of linting, Claude has no basis for saying lint passed."
+   },
+   {
+    "t": "Extend the tool so that it really runs the linter and reports it",
+    "ok": true,
+    "why": "The description becomes true and the report rests on an actual lint result."
+   },
+   {
+    "t": "Rename the tool to typecheck while leaving its description alone",
+    "ok": false,
+    "why": "The description still asserts that the linter runs, which is what Claude reads."
+   },
+   {
+    "t": "Have the tool return only the word \"passed\" when types are fine",
+    "ok": false,
+    "why": "A bare pass beside that description would be read as covering lint too."
+   },
+   {
+    "t": "Add a commit hook that lints and leave the tool exactly as it is",
+    "ok": false,
+    "why": "Lint would run at commit time, but the tool would still be reported as having linted."
+   }
+  ],
+  "takeaway": "Description and behavior must match; change whichever one is wrong.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 2,
+  "angle": "description discloses tool's side effects",
+  "difficulty": "medium",
+  "stem": "A team's save_changes tool is described as \"Saves the current changes.\" It commits and pushes to the shared branch. A developer asked Claude Code to save its progress, and unfinished code reached teammates. The team still wants the tool to push. What should change first?",
+  "options": [
+   {
+    "t": "State that it commits and pushes to the shared branch, and when to use it",
+    "ok": true,
+    "why": "The model can only weigh consequences it knows about, and \"save\" suggested a local, harmless action."
+   },
+   {
+    "t": "Change the tool to commit locally and remove the push step from what it does",
+    "ok": false,
+    "why": "This would be safest, but the team explicitly wants the tool to keep pushing."
+   },
+   {
+    "t": "Add a note to developers to avoid the word save when asking Claude",
+    "ok": false,
+    "why": "It depends on people's phrasing and leaves the tool's effect hidden from the model."
+   },
+   {
+    "t": "Return the list of pushed commits so that Claude can report afterward",
+    "ok": false,
+    "why": "Reporting is useful, but it arrives after the unfinished code has already been shared."
+   }
+  ],
+  "takeaway": "Put a tool's consequences in its description, not just its purpose.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "test tool selection with labeled query set",
+  "difficulty": "medium",
+  "stem": "A developer has rewritten the descriptions of four similar research tools. Two manual tries looked right, and she wants to ship. Past complaints involved varied phrasings. What should she do first?",
+  "options": [
+   {
+    "t": "Run a labeled set of varied requests and compare choices before and after",
+    "ok": true,
+    "why": "Measured selection accuracy shows whether the rewrite helps and whether any tool got worse."
+   },
+   {
+    "t": "Ship it now and watch for user complaints about wrong sources over the next month",
+    "ok": false,
+    "why": "This finds failures slowly, only for problems users notice and report, and gives no comparison with the old descriptions."
+   },
+   {
+    "t": "Ask Claude to read the four descriptions and confirm they are clear",
+    "ok": false,
+    "why": "A clarity review does not show which tool gets chosen for real requests."
+   },
+   {
+    "t": "Try the two working requests several more times to confirm stability",
+    "ok": false,
+    "why": "Repeating easy cases says nothing about the varied phrasings that caused the past complaints."
+   }
+  ],
+  "takeaway": "Verify description changes against a set of realistic requests.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "typed date range parameters replace free text",
+  "difficulty": "medium",
+  "stem": "Subagents call search_publications and report that results ignore the time window they asked for. Based on the server log, what is the best change?",
+  "options": [
+   {
+    "t": "Replace it with start and end date fields in a stated ISO format",
+    "ok": true,
+    "why": "Two typed fields remove interpretation, so the agent has to decide on concrete dates."
+   },
+   {
+    "t": "Teach the backend to parse more kinds of everyday time phrases",
+    "ok": false,
+    "why": "New phrasings will keep appearing, and words like recent have no fixed meaning."
+   },
+   {
+    "t": "Keep the field and describe the phrases the backend understands",
+    "ok": false,
+    "why": "It is an improvement, but free text still invites variants that are silently ignored."
+   },
+   {
+    "t": "Drop the field and have subagents filter the results themselves",
+    "ok": false,
+    "why": "Every search would return all years, so subagents would spend context filtering results themselves."
+   }
+  ],
+  "takeaway": "Prefer structured parameters over free text the backend must interpret.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Server log",
+   "lang": "text",
+   "code": "period=\"recent\"            unparsed -> all years\nperiod=\"2024-25\"           unparsed -> all years\nperiod=\"last three years\"  unparsed -> all years\nperiod=\"2023\"              parsed"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "define verification tool's distinct output outcomes",
+  "difficulty": "hard",
+  "stem": "verify_claim_against_source returns true or false. Reports now state that several claims were \"refuted\", though the cited sources simply never mention them. Which redesign addresses this?",
+  "options": [
+   {
+    "t": "Return supported, contradicted or not addressed, with the passage",
+    "ok": true,
+    "why": "A silent source and an opposing source are different facts, and the output contract must separate them."
+   },
+   {
+    "t": "Return true or false plus a confidence score between zero and one",
+    "ok": false,
+    "why": "A score blurs the categories; low confidence still does not say whether the source is silent."
+   },
+   {
+    "t": "Return true or false plus the full text of the source that was checked",
+    "ok": false,
+    "why": "The caller could work it out, but that repeats the verification and floods its context."
+   },
+   {
+    "t": "Return true whenever nothing in the source argues against the claim",
+    "ok": false,
+    "why": "This would mark unsupported claims as verified, which is worse than the current error."
+   }
+  ],
+  "takeaway": "An output contract needs a distinct value for every meaningfully different outcome.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 3,
+  "angle": "description reveals tool returns only abstracts",
+  "difficulty": "medium",
+  "stem": "get_paper is described as \"Retrieves a paper.\" For paywalled items it returns only the abstract, with no error. The analysis subagent writes about methods it never read. Which change best addresses this?",
+  "options": [
+   {
+    "t": "Document the abstract-only case and return a field saying what was retrieved",
+    "ok": true,
+    "why": "The agent is warned in advance and can tell on each call whether it holds the full text."
+   },
+   {
+    "t": "Return an error for paywalled items so that the agent never receives an abstract",
+    "ok": false,
+    "why": "This discards a useful abstract that could be cited properly if labeled."
+   },
+   {
+    "t": "Tell the report subagent to remove all statements about research methods",
+    "ok": false,
+    "why": "Methods from fully retrieved papers are valid, and the error arises earlier."
+   },
+   {
+    "t": "Rename the tool get_abstract so that nobody expects the complete text",
+    "ok": false,
+    "why": "Many papers do return in full, so the new name would be wrong in the other direction."
+   }
+  ],
+  "takeaway": "Say when a tool returns less than its name suggests, in the description and the result.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "combine tools always called in fixed sequence",
+  "difficulty": "hard",
+  "stem": "An owned MCP server has three tools, and the team reports frequent errors when the agent asks for a service's configuration. Nothing else uses the first two outputs. Based on the traces, what is the best change?",
+  "options": [
+   {
+    "t": "Offer one tool that takes a service name and returns the merged config",
+    "ok": true,
+    "why": "The steps are never useful apart, so one tool removes the ordering the agent gets wrong."
+   },
+   {
+    "t": "Keep the three and describe the required order in each tool's description",
+    "ok": false,
+    "why": "Right if the steps had separate uses, but they do not and the agent would still chain them."
+   },
+   {
+    "t": "Keep the three and add few-shot examples of the full three-call sequence",
+    "ok": false,
+    "why": "Examples reduce skips without removing a sequence that code can perform reliably."
+   },
+   {
+    "t": "Keep the three and add a hook that blocks any call made out of order",
+    "ok": false,
+    "why": "A gate prevents wrong order but costs retries for steps that need not be exposed."
+   }
+  ],
+  "takeaway": "If tools are only ever used together in one order, expose one tool.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "exhibit": {
+   "title": "Traces (30 sampled)",
+   "lang": "text",
+   "code": "find_service_id -> get_service_config\n                -> merge_env_overrides   24 ok\nfind_service_id -> get_service_config     4 wrong\nget_service_config(\"checkout\")            2 failed\nother call orders or single uses          0"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "inspect misrouted calls before redesigning tools",
+  "difficulty": "medium",
+  "stem": "An engineer says the agent \"keeps using the wrong search tool\" and proposes merging all six search tools this week. The descriptions are several sentences each. No one has looked at which requests go wrong. What should happen first?",
+  "options": [
+   {
+    "t": "Collect transcripts of wrong choices to see which tools get confused",
+    "ok": true,
+    "why": "The pattern shows whether one pair, one phrasing or a prompt line is the cause, which decides the fix."
+   },
+   {
+    "t": "Merge the six tools into one search tool with a `source` argument",
+    "ok": false,
+    "why": "This may only move the confusion into an argument, and it is a large change made blind."
+   },
+   {
+    "t": "Lengthen all six descriptions with more examples and boundary notes",
+    "ok": false,
+    "why": "They are already substantial, and editing everything without evidence may miss the problem."
+   },
+   {
+    "t": "Remove the three search tools that appear least often in the logs",
+    "ok": false,
+    "why": "Low use does not mean useless, and the wrong choices may involve the busy ones."
+   }
+  ],
+  "takeaway": "Find out which choices fail before redesigning the whole tool set.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "state when to prefer symbol over text search",
+  "difficulty": "medium",
+  "stem": "An agent has search_symbols, which uses the language index to find definitions, and search_text, which matches any string. Asked \"Where is retry_policy defined?\", it uses search_text and wades through hundreds of mentions. What is the best fix?",
+  "options": [
+   {
+    "t": "Say in each description which kind of question that tool answers best",
+    "ok": true,
+    "why": "Comparative guidance lets the agent pick the index for definitions and keep text search for other strings."
+   },
+   {
+    "t": "Remove search_text so that every search has to go through the index",
+    "ok": false,
+    "why": "Log messages, config keys and comments are not symbols, so they still need plain text matching."
+   },
+   {
+    "t": "Limit search_text to twenty results to keep its output manageable",
+    "ok": false,
+    "why": "A cap may cut off the definition and does nothing to guide the choice of tool."
+   },
+   {
+    "t": "Have the agent run both tools for every question and compare them",
+    "ok": false,
+    "why": "This spends the same noisy context on each question and more besides."
+   }
+  ],
+  "takeaway": "For similar tools, describe when to prefer each one.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 4,
+  "angle": "require absolute paths to avoid directory ambiguity",
+  "difficulty": "hard",
+  "stem": "A custom summarize_file tool runs in an MCP server. Based on the log, what is the best change to the tool?",
+  "options": [
+   {
+    "t": "Require an absolute path, say so, and reject relative ones",
+    "ok": true,
+    "why": "The ambiguity disappears, and a clear rejection lets the agent correct itself instead of reading the wrong file."
+   },
+   {
+    "t": "Accept relative paths and resolve them from the server's directory",
+    "ok": false,
+    "why": "That is the behavior that reads the wrong file, since the server does not run in the repository."
+   },
+   {
+    "t": "Accept relative paths and search upward until some file matches",
+    "ok": false,
+    "why": "Searching can still match a same-named file and hides that a guess was made."
+   },
+   {
+    "t": "Ask in the description that the agent prefer absolute paths",
+    "ok": false,
+    "why": "A preference still allows relative input, which would continue to resolve wrongly without notice."
+   }
+  ],
+  "takeaway": "Design inputs so that a wrong form fails loudly instead of being guessed.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Server log",
+   "lang": "text",
+   "code": "server cwd:  /opt/mcp/summarizer\nrepo root:   /home/dev/shop\ncall path=\"src/app.py\"\nread: /opt/mcp/summarizer/src/app.py  (ok)\nsummary returned to agent"
+  }
+ },
+ {
+  "objective": "2.1",
+  "scenario": 5,
+  "angle": "split untyped action-payload tool into typed tools",
+  "difficulty": "medium",
+  "stem": "The pipeline exposes one ci_tool taking `action` and a free-form `payload` to post comments, set labels or rerun jobs. Each needs different fields, and many calls fail on wrong payloads. Which two changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Offer a separate tool per action with its own typed input fields",
+    "ok": true,
+    "why": "Each schema then states exactly which fields that action needs, so malformed payloads cannot be built as easily."
+   },
+   {
+    "t": "Give each new tool a description of when that action is appropriate",
+    "ok": true,
+    "why": "Distinct tools need distinct guidance, or the agent may choose the wrong action even with valid input."
+   },
+   {
+    "t": "Keep one tool and retry each failed call with the same payload",
+    "ok": false,
+    "why": "An identical malformed payload will fail identically every time, and nothing helps the agent correct it."
+   },
+   {
+    "t": "Keep one tool and accept any payload, ignoring unknown fields",
+    "ok": false,
+    "why": "Silently dropping fields turns visible failures into actions that are incomplete or wrong."
+   },
+   {
+    "t": "Post one example payload in the pull request template for reuse",
+    "ok": false,
+    "why": "One example cannot cover three shapes, and the template is not part of the tool definition."
+   }
+  ],
+  "takeaway": "Distinct actions with distinct inputs deserve distinct schemas.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "scenario": 6,
+  "angle": "optional tool parameter with omit-when-unknown guidance",
+  "difficulty": "hard",
+  "stem": "lookup_vendor requires `name` and `tax_id` to enrich extracted invoices. Many invoices print no tax ID, yet the calls include plausible-looking ones, and lookups match wrong vendors. The backend can search by name alone. What should change?",
+  "options": [
+   {
+    "t": "Make tax_id optional and say to omit it unless the document prints it",
+    "ok": true,
+    "why": "A required field pushes the model to fill something; permission to omit removes that pressure."
+   },
+   {
+    "t": "Keep tax_id required and tell the agent that it must never invent a value",
+    "ok": false,
+    "why": "The schema still demands a value where none exists, so the two instructions conflict."
+   },
+   {
+    "t": "Keep tax_id required and check its format before each lookup",
+    "ok": false,
+    "why": "Invented numbers look plausible and would pass a format check, then match the wrong vendor anyway."
+   },
+   {
+    "t": "Remove tax_id so that all vendor lookups use the name alone",
+    "ok": false,
+    "why": "This discards a strong identifier on the invoices that do print it."
+   }
+  ],
+  "takeaway": "Do not require inputs the source may not contain.",
+  "source": "Exam guide"
+ }
+]

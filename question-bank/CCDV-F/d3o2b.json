@@ -1,0 +1,245 @@
+[
+{
+"objective":"3.2",
+"angle":"Occasional procedure in bloated CLAUDE.md moves to skill",
+"difficulty":"hard",
+"stem":"A team's CLAUDE.md has grown to 520 lines and Claude follows it less reliably. About 200 lines describe how to cut a database restore drill: a multi-step procedure run once a month, started by an engineer, and not tied to any file type. What is the best change for those lines?",
+"options":[
+{"t":"Move them to a .claude/rules/ file with a paths pattern for SQL files","ok":false,"why":"A path rule suits file-bound conventions. The drill is not triggered by opening files, so it could load at the wrong times or never."},
+{"t":"Move them to a separate Markdown file imported into CLAUDE.md with @","ok":false,"why":"Imports help organization, but the imported lines still load every session, so adherence and context use stay the same."},
+{"t":"Move them into a skill that the engineer invokes when running the drill","ok":true,"why":"A skill's body loads only when used, which suits an occasional procedure that an engineer starts deliberately."},
+{"t":"Move them into a subagent definition dedicated to restore drills","ok":false,"why":"A subagent isolates context, but nothing here needs isolation, and the engineer wants to follow and steer the drill."}
+],
+"takeaway":"Procedures used occasionally belong in skills; CLAUDE.md is for facts needed every session.",
+"source":"https://code.claude.com/docs/en/memory"
+},
+{
+"objective":"3.2",
+"angle":"Always-needed short project fact belongs in CLAUDE.md",
+"difficulty":"easy",
+"stem":"Claude has twice run npm commands in a repository that uses pnpm, which left a stray lockfile. The fact is one line long and matters in nearly every session and for every developer on the team. Where should it be recorded?",
+"options":[
+{"t":"A skill named package-manager that explains the choice","ok":false,"why":"A skill loads only when Claude judges it relevant, so a basic fact needed for most commands could be missed."},
+{"t":"The developer's own ~/.claude/CLAUDE.md file","ok":false,"why":"That file applies to one person, so the rest of the team would keep hitting the same mistake."},
+{"t":"A subagent that handles all dependency installs","ok":false,"why":"Most package commands are not installs, and delegation is heavy machinery for a one-line convention."},
+{"t":"A line in the project's checked-in CLAUDE.md file","ok":true,"why":"It loads in every session for everyone on the repository, which fits a short convention that always applies."}
+],
+"takeaway":"Short facts that apply to every session and teammate go in the project CLAUDE.md.",
+"source":"https://code.claude.com/docs/en/features-overview"
+},
+{
+"objective":"3.2",
+"angle":"Wrong frontmatter key makes a rule load everywhere",
+"difficulty":"medium",
+"stem":"A team added the rule below so that API conventions load only for handler files. Developers report that the conventions appear in every session, including ones that only edit documentation. No error is shown. What is the cause?",
+"exhibit":{"title":".claude/rules/api.md","lang":"markdown","code":"---\nglobs:\n  - \"src/api/**/*.ts\"\n---\n# API conventions\n- Validate input with the shared schema helpers.\n- Return errors in the standard envelope."},
+"options":[
+{"t":"Rules files load in every session whatever their frontmatter says","ok":false,"why":"Rules with a paths field load only when Claude works with matching files, so conditional loading does exist."},
+{"t":"The frontmatter key should be paths, so the globs entry is being ignored","ok":true,"why":"paths is the only field read from a rule. With no recognized paths entry, the rule loads unconditionally and no error appears."},
+{"t":"The pattern must be an absolute path starting at the filesystem root","ok":false,"why":"Project rule patterns are relative to the directory holding .claude, so this relative pattern is written correctly."},
+{"t":"The rule must be imported into CLAUDE.md before paths take effect","ok":false,"why":"Files under .claude/rules/ are discovered on their own, and importing one would load it at start."}
+],
+"takeaway":"Scope a rule with the paths key; unknown frontmatter keys are silently ignored.",
+"source":"https://code.claude.com/docs/en/memory"
+},
+{
+"objective":"3.2",
+"angle":"Passing an argument into a reusable skill",
+"difficulty":"easy",
+"stem":"A developer repeatedly types \"fix GitHub issue 412 following our standards,\" changing only the number. They want to save this as a skill in .claude/skills/fix-issue/ and type /fix-issue 412. How should the skill body refer to the number?",
+"options":[
+{"t":"With the $ARGUMENTS placeholder","ok":true,"why":"Claude Code replaces $ARGUMENTS with whatever follows the skill name, so the issue number lands in the instructions."},
+{"t":"With the argument-hint frontmatter field","ok":false,"why":"argument-hint only changes the hint shown during autocomplete. It does not insert the typed value into the body."},
+{"t":"With an environment variable set before each run","ok":false,"why":"This adds a manual step per issue, while the skill system already passes the typed text into the body."},
+{"t":"With a separate skill file for each open issue","ok":false,"why":"Generating a file per issue defeats the purpose of one reusable command and leaves clutter behind."}
+],
+"takeaway":"Use $ARGUMENTS to pass what follows a skill name into its instructions.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Injecting live command output into a skill",
+"difficulty":"medium",
+"stem":"A team's /summarize-change skill says \"run git diff and summarize it.\" Sometimes Claude summarizes from memory of earlier edits instead of running the command, so summaries miss changes. The diff must be present and current each time the skill runs, and nothing else should change. What should they do?",
+"options":[
+{"t":"Add a sentence insisting that Claude run git diff before writing anything","ok":false,"why":"This is still an instruction Claude may skip, so the summary could again rest on stale memory."},
+{"t":"Add a PostToolUse hook that runs git diff after each file edit","ok":false,"why":"It adds diffs throughout the session, grows context, and ties the data to edits rather than to running the skill."},
+{"t":"Put a !`git diff HEAD` line in the skill so its output is inlined","ok":true,"why":"Dynamic context injection runs the command and substitutes its output before Claude reads the skill, so the diff is always current."},
+{"t":"Store the latest diff in a file that the skill tells Claude to read","ok":false,"why":"Something must keep the file fresh, and Claude still has to choose to read it, adding two failure points."}
+],
+"takeaway":"Use dynamic context injection when a skill needs fresh command output up front.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Unbiased review calls for a fresh-context subagent",
+"difficulty":"hard",
+"stem":"After Claude implements a feature, a fintech team wants a second review that is not swayed by the reasoning used to write the code. The reviewer should judge only the diff against a written checklist and report findings back. Which design fits?",
+"options":[
+{"t":"A skill holding the checklist, run in the same conversation after coding","ok":false,"why":"An inline skill sees the whole conversation, so the reviewer carries the assumptions the team wants to remove."},
+{"t":"A fork of the current conversation that is asked to review its own work","ok":false,"why":"A fork inherits the history, which is useful for side tasks but keeps the authoring reasoning in view."},
+{"t":"A Stop hook that runs the linter and tests whenever Claude finishes","ok":false,"why":"Lint and tests are deterministic checks. They do not judge the diff against a written review checklist."},
+{"t":"A reviewer subagent given the diff and checklist in its own context","ok":true,"why":"A subagent does not see the parent conversation, so it judges from the diff and checklist it is given."}
+],
+"takeaway":"For an independent review, use a subagent that does not inherit the authoring context.",
+"source":"https://code.claude.com/docs/en/sub-agents"
+},
+{
+"objective":"3.2",
+"angle":"History-dependent procedure stays inline, not isolated",
+"difficulty":"hard",
+"stem":"Over a long session, engineers and Claude settle many design decisions. They then want a repeatable way to write a short decision record that reflects exactly what was agreed, using the team's template. The output is about one page. Which mechanism fits?",
+"options":[
+{"t":"An inline skill with the template, run in the current conversation","ok":true,"why":"The record depends on the discussion already in context, and a one-page output does not need isolation."},
+{"t":"A skill with context: fork that writes the record from the template","ok":false,"why":"A forked skill does not see the conversation history, so it would lack the decisions it must record."},
+{"t":"A scribe subagent whose definition contains the template and tone","ok":false,"why":"The subagent starts without the discussion, and a summary passed to it can drop or distort agreed points."},
+{"t":"A Stop hook that generates a record each time a turn ends","ok":false,"why":"It would fire after every turn rather than when engineers ask, producing many premature records."}
+],
+"takeaway":"When a task depends on the conversation, keep it inline rather than isolating it.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"3.2",
+"angle":"Exit code 1 does not block a tool call",
+"difficulty":"medium",
+"stem":"A team wrote a PreToolUse hook to stop Claude from pushing to the release branch. The log shows the script detected the push, yet the push still ran. The relevant script lines are shown. What should they change?",
+"exhibit":{"title":"block-push.sh (end of script)","lang":"bash","code":"if echo \"$CMD\" | grep -q 'git push.*release'; then\n  echo \"Pushing to release is not allowed\" >&2\n  exit 1\nfi\nexit 0"},
+"options":[
+{"t":"Write the message to stdout rather than to stderr","ok":false,"why":"With a blocking exit, stderr is what Claude receives as the reason. Moving the message would not stop the push."},
+{"t":"Exit with code 2 rather than 1 when a push is found","ok":true,"why":"Exit 2 blocks the call and feeds stderr to Claude. Exit 1 is a non-blocking error, so the tool call proceeds."},
+{"t":"Register the script as a PostToolUse hook instead","ok":false,"why":"PostToolUse fires after the command has run, which is too late to stop a push."},
+{"t":"Add a CLAUDE.md line forbidding pushes to release","ok":false,"why":"It adds an advisory reminder but leaves the defective hook in place, so enforcement is still missing."}
+],
+"takeaway":"A hook blocks with exit code 2; exit code 1 lets the action continue.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Stop hook retry loop on unfixable failures",
+"difficulty":"hard",
+"stem":"A Stop hook runs the test suite and blocks Claude from finishing while tests fail. When the failure comes from a missing local database, which Claude cannot fix, Claude retries until Claude Code overrides the hook. The team wants one repair attempt, then control returned to the developer. What should the script do?",
+"options":[
+{"t":"Run the tests in a PostToolUse hook after every edit, not at Stop","ok":false,"why":"That reports failures earlier but no longer holds Claude to passing tests at completion, and the database is still missing."},
+{"t":"Raise the block cap so that Claude has more attempts to succeed","ok":false,"why":"More attempts cannot create a missing database, and the team asked for a single repair try."},
+{"t":"Replace the hook with a CLAUDE.md line asking that tests pass","ok":false,"why":"This drops enforcement for the ordinary failures that Claude can fix and that the hook rightly blocks."},
+{"t":"Exit 0 when the stop_hook_active input field is already true","ok":true,"why":"The field shows Claude is already continuing because of a Stop block, so exiting then allows one retry and hands back."}
+],
+"takeaway":"Stop hooks should check stop_hook_active to avoid repeating a block without progress.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Re-injecting changing state after compaction",
+"difficulty":"medium",
+"stem":"During long sessions, an operations team's Claude forgets which release is currently frozen after the conversation is compacted. The frozen release changes daily and is returned by an internal script. Which approach restores the current value reliably after each compaction?",
+"options":[
+{"t":"Write the frozen release into CLAUDE.md and update it by hand","ok":false,"why":"CLAUDE.md survives compaction, but a value that changes daily would often be stale in a hand-edited file."},
+{"t":"Create a skill that tells Claude how to look up the frozen release","ok":false,"why":"Claude would have to notice it has lost the value and choose the skill, which is exactly what fails now."},
+{"t":"Add a SessionStart hook with a compact matcher that runs the script","ok":true,"why":"The hook fires after each compaction and its output is added to context, so the current value returns automatically."},
+{"t":"Add a PreToolUse hook on all tools that prints the value each time","ok":false,"why":"It floods context with repeated copies and ties the reminder to tool calls rather than to compaction."}
+],
+"takeaway":"Use a SessionStart compact hook to restore dynamic facts after compaction.",
+"source":"https://code.claude.com/docs/en/hooks-guide"
+},
+{
+"objective":"3.2",
+"angle":"Plugin hook script path breaks after installation",
+"difficulty":"medium",
+"stem":"A plugin's formatting hook works when its author runs Claude Code inside the plugin's source folder. After teammates install it from a marketplace and use it in their own projects, the hook reports that the script cannot be found. What should the author change?",
+"exhibit":{"title":"hooks/hooks.json (excerpt)","lang":"json","code":"{\n  \"hooks\": {\n    \"PostToolUse\": [{\n      \"matcher\": \"Write|Edit\",\n      \"hooks\": [{\n        \"type\": \"command\",\n        \"command\": \"./scripts/format.sh\"\n      }]\n    }]\n  }\n}"},
+"options":[
+{"t":"Refer to the script as \"${CLAUDE_PLUGIN_ROOT}\"/scripts/format.sh","ok":true,"why":"The variable resolves to the plugin's install directory, whereas the relative path resolves against the user's working directory."},
+{"t":"Tell each teammate to copy the scripts folder into their project","ok":false,"why":"This makes the error disappear but defeats packaging, and copies would miss later plugin updates."},
+{"t":"Hard-code the absolute path to the script from the author's machine","ok":false,"why":"Teammates have different home directories and cache locations, so that path would not exist for them."},
+{"t":"Move the hook definition into each project's .claude/settings.json","ok":false,"why":"Every project would need manual setup, and the script path problem would remain."}
+],
+"takeaway":"Reference bundled plugin files through CLAUDE_PLUGIN_ROOT, not relative paths.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"3.2",
+"angle":"Pinned plugin version hides a pushed fix",
+"difficulty":"easy",
+"stem":"A maintainer fixes a bug in a plugin's skill and pushes the commit to the marketplace repository. Teammates run a plugin update but still get the old behavior. The plugin's plugin.json still reads \"version\": \"1.4.0\", as before the fix. What should the maintainer do?",
+"options":[
+{"t":"Ask teammates to delete their personal skills","ok":false,"why":"Plugin skills are namespaced, so a personal skill would not replace the plugin's version."},
+{"t":"Bump the version in plugin.json and push","ok":true,"why":"A set version keeps users on that release until it changes, so a new number is what delivers the fix."},
+{"t":"Rename the skill folder so it loads as a new one","ok":false,"why":"This changes the command name teammates type and does not address why the update is not picked up."},
+{"t":"Move the fix into the repository's CLAUDE.md","ok":false,"why":"It leaves the plugin broken for every other repository and splits the skill's logic across two places."}
+],
+"takeaway":"If plugin.json sets a version, change it to release updates.",
+"source":"https://code.claude.com/docs/en/plugins/create"
+},
+{
+"objective":"3.2",
+"angle":"Persisting plugin state across updates",
+"difficulty":"medium",
+"stem":"A plugin's MCP server installs a large set of dependencies on first use and caches an index for the user. After every plugin update, users find both gone and wait through setup again. The files are written inside the plugin's install directory. Where should they go?",
+"options":[
+{"t":"In the project's .claude/ directory alongside its settings","ok":false,"why":"That ties plugin state to one repository, so each project would repeat the setup and might commit large files."},
+{"t":"In a system temporary directory that is shared by all plugins","ok":false,"why":"Temporary files can be cleared at any time, so the setup wait would return unpredictably."},
+{"t":"In the plugin's own folder within the marketplace repository","ok":false,"why":"Installed users work from their own cached copy, and per-user data does not belong in a shared repository."},
+{"t":"In the persistent directory given by ${CLAUDE_PLUGIN_DATA}","ok":true,"why":"It survives plugin updates, while the install directory changes with each version."}
+],
+"takeaway":"Write plugin state to CLAUDE_PLUGIN_DATA, never to the versioned install directory.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"3.2",
+"angle":"Collecting per-user values through plugin configuration",
+"difficulty":"medium",
+"stem":"A plugin connects to an internal ticket service. Each user has a different workspace name and personal token. New users currently edit JSON settings by hand and often get it wrong. What should the plugin author do?",
+"options":[
+{"t":"Commit a shared token and workspace name in the plugin files","ok":false,"why":"A committed token is exposed to everyone with the repository and cannot differ between users."},
+{"t":"Ask users to paste their values into the chat at the start of sessions","ok":false,"why":"Values pasted into chat enter the transcript and must be repeated, which is risky for a token."},
+{"t":"Declare userConfig options in the manifest so users are prompted","ok":true,"why":"Declared options give users a dialog for their own values and make them available to the plugin's components."},
+{"t":"Publish one copy of the plugin for each workspace with values filled in","ok":false,"why":"This multiplies releases to maintain and still does not handle each user's personal token."}
+],
+"takeaway":"Use the plugin manifest's userConfig for values that differ per user.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"3.2",
+"angle":"Keeping standalone config when no one else needs it",
+"difficulty":"hard",
+"stem":"A five-person team has three skills and one hook in the .claude/ directory of its single repository. Everyone gets changes through normal pull requests, and no other project wants them. A colleague proposes packaging them as a plugin with a private marketplace. What is the best response?",
+"options":[
+{"t":"Package them now so the team has versioned releases ready for later","ok":false,"why":"No one needs separate releases today, and the plugin would add a marketplace and install steps for the same people."},
+{"t":"Keep them in .claude/ and revisit if another repository needs them","ok":true,"why":"Version control already shares them with everyone who needs them, so a plugin adds upkeep without a benefit."},
+{"t":"Move them to each member's ~/.claude/ so they follow the person","ok":false,"why":"Personal copies drift apart and drop the shared review that pull requests now provide."},
+{"t":"Package only the hook as a plugin and leave the skills where they are","ok":false,"why":"Splitting one repository's setup across two delivery paths adds work, and no reuse exists for the hook either."}
+],
+"takeaway":"Stay standalone while the setup serves one repository; package when reuse appears.",
+"source":"https://code.claude.com/docs/en/plugins/create"
+},
+{
+"objective":"3.2",
+"angle":"Repository plugin settings register but do not install",
+"difficulty":"medium",
+"stem":"A team commits .claude/settings.json with extraKnownMarketplaces for its internal marketplace and enabledPlugins for its lint plugin. A new contributor clones the repository and starts an interactive session. Which TWO statements are correct? (Select TWO.)",
+"options":[
+{"t":"The marketplace is registered after the contributor trusts the folder","ok":true,"why":"Repository marketplace entries apply only in a trusted folder, so trust comes first."},
+{"t":"The contributor still needs to install the plugin on their machine","ok":true,"why":"Enabling a plugin in repository settings does not install it; each contributor installs it, for example at project scope."},
+{"t":"The plugin installs silently before the trust prompt appears","ok":false,"why":"A cloned repository cannot add code to a machine before the user trusts the folder."},
+{"t":"The settings apply to the contributor's other repositories as well","ok":false,"why":"Project settings cover this repository. They do not enable the plugin elsewhere on the machine."},
+{"t":"The plugin's files are read straight from the contributor's clone","ok":false,"why":"The settings only point to a marketplace and a plugin name; the plugin comes from the marketplace source."}
+],
+"takeaway":"Repository settings can point contributors to a plugin, but each still trusts and installs it.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"3.2",
+"angle":"Separating deterministic steps from judgment steps",
+"difficulty":"medium",
+"stem":"A team lists five habits it wants in Claude Code and asks which to implement as hooks, leaving the rest to instructions or skills. Which TWO are the best fit for hooks? (Select TWO.)",
+"options":[
+{"t":"Log every shell command Claude runs to an audit file","ok":true,"why":"Logging must happen on every call with no judgment, which is what a tool-event hook provides."},
+{"t":"Block any edit to the vendored third-party directory","ok":true,"why":"A hard prohibition with a mechanical test should be enforced before the tool runs rather than requested."},
+{"t":"Choose a fitting design pattern when adding a new service","ok":false,"why":"This depends on context and judgment, so it belongs in guidance Claude reasons about, not in a fixed trigger."},
+{"t":"Explain trade-offs when proposing a change to the data model","ok":false,"why":"How to communicate is guidance for CLAUDE.md or an output style; no event requires a script here."},
+{"t":"Draft release notes in the tone the marketing group prefers","ok":false,"why":"Writing in a preferred tone is a judgment task suited to a skill invoked when notes are needed."}
+],
+"takeaway":"Hooks fit steps that must happen mechanically; judgment belongs in instructions or skills.",
+"source":"https://code.claude.com/docs/en/features-overview"
+}
+]

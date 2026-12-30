@@ -1,0 +1,702 @@
+[
+ {
+  "objective": "2.2",
+  "angle": "Planner wrongly counts cache reads against input limit",
+  "difficulty": "medium",
+  "stem": "A capacity spreadsheet for a current Claude model concludes the service needs an input limit increase. A reviewer doubts it. The figures and formula are shown, and the limit is 2,000,000 input tokens per minute. What is correct?",
+  "exhibit": {
+   "title": "Capacity sheet, per minute",
+   "lang": "text",
+   "code": "cache_read_input_tokens       6,000,000\ncache_creation_input_tokens     100,000\ninput_tokens                    900,000\nneeded = read + creation + input = 7,000,000"
+  },
+  "options": [
+   {
+    "t": "About 1,000,000 counts toward the limit, so no increase is needed now",
+    "ok": true,
+    "why": "Cache reads do not count toward the input limit by default, leaving only writes and uncached input."
+   },
+   {
+    "t": "About 900,000 counts, because cache writes are also left out of limits",
+    "ok": false,
+    "why": "Cache writes do count. The total is slightly higher, although still under the limit."
+   },
+   {
+    "t": "About 7,000,000 counts, so the increase should be requested at once",
+    "ok": false,
+    "why": "This treats the 6,000,000 cache reads as limit usage, which they are not by default."
+   },
+   {
+    "t": "About 6,000,000 counts, since cached tokens are what the limit measures",
+    "ok": false,
+    "why": "This inverts the rule: reads are the part excluded from the input limit."
+   }
+  ],
+  "takeaway": "For input limits, count uncached input and cache writes, not cache reads.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Cache hit rate drop surfaces as rate limiting",
+  "difficulty": "hard",
+  "stem": "A support platform began receiving input-token 429s right after a release. Request volume and message lengths did not change. Usage for a typical request before and after is shown. What should the on-call engineer do first?",
+  "exhibit": {
+   "title": "Typical usage per request",
+   "lang": "text",
+   "code": "field                         before    after\ninput_tokens                     600      650\ncache_creation_input_tokens        0   40,000\ncache_read_input_tokens       40,000        0"
+  },
+  "options": [
+   {
+    "t": "Find what in the release changes the cached prefix, and fix or revert it",
+    "ok": true,
+    "why": "Every request now writes the prefix instead of reading it, so tokens that were exempt suddenly count."
+   },
+   {
+    "t": "Request a higher input token limit to cover the new per-request usage",
+    "ok": false,
+    "why": "That would fit a real growth in demand, but volume and lengths are unchanged and the usage shows broken caching."
+   },
+   {
+    "t": "Switch the breakpoint to the one-hour lifetime so entries last longer",
+    "ok": false,
+    "why": "A longer lifetime helps expiry between sparse calls. A prefix that differs per request is never matched."
+   },
+   {
+    "t": "Pace requests through a queue until the input limit stops being hit",
+    "ok": false,
+    "why": "This would hide a regression that costs money and capacity, and adds delay for customers."
+   }
+  ],
+  "takeaway": "A sudden input-limit problem with flat traffic points to a broken cache.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Unjustified effort increase drives output-limit pressure",
+  "difficulty": "hard",
+  "stem": "A claims-triage service began hitting its output token limit after a developer raised the effort level. The evaluation and usage summary is shown. No limit increase has been approved. What is the best action?",
+  "exhibit": {
+   "title": "Before and after the change",
+   "lang": "text",
+   "code": "effort    eval pass rate   avg output tokens\nmedium    96.1%              700\nmax       96.0%            4,900"
+  },
+  "options": [
+   {
+    "t": "Restore the medium effort setting",
+    "ok": true,
+    "why": "Quality is unchanged while output is about seven times larger, so the higher setting only burns the limit."
+   },
+   {
+    "t": "Keep max effort and lower max_tokens to 700",
+    "ok": false,
+    "why": "Thinking and answer share that cap, so responses would be truncated instead of being shorter by design."
+   },
+   {
+    "t": "Keep max effort and queue requests to fit",
+    "ok": false,
+    "why": "This would be reasonable if max effort improved results, but the evaluation shows no gain."
+   },
+   {
+    "t": "Keep max effort and add prompt caching",
+    "ok": false,
+    "why": "Caching reduces input usage. The exhausted limit is on generated output tokens."
+   }
+  ],
+  "takeaway": "Spend effort only where evaluations show it pays for the capacity it uses.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Per-tenant attribution when tenants exceed workspace capacity",
+  "difficulty": "hard",
+  "stem": "A SaaS vendor must bill each of 5,000 tenants for the Claude tokens they use. All calls come from one backend with one key, in one workspace. The default maximum is 1,000 workspaces per organization. What is the best approach?",
+  "options": [
+   {
+    "t": "Record each response's usage fields against the tenant ID in the backend",
+    "ok": true,
+    "why": "The backend knows the tenant and each response reports its tokens, so attribution scales to any tenant count."
+   },
+   {
+    "t": "Create a workspace for each tenant and bill from the workspace usage reports",
+    "ok": false,
+    "why": "This works for a handful of large tenants, but 5,000 far exceeds the default workspace maximum."
+   },
+   {
+    "t": "Issue each tenant its own API key in the workspace and bill by key usage",
+    "ok": false,
+    "why": "It means managing thousands of secrets for something the backend can already record on every response."
+   },
+   {
+    "t": "Split the monthly invoice in proportion to each tenant's request count",
+    "ok": false,
+    "why": "Requests differ widely in token use, so counting them would overcharge small users and undercharge large ones."
+   }
+  ],
+  "takeaway": "Attribute multi-tenant usage in your application, from the usage block.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Splitting workspaces fragments the prompt cache",
+  "difficulty": "medium",
+  "stem": "A first-party API product puts its 80,000-token shared reference prompt in one workspace's cache. A proposal would give each of 40 customer groups its own workspace for quota isolation. Each group is quiet for long stretches. What side effect should the plan account for?",
+  "options": [
+   {
+    "t": "Each workspace builds its own cache, so writes rise and hit rate falls",
+    "ok": true,
+    "why": "Caches are isolated by workspace here, and quiet groups will often find no live entry of their own."
+   },
+   {
+    "t": "All workspaces still share the one cache, so the hit rate is unchanged",
+    "ok": false,
+    "why": "On the first-party API, identical prompts in different workspaces do not share cache entries."
+   },
+   {
+    "t": "Caching is unavailable outside the default workspace, so it stops entirely",
+    "ok": false,
+    "why": "Caching works in any workspace; the change is that entries are not shared between them."
+   },
+   {
+    "t": "Cache reads start counting toward the input limit in the new workspaces",
+    "ok": false,
+    "why": "Splitting workspaces does not change how cache reads are counted."
+   }
+  ],
+  "takeaway": "Workspace isolation also isolates caches.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Protect production from developers' coding tool traffic",
+  "difficulty": "medium",
+  "stem": "An organization's engineers use Claude Code through Console billing, under the same organization as a production API service. During a release crunch, production saw capacity pressure on the shared limits. Engineers must keep using the tool. Which two actions fit? (Select TWO.)",
+  "options": [
+   {
+    "t": "Cap the Claude Code workspace's share of the organization limits",
+    "ok": true,
+    "why": "Claude Code has its own workspace, and admins can limit its share, which leaves room for production."
+   },
+   {
+    "t": "Watch usage by workspace to see which traffic drives the peaks",
+    "ok": true,
+    "why": "Measuring by workspace confirms the source and shows how large the cap should be."
+   },
+   {
+    "t": "Create a Claude Code key by hand in the production workspace",
+    "ok": false,
+    "why": "This mixes developer traffic into production's own workspace and removes the separation."
+   },
+   {
+    "t": "Archive the Claude Code workspace during each release week",
+    "ok": false,
+    "why": "Archiving cannot be undone and would block the engineers, who must keep working."
+   },
+   {
+    "t": "Add retries to production until it wins the contested capacity",
+    "ok": false,
+    "why": "Retries add demand to the shared limit and guarantee production nothing."
+   }
+  ],
+  "takeaway": "Give developer tooling a bounded share of organization capacity.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Batch concurrency can overshoot a workspace spend limit",
+  "difficulty": "hard",
+  "stem": "A grant-funded lab must not spend more than $2,000 on a batch project; exceeding it breaks the grant terms. A workspace spend limit of $2,000 is set, and the lab plans one large batch estimated near $2,000. Deadlines are loose. What should it do?",
+  "options": [
+   {
+    "t": "Submit in increments, leaving margin and checking spend between them",
+    "ok": true,
+    "why": "Batches can go somewhat over a workspace limit, so a hard ceiling needs headroom and checkpoints, which loose deadlines allow."
+   },
+   {
+    "t": "Submit the single batch and rely on the spend limit to stop it at $2,000",
+    "ok": false,
+    "why": "Concurrent batch processing can exceed the configured limit slightly, which the grant does not allow."
+   },
+   {
+    "t": "Submit one batch and cancel it when the usage page approaches $2,000",
+    "ok": false,
+    "why": "Cancellation is not instant and work already sent is billed, so this still risks crossing the line."
+   },
+   {
+    "t": "Send the work synchronously so the limit applies to each request",
+    "ok": false,
+    "why": "This doubles the unit price, so much less of the project fits inside the same budget."
+   }
+  ],
+  "takeaway": "Do not treat a spend limit as an exact ceiling for batches.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Cancel a faulty batch and salvage finished results",
+  "difficulty": "medium",
+  "stem": "Two hours into a 60,000-request translation batch, a team learns that the source files for half the requests were the wrong version. The other half are correct and still needed. They can tell which is which by custom_id. What is the most sensible action?",
+  "options": [
+   {
+    "t": "Cancel, keep the correct results that finished, and resubmit what is left",
+    "ok": true,
+    "why": "Canceled batches can hold partial results, and unsent requests are not billed, so little is wasted."
+   },
+   {
+    "t": "Let the batch finish, then discard results whose sources were wrong",
+    "ok": false,
+    "why": "This would be fine if it had nearly ended, but it pays for wrong translations still unsent."
+   },
+   {
+    "t": "Cancel, discard all results, and resubmit the whole job from scratch",
+    "ok": false,
+    "why": "Correct results that already finished are usable, so redoing them pays twice."
+   },
+   {
+    "t": "Edit the wrong files in place so queued requests read new versions",
+    "ok": false,
+    "why": "A batch holds the request content submitted, so later file edits in your systems do not reach it."
+   }
+  ],
+  "takeaway": "Cancel to stop waste, then reuse what already succeeded.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Persist batch IDs so restarts do not resubmit",
+  "difficulty": "medium",
+  "stem": "A nightly pipeline creates a batch, holds its ID in memory and polls until done. When the host restarted mid-poll, the pipeline started over and created a second identical batch, doubling the night's cost. What is the best fix?",
+  "options": [
+   {
+    "t": "Save the batch ID durably with the job, and resume polling on restart",
+    "ok": true,
+    "why": "The batch keeps running on the provider's side, so a restarted process only needs its ID."
+   },
+   {
+    "t": "Poll more often, so results are collected before any restart can happen",
+    "ok": false,
+    "why": "Processing time is set by the service, and a restart can still occur at any moment."
+   },
+   {
+    "t": "Cancel every batch in the workspace whenever the pipeline starts up",
+    "ok": false,
+    "why": "This discards nearly finished work and could cancel batches belonging to other jobs."
+   },
+   {
+    "t": "Reuse the same custom_id values so the second batch is ignored",
+    "ok": false,
+    "why": "custom_id matches results within a batch; it does not deduplicate separate batch submissions."
+   }
+  ],
+  "takeaway": "Store the batch ID as soon as you create it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Excessive batch polling consumes batch request limits",
+  "difficulty": "easy",
+  "stem": "A platform runs 400 independent batches at once. Each has its own thread polling status every second. Batch creation calls have started to receive 429s, although very few batches are being created. What is the most likely cause and fix?",
+  "options": [
+   {
+    "t": "Status polls use up the batch API request limit, so poll far less often",
+    "ok": true,
+    "why": "The batch endpoints share a requests-per-minute limit, and 400 polls a second far exceeds it."
+   },
+   {
+    "t": "The Messages token limit is spent by polls, so shorten every prompt",
+    "ok": false,
+    "why": "Status checks generate no tokens, and batch limits are separate from the Messages limits."
+   },
+   {
+    "t": "Creation is rate limited per thread, so create batches from one thread",
+    "ok": false,
+    "why": "Limits apply to the organization, not to threads, so the polls still consume them."
+   },
+   {
+    "t": "The queue of pending requests is full, so cancel the oldest batches",
+    "ok": false,
+    "why": "Nothing indicates a full queue, while 24,000 polls a minute clearly exceeds any request limit."
+   }
+  ],
+  "takeaway": "Poll batches at a modest interval; status calls count too.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Required concurrency from arrival rate and latency",
+  "difficulty": "medium",
+  "stem": "An architect sizes a worker pool for a document service. Requests arrive steadily at 20 per second, each call takes 12 seconds on average, and rate limits are sufficient. Each worker handles one call at a time. About how many workers are needed to keep up?",
+  "options": [
+   {
+    "t": "About 20, matching the number of requests that arrive each second",
+    "ok": false,
+    "why": "Each call lasts 12 seconds, so 20 workers would be busy while further arrivals wait."
+   },
+   {
+    "t": "About 240, the arrival rate multiplied by the time each call takes",
+    "ok": true,
+    "why": "At 20 per second and 12 seconds each, about 240 calls are in flight at any moment."
+   },
+   {
+    "t": "About 1,200, matching the number of requests that arrive per minute",
+    "ok": false,
+    "why": "A worker finishes about five calls a minute, so this is far more than needed."
+   },
+   {
+    "t": "About 2, the call time divided into the arrival rate and rounded up",
+    "ok": false,
+    "why": "Dividing rate by duration gives the wrong quantity; concurrency is their product."
+   }
+  ],
+  "takeaway": "Calls in flight equal arrival rate times latency.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Load test must reproduce token mix and cache behavior",
+  "difficulty": "medium",
+  "stem": "A load test sent the same short question 10,000 times and passed at five times expected volume. Production hit input and output limits at a fraction of that volume. Real users send long, varied documents and get long answers. Which two changes make the test predictive? (Select TWO.)",
+  "options": [
+   {
+    "t": "Replay a sample with realistic input and output lengths",
+    "ok": true,
+    "why": "Token limits depend on sizes, so the test must generate the same token load as real traffic."
+   },
+   {
+    "t": "Vary content so cache hits resemble those in production",
+    "ok": true,
+    "why": "Identical prompts can cache unrealistically, and cache reads do not count toward input limits."
+   },
+   {
+    "t": "Send the short question at ten times the expected volume",
+    "ok": false,
+    "why": "More of the wrong request still measures request count, not the token limits that failed."
+   },
+   {
+    "t": "Set max_tokens to 1 so the test can run more cheaply",
+    "ok": false,
+    "why": "This removes the output load, which was one of the limits production reached."
+   },
+   {
+    "t": "Run the test through batches to avoid disturbing users",
+    "ok": false,
+    "why": "Batches use separate limits and behave differently, so they cannot predict synchronous capacity."
+   }
+  ],
+  "takeaway": "Load test with the real token mix, not just the real request count.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Size for peak minute when work cannot wait",
+  "difficulty": "hard",
+  "stem": "A newsroom tool drafts alerts while editors wait, so each must start at once. The traffic profile is shown, and the current output limit is 400,000 tokens per minute. What should capacity planning conclude?",
+  "exhibit": {
+   "title": "Output tokens per minute",
+   "lang": "text",
+   "code": "daily average           90,000\ntypical busy hour      210,000\nbreaking-news minute   650,000   (several times a week)"
+  },
+  "options": [
+   {
+    "t": "Arrange capacity for the peak minute, because drafts cannot be queued",
+    "ok": true,
+    "why": "Editors wait on each draft and peaks recur weekly, so demand above the limit becomes visible failures."
+   },
+   {
+    "t": "Keep the limit and queue the peak, since the average is far below it",
+    "ok": false,
+    "why": "Queueing suits work that can wait, but editors need each draft to start at once."
+   },
+   {
+    "t": "Keep the limit, since the busy hour already uses just over half",
+    "ok": false,
+    "why": "Hourly figures hide the minute-level peak, which is well above the limit."
+   },
+   {
+    "t": "Move peak-minute drafts to batches, which have separate limits",
+    "ok": false,
+    "why": "Batch timing is not guaranteed, which fails the requirement that drafting starts immediately."
+   }
+  ],
+  "takeaway": "Averages can be ignored when the work cannot wait; plan for the peak.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Separate lane for very large requests",
+  "difficulty": "medium",
+  "stem": "A shared pipeline processes both 1,000-token customer messages and occasional 400,000-token contract bundles from one first-in queue. When bundles arrive, messages stall for minutes, though average token use is well within limits. What should change?",
+  "options": [
+   {
+    "t": "Give each type its own queue, with a token share reserved for messages",
+    "ok": true,
+    "why": "Large jobs then cannot consume the capacity or queue position that small, urgent messages need."
+   },
+   {
+    "t": "Order one queue by arrival time but let workers skip failed requests",
+    "ok": false,
+    "why": "Bundles still sit ahead of messages and still drain the per-minute budget in bursts."
+   },
+   {
+    "t": "Lower max_tokens on bundles so that they finish sooner in the queue",
+    "ok": false,
+    "why": "The stall comes from huge inputs, and truncating analyses damages the contract work."
+   },
+   {
+    "t": "Double the workers so that other messages can be picked up sooner",
+    "ok": false,
+    "why": "More workers cannot create tokens once a burst of bundles has used the minute's budget."
+   }
+  ],
+  "takeaway": "Isolate request classes whose sizes differ by orders of magnitude.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Route simple traffic to a smaller tier's separate limits",
+  "difficulty": "medium",
+  "stem": "A helpdesk runs everything on Sonnet and is at its Sonnet token limits. Seventy percent of calls are simple intent labels. An evaluation on real tickets shows the Haiku tier matches Sonnet on labeling but not on drafting replies. What is the best change?",
+  "options": [
+   {
+    "t": "Send labeling to the Haiku tier and keep drafting on Sonnet",
+    "ok": true,
+    "why": "Haiku has its own limits and passed the evaluation for labels, so capacity is freed without losing quality."
+   },
+   {
+    "t": "Send all calls to the Haiku tier to free the whole Sonnet limit",
+    "ok": false,
+    "why": "The evaluation shows drafting quality drops, so this trades customer-facing quality for capacity."
+   },
+   {
+    "t": "Request higher Sonnet limits and leave every call where it is",
+    "ok": false,
+    "why": "This would be needed if no other model passed, but an evaluated cheaper route is available now."
+   },
+   {
+    "t": "Split labeling between Sonnet 5.6 and 5.5 to double the capacity",
+    "ok": false,
+    "why": "Those two share one rate limit row, so the split adds no capacity."
+   }
+  ],
+  "takeaway": "Moving evaluated work to another model class draws on separate limits.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Coalesce identical concurrent requests",
+  "difficulty": "medium",
+  "stem": "When an airline posts a disruption notice, thousands of passengers open the app within a minute, and each view asks Claude to summarize the same notice in the same language. The summaries are not personalized. Token limits are hit. What is the best change?",
+  "options": [
+   {
+    "t": "Generate one summary per notice and language, and serve it to everyone",
+    "ok": true,
+    "why": "Identical work is done once, so demand no longer scales with the number of viewers."
+   },
+   {
+    "t": "Cache the notice as a prompt prefix and generate for every viewer",
+    "ok": false,
+    "why": "This eases input use, but thousands of identical outputs would still be generated against the output limit."
+   },
+   {
+    "t": "Queue the views and generate each passenger's summary in turn",
+    "ok": false,
+    "why": "Passengers would wait a long time for text that is the same for all of them."
+   },
+   {
+    "t": "Request higher limits sized to a disruption's peak number of views",
+    "ok": false,
+    "why": "This pays for thousands of duplicate generations when one result would serve every viewer."
+   }
+  ],
+  "takeaway": "Do not generate the same output twice; share it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Dead-letter queue for repeatedly failing jobs",
+  "difficulty": "easy",
+  "stem": "A queue-driven extraction service retries failed jobs forever. A few files that always produce 400 errors now cycle constantly, taking worker time and request capacity from healthy jobs. What should be added?",
+  "options": [
+   {
+    "t": "A dead-letter queue for jobs that fail permanently or too often",
+    "ok": true,
+    "why": "Bad jobs leave the main flow but stay available for inspection, so healthy work proceeds."
+   },
+   {
+    "t": "A longer backoff so the bad jobs return to the queue less often",
+    "ok": false,
+    "why": "They still cycle forever and nobody is prompted to look at why they fail."
+   },
+   {
+    "t": "A larger worker pool so bad jobs do not crowd out the good ones",
+    "ok": false,
+    "why": "The waste continues and grows, since more workers can pick up the same failing files."
+   },
+   {
+    "t": "A rule that deletes any job from the queue after its first error",
+    "ok": false,
+    "why": "Transient errors would then lose good work that a retry would have completed."
+   }
+  ],
+  "takeaway": "Give permanently failing work somewhere to go other than back in line.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Zero data retention rules out batch processing",
+  "difficulty": "medium",
+  "stem": "A hospital group's contract requires zero data retention for all patient text. To cut cost and protect interactive limits, an engineer proposes sending overnight chart summaries through Message Batches. Results are needed by morning. What should the team decide?",
+  "options": [
+   {
+    "t": "Use paced synchronous calls overnight, since batches retain data",
+    "ok": true,
+    "why": "Batch processing is not eligible for zero data retention, while off-peak pacing still protects daytime traffic."
+   },
+   {
+    "t": "Use batches and delete each one as soon as its results are read",
+    "ok": false,
+    "why": "Deletion shortens storage, but the data is still retained during processing, so the requirement is not met."
+   },
+   {
+    "t": "Use batches in a separate workspace reserved for patient records",
+    "ok": false,
+    "why": "Workspaces isolate access and limits; they do not change how batch data is retained."
+   },
+   {
+    "t": "Use batches, because results are removed after 29 days in any case",
+    "ok": false,
+    "why": "Retention for up to 29 days is exactly what a zero retention requirement forbids."
+   }
+  ],
+  "takeaway": "Check data-handling eligibility before choosing batch economics.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "File references do not reduce input token usage",
+  "difficulty": "easy",
+  "stem": "A team at its input token limit plans to upload a 90,000-token manual with the Files API and reference it by file_id in every request, expecting input usage to fall close to zero. Nothing is cached today. Which two statements should the team be told? (Select TWO.)",
+  "options": [
+   {
+    "t": "The referenced content is still counted as input tokens",
+    "ok": true,
+    "why": "A file reference saves re-uploading bytes, but the model still reads the content as input tokens."
+   },
+   {
+    "t": "A cache breakpoint on the document would ease the limit",
+    "ok": true,
+    "why": "Cache reads do not count toward input limits by default, so reusing a cached manual frees capacity."
+   },
+   {
+    "t": "Only the file ID is transmitted, so usage falls to near zero",
+    "ok": false,
+    "why": "The request is smaller on the wire, but the tokens of the referenced content are still processed."
+   },
+   {
+    "t": "Referenced files are charged at the batch discount rate",
+    "ok": false,
+    "why": "No such discount applies to file references, and price would not change limit usage anyway."
+   },
+   {
+    "t": "Uploading the file creates a cache entry for later calls",
+    "ok": false,
+    "why": "Uploading does not create a prompt cache entry; caching must be requested on the content."
+   }
+  ],
+  "takeaway": "Files save upload bytes; prompt caching is what eases input limits.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Identify which workspace consumed a request",
+  "difficulty": "easy",
+  "stem": "A shared key-injection proxy sits between several teams and the API. One team hits limits, and nobody is sure which workspace its calls are running in. What is the most direct way to find out from a response?",
+  "options": [
+   {
+    "t": "Read the anthropic-workspace-id header on the response",
+    "ok": true,
+    "why": "It carries the ID of the workspace that the request's key or token resolved to."
+   },
+   {
+    "t": "Read the request-id header and decode its workspace prefix",
+    "ok": false,
+    "why": "The request ID identifies a single call for support; it does not encode the workspace."
+   },
+   {
+    "t": "Read the model field and map each model to a single team",
+    "ok": false,
+    "why": "Teams can use the same models, so the model says nothing about the workspace."
+   },
+   {
+    "t": "Read the retry-after header, which differs for each workspace",
+    "ok": false,
+    "why": "That header says how long to wait and identifies nothing."
+   }
+  ],
+  "takeaway": "The response headers tell you which workspace a call counted against.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Measure before scaling when limits have headroom",
+  "difficulty": "hard",
+  "stem": "Users report that a report builder is slow, and a manager asks for a higher usage tier this week. Logs show no 429s. A representative response's headers and timing are shown. What should the engineer do?",
+  "exhibit": {
+   "title": "Response headers and trace",
+   "lang": "text",
+   "code": "anthropic-ratelimit-requests-remaining: 3900 (limit 4000)\nanthropic-ratelimit-input-tokens-remaining: 1900000 (limit 2000000)\nanthropic-ratelimit-output-tokens-remaining: 390000 (limit 400000)\ntrace: model call 9s, database export 41s, render 6s"
+  },
+  "options": [
+   {
+    "t": "Leave limits as they are and work on the slow export step",
+    "ok": true,
+    "why": "Every limit is nearly unused and most time is spent in the database, so more quota cannot speed anything up."
+   },
+   {
+    "t": "Request a higher tier so that the model call has more capacity",
+    "ok": false,
+    "why": "Headers show ample capacity and there are no rejections, so quota is not delaying the call."
+   },
+   {
+    "t": "Cache the prompt so that the model call draws less input quota",
+    "ok": false,
+    "why": "This may be worthwhile for cost, but input quota is nearly unused and the delay is elsewhere."
+   },
+   {
+    "t": "Lower the effort level to shorten the model call's duration",
+    "ok": false,
+    "why": "It trades quality for part of nine seconds while a 41-second export dominates the wait."
+   }
+  ],
+  "takeaway": "Confirm which constraint binds before buying capacity.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Managed Agents endpoints have their own read limits",
+  "difficulty": "medium",
+  "stem": "An orchestrator watches 600 Claude Managed Agents sessions by retrieving each session every five seconds. Retrieval calls now receive 429s, while model token limits show plenty of room. What is the best change?",
+  "options": [
+   {
+    "t": "Follow session events by stream instead of polling each one",
+    "ok": true,
+    "why": "Read endpoints have their own per-minute limit, and 7,200 polls a minute is far above it."
+   },
+   {
+    "t": "Request higher token limits so that each session finishes sooner",
+    "ok": false,
+    "why": "Token limits are not the constraint; the rejected calls are status reads."
+   },
+   {
+    "t": "Move the polling to a second API key in the same organization",
+    "ok": false,
+    "why": "These limits are per organization, so another key shares the same allowance."
+   },
+   {
+    "t": "Retry each rejected retrieval at once until the call goes through",
+    "ok": false,
+    "why": "Immediate retries add to a request count already over the limit."
+   }
+  ],
+  "takeaway": "Control-plane calls are rate limited too; stream or poll sparingly.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ }
+]

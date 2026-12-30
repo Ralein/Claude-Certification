@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "2.4",
+  "angle": "Trim unused fields from dominant tool results",
+  "difficulty": "medium",
+  "stem": "A logistics agent's requests exceed their token budget. It answers one question per conversation, using only a shipment's status and estimated arrival. The breakdown of a typical request is shown. Which change removes the most context without losing information the task needs?",
+  "exhibit": {
+   "title": "Average tokens per request",
+   "lang": "text",
+   "code": "system prompt                          4,200\ntool definitions (30 tools)            6,500\nconversation messages                    900\nget_shipment result (full record)     31,000\n  - 64 fields: scan history, carrier\n    metadata, raw partner payload"
+  },
+  "options": [
+   {
+    "t": "Return only the two needed fields from the shipment tool",
+    "ok": true,
+    "why": "The single result is most of the request, and almost none of its 64 fields serve a status question."
+   },
+   {
+    "t": "Load the 30 tool definitions on demand by tool search",
+    "ok": false,
+    "why": "It would matter if definitions dominated, but here they are 6,500 tokens against a 31,000-token result."
+   },
+   {
+    "t": "Clear older tool results from history as turns pile up",
+    "ok": false,
+    "why": "Each conversation has one question, so there are no old results; the current result is the bulk."
+   },
+   {
+    "t": "Cache the system prompt and definitions between calls",
+    "ok": false,
+    "why": "Caching lowers the price of those tokens, but the budget problem is how much context is sent."
+   }
+  ],
+  "takeaway": "Find the largest block in the request and remove the part of it the task never reads.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Calculate daily input cost with cached stable prefix",
+  "difficulty": "medium",
+  "stem": "A policy assistant makes 10,000 calls a day, steadily enough to keep a cache warm. Each call has a 40,000-token stable prefix and 1,000 new tokens. Input costs $4 per million, and cache reads cost 0.1 times that. Ignoring the rare cache writes, what is the approximate daily input cost with caching?",
+  "options": [
+   {
+    "t": "About $200, compared with about $1,640 uncached",
+    "ok": true,
+    "why": "Reads are 400 million tokens at $0.40, or $160, plus 10 million new tokens at $4, or $40."
+   },
+   {
+    "t": "About $160, compared with about $1,600 uncached",
+    "ok": false,
+    "why": "This counts only the cached prefix and omits the 1,000 new tokens billed at the full rate."
+   },
+   {
+    "t": "About $40, compared with about $1,640 uncached",
+    "ok": false,
+    "why": "This treats cache reads as free, but the 400 million tokens read are still billed."
+   },
+   {
+    "t": "About $164, compared with about $1,640 uncached",
+    "ok": false,
+    "why": "This applies the 0.1 multiplier to the new tokens too, which are not read from cache."
+   }
+  ],
+  "takeaway": "Price cached and uncached input separately, then add them.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Large tool catalog loaded upfront; defer definitions",
+  "difficulty": "medium",
+  "stem": "An operations agent connects five integration servers whose definitions add about 55,000 tokens to every request. A typical task uses three tools, which three varying by task. Requests arrive hours apart, and a one-turn lookup delay is acceptable. Which change best reduces the overhead?",
+  "options": [
+   {
+    "t": "Defer the definitions and let tool search load them",
+    "ok": true,
+    "why": "Only needed definitions enter context, every tool stays available, and the stated extra turn is acceptable."
+   },
+   {
+    "t": "Cache the definitions so repeat requests reuse them",
+    "ok": false,
+    "why": "Requests arrive hours apart, so entries expire, and cached definitions would still fill the context window."
+   },
+   {
+    "t": "Call tools from code so their results stay out of context",
+    "ok": false,
+    "why": "Programmatic calling trims result round trips; the stated overhead is the definitions themselves."
+   },
+   {
+    "t": "Connect only the three most used tools for all tasks",
+    "ok": false,
+    "why": "Which tools a task needs varies, so a fixed set of three would leave many tasks unable to finish."
+   }
+  ],
+  "takeaway": "When most tools go unused per task and the set varies, load definitions on demand.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "2.4",
+  "angle": "PDF page images cost tokens when only text matters",
+  "difficulty": "medium",
+  "stem": "A compliance service checks each 60-page report once for required clauses, which may appear on any page. The PDFs are born-digital text with no charts, scans or layout questions. Token use is far above what the text alone explains. Which change fits?",
+  "options": [
+   {
+    "t": "Extract the text in code and send that, not the PDF",
+    "ok": true,
+    "why": "Each PDF page costs text plus a page image, and nothing in this check depends on the images."
+   },
+   {
+    "t": "Upload each PDF to the Files API and send its file ID",
+    "ok": false,
+    "why": "A file reference shrinks the upload, but the model still processes the same text and page images."
+   },
+   {
+    "t": "Search the text for keywords and send matching pages",
+    "ok": false,
+    "why": "Clauses may be worded differently and appear anywhere, so keyword filtering can silently drop a required one."
+   },
+   {
+    "t": "Cache each PDF so that its pages are billed at less",
+    "ok": false,
+    "why": "Each report is read once, so a cache write is paid and never reused."
+   }
+  ],
+  "takeaway": "Send PDFs when visuals matter; send text when only words matter.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/pdf-support"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Token counting API estimates requests before sending",
+  "difficulty": "easy",
+  "stem": "A document service must reject, before calling the model, any upload whose request would exceed a per-request input budget. Its current rule of one token per four characters is often badly wrong for tables and other languages. What should the architect use?",
+  "options": [
+   {
+    "t": "The token counting API on the assembled request",
+    "ok": true,
+    "why": "It estimates input tokens for the actual request, including system prompt, tools and documents, before it is sent."
+   },
+   {
+    "t": "A stricter fixed ratio of one token per two characters",
+    "ok": false,
+    "why": "A tighter guess rejects valid uploads and is still wrong for content that differs from the average."
+   },
+   {
+    "t": "The input token figure in each response's usage data",
+    "ok": false,
+    "why": "It is accurate, but it arrives after the call has been made and billed, which is too late."
+   },
+   {
+    "t": "A max_tokens value equal to the per-request budget",
+    "ok": false,
+    "why": "That parameter limits generated output and places no limit on the size of the input."
+   }
+  ],
+  "takeaway": "Count tokens on the real request before committing to it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Separate safe duplication cuts from task-relevant content",
+  "difficulty": "medium",
+  "stem": "A claims prompt must shrink to meet a token budget. It holds a coverage policy with exclusion clauses, a style guide pasted in by two teams, policyholder records exported with every column, and the claimant's account. Every claim type is handled. Which TWO cuts are safe? (Select TWO.)",
+  "options": [
+   {
+    "t": "Keep one copy of the style guide",
+    "ok": true,
+    "why": "The second copy carries no extra information, so removing it cannot change any decision."
+   },
+   {
+    "t": "Drop record columns no rule or output uses",
+    "ok": true,
+    "why": "Columns that nothing reads add tokens without informing the coverage decision or the reply."
+   },
+   {
+    "t": "Remove exclusions that are rarely triggered",
+    "ok": false,
+    "why": "Every claim type is handled, and a rare exclusion still decides the claims where it applies."
+   },
+   {
+    "t": "Keep the first half of the claimant's account",
+    "ok": false,
+    "why": "Decisive facts may appear anywhere in an account, including near the end."
+   },
+   {
+    "t": "Keep the policy's headings and definitions",
+    "ok": false,
+    "why": "This drops the operative terms, so the model would have to guess what is covered."
+   }
+  ],
+  "takeaway": "Cut duplication and dead fields, not content that changes the answer.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Compact tabular encoding when every row is needed",
+  "difficulty": "hard",
+  "stem": "A one-off audit asks Claude to read 5,000 expense rows and judge, row by row, whether each free-text justification fits its category. The rows are pretty-printed JSON with twelve long key names each, and the request is over budget. It is run once. What is the best change?",
+  "options": [
+   {
+    "t": "Send one header line and then delimited data rows",
+    "ok": true,
+    "why": "Keys are stated once and indentation disappears, while every row and justification stays available for judgment."
+   },
+   {
+    "t": "Compute totals per category in code and send those",
+    "ok": false,
+    "why": "Totals would suit a spend question, but this audit judges the wording of each individual justification."
+   },
+   {
+    "t": "Retrieve the rows that look unusual and send those",
+    "ok": false,
+    "why": "The audit covers every row, and a filter cannot know in advance which justifications fail to fit."
+   },
+   {
+    "t": "Cache the JSON block and query it over several passes",
+    "ok": false,
+    "why": "A single run gains little from caching, and cached tokens still count against the context window."
+   }
+  ],
+  "takeaway": "When all the data is needed, compact the encoding rather than the content.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Batch discount for large non-urgent volume",
+  "difficulty": "medium",
+  "stem": "A library tags 400,000 unrelated archive records each quarter. The prompt has a 200-token instruction and one record, too short to cache. Results are needed within a few days, and curators will not accept any change in tagging behavior. What should the architect propose?",
+  "options": [
+   {
+    "t": "Submit the same requests through the Message Batches API",
+    "ok": true,
+    "why": "The same model and prompt run at half price, and a few days is well within batch completion."
+   },
+   {
+    "t": "Move to a smaller tier once it passes a sample check",
+    "ok": false,
+    "why": "Even a passing sample changes which model tags records, and curators rule out any change in behavior."
+   },
+   {
+    "t": "Pack 100 records into each request to share the prompt",
+    "ok": false,
+    "why": "This saves instruction tokens, but records judged together can influence one another, changing tagging behavior."
+   },
+   {
+    "t": "Cache the instruction so each record reads it cheaply",
+    "ok": false,
+    "why": "The stem says the prompt is too short to cache, so no entry would be created."
+   }
+  ],
+  "takeaway": "For large jobs that can wait, batching cuts price without changing the request.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Growing history retained selectively as structured facts",
+  "difficulty": "hard",
+  "stem": "A home-loan intake chat runs about 60 turns and now breaks its token budget, as shown. Affordability steps at the end need the exact amounts and dates the applicant confirmed, to the penny. Cost is not the complaint. Which approach fits?",
+  "options": [
+   {
+    "t": "Store confirmed values verbatim and keep recent turns",
+    "ok": true,
+    "why": "Exact values survive in a fixed block, while chatter and superseded answers stop being resent."
+   },
+   {
+    "t": "Compact older turns into a model-written summary",
+    "ok": false,
+    "why": "A summary suits gist, but penny-exact figures can be rounded, merged or lost when rewritten."
+   },
+   {
+    "t": "Cache the full history and keep resending all of it",
+    "ok": false,
+    "why": "This would suit a cost-only problem; the stem says requests exceed the token budget."
+   },
+   {
+    "t": "Keep a sliding window of the last twenty turns",
+    "ok": false,
+    "why": "Values confirmed early in the chat fall out of the window before the affordability steps need them."
+   }
+  ],
+  "takeaway": "Preserve exact facts explicitly when trimming conversation history.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows",
+  "exhibit": {
+   "title": "Request growth and content",
+   "lang": "text",
+   "code": "turn 10:  14k input tokens\nturn 35:  96k input tokens\nturn 60: 190k input tokens   (budget: 120k)\n\nhistory: greetings, side questions, figures the\napplicant later corrected, confirmed figures"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Optimize the pipeline with largest total token spend",
+  "difficulty": "hard",
+  "stem": "An architect can fund one input-trimming project this quarter. All four pipelines use the same model at the same price, with no caching. The goal is the largest saving on the monthly bill. Based on the table, which pipeline should be targeted?",
+  "exhibit": {
+   "title": "Pipeline profile",
+   "lang": "text",
+   "code": "pipeline   input tokens/call   calls/day   trimmable\nContract        180,000            100        50%\nChat              6,000        200,000        40%\nTriage            2,000        300,000        10%\nReports          90,000            500        60%"
+  },
+  "options": [
+   {
+    "t": "The Chat pipeline",
+    "ok": true,
+    "why": "It sends 1.2 billion tokens a day, so 40% saves about 480 million, far above the others."
+   },
+   {
+    "t": "The Contract pipeline",
+    "ok": false,
+    "why": "Its calls are the largest but rare: half of 18 million a day saves only 9 million."
+   },
+   {
+    "t": "The Reports pipeline",
+    "ok": false,
+    "why": "It has the highest trimmable share, yet 60% of 45 million is only 27 million a day."
+   },
+   {
+    "t": "The Triage pipeline",
+    "ok": false,
+    "why": "It has the most calls, but 10% of 600 million is 60 million a day."
+   }
+  ],
+  "takeaway": "Rank by tokens per call times volume times the removable share.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+ }
+]

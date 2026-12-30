@@ -33,7 +33,7 @@
   "objective": "2.2",
   "angle": "Replace regex-parsed prose with structured action items",
   "difficulty": "easy",
-  "stem": "A meeting tool asks for structured output with one string field, and backend code splits that string with regular expressions to create tasks with an owner and due date. It keeps failing as shown. What design change addresses this?",
+  "stem": "A meeting tool asks for structured output with one string field, and backend code splits that string with regular expressions to create tasks with an owner and due date. It keeps failing as shown. Which design change addresses the cause?",
   "options": [
    {
     "t": "Add more regular expression patterns to the parser to cover each new phrasing as it shows up",
@@ -48,7 +48,7 @@
    {
     "t": "Lower the effort level so that Claude writes each action line more uniformly",
     "ok": false,
-    "why": "Effort controls depth of work, not a guaranteed line format."
+    "why": "Effort controls how much work goes into a reply. It does not guarantee a line format."
    },
    {
     "t": "Ask for the action items as a Markdown table inside the same string field",
@@ -98,7 +98,7 @@
   "objective": "2.2",
   "angle": "Independent items should not share one conversation",
   "difficulty": "medium",
-  "stem": "A moderation service classifies unrelated forum posts. To 'keep Claude in context', it appends every post and verdict to one growing conversation. Over a shift, latency and cost climb, and verdicts start to echo earlier ones. What should change?",
+  "stem": "A moderation service classifies unrelated forum posts. To 'keep Claude in context', it appends every post and verdict to one growing conversation. Over a shift, latency and cost climb, and verdicts start to echo earlier ones. Posts have no connection to each other. What should change?",
   "exhibit": {
    "title": "Usage by request",
    "lang": "text",
@@ -123,7 +123,7 @@
    {
     "t": "Move to a model with a larger context window so that a full shift fits",
     "ok": false,
-    "why": "A bigger window permits the growth that is causing both problems."
+    "why": "A bigger window simply permits more of the growth that is raising cost and biasing verdicts."
    }
   ],
   "takeaway": "Unrelated tasks should be independent requests.",
@@ -153,7 +153,7 @@
    {
     "t": "Use continue so the check starts from the latest state of the drafting work",
     "ok": false,
-    "why": "Continue also loads the drafting conversation, so nothing changes."
+    "why": "Continue also loads the drafting conversation, so the reviewer starts with the same assumptions as before."
    }
   ],
   "takeaway": "Independent review starts from a clean session.",
@@ -163,7 +163,7 @@
   "objective": "2.2",
   "angle": "Disable transcript persistence for sensitive one-shot runs",
   "difficulty": "medium",
-  "stem": "A TypeScript Agent SDK job reads a confidential merger document, answers one question and is never resumed. Security found the full conversation on the server's disk afterwards. What is the most direct change?",
+  "stem": "A TypeScript Agent SDK job reads a confidential merger document, answers one question and is never resumed. Security found the full conversation on the server's disk afterwards. Policy says nothing from the run may be kept. What is the most direct change?",
   "options": [
    {
     "t": "Set max_turns to one so the run ends before anything is written",
@@ -228,17 +228,17 @@
    {
     "t": "Cut the first line of every reply in the script before writing it to the file",
     "ok": false,
-    "why": "Many replies have no preamble, so this would delete real translations."
+    "why": "Many replies have no preamble at all, so this would delete real translations from the file."
    },
    {
     "t": "Lower max_tokens so there is no room for anything besides the translation",
     "ok": false,
-    "why": "Long strings would be truncated, and short preambles would still fit."
+    "why": "Long product strings would be truncated, while short preambles would still fit under the cap."
    },
    {
     "t": "Ask a second call to remove any commentary from each translated string",
     "ok": false,
-    "why": "This doubles cost and can add commentary of its own."
+    "why": "This doubles the number of calls, and the second reply can add commentary of its own."
    },
    {
     "t": "State that a program writes the reply into a file, so it must be the translation alone",
@@ -343,7 +343,7 @@
    {
     "t": "Shorten the conversation history sent to the model so less data can leak",
     "ok": false,
-    "why": "Whatever remains, including the current document, can still be sent out."
+    "why": "Whatever remains in context, including the current document, can still be encoded and sent out."
    }
   ],
   "takeaway": "Treat auto-loading output as an outbound channel and restrict it.",
@@ -353,17 +353,17 @@
   "objective": "2.2",
   "angle": "Control where inference runs for residency",
   "difficulty": "medium",
-  "stem": "A public agency using the first-party Claude API requires that model inference for its workload runs in the United States. A developer proposes adding 'Process this only in the US' to the system prompt. What should be configured instead?",
+  "stem": "A public agency using the first-party Claude API requires that model inference for its workload runs within the United States. A developer proposes adding 'Process this only in the US' to the system prompt. What should the developer configure instead?",
   "options": [
    {
     "t": "A US time zone and locale in the context of every request",
     "ok": false,
-    "why": "These affect the content of answers, not where the model runs."
+    "why": "These settings affect the content of answers. They have no effect on where the model runs."
    },
    {
     "t": "A separate API key for the agency that its staff use only from US offices",
     "ok": false,
-    "why": "The caller's location does not set where inference happens."
+    "why": "Where the caller sits does not determine the geography where the model runs inference."
    },
    {
     "t": "The inference_geo setting on requests or as a restricted workspace setting",
@@ -373,7 +373,7 @@
    {
     "t": "Prompt caching with a one-hour lifetime so requests stay on the same servers",
     "ok": false,
-    "why": "Caching is for cost and latency and offers no residency guarantee."
+    "why": "Caching serves cost and latency goals. It offers no guarantee about where inference takes place."
    }
   ],
   "takeaway": "Residency is set by API and workspace configuration, never by prompt text.",
@@ -408,12 +408,12 @@
    {
     "t": "Set max_turns to one so the session ends before hooks can take effect",
     "ok": false,
-    "why": "Session-start hooks run as the session begins, before turn limits matter."
+    "why": "Session-start hooks run as the session begins, before any turn limit can have an effect."
    },
    {
     "t": "Remove Bash from the allowed tools so that hook commands cannot execute",
     "ok": false,
-    "why": "Hook commands run outside the model's tool permissions."
+    "why": "Hook commands are run by the harness, outside the permissions that govern the model's tools."
    }
   ],
   "takeaway": "Never load configuration from a directory you do not trust.",
@@ -478,7 +478,7 @@
    {
     "t": "A risk: fork every resumed session so the original history stays unchanged",
     "ok": false,
-    "why": "A fork still contains a copy of the other user's history."
+    "why": "A fork still contains a copy of the other user's history, which the caller can read."
    }
   ],
   "takeaway": "A session ID is a reference, not proof of permission.",
@@ -523,7 +523,7 @@
    {
     "t": "Edit the agent's system field so that the running session picks up the new text",
     "ok": false,
-    "why": "The agent's own system field cannot change during a session."
+    "why": "The agent's own system field cannot be changed for a session that is already running."
    },
    {
     "t": "Send a user message that begins with SYSTEM and describes the new refund policy",
@@ -533,7 +533,7 @@
    {
     "t": "End the session and start a new one with a revised system prompt",
     "ok": false,
-    "why": "A new session loses the conversation the requirement says to keep."
+    "why": "A new session loses the existing conversation, which the requirement says must be kept."
    },
    {
     "t": "Send a system.message event carrying the new refund policy",
@@ -578,7 +578,7 @@
   "objective": "2.2",
   "angle": "Keep exact facts outside summarized history",
   "difficulty": "medium",
-  "stem": "A claims assistant summarizes older turns to keep long conversations small. Customers complain that it later quotes '$1,200' as 'about a thousand dollars' and mixes up incident dates. Summaries are otherwise useful. What change best meets the need?",
+  "stem": "A claims assistant summarizes older turns to keep long conversations small. Customers complain that it later quotes '$1,200' as 'about a thousand dollars' and mixes up incident dates. Otherwise, the summaries are useful. Which change would best meet the need?",
   "options": [
    {
     "t": "Stop summarizing and always send the complete conversation on every request",
@@ -598,7 +598,7 @@
    {
     "t": "Ask the customer to restate the key figures whenever the chat grows long",
     "ok": false,
-    "why": "This pushes the system's memory problem onto the customer."
+    "why": "This pushes the system's memory problem onto the customer and does not stop figures drifting."
    }
   ],
   "takeaway": "Summarize the narrative, but carry exact facts verbatim.",
@@ -608,7 +608,7 @@
   "objective": "2.2",
   "angle": "Filter internal fields from tool results",
   "difficulty": "easy",
-  "stem": "A furniture store's order tool returns the whole database row, including an internal field fraud_note. A customer was told, 'Your account is flagged as a possible return abuser.' The bot needs only status and delivery date. What should change?",
+  "stem": "A furniture store's order tool returns the whole database row, including an internal field fraud_note. Last week a customer was told, 'Your account is flagged as a possible return abuser.' The bot needs only status and delivery date. What should change?",
   "options": [
    {
     "t": "Add a system prompt rule that internal notes must never be mentioned to customers",
@@ -623,12 +623,12 @@
    {
     "t": "Rename the fraud_note field to something neutral so Claude does not notice it",
     "ok": false,
-    "why": "The content is still present and readable under any name."
+    "why": "The note's content is still in context and readable by the model under any field name."
    },
    {
     "t": "Check each reply for the word flagged and block those that contain it",
     "ok": false,
-    "why": "Paraphrases would pass, and legitimate replies could be blocked."
+    "why": "Paraphrases would pass the check, and legitimate replies using that word could be blocked."
    }
   ],
   "takeaway": "Shape tool results to what the task needs.",
@@ -643,7 +643,7 @@
    {
     "t": "Fuzzy-match the returned names against the full catalog in the cart service",
     "ok": false,
-    "why": "Ambiguous names stay ambiguous, so the wrong product can be added."
+    "why": "Ambiguous names remain ambiguous after fuzzy matching, so the wrong product can reach the cart."
    },
    {
     "t": "Ask Claude to recall the catalog ID for each product from the name",
@@ -668,7 +668,7 @@
   "objective": "2.2",
   "angle": "Surface-specific behavior belongs in per-surface system prompt",
   "difficulty": "medium",
-  "stem": "One banking agent serves a web chat and a phone line with the same tools. On the phone it reads long transaction tables and account numbers aloud; web users like the tables. Where should the difference be expressed?",
+  "stem": "One banking agent serves a web chat and a phone line with the same tools. On the phone it reads long transaction tables and account numbers aloud; while web users like the tables. Where should that difference be expressed?",
   "options": [
    {
     "t": "In each tool's description, saying how its results should be presented on a phone",
@@ -683,7 +683,7 @@
    {
     "t": "In a single shared prompt asking Claude to infer the channel from the user's wording",
     "ok": false,
-    "why": "The app already knows the channel, so guessing adds needless error."
+    "why": "The application already knows which channel is in use, so guessing adds needless errors."
    },
    {
     "t": "In a second set of phone-only tools that return shorter versions of each result",

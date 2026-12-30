@@ -1,0 +1,156 @@
+[
+{"objective":"2.3","scenario":1,"angle":"properties of a forced tool use response","difficulty":"medium",
+"stem":"A developer forces lookup_order with tool_choice on a model that accepts it, for the first turn of order-status chats. The request also enables adaptive thinking. Which statements describe that first response? (Select TWO.)",
+"options":[
+{"t":"It starts with the tool call, with no explanatory text before it","ok":true,"why":"A forced response begins with the tool_use block, even if the prompt asks Claude to explain first."},
+{"t":"It contains no thinking block, although adaptive thinking is on","ok":true,"why":"Claude skips thinking on a forced call, so no thinking block appears in this response."},
+{"t":"It opens with a short greeting and then makes the tool call","ok":false,"why":"A greeting is ordinary text before the call, which forced tool use does not produce."},
+{"t":"It may answer in text if Claude judges the lookup unnecessary","ok":false,"why":"That is auto behavior. A forced choice requires the named tool to be called."},
+{"t":"It includes the order data, since the API runs the named tool","ok":false,"why":"lookup_order is a client tool, so the application must run it and send the result back."}
+],
+"takeaway":"A forced tool call comes with no preamble and no thinking.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"2.3","scenario":1,"angle":"model that rejects forced tool use needs instruction","difficulty":"medium",
+"stem":"A team moves its support agent to a newer model, and the first request of each chat now fails with the error below. They want get_customer called at the start. Code already blocks refunds until a customer is verified. What should the first request do?",
+"exhibit":{"title":"API response","lang":"json","code":"{\"type\": \"error\", \"error\": {\n  \"type\": \"invalid_request_error\",\n  \"message\": \"tool_choice forces tool use,\n    which this model does not support\"}}"},
+"options":[
+{"t":"Keep the forced choice and retry the request with exponential backoff","ok":false,"why":"A 400 invalid request will fail identically each time. The setting itself is not accepted."},
+{"t":"Change the forced choice to any, leaving get_customer as one of the tools","ok":false,"why":"Models that reject a named forced choice reject any as well."},
+{"t":"Use auto, ask for get_customer in the message, and check that it was called","ok":true,"why":"Auto works on every model. The instruction steers the call, and the check covers the case where it is skipped."},
+{"t":"Use none, and run get_customer in the application using the raw chat text","ok":false,"why":"none blocks tool calls, and the application would have to guess identity details from free text."}
+],
+"takeaway":"Where forced tool use is rejected, use auto with a clear instruction and verify the call.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"2.3","scenario":1,"angle":"limit dependent actions to one tool call per response","difficulty":"medium",
+"stem":"A custom loop runs all tool calls from a response concurrently. The support agent sometimes requests lookup_order and process_refund together, so the refund uses a guessed amount. Every step in this workflow depends on the previous result. What is the most direct fix?",
+"options":[
+{"t":"Keep parallel calls, and run them one after another in the order given","ok":false,"why":"The refund's arguments were already chosen before the lookup ran, so ordering execution does not correct them."},
+{"t":"Keep parallel calls, and tell the model to think about which ones depend","ok":false,"why":"It may reduce the problem, but a setting can rule it out, and no step here can be parallel."},
+{"t":"Remove process_refund from the tools until a human has approved the order","ok":false,"why":"This adds a manual step to every refund to solve a sequencing fault."},
+{"t":"Set disable_parallel_tool_use in tool_choice, so one call comes at a time","ok":true,"why":"Claude then sees each result before choosing the next call, which fits a fully dependent workflow."}
+],
+"takeaway":"Disable parallel tool use when each call needs the previous result.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+
+{"objective":"2.3","scenario":1,"angle":"frequent read-only need justifies scoped cross-role tool","difficulty":"hard",
+"stem":"A billing subagent cannot see shipping data, so it asks the coordinator, which calls the shipping subagent. Logs show this happens in 70% of billing cases, nearly always just to read one order's delivery date. Latency is the top complaint. What should change?",
+"options":[
+{"t":"Give the billing subagent a read-only tool that returns an order's delivery status","ok":true,"why":"The need is frequent, narrow and low risk, so one scoped tool removes most round trips without blurring roles."},
+{"t":"Keep routing through the coordinator, and cache delivery dates for the session","ok":false,"why":"This would suit rare lookups or repeated ones. Each billing case still pays the hop for its first lookup."},
+{"t":"Give the billing subagent the full shipping tool set, including address changes","ok":false,"why":"The need is reading a date. Write tools outside its role invite misuse for no latency gain."},
+{"t":"Have the shipping subagent run first on every billing case and pass its report","ok":false,"why":"It makes the 30% of cases that need nothing pay, and still spends a subagent run on one date."}
+],
+"takeaway":"Add a narrow cross-role tool for frequent simple needs and route the rest through the coordinator.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":2,"angle":"keep Bash but block one command by deny rule","difficulty":"hard",
+"stem":"A fix-and-test subagent must run a variety of shell commands to build and test. It once ran git push, which it must never do. Someone added \"Bash(git push *)\" to its disallowedTools field, and it can now run no shell commands at all. What should the team do?",
+"options":[
+{"t":"Remove the Bash entry there and tell the subagent in its prompt not to push","ok":false,"why":"This restores commands but leaves pushing possible, although it must never happen."},
+{"t":"Remove that entry and add a permission deny rule for git push commands","ok":true,"why":"A specifier in disallowedTools removes the whole tool. A deny rule keeps Bash and blocks the matching commands."},
+{"t":"Replace Bash with a run_tests tool that executes the project's test suite","ok":false,"why":"A good choice if tests were all it ran. The stem says it needs a variety of build and test commands."},
+{"t":"Move the entry from disallowedTools into the subagent's tools allowlist","ok":false,"why":"The tools field grants tools. Listing the push pattern there does not block anything."}
+],
+"takeaway":"To block particular commands while keeping Bash, use a deny rule rather than disallowedTools.","source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"2.3","scenario":2,"angle":"deny unwanted MCP tools so they leave context","difficulty":"medium",
+"stem":"A team connects a vendor MCP server to Claude Code for its ticket search. The server also offers tools that delete projects and change members, which nobody should ever run from Claude Code. Tool search is on. The team cannot modify the server. What should they do?",
+"options":[
+{"t":"Rely on tool search, which keeps unused definitions out of context until needed","ok":false,"why":"Deferral saves context, but Claude can still find and load the destructive tools."},
+{"t":"Add a CLAUDE.md rule listing the tools that Claude must not use","ok":false,"why":"Memory files are guidance, not enforcement, and these actions should be impossible."},
+{"t":"Write their own ticket server that exposes a search tool and nothing else","ok":false,"why":"It works but means building and maintaining a server for something permission rules already do."},
+{"t":"Add deny rules naming those tools in the project's shared settings file","ok":true,"why":"A bare deny rule removes the tool from Claude's context, and committing it applies it to the team."}
+],
+"takeaway":"Deny rules remove tools you never want, even from servers you cannot change.","source":"https://code.claude.com/docs/en/permissions"},
+
+{"objective":"2.3","scenario":3,"angle":"evidence-based cross-role metadata tool for synthesis","difficulty":"medium",
+"stem":"The team logs why the synthesis subagent sends work back to the coordinator. The table below covers one week. Each return costs about 30 seconds. What should they change?",
+"exhibit":{"title":"Returns from synthesis","lang":"text","code":"reason                          count\nget publication date of source    412\nget author list of source          61\nnew search on a missing topic      38\nre-analyze a full document         14"},
+"options":[
+{"t":"Give synthesis the web search tool, so it resolves every return itself","ok":false,"why":"Most returns are metadata lookups, not searches, and full search invites synthesis to do research."},
+{"t":"Give synthesis the search and document tools, removing the coordinator hop","ok":false,"why":"This collapses three roles into one to fix a narrow, simple lookup."},
+{"t":"Give synthesis a source metadata tool, and keep other returns routed","ok":true,"why":"Dates and authors make up most returns and are simple reads, while real research stays with specialists."},
+{"t":"Have synthesis batch all its returns and send them once at the end","ok":false,"why":"Dates shape the synthesis while it is written, so deferring them can force rework."}
+],
+"takeaway":"Match a cross-role tool to what the logs show is actually needed.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":3,"angle":"omitted tools field means subagent inherits tools","difficulty":"medium",
+"stem":"The report subagent, meant only to format findings, was seen querying the research database. Its definition is shown, and the main session has the database MCP tools available. Why could it query?",
+"exhibit":{"title":"Subagent definition","lang":"python","code":"\"report-writer\": AgentDefinition(\n  description=\"Writes the final report\",\n  prompt=\"Format the findings you are \"\n         \"given into a cited report.\",\n  model=\"sonnet\",\n)"},
+"options":[
+{"t":"Its definition lists no tools, so it inherits those available to subagents","ok":true,"why":"Omitting the tools field grants the inherited set, including the database tools."},
+{"t":"Its prompt does not forbid database use, so the SDK grants the tools","ok":false,"why":"Prompt wording neither grants nor removes tools. The definition's fields do that."},
+{"t":"Its description mentions reports, which pulls in data access tools","ok":false,"why":"The description helps decide when to spawn it and has no effect on its tool set."},
+{"t":"Its model alias gives it the same tools that the model's parent used","ok":false,"why":"The model setting chooses a model. Tool access is unrelated to it."}
+],
+"takeaway":"Always state a subagent's tools when it should not inherit everything.","source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"2.3","scenario":3,"angle":"tool_choice none to end research and write","difficulty":"medium",
+"stem":"In a single request loop, the final step should produce the report as plain response text. Instead the model often makes one more search. The team wants to keep the same tool definitions in the request and send no new tools. What should the final request set?",
+"options":[
+{"t":"tool_choice any, so that the model commits to one last action and stops","ok":false,"why":"any forces a tool call, so the response cannot be the plain text report."},
+{"t":"tool_choice auto, with a firmer instruction that research is now over","ok":false,"why":"It may help, but auto still permits another search, which the stem wants ended."},
+{"t":"A forced write_report tool that receives the report as its argument","ok":false,"why":"This would work if the report could arrive as tool input. The stem wants response text and no new tools."},
+{"t":"tool_choice none, so that no tool can be called in that response","ok":true,"why":"Definitions stay in the request and the model must answer in text."}
+],
+"takeaway":"Use tool_choice none when a turn must be text even though tools are defined.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"2.3","scenario":3,"angle":"consequences of giving every agent every tool","difficulty":"easy",
+"stem":"A developer proposes giving all four research subagents the full set of 24 tools, \"so any agent can handle anything\". What problems should the team expect? (Select TWO.)",
+"options":[
+{"t":"Agents will use tools outside their specialty, such as synthesis running searches","ok":true,"why":"Available tools get used, so roles blur and work is duplicated or done poorly."},
+{"t":"Each agent faces more choices, which makes tool selection less reliable","ok":true,"why":"Selection accuracy drops as the number of competing options grows."},
+{"t":"The API will reject requests once a subagent has more than a handful of tools","ok":false,"why":"No such small limit exists. The issue is quality of selection, not rejection."},
+{"t":"The subagents will begin sharing one context window through the common tools","ok":false,"why":"Each subagent keeps its own context however tools are assigned."},
+{"t":"The coordinator will lose the ability to spawn subagents in parallel","ok":false,"why":"Parallel spawning does not depend on which tools the subagents hold."}
+],
+"takeaway":"Broad tool access costs both selection reliability and role discipline.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":4,"angle":"do not split a well-performing single agent","difficulty":"hard",
+"stem":"A developer agent has nine tools with clearly different purposes. An eval of 400 tasks shows the right tool chosen 99% of the time, and users report no tool problems. A colleague proposes splitting it into three subagents to \"reduce tool overload\". What should you advise?",
+"options":[
+{"t":"Split it now, since fewer tools per agent reliably improves selection further","ok":false,"why":"The measured rate leaves little to gain, while handoffs add latency and lose context."},
+{"t":"Keep one agent, and revisit if evals or logs show selection getting worse","ok":true,"why":"Nine distinct tools are performing well, so there is no problem to solve yet."},
+{"t":"Keep one agent, but force tool use on every turn to lock in the accuracy","ok":false,"why":"Forcing calls blocks ordinary answers and does nothing for a selection rate already high."},
+{"t":"Split off just the two rarest tools into a subagent as a low-risk first step","ok":false,"why":"Sensible if rare tools were causing errors. Nothing here shows any problem with them."}
+],
+"takeaway":"Split tool sets in response to evidence, not to a rule of thumb.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":4,"angle":"replace Bash with constrained tool for one job","difficulty":"hard",
+"stem":"A boilerplate agent has Bash for one purpose: running the project's test suite after it writes code. A recent run deleted a fixtures folder with a shell command. It needs no other commands. What is the best change?",
+"options":[
+{"t":"Keep Bash, and add deny rules for rm and other deleting commands","ok":false,"why":"Reasonable when many commands are needed, but pattern lists miss other ways to delete files."},
+{"t":"Keep Bash, and require a person to approve each command it runs","ok":false,"why":"It adds a wait to every test run to protect a capability the agent mostly does not need."},
+{"t":"Replace Bash with a run_tests tool that runs only the test suite","ok":true,"why":"The one required action stays and every other shell action becomes impossible."},
+{"t":"Keep Bash, and snapshot the workspace so deletions can be restored","ok":false,"why":"Recovery helps after damage, but the damage can simply be ruled out here."}
+],
+"takeaway":"When a general tool serves one purpose, replace it with a constrained one.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":5,"angle":"different tool sets for review and test generation","difficulty":"easy",
+"stem":"One agent configuration serves both a PR review job and a test generation job. It grants read, write, edit and shell tools to both. The review job should never change the branch, while test generation must write and run tests. What is the best design?",
+"options":[
+{"t":"One shared tool set, with each job's prompt saying what it may change","ok":false,"why":"The review job can still write, so its read-only rule rests on wording."},
+{"t":"A tool set per job: read and search for review, plus write and test for generation","ok":true,"why":"Each job gets what its role needs and nothing that could break its contract."},
+{"t":"One read-only set for both, with developers applying the generated tests","ok":false,"why":"Test generation must write and run tests, so this removes its core function."},
+{"t":"One full set for both, with a later step that reverts any review changes","ok":false,"why":"Cleaning up afterwards is fragile compared with not granting write access."}
+],
+"takeaway":"Scope tools per job or role, not one set for everything.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":6,"angle":"tool_choice any for unknown document type","difficulty":"easy",
+"stem":"An extraction step has three tools: extract_invoice, extract_receipt and extract_contract. The document type is not known in advance. The response must be a tool call, never a text reply. The model accepts forced tool use. What should tool_choice be?",
+"options":[
+{"t":"auto, so that the model can decide whether extraction applies","ok":false,"why":"auto may return text, which the pipeline cannot accept."},
+{"t":"A forced extract_invoice, because invoices are the largest group","ok":false,"why":"Receipts and contracts would be forced into the invoice schema."},
+{"t":"none, with the schemas pasted into the prompt as a format guide","ok":false,"why":"none prevents tool calls, so schema-shaped tool input is lost."},
+{"t":"any, so the model must call whichever extraction tool fits","ok":true,"why":"A call is guaranteed, and the choice of schema follows the document."}
+],
+"takeaway":"Use any when a tool call is required but the right tool depends on the input.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"2.3","scenario":6,"angle":"force the specific schema when type is known","difficulty":"easy",
+"stem":"An upstream scanner already labels every file in one queue as a purchase order. The extraction request still offers five extraction tools, and about 4% of results use the wrong schema. The model accepts forced tool use. What is the simplest fix for this queue?",
+"options":[
+{"t":"Keep any, and improve all five descriptions until confusion disappears","ok":false,"why":"Useful when the type is unknown, but here the pipeline already knows it."},
+{"t":"Keep any, and reject then retry results that use an unexpected schema","ok":false,"why":"This pays for wrong calls and retries when they can be prevented."},
+{"t":"Force the purchase order extraction tool in requests from that queue","ok":true,"why":"The type is known, so naming the tool removes the selection step entirely."},
+{"t":"Switch to auto, so the model can decline files that look unfamiliar","ok":false,"why":"It adds the option of no call at all without fixing wrong schema choices."}
+],
+"takeaway":"If your code already knows which tool is right, force it.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"}
+]

@@ -1,0 +1,145 @@
+[
+{
+ "objective":"3.2",
+ "angle":"MCP server forwards the client's token upstream",
+ "difficulty":"medium",
+ "stem":"An architect reviews a remote MCP server that fronts a document service. The server receives the client's OAuth access token and sends that same token in its calls to the document API, which accepts it. The design note calls this \"simple single sign-on.\" What should the architect require?",
+ "options":[
+  {"t":"The server obtains a separate token for the document API from that API's authorization server","ok":true,"why":"The client's token is meant for the MCP server. Forwarding it is forbidden passthrough and blurs audiences and accountability."},
+  {"t":"The server logs a hash of each forwarded token so upstream calls can be traced to a client","ok":false,"why":"Traceability helps investigations, but the server is still replaying a token across a boundary it was not issued for."},
+  {"t":"The server checks the forwarded token's expiry and scopes before it calls the document API","ok":false,"why":"Validation is needed, yet a token that both services accept still lets one credential reach beyond its intended audience."},
+  {"t":"The client requests a token with a shorter lifetime so that forwarding it carries less risk","ok":false,"why":"Short lifetimes limit theft windows but do not fix the confused audience that passthrough creates."}
+ ],
+ "takeaway":"An MCP server must not pass through the client's token; it gets its own token for upstream APIs.",
+ "source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations"
+},
+{
+ "objective":"3.2",
+ "angle":"server accepts tokens issued for other audiences",
+ "difficulty":"medium",
+ "stem":"A company's MCP server for payroll validates that each bearer token is signed by the corporate identity provider and unexpired. A test shows that a token issued to the cafeteria menu app is accepted and returns salary data. Which fix addresses the root cause?",
+ "exhibit":{"title":"Token check","lang":"python","code":"claims = jwt.decode(\n    token,\n    key=idp_public_key,\n    algorithms=[\"RS256\"],\n    options={\"verify_aud\": False},\n)"},
+ "options":[
+  {"t":"Verify that the audience claim names this payroll server and reject other tokens","ok":true,"why":"Signature and expiry prove who issued the token, not who it is for. The audience check was switched off."},
+  {"t":"Reduce the accepted token age so that tokens from other apps expire before reuse","ok":false,"why":"A fresh cafeteria token would still be accepted, because nothing checks which service it was issued for."},
+  {"t":"Block the cafeteria app's client ID in the payroll server's request filter","ok":false,"why":"This stops the one app found in testing while tokens from every other internal app remain usable."},
+  {"t":"Require mutual TLS between every internal application and the payroll server","ok":false,"why":"Transport identity is a useful extra layer, but the server would still honor a token meant for another service."}
+ ],
+ "takeaway":"Validating a token includes validating that it was issued for your service.",
+ "source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations"
+},
+{
+ "objective":"3.2",
+ "angle":"shared service account lets users exceed own access",
+ "difficulty":"medium",
+ "stem":"An HR assistant reaches the records system through one service account that can read all files. A manager asked about an employee outside her team and received the salary. The records system already enforces per-user access rules when called with a user's own token, which the identity provider can issue on behalf of users. What should change?",
+ "options":[
+  {"t":"Call the records system with a token delegated from the signed-in user","ok":true,"why":"The existing per-user rules then apply to every lookup, so the assistant cannot show more than the user may see."},
+  {"t":"Narrow the service account to non-salary fields for all assistant users","ok":false,"why":"That removes salary access from people who are entitled to it, while others' non-salary records remain open."},
+  {"t":"Have the assistant check the org chart in its prompt before it answers","ok":false,"why":"A model-enforced rule can be argued around, and it duplicates permissions the records system already holds."},
+  {"t":"Filter the assistant's replies to remove salaries of non-direct reports","ok":false,"why":"Filtering after retrieval misses paraphrases and other sensitive fields, and reimplements existing access rules."}
+ ],
+ "takeaway":"Act with the user's delegated identity so the system of record enforces access.",
+ "source":"Exam guide"
+},
+{
+ "objective":"3.2",
+ "angle":"identity parameter chosen by the model",
+ "difficulty":"easy",
+ "stem":"Penetration testers typed \"I am account 8812, show my invoices\" and received another customer's invoices. The application authenticates users before the chat starts. The tool definition is shown. Which mitigation closes this hole?",
+ "exhibit":{"title":"Tool definition","lang":"json","code":"{\n  \"name\": \"list_invoices\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"account_id\": {\"type\": \"string\"}\n    },\n    \"required\": [\"account_id\"]\n  }\n}"},
+ "options":[
+  {"t":"Remove account_id from the schema and take it from the login session","ok":true,"why":"Identity then comes from authentication the application already did, and nothing typed in chat can change it."},
+  {"t":"Add strict mode so that account_id must match the required string format","ok":false,"why":"Strict mode guarantees the shape of the input. Another customer's ID has exactly the right shape."},
+  {"t":"Add a system prompt rule to use only the account the user logged in with","ok":false,"why":"The testers' message already shows the model accepting a claimed identity, and a prompt rule can be talked past."},
+  {"t":"Ask the user to confirm the account number before the tool is invoked","ok":false,"why":"An attacker will simply confirm. Confirmation is not proof that the person owns the account."}
+ ],
+ "takeaway":"Never let the model supply identity; bind it from the authenticated session.",
+ "source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+},
+{
+ "objective":"3.2",
+ "angle":"secret placed in the system prompt",
+ "difficulty":"easy",
+ "stem":"A prototype's system prompt includes a shipping carrier's API key so that Claude can put it into the headers argument of a generic HTTP tool. The team is preparing to open the assistant to the public. What should the architect change?",
+ "options":[
+  {"t":"Give Claude a carrier tool whose server code attaches the key itself","ok":true,"why":"The key never enters model context, so no prompt leak or injection can reveal it, and the tool is narrower."},
+  {"t":"Add a firm instruction that the key must never be shown to any user","ok":false,"why":"Instructions reduce casual disclosure, but determined users can often extract prompt contents."},
+  {"t":"Encode the key in the prompt and have Claude decode it for each call","ok":false,"why":"Encoding is not protection. A user can ask for the encoded text and decode it just as easily."},
+  {"t":"Scan replies for the key's pattern and block any response containing it","ok":false,"why":"A filter misses split or transformed copies, and the key still sits in context and request logs."}
+ ],
+ "takeaway":"Secrets belong in tool code, not in anything the model can read.",
+ "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-prompt-leak"
+},
+{
+ "objective":"3.2",
+ "angle":"credential-injecting proxy for code-executing agent",
+ "difficulty":"hard",
+ "stem":"A data agent writes and runs its own Python against a market data vendor, and it reads files that customers upload. The vendor issues only one long-lived, full-access key, currently set as an environment variable in the sandbox. The team controls the sandbox's network. Which design best protects the key?",
+ "options":[
+  {"t":"Keep the key on a proxy outside the sandbox that adds it to vendor requests","ok":true,"why":"Code in the sandbox can call the vendor but can never read the key, whatever an uploaded file persuades it to run."},
+  {"t":"Exchange the key for a short-lived, read-only token at the start of each run","ok":false,"why":"This would be a strong design, but the vendor issues only one long-lived full-access key."},
+  {"t":"Keep the variable and restrict sandbox egress to the vendor's API host alone","ok":false,"why":"Egress limits help, but code can still read the key and write it into outputs that users receive."},
+  {"t":"Keep the variable and deny shell commands that print environment variables","ok":false,"why":"The agent runs its own Python, which reads the environment without using any shell command."}
+ ],
+ "takeaway":"If an agent runs code, a secret in its environment is exposed; inject it outside the boundary.",
+ "source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+ "objective":"3.2",
+ "angle":"share project MCP config without sharing secrets",
+ "difficulty":"easy",
+ "stem":"A team wants everyone to use the same ticketing MCP server through the repository's .mcp.json. Each developer has a personal ticketing token, and the old shared token committed by mistake has already been revoked. How should the server entry handle credentials?",
+ "options":[
+  {"t":"Reference an environment variable such as ${TICKET_TOKEN} in the header","ok":true,"why":"The shared file carries no secret, and each developer's own token is expanded from their environment."},
+  {"t":"Commit a new shared token that has only read access to the ticket system","ok":false,"why":"A committed token is still exposed to anyone with the repository, and actions lose per-user attribution."},
+  {"t":"Ask each developer to edit the file locally and never commit that change","ok":false,"why":"One accidental commit leaks a token again, and the shared file would be permanently dirty."},
+  {"t":"Move the server to each developer's user scope with their token inside","ok":false,"why":"This keeps secrets out of git but drops the shared project configuration the team asked for."}
+ ],
+ "takeaway":"Commit the configuration, not the secret: use environment variable expansion in .mcp.json.",
+ "source":"https://code.claude.com/docs/en/mcp"
+},
+{
+ "objective":"3.2",
+ "angle":"federate CI identity instead of a stored API key",
+ "difficulty":"medium",
+ "stem":"A GitHub Actions workflow calls the Claude API with an API key stored as a repository secret. Security's finding reads: \"No long-lived credential may exist that could be copied out of CI and used elsewhere.\" Which change satisfies the finding?",
+ "options":[
+  {"t":"Use Workload Identity Federation so each run gets a short-lived token","ok":true,"why":"The workflow presents its own signed identity and receives a token that expires quickly, so no static key is stored."},
+  {"t":"Move the key to a cloud secrets manager and fetch it at the start of each run","ok":false,"why":"This improves storage and audit, but the key fetched into CI is still long-lived and reusable if copied."},
+  {"t":"Set the key to expire in 30 days and automate its monthly replacement","ok":false,"why":"Rotation suits places without an identity provider, but a copied key would still work for weeks."},
+  {"t":"Issue a service account key scoped to a workspace used only for CI","ok":false,"why":"This limits the damage and improves attribution, yet it remains a static credential the finding forbids."}
+ ],
+ "takeaway":"Where a workload has an identity provider, exchange it for short-lived tokens instead of storing keys.",
+ "source":"https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"
+},
+{
+ "objective":"3.2",
+ "angle":"request minimal scopes and step up on demand",
+ "difficulty":"medium",
+ "stem":"An MCP client asks for every scope a server supports, including project administration, at first sign-in, so users never see a second consent screen. Most sessions only read issues. A stolen token last month deleted a project. Which authorization design should the architect choose?",
+ "options":[
+  {"t":"Request basic read scope first and step up when the server reports more is needed","ok":true,"why":"Most tokens then carry only read access. The server's insufficient_scope challenge triggers consent for rarer operations."},
+  {"t":"Keep requesting all scopes but shorten access token lifetime to a few minutes","ok":false,"why":"A shorter window helps, but every live token can still delete projects during that window."},
+  {"t":"Keep requesting all scopes but require user confirmation in the client for deletes","ok":false,"why":"A client prompt does not constrain a stolen token used from somewhere else."},
+  {"t":"Request all scopes but store the tokens encrypted in the operating system keychain","ok":false,"why":"Secure storage lowers theft risk but leaves each token with far more power than most sessions need."}
+ ],
+ "takeaway":"Start with minimal scopes and escalate incrementally when an operation requires it.",
+ "source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"
+},
+{
+ "objective":"3.2",
+ "angle":"local HTTP server exposed without origin checks",
+ "difficulty":"medium",
+ "stem":"A developer's local MCP server exposes tools that read internal files over Streamable HTTP. It listens on 0.0.0.0 with no authentication and ignores request headers, since \"it's only for my laptop.\" The laptop joins public networks. Which changes remove the main exposures? (Select TWO.)",
+ "options":[
+  {"t":"Bind the server to 127.0.0.1 so other machines on the network cannot connect","ok":true,"why":"Listening on all interfaces lets anyone on a shared network call the file tools. Localhost binding stops that."},
+  {"t":"Validate the Origin header and reject requests from unexpected web origins","ok":true,"why":"A web page in the developer's browser can reach localhost through DNS rebinding unless the server checks Origin."},
+  {"t":"Switch the listener to a random high port number that changes on each restart","ok":false,"why":"Ports can be scanned quickly, so obscurity does not stop other machines or web pages from reaching it."},
+  {"t":"Add a warning to each tool description that the files are for internal use","ok":false,"why":"Descriptions guide the model. They have no effect on who can send requests to the server."},
+  {"t":"Set every file tool's annotations to read-only so clients treat it as safe","ok":false,"why":"Annotations are hints for clients. An attacker calling the server directly still receives file contents."}
+ ],
+ "takeaway":"Local HTTP servers should bind to localhost and validate Origin.",
+ "source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"
+}
+]

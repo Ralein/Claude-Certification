@@ -1,0 +1,442 @@
+[
+ {
+  "objective": "2.4",
+  "angle": "Programmatic tool calling keeps intermediate records out",
+  "difficulty": "medium",
+  "stem": "A finance agent checks 80 cost centers by calling a ledger tool once per center, then reports the few that are over budget. Every line item lands in context, although only the totals matter. The loop is the same each run. Which change fits best?",
+  "options": [
+   {
+    "t": "Let Claude call the ledger tool from code and return only the overruns",
+    "ok": true,
+    "why": "A script loops over centers and filters in the sandbox, so line items never enter the conversation."
+   },
+   {
+    "t": "Clear older tool results with context editing as the loop progresses",
+    "ok": false,
+    "why": "This caps growth, but each result still enters context once, and cleared figures may be needed for the report."
+   },
+   {
+    "t": "Defer the ledger tool definition and load it through tool search",
+    "ok": false,
+    "why": "One tool definition is tiny here; the tokens come from the results of calling it 80 times."
+   },
+   {
+    "t": "Cache the growing conversation so each turn resends it cheaply",
+    "ok": false,
+    "why": "It lowers the price of rereading line items that the task never needed in context at all."
+   }
+  ],
+  "takeaway": "When code can aggregate results, keep the raw records out of the context.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Return targeted edits instead of full document rewrites",
+  "difficulty": "medium",
+  "stem": "A contract tool asks Claude to fix defined-term capitalization and returns the whole 30-page contract each time. Typically under 20 words change. Input is billed at a fifth of the output price, and code can apply find-and-replace edits reliably. Which change saves most?",
+  "options": [
+   {
+    "t": "Ask for a list of edits and apply them in code",
+    "ok": true,
+    "why": "Output shrinks from a whole contract to a few lines, and output is the expensive side here."
+   },
+   {
+    "t": "Cache the contract so that its input is read cheaply",
+    "ok": false,
+    "why": "Caching leaves the rewritten contract in the output, which costs far more than the input."
+   },
+   {
+    "t": "Send only the pages that contain defined terms",
+    "ok": false,
+    "why": "Defined terms recur throughout contracts, so most pages would still go in and come back out."
+   },
+   {
+    "t": "Run the same request through the Batches API",
+    "ok": false,
+    "why": "This halves the price but still generates the whole contract, far short of removing almost all output."
+   }
+  ],
+  "takeaway": "Do not pay to have unchanged text written back to you.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Strip markup and boilerplate from fetched pages",
+  "difficulty": "easy",
+  "stem": "A support assistant inserts the raw HTML of three help articles into each prompt. The article text is what answers questions, but menus, scripts, styling and footers make up most of the characters. Which change reduces tokens without losing useful content?",
+  "options": [
+   {
+    "t": "Convert each page to its article text before inserting",
+    "ok": true,
+    "why": "The answers live in the article body, so removing markup and navigation discards only noise."
+   },
+   {
+    "t": "Insert one article per question instead of all three",
+    "ok": false,
+    "why": "This can drop the article that holds the answer and leaves the markup noise in the one kept."
+   },
+   {
+    "t": "Truncate each page's HTML after a fixed character count",
+    "ok": false,
+    "why": "Menus and scripts often come first, so truncation may keep noise and cut the article."
+   },
+   {
+    "t": "Tell Claude in the prompt to ignore HTML tags and menus",
+    "ok": false,
+    "why": "The tokens are still sent and billed whether or not the model is told to disregard them."
+   }
+  ],
+  "takeaway": "Clean retrieved content before it enters the context.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Caching unrepaid when calls outlast the lifetime",
+  "difficulty": "hard",
+  "stem": "A legal-hold checker runs about six times a day at unpredictable times, usually hours apart. Each run sends the same 30,000-token rulebook plus a new memo. A developer asks how to cut input cost by caching. Cache writes cost 1.25x base input (5 minutes) or 2x (1 hour). What should the architect advise?",
+  "options": [
+   {
+    "t": "Leave caching off, since entries would expire unread",
+    "ok": true,
+    "why": "Runs are hours apart, beyond either lifetime, so each write would cost a premium and never be read."
+   },
+   {
+    "t": "Cache the rulebook with the 1-hour lifetime option",
+    "ok": false,
+    "why": "Runs are usually hours apart, so most writes would expire unused after costing double."
+   },
+   {
+    "t": "Cache the rulebook with the 5-minute default lifetime",
+    "ok": false,
+    "why": "Entries would almost always lapse before the next run, adding the write premium to every call."
+   },
+   {
+    "t": "Send a warm-up request every few minutes all day",
+    "ok": false,
+    "why": "Hundreds of daily refreshes of 30,000 tokens cost far more than six uncached runs."
+   }
+  ],
+  "takeaway": "Caching pays only when the prefix is reused before it expires.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Downscale images to the resolution the task needs",
+  "difficulty": "medium",
+  "stem": "A warehouse service sends a full 12-megapixel phone photo with each call, to decide whether a pallet is wrapped or unwrapped. Evaluation shows the judgment is just as accurate on much smaller copies. Image tokens dominate each request. What is the best change?",
+  "options": [
+   {
+    "t": "Send each photo resized to the tested smaller size",
+    "ok": true,
+    "why": "Image tokens scale with resolution up to the limit, and the evals show the smaller size loses nothing."
+   },
+   {
+    "t": "Upload each photo through the Files API and send its ID",
+    "ok": false,
+    "why": "This changes how the image is delivered, while the model still processes the same pixels."
+   },
+   {
+    "t": "Crop each photo to its central quarter before sending",
+    "ok": false,
+    "why": "The pallet may not be centered, and cropping was not what the evaluation showed to be safe."
+   },
+   {
+    "t": "Describe the photo in text using a second model call",
+    "ok": false,
+    "why": "The describing call still processes the full image and adds its own output tokens."
+   }
+  ],
+  "takeaway": "Send images at the smallest size your evaluation shows is sufficient.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Excess context lowers accuracy; select relevant history",
+  "difficulty": "medium",
+  "stem": "A clinic scheduling assistant was given each patient's entire five-year message history \"to be safe.\" It fits the window and the budget, yet evals show it now picks outdated preferences more often than before. Nothing else in the request changed. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Supply only current preferences and recent notes",
+    "ok": true,
+    "why": "More context is not automatically better; stale material competes with current facts and lowers accuracy."
+   },
+   {
+    "t": "Keep the archive and raise effort so conflicts are reasoned out",
+    "ok": false,
+    "why": "More reasoning costs latency and still has to guess which of several old statements is current."
+   },
+   {
+    "t": "Keep the archive and move it after the question in the prompt",
+    "ok": false,
+    "why": "Placing long material after the query tends to weaken results, and outdated entries remain."
+   },
+   {
+    "t": "Keep the archive and cache it to make each call less costly",
+    "ok": false,
+    "why": "Budget is not the complaint; the accuracy drop comes from what the model has to sift through."
+   }
+  ],
+  "takeaway": "Fitting in the window does not make context worth including.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Choose retrieval depth from measured accuracy and tokens",
+  "difficulty": "hard",
+  "stem": "A manuals assistant must stay at or above 90% answer accuracy and wants the fewest input tokens. The evaluation of retrieval depth is shown. Latency is acceptable at every depth that was tested. Which configuration should be chosen?",
+  "exhibit": {
+   "title": "Evaluation on 400 questions",
+   "lang": "text",
+   "code": "chunks   accuracy   input tokens\n  3        86%         3,000\n  6        91%         5,500\n 12        93%        10,500\n 25        92%        21,000"
+  },
+  "options": [
+   {
+    "t": "Retrieve 6 chunks",
+    "ok": true,
+    "why": "It is the smallest tested depth that clears 90%, using about half the tokens of the next."
+   },
+   {
+    "t": "Retrieve 12 chunks",
+    "ok": false,
+    "why": "Accuracy is highest, but the goal is fewest tokens above the floor, and 6 already clears it."
+   },
+   {
+    "t": "Retrieve 3 chunks",
+    "ok": false,
+    "why": "It is the cheapest depth tested, but at 86% it fails the stated 90% accuracy requirement."
+   },
+   {
+    "t": "Retrieve 25 chunks",
+    "ok": false,
+    "why": "It costs four times as much as 6 chunks for one point of accuracy nobody asked for."
+   }
+  ],
+  "takeaway": "Set retrieval depth at the cheapest point that meets the quality bar.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Extract once at ingest for repeated field queries",
+  "difficulty": "hard",
+  "stem": "Each 100,000-token lease is queried about 40 times a year, on scattered days, almost always for the same 15 fields such as rent, term and break dates. Staff accept checking the source for rare other questions. Which design uses the fewest tokens?",
+  "options": [
+   {
+    "t": "Extract the 15 fields once at intake and query that record",
+    "ok": true,
+    "why": "One pass reads the lease, and later questions use a tiny record. Rare other questions can return to the source."
+   },
+   {
+    "t": "Cache each lease with the 1-hour lifetime when it is queried",
+    "ok": false,
+    "why": "Queries fall on scattered days, so entries expire between them and the full lease is rewritten."
+   },
+   {
+    "t": "Retrieve matching passages from the lease on every question",
+    "ok": false,
+    "why": "This beats sending the lease, but still spends thousands of tokens re-finding the same fields each time."
+   },
+   {
+    "t": "Summarize each lease in a page and answer from the summary",
+    "ok": false,
+    "why": "A free-form summary may omit or blur the exact dates and figures these questions need."
+   }
+  ],
+  "takeaway": "When the same facts are asked repeatedly over long gaps, extract them once.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Ablate prompt sections against evals before trimming",
+  "difficulty": "medium",
+  "stem": "A 12,000-token underwriting prompt must be cut to 8,000. Nobody knows which of its nine sections still affect decisions; several were added years ago. An evaluation set of 600 adjudicated cases exists. Quality must hold on rare cases too. What should the architect do first?",
+  "options": [
+   {
+    "t": "Remove one section at a time and measure the effect on the cases",
+    "ok": true,
+    "why": "It reveals which sections change outcomes, so the cut takes dead weight rather than guessed weight."
+   },
+   {
+    "t": "Cut the oldest sections first until the prompt reaches 8,000",
+    "ok": false,
+    "why": "Age does not show whether a rule still matters; an old section may govern rare but important cases."
+   },
+   {
+    "t": "Have Claude rewrite the whole prompt to two thirds of its length",
+    "ok": false,
+    "why": "A rewrite changes everything at once and can silently drop conditions, with no view of which mattered."
+   },
+   {
+    "t": "Cache the prompt so that its full 12,000 tokens cost much less",
+    "ok": false,
+    "why": "The requirement is to cut the prompt to 8,000 tokens, and caching does not shorten it."
+   }
+  ],
+  "takeaway": "Find out what each part of the context does before deleting it.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Load only the instructions for the routed product",
+  "difficulty": "medium",
+  "stem": "An insurer's prompt holds rules for eight product lines, and each request concerns one, known from the page the user is on. Evals show Claude sometimes applies another line's rules. Traffic is light and sporadic. Which change addresses both cost and errors?",
+  "options": [
+   {
+    "t": "Assemble the prompt from shared rules plus that line's rules",
+    "ok": true,
+    "why": "The line is known in advance, so irrelevant rules can be left out, saving tokens and removing the confusion."
+   },
+   {
+    "t": "Cache the full eight-line prompt and keep sending all of it",
+    "ok": false,
+    "why": "Sporadic traffic limits cache reuse, and the other lines' rules would still be there to misapply."
+   },
+   {
+    "t": "Label each line's rules with tags and name the current line",
+    "ok": false,
+    "why": "This may reduce mix-ups but still pays for seven unused rule sets on every request."
+   },
+   {
+    "t": "Summarize all eight rule sets together into one short guide",
+    "ok": false,
+    "why": "Compression loses conditions and blends products, which is the error the evals already show."
+   }
+  ],
+  "takeaway": "If you know which instructions apply, send only those.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Filtering and pagination parameters bound oversized tool results",
+  "difficulty": "medium",
+  "stem": "An incident agent's log search keeps overflowing its context, as the trace shows. The agent usually needs recent errors for one service, but some investigations must look further back. The tool is owned by the same team. Which tool change keeps context small without blocking those cases?",
+  "options": [
+   {
+    "t": "Add filter and page parameters with a small default",
+    "ok": true,
+    "why": "Results are bounded by default, and the agent can widen the window or page back when it needs to."
+   },
+   {
+    "t": "Truncate every result to the most recent 100 lines inside the tool",
+    "ok": false,
+    "why": "It bounds size but gives no way to reach older entries that some investigations require."
+   },
+   {
+    "t": "Return all lines and clear them from history after the next turn",
+    "ok": false,
+    "why": "The oversized result still enters context once, which may already overflow the window."
+   },
+   {
+    "t": "Return a model-written summary of all matching lines for each call",
+    "ok": false,
+    "why": "Every call still processes everything, and a summary can hide the exact error text needed."
+   }
+  ],
+  "takeaway": "Give tools parameters that let the agent ask for less.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "exhibit": {
+   "title": "Trace excerpt",
+   "lang": "json",
+   "code": "{\"tool\": \"search_logs\",\n \"input\": {\"query\": \"timeout\"}}\n{\"tool_result\": \"48,112 lines, all services,\n  all severities, last 90 days\",\n \"approx_tokens\": 212000}"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Remove redundant quoted thread text before classification",
+  "difficulty": "medium",
+  "stem": "A service classifies the latest customer email in long threads. Each request includes the whole thread, where every reply quotes all earlier ones, plus legal footers. Some customers write \"as I said before.\" Which TWO changes cut tokens while keeping what is needed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Keep each message once, stripping the quoted copies",
+    "ok": true,
+    "why": "Earlier content stays available for back references, but it is no longer repeated at every depth."
+   },
+   {
+    "t": "Strip the legal footers and signature blocks",
+    "ok": true,
+    "why": "Footers repeat on every message and carry nothing that determines the class."
+   },
+   {
+    "t": "Send only the newest message of each thread",
+    "ok": false,
+    "why": "References such as \"as I said before\" would then point to text the model cannot see."
+   },
+   {
+    "t": "Cap each request at the first 1,000 tokens",
+    "ok": false,
+    "why": "A fixed cap may cut off the newest message, which is the one being classified."
+   },
+   {
+    "t": "Move the thread from user turn to system prompt",
+    "ok": false,
+    "why": "The same tokens are sent from another place, so nothing is saved."
+   }
+  ],
+  "takeaway": "Remove repetition and boilerplate while keeping each distinct fact once.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Resent history makes input grow quadratically with turns",
+  "difficulty": "medium",
+  "stem": "An architect is budgeting a chat where each turn adds about 2,000 tokens to the history and the whole history is resent each time, without caching. The first request is 2,000 tokens. Roughly how many input tokens does a 20-turn conversation use in total?",
+  "options": [
+   {
+    "t": "About 420,000 tokens",
+    "ok": true,
+    "why": "The requests are 2,000, 4,000 and so on to 40,000, which sum to 420,000."
+   },
+   {
+    "t": "About 40,000 tokens",
+    "ok": false,
+    "why": "This is the size of the final request alone, not the sum over all twenty requests."
+   },
+   {
+    "t": "About 800,000 tokens",
+    "ok": false,
+    "why": "This multiplies the largest request by twenty, as if every turn carried the full history."
+   },
+   {
+    "t": "About 80,000 tokens",
+    "ok": false,
+    "why": "This doubles the final history, which ignores that earlier turns are resent many times."
+   }
+  ],
+  "takeaway": "Total input across a conversation is the sum of every growing request.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Attribute token growth per component before acting",
+  "difficulty": "hard",
+  "stem": "Input spend on a shared assistant has jumped, and three teams each suspect a different change. What the architect has so far is shown. Nothing has been changed or rolled back since then. What should the architect do first?",
+  "options": [
+   {
+    "t": "Break down logged request usage and size by component and date",
+    "ok": true,
+    "why": "Three changes are candidates and none has been measured; a breakdown shows which one, if any, explains the doubling."
+   },
+   {
+    "t": "Revert the retrieval setting, the likeliest source of large input",
+    "ok": false,
+    "why": "It is a plausible guess, but no evidence yet singles it out from the tools or prompt."
+   },
+   {
+    "t": "Move the new tools behind tool search to shrink every request",
+    "ok": false,
+    "why": "This helps only if definitions drove the growth, which nothing has yet established."
+   },
+   {
+    "t": "Enable caching on tools and system prompt to halve the spend",
+    "ok": false,
+    "why": "It may lower the bill but hides the cause, and retrieved content could still be growing."
+   }
+  ],
+  "takeaway": "Measure where the tokens went before choosing a fix.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/token-counting",
+  "exhibit": {
+   "title": "Known facts",
+   "lang": "text",
+   "code": "invoice, input:   Oct $11,200    Nov $22,900\nrequests:         flat\n\nshipped in Nov:\n  team A  six new tools\n  team B  longer system prompt\n  team C  new retrieval setting\nper-request usage: logged, not yet analyzed"
+  }
+ }
+]

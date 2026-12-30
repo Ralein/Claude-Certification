@@ -21,6 +21,7 @@ Source URLs: cc files map to https://code.claude.com/docs/en/<name with first _ 
 
 ## Rules
 - Exactly 4 options with one `ok:true`. About 1 item in 8: 5 options with two correct, and the stem ends "(Select TWO.)". Single-answer stems must not say how many.
+- Each option must make sense on its own (no "that step" or "the same rule" pointing at another option).
 - Options get shuffled: never refer to option letters or positions, no "all/none of the above".
 - Every `why` is specific to this situation, 12-35 words. The wrong options must be things a competent engineer might pick: true statements that solve a different problem, treat a symptom, are too heavy, or are too weak. No jokes, no invented features unless the item tests recognising one.
 - LENGTH BALANCE: the correct option must not stand out. Across a file it may be the longest option in at most 35% of items AND the shortest in at most 30%. Aim for an even spread: longest, second, third and shortest about a quarter each. Keep options within about 30% of each other in length, and avoid giveaway words (always, never, only) in wrong options.
@@ -39,3 +40,11 @@ Write each file with the Write tool, then run `node scripts/check.mjs file <path
 `node -e 'const b=require("./docs-dev/batches.json")[N-1];console.log(b);'` (put your batch number for N) lists your files; `grep` each path in docs-dev/manifest.json for its count and scenario mix. Before writing an objective, plan ALL its angles across all its files (parts a, b, c...) so no two items test the same idea. Then write one file at a time, check it, and move on. Finish every file in your batch. Keep the last file as careful as the first: re-read each stem once for typos, and re-check that the stem rules out the runner-up. Do not call the advisor and do not spawn agents.
 Quality reference: read `node scripts/show.mjs question-bank/CCDV-F/d5o3a.json 1 4 --key` once.
 Several writers run at once: put any helper script or temporary file in your own subfolder, /private/tmp/claude-501/s/440216872764/scratchpad/b<batch number>/, and edit only the question files in your batch.
+
+## Make the stem matter (added after testing)
+In a test, a reader could pick the right option without seeing the stem in nearly all items. Anthropic's own samples behave the same way, so this is normal, but we want harder practice. In every file, at least 40% of items (all "hard" ones) must be FLIP items: all four options are sensible moves in some real situation, and one or two facts in the stem decide. If you changed that fact, a different listed option would win. Ways to do it:
+- Let the usual loser win where the facts support it: a prompt edit beats a hook because the rule is a style preference; a larger tier or higher effort wins because evals show the smaller one failing at reasoning; a single agent beats subagents; a full gate beats a scoped one because every action is irreversible; wait and measure beats a fix; the blunt simple option beats the careful two-part one.
+- Avoid the giveaway shape "one careful, scoped, two-step option against three extremes". Give wrong options the same care, scope and specificity as the right one.
+- No throwaway distractors ("use a bigger model", "add a stronger warning") unless the stem makes them tempting.
+- In select-two items, the two right answers must not be obvious halves of one plan.
+The `why` of the runner-up in a FLIP item should say which stem fact rules it out.

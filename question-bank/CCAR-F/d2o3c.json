@@ -1,0 +1,146 @@
+[
+{"objective":"2.3","scenario":1,"angle":"narrow action tool instead of generic account update","difficulty":"medium",
+"stem":"The support agent has update_account, which can change any account field. Audits show it has altered email addresses and credit limits while handling requests about moving house. Policy allows the agent to change shipping addresses and nothing else. What should change?",
+"options":[
+{"t":"Keep update_account, and have a hook require human approval for every call","ok":false,"why":"Fits when the agent may change many sensitive fields. Here only addresses are allowed, and approval slows each move."},
+{"t":"Keep update_account, and list the forbidden fields in the tool description","ok":false,"why":"The description guides selection and arguments but cannot stop a forbidden change."},
+{"t":"Replace it with update_shipping_address, which accepts only address fields","ok":true,"why":"The interface then matches the policy, so other fields cannot be changed at all."},
+{"t":"Keep update_account, and log old values so that bad edits can be undone","ok":false,"why":"Reversal is possible, but the changes still happen and may affect the customer first."}
+],
+"takeaway":"Shape tools so that disallowed actions are not expressible.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":1,"angle":"forced choice left on every loop iteration repeats","difficulty":"medium",
+"stem":"A support agent on a model that accepts forced tool use was meant to look up the customer first. It now calls get_customer until the turn limit and never answers. The loop code is below. What is the fix?",
+"exhibit":{"title":"Agent loop","lang":"python","code":"for turn in range(MAX_TURNS):\n    resp = client.messages.create(\n        model=MODEL, max_tokens=2048,\n        tools=TOOLS, messages=messages,\n        tool_choice={\"type\": \"tool\",\n                     \"name\": \"get_customer\"})\n    if resp.stop_reason != \"tool_use\":\n        break\n    messages += run_tools(resp)"},
+"options":[
+{"t":"Force the tool on the first request alone, then use auto afterwards","ok":true,"why":"Every request currently demands get_customer. Relaxing the choice lets later turns progress and end."},
+{"t":"Raise MAX_TURNS, so the model has room to move on to other tools","ok":false,"why":"Each request forces the same tool, so more turns just mean more identical calls."},
+{"t":"Return an is_error result on a second lookup, telling the model to stop","ok":false,"why":"The request still requires a call to get_customer, whatever the result says."},
+{"t":"Change the forced choice to any, so the model can pick another tool","ok":false,"why":"The repetition would ease, but every response must still be a tool call, so it never answers."}
+],
+"takeaway":"Apply a forced tool choice to the turn that needs it, not to the whole loop.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"2.3","scenario":1,"angle":"choose tool set for a returns specialist","difficulty":"medium",
+"stem":"A new returns specialist subagent checks whether an order can be returned and hands anything involving money to a billing specialist via the coordinator. It cannot verify identity itself; the coordinator does that and passes the customer ID. Which tools should it have? (Select TWO.)",
+"options":[
+{"t":"lookup_order, to read the items and delivery date","ok":true,"why":"Eligibility depends on order details, which is the core of this role."},
+{"t":"process_refund, so returns can finish in one step","ok":false,"why":"Money matters belong to the billing specialist in this design."},
+{"t":"get_customer, to confirm the identity once more","ok":false,"why":"Identity is established by the coordinator, and the ID is passed in."},
+{"t":"check_return_policy, to apply the window and item rules","ok":true,"why":"Deciding eligibility requires the policy rules for the item and timing."},
+{"t":"update_account, in case the customer has moved","ok":false,"why":"Account changes are outside the role and add a risky write capability."}
+],
+"takeaway":"Derive a subagent's tools from its stated responsibility and what others already do.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":2,"angle":"withhold one server while inheriting the rest","difficulty":"medium",
+"stem":"A debugging subagent should keep everything the main session has, including new MCP servers added later, except the deployment server, which it must never use. Which definition change does this?",
+"options":[
+{"t":"A tools list naming each tool the session has today except the deployment ones","ok":false,"why":"A fixed allowlist would not pick up servers added later, which the stem requires."},
+{"t":"A prompt line saying that deployment tools are off limits while debugging","ok":false,"why":"The tools stay available, and the subagent must never use them."},
+{"t":"A disallowedTools entry naming the deployment server as a whole","ok":true,"why":"The rest is inherited, including future servers, and every tool from that server is removed."},
+{"t":"An mcpServers list naming the servers that the subagent is allowed to use","ok":false,"why":"That field adds servers on top of inherited ones and does not remove any."}
+],
+"takeaway":"Use disallowedTools to subtract and tools to allow only what is listed.","source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"2.3","scenario":3,"angle":"report agent re-runs analysis it should receive","difficulty":"medium",
+"stem":"The report subagent has the document analysis tool and re-analyzes files that were already processed, sometimes reaching different numbers from the analysis subagent. The coordinator currently passes it just the topic. What should change?",
+"options":[
+{"t":"Keep the tool, and ask the report subagent to re-check just the key figures","ok":false,"why":"It still produces competing numbers and still works without the earlier findings."},
+{"t":"Pass it the findings and sources in its prompt, and remove the analysis tool","ok":true,"why":"It gets what it needs to write, and the duplicate analysis path disappears."},
+{"t":"Keep the tool, and run the analysis subagent twice so the results can be compared","ok":false,"why":"This adds work to reconcile a disagreement that need not arise."},
+{"t":"Remove the analysis tool and leave the topic as the only input to the report","ok":false,"why":"The subagent would then write without evidence, since it does not see the earlier work."}
+],
+"takeaway":"Give downstream agents the findings, not the means to redo them.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":3,"angle":"mostly deep verification stays with search agent","difficulty":"hard",
+"stem":"The synthesis subagent asks the coordinator to verify claims. A sample shows 80% of requests need several searches, comparing sources and judging which is credible. The rest are simple date checks. Round trips add about 10% to run time, which users accept. What should you do?",
+"options":[
+{"t":"Keep all verification routed through the coordinator to the search subagent","ok":true,"why":"Most checks are real research, the overhead is small and accepted, and roles stay clean."},
+{"t":"Give synthesis a narrow verify_fact tool and route the rest as before","ok":false,"why":"This wins when simple checks dominate. Here they are 20% of a modest overhead users accept."},
+{"t":"Give synthesis the full search tools so that it can verify for itself","ok":false,"why":"It moves research into the synthesis role and duplicates the search subagent."},
+{"t":"Have the search subagent gather extra context on every source up front","ok":false,"why":"It cannot predict which claims will be questioned, so much of that work is wasted."}
+],
+"takeaway":"Add a cross-role tool when simple needs dominate and the delay matters, otherwise keep roles.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":4,"angle":"shell access bypasses removal of write tools","difficulty":"medium",
+"stem":"A team removed Write and Edit from a codebase exploration subagent, but it still created a notes file with a shell redirect. Its job needs file listing, searching and reading, with no commands run. What should change?",
+"options":[
+{"t":"Add a deny rule that blocks commands containing a redirect character","ok":false,"why":"The shell offers many other ways to write, so pattern matching stays incomplete."},
+{"t":"Require approval for Bash so that a person can reject commands that write","ok":false,"why":"It adds interruptions for a tool that the role does not need at all."},
+{"t":"Keep Bash and state that the subagent is read-only in its description","ok":false,"why":"A description affects delegation, not what the tools can do."},
+{"t":"Limit it to Read, Grep and Glob, which removes Bash altogether","ok":true,"why":"Those three cover listing, searching and reading with no route to modify files."}
+],
+"takeaway":"A read-only agent with a shell is not read-only.","source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"2.3","scenario":4,"angle":"tools option removes built-ins, MCP tools remain","difficulty":"medium",
+"stem":"An agent must work on a remote repository solely through its MCP server's file tools. In testing, it sometimes used Read and Bash on the host machine instead. Which SDK option change fits?",
+"exhibit":{"title":"Current options","lang":"python","code":"ClaudeAgentOptions(\n  mcp_servers={\"repo\": repo_server},\n  allowed_tools=[\"mcp__repo__*\"],\n)"},
+"options":[
+{"t":"Add tools=[] so that no built-in tools are in context","ok":true,"why":"An empty tools list removes every built-in, and MCP tools are unaffected."},
+{"t":"Narrow allowed_tools to the individual repo tools","ok":false,"why":"This changes what is pre-approved. Built-in tools remain available to the model."},
+{"t":"Add allowed_tools entries that leave out Read and Bash","ok":false,"why":"They are already left out. Omission from that list does not remove a tool."},
+{"t":"Set permission_mode to acceptEdits for the session","ok":false,"why":"This approves more actions and does nothing to remove host tools."}
+],
+"takeaway":"Availability is set by tools or bare deny entries; allowed_tools only pre-approves.","source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"},
+
+{"objective":"2.3","scenario":4,"angle":"measure selection before and after reducing tools","difficulty":"easy",
+"stem":"A team plans to cut a developer agent's tools from 30 to 12 by moving some into subagents. A lead asks how they will know it helped and did not break anything. What should they do?",
+"options":[
+{"t":"Ask a few engineers after a week whether the agent feels more reliable","ok":false,"why":"Impressions are useful but cannot show how selection or completion changed."},
+{"t":"Run the same task set on both designs and compare tool choice and success","ok":true,"why":"A shared eval shows the change in selection accuracy and catches lost capability."},
+{"t":"Compare the token counts of the tool definitions in the two designs","ok":false,"why":"That measures context size, not whether the agent picks tools well or finishes tasks."},
+{"t":"Count how often the new subagents are spawned in the first production week","ok":false,"why":"Spawn counts show usage but not whether the answers or choices improved."}
+],
+"takeaway":"Verify a tool redistribution with the same eval before and after.","source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"2.3","scenario":4,"angle":"evidence that a tool set should be split","difficulty":"medium",
+"stem":"A team is deciding whether one developer agent's tool set should be divided among specialists. Which two observations most directly support dividing it? (Select TWO.)",
+"options":[
+{"t":"It often picks a similar tool from another area, despite clear descriptions","ok":true,"why":"Cross-area confusion that good descriptions have not fixed points to too many competing choices."},
+{"t":"A few tool calls return very large outputs that fill the context window","ok":false,"why":"That calls for filtering or delegating output, not for redistributing which tools exist."},
+{"t":"During docs tasks it runs deployment tools that those tasks never call for","ok":true,"why":"Using tools outside the task's role is the misuse that scoping prevents."},
+{"t":"One MCP server takes several seconds to connect when a session starts","ok":false,"why":"Startup delay is a connection matter and is unaffected by which agent holds the tools."},
+{"t":"A tool fails often because the backend behind it is frequently down","ok":false,"why":"Moving the tool to another agent leaves the unreliable backend as it is."}
+],
+"takeaway":"Split tools when selection or role discipline suffers.","source":"Exam guide"},
+
+{"objective":"2.3","scenario":5,"angle":"remove network tool from agent reading untrusted PRs","difficulty":"medium",
+"stem":"A CI agent reviews pull requests from outside contributors. It has Read, Grep and WebFetch, and runs where internal source code is checked out. Reviews never need outside pages. A security reviewer worries about instructions hidden in pull requests. What should change first?",
+"options":[
+{"t":"Add a prompt rule to ignore any instructions found inside changed files","ok":false,"why":"It lowers risk but cannot guarantee that injected text is never followed."},
+{"t":"Scan each pull request for suspicious phrases before the review begins","ok":false,"why":"Injected instructions can be phrased in countless ways that a filter misses."},
+{"t":"Remove WebFetch from this job, so an injected instruction cannot send data out","ok":true,"why":"The job does not need it, and without it an injection loses its route to leak code."},
+{"t":"Keep WebFetch, and have a person read the fetch log after every run","ok":false,"why":"By then any data has already left, and the tool is not needed."}
+],
+"takeaway":"Do not give agents that read untrusted input capabilities they do not need.","source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"},
+
+{"objective":"2.3","scenario":5,"angle":"pre-approval flag versus restricting built-in tools","difficulty":"hard",
+"stem":"A review job runs the command below. The runner's user settings allow all Bash commands, and a recent review executed a script from the pull request. Reviews need to read and search, nothing more. What should change?",
+"exhibit":{"title":"Pipeline step","lang":"bash","code":"claude -p \"Review this diff\" \\\n  --allowedTools \"Read,Grep,Glob\""},
+"options":[
+{"t":"Keep the flag, and add an instruction not to execute anything from the diff","ok":false,"why":"Bash stays available and pre-approved by the settings, so only wording protects the runner."},
+{"t":"Add --max-turns with a small value so the job ends before running scripts","ok":false,"why":"A script can run on an early turn, and the cap would also cut off real reviews."},
+{"t":"Add --permission-mode acceptEdits so that the run does not stop for prompts","ok":false,"why":"This approves more actions, which is the opposite of what the job needs."},
+{"t":"Add --tools \"Read,Grep,Glob\", which limits which built-in tools exist at all","ok":true,"why":"--allowedTools pre-approves but does not remove Bash. --tools restricts what is available."}
+],
+"takeaway":"Use --tools to restrict built-ins; --allowedTools only pre-approves.","source":"https://code.claude.com/docs/en/cli-reference"},
+
+{"objective":"2.3","scenario":6,"angle":"guaranteed JSON shape without forced tool use","difficulty":"medium",
+"stem":"An extractor used a forced tool call just to get JSON in a fixed shape. The team is moving to a model that rejects forced tool use. No action is taken by the tool itself. What should replace it?",
+"options":[
+{"t":"Structured outputs, using that same JSON schema as the format of the reply","ok":true,"why":"It constrains the response to the schema, which was the only purpose of the forced call."},
+{"t":"tool_choice auto with the same tool, parsing text whenever it is skipped","ok":false,"why":"The model may answer in free text, leaving the pipeline without a reliable shape."},
+{"t":"tool_choice any with the same tool as the single entry in the tools list","ok":false,"why":"any is also forced tool use and is rejected by the same models."},
+{"t":"A prefilled opening brace so that the model continues with a JSON object","ok":false,"why":"Prefilling the last assistant turn is not supported on current models."}
+],
+"takeaway":"For a fixed response shape, use structured outputs rather than forcing a tool.","source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"2.3","scenario":6,"angle":"extractor should not hold the warehouse write tool","difficulty":"medium",
+"stem":"An extraction agent holds write_to_warehouse along with its reading tools. Some records reach the warehouse before the schema and business checks, which run in application code, have finished. Every record must pass them first. What is the best design?",
+"options":[
+{"t":"Keep the tool, and tell the agent to wait for validation results before writing","ok":false,"why":"The agent can still write early, and the rule must hold for every record."},
+{"t":"Remove the tool, and have the pipeline code write records that pass checks","ok":true,"why":"The write then happens only after validation, by construction, with no model decision involved."},
+{"t":"Keep the tool, and run a nightly job that deletes records that fail checks","ok":false,"why":"Bad records sit in the warehouse all day, where downstream systems may read them."},
+{"t":"Keep the tool, and force it as the final call once extraction has finished","ok":false,"why":"Forcing controls which tool is called, not whether the checks have passed."}
+],
+"takeaway":"If code must validate first, let code perform the write.","source":"Exam guide"}
+]

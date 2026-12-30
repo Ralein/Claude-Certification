@@ -1,0 +1,702 @@
+[
+ {
+  "objective": "2.4",
+  "angle": "SDK retries multiplied by an application retry loop",
+  "difficulty": "hard",
+  "stem": "A travel booking service must answer or show a fallback page within seconds. During an API incident, logs show many more HTTP attempts per user action than the team intended, and the fallback appears very late. The team wants to keep its own loop, which logs each failure to its audit system. What should change?",
+  "exhibit": {
+   "title": "Client wrapper",
+   "lang": "python",
+   "code": "client = anthropic.Anthropic()\n\ndef ask(msgs):\n    for attempt in range(4):\n        try:\n            return client.messages.create(\n                model=MODEL,\n                max_tokens=800,\n                messages=msgs)\n        except anthropic.APIError as e:\n            audit.log(e)\n            sleep(2 ** attempt)\n    return FALLBACK"
+  },
+  "options": [
+   {
+    "t": "Set max_retries to 0 on the client so that the loop owns every attempt",
+    "ok": true,
+    "why": "The SDK retries twice by default, so four loop passes can make twelve calls. Disabling it keeps one audited attempt per pass."
+   },
+   {
+    "t": "Remove the outer loop and set max_retries to 3 so that the SDK handles it",
+    "ok": false,
+    "why": "This gives four attempts, but the team needs each failure in its audit log, which is why it wants to keep the loop."
+   },
+   {
+    "t": "Shorten the sleep in the loop so that the four passes finish much sooner",
+    "ok": false,
+    "why": "Each pass still hides up to three SDK attempts, so calls stay multiplied and hit a struggling service even faster."
+   },
+   {
+    "t": "Catch only InternalServerError in the loop so that fewer errors are retried",
+    "ok": false,
+    "why": "The incident errors are likely in that group, and each caught call has still already been retried inside the SDK."
+   }
+  ],
+  "takeaway": "Count SDK retries and your own retries together, and let one layer own them.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Jitter stops many workers retrying in lockstep",
+  "difficulty": "medium",
+  "stem": "Two hundred workers at a logistics company call the API. After a brief overload, metrics show request spikes exactly 1, 2, 4 and 8 seconds later, and each spike draws more errors. Which changes address the cause? (Select TWO.)",
+  "options": [
+   {
+    "t": "Add random jitter to each worker's backoff delay",
+    "ok": true,
+    "why": "The spikes show every worker waiting the same intervals. Randomness spreads their retries so the service is not hit all at once."
+   },
+   {
+    "t": "Limit how many calls the fleet can have in flight",
+    "ok": true,
+    "why": "A shared concurrency cap stops two hundred workers from arriving together and keeps recovery traffic within what the service can take."
+   },
+   {
+    "t": "Double the base delay used by every worker",
+    "ok": false,
+    "why": "Longer identical delays move the spikes later but keep them synchronized, so each one is just as large."
+   },
+   {
+    "t": "Raise each worker's maximum number of retries",
+    "ok": false,
+    "why": "More attempts add more synchronized waves. The problem is when the retries arrive, not how many are allowed."
+   },
+   {
+    "t": "Restart the workers that receive an error",
+    "ok": false,
+    "why": "Restarting loses the backoff state and tends to send a fresh request at once, which adds load."
+   }
+  ],
+  "takeaway": "Backoff without jitter and without a fleet limit turns recovery into repeated waves.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Model fallback triggered by errors it cannot fix",
+  "difficulty": "hard",
+  "stem": "A retailer's assistant falls back to a smaller model on any API error. Since a release on Monday, most traffic is served by the fallback and quality complaints rose. The release changed how the request is built. What is the best correction?",
+  "options": [
+   {
+    "t": "Fix the request, and limit fallback to errors that another model can actually avoid",
+    "ok": true,
+    "why": "The 400 comes from a code defect. Removing the prefill restores the primary, and narrower rules stop fallback from hiding such defects again."
+   },
+   {
+    "t": "Retry the primary three times with backoff before the code falls back to the smaller model",
+    "ok": false,
+    "why": "The log shows a deterministic 400 from the request content, so the three retries only add delay before the same fallback."
+   },
+   {
+    "t": "Keep the fallback rule and switch the primary to the smaller model until complaints stop",
+    "ok": false,
+    "why": "Complaints are about the smaller model's quality, so making it primary locks in the problem and leaves the defect in place."
+   },
+   {
+    "t": "Alert when the fallback share passes a threshold and keep the current rule for availability",
+    "ok": false,
+    "why": "An alert would be useful, but the log already shows the cause, and users stay on the weaker model in the meantime."
+   }
+  ],
+  "takeaway": "Fallback is for conditions another model can avoid, not for your own invalid requests.",
+  "source": "https://platform.claude.com/docs/en/api/errors",
+  "exhibit": {
+   "title": "Gateway log",
+   "lang": "text",
+   "code": "primary   status=400 type=invalid_request_error\n  msg=\"This model does not support assistant\n       message prefill. The conversation must\n       end with a user message.\"\nfallback  status=200 stop_reason=end_turn"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Authentication error needs a credential fix",
+  "difficulty": "easy",
+  "stem": "An HR chatbot stopped working on the first of the month. Every request returns 401 authentication_error, including simple test prompts from a developer's script that uses the same key. The API status page is normal. What should the developer do first?",
+  "options": [
+   {
+    "t": "Check whether the API key has expired or been revoked, and replace it",
+    "ok": true,
+    "why": "A 401 is about the credential. All requests failing, even trivial ones with the same key, points at the key itself."
+   },
+   {
+    "t": "Raise the retry count so that brief authentication failures are absorbed",
+    "ok": false,
+    "why": "Every request fails, so this is not brief. A rejected credential stays rejected on each retry."
+   },
+   {
+    "t": "Check that the key's workspace has access to the model being requested",
+    "ok": false,
+    "why": "A missing permission returns 403 permission_error. This response says the credential itself was not accepted."
+   },
+   {
+    "t": "Reduce the request rate, since the new month may have reset the limits",
+    "ok": false,
+    "why": "Rate limit problems return 429. A single test prompt also fails with 401, so volume is not involved."
+   }
+  ],
+  "takeaway": "401 means the credential is bad, while 403 means it lacks permission.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Not found error from a retired model ID",
+  "difficulty": "easy",
+  "stem": "A museum's audio guide backend has not been deployed in a year. All calls now return 404 not_found_error. The endpoint URL is unchanged, and the error message names the model value taken from an environment variable. What is the right correction?",
+  "options": [
+   {
+    "t": "Update the configured model ID to a current one and test the outputs",
+    "ok": true,
+    "why": "The message points at the model value, and an old ID can be retired. Testing matters because a newer model may behave differently."
+   },
+   {
+    "t": "Upgrade the SDK package and redeploy, keeping the same configuration",
+    "ok": false,
+    "why": "A newer SDK still sends the configured model ID, so the server would return the same not-found error."
+   },
+   {
+    "t": "Retry with backoff, because not-found errors clear once capacity returns",
+    "ok": false,
+    "why": "A 404 means the named resource does not exist. It is not a capacity signal and will not clear."
+   },
+   {
+    "t": "Rotate the API key, since old keys lose access to models over time",
+    "ok": false,
+    "why": "Credential problems return 401 or 403. This response is a 404 that names the model."
+   }
+  ],
+  "takeaway": "A 404 naming the model usually means the pinned ID is wrong or retired.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Stream long generations to avoid connection timeouts",
+  "difficulty": "medium",
+  "stem": "A grant-writing tool generates long reports with a large max_tokens value in a non-streaming call. Short sections succeed, but full reports often fail after several minutes when a network device closes the idle connection. The user is waiting and needs the report now. What is the best fix?",
+  "options": [
+   {
+    "t": "Use streaming and collect the final message with the SDK helper",
+    "ok": true,
+    "why": "Streaming keeps data flowing, so the connection is not idle, and the helper still returns one complete message to the existing code."
+   },
+   {
+    "t": "Submit each report through the Message Batches API and poll for it",
+    "ok": false,
+    "why": "Batches avoid long-held connections, but most-within-an-hour timing does not suit a user who is waiting for the report now."
+   },
+   {
+    "t": "Raise the client timeout so the SDK waits longer for the response",
+    "ok": false,
+    "why": "The network device closes the idle connection, not the SDK. A longer client timeout cannot keep that path open."
+   },
+   {
+    "t": "Lower max_tokens so that each report finishes before the cutoff",
+    "ok": false,
+    "why": "The users need full reports. A lower limit would truncate them in order to work around the transport problem."
+   }
+  ],
+  "takeaway": "For long interactive generations, stream even if you only need the final message.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Resuming a dropped text stream on current models",
+  "difficulty": "hard",
+  "stem": "A translation app uses a current model with plain text output. A mobile connection drops after 3,000 words have streamed to the screen. Generating them again is slow and costly, and users accept a minor seam. How should the app recover?",
+  "options": [
+   {
+    "t": "Send the partial text in a new user message and ask the model to continue from its end",
+    "ok": true,
+    "why": "Current models reject prefill, so the partial goes in a user turn with a continue instruction. It reuses the work already done."
+   },
+   {
+    "t": "Put the partial text in a final assistant message so that the model carries on from there",
+    "ok": false,
+    "why": "Claude 4.6 and later reject a prefilled last assistant message with a 400 error, so this approach fails on a current model."
+   },
+   {
+    "t": "Discard the partial text and send the original request again from the beginning",
+    "ok": false,
+    "why": "This suits schema-bound output, but here the text is plain, a small seam is acceptable, and regenerating is the stated cost."
+   },
+   {
+    "t": "Send the original request again and drop the first 3,000 words of the new output",
+    "ok": false,
+    "why": "A second generation will not match the first word for word, so cutting by count can repeat or lose passages."
+   }
+  ],
+  "takeaway": "On current models, resume a dropped text stream with a user turn, not a prefill.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Partial tool blocks cannot be recovered after interruption",
+  "difficulty": "hard",
+  "stem": "An agent stream drops partway through a response. The client received a finished text block explaining the plan, then about half of the JSON for a tool_use block. No tool has run. What should the recovery code carry forward?",
+  "options": [
+   {
+    "t": "The finished text only, and let the model issue the tool call again",
+    "ok": true,
+    "why": "Tool use blocks cannot be partially recovered. Recovery resumes from the latest text block and the model produces a fresh, complete call."
+   },
+   {
+    "t": "The text and the partial tool block, adding the missing closing braces",
+    "ok": false,
+    "why": "Closing the braces makes JSON parse, not the arguments correct. Values may be cut off or parameters missing."
+   },
+   {
+    "t": "The text and a tool_result marked is_error for the half-received call",
+    "ok": false,
+    "why": "A result must answer a complete tool_use block in the history, and a truncated block cannot be sent back as one."
+   },
+   {
+    "t": "The partial JSON as a string, asking the model to finish the fragment",
+    "ok": false,
+    "why": "Splicing generated fragments into structured input is fragile, and the API cannot resume a tool block from the middle."
+   }
+  ],
+  "takeaway": "Resume from the last text block; a half-received tool call has to be generated again.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Interrupted schema-constrained output must be regenerated",
+  "difficulty": "medium",
+  "stem": "A lab system streams results constrained by output_config.format and loads the JSON into a database. A connection drops with about 80 percent of the JSON received. A retry costs little compared with a bad record. What should the code do?",
+  "options": [
+   {
+    "t": "Discard the partial output and send the same request again",
+    "ok": true,
+    "why": "For interrupted structured output the documented guidance is to discard and resend, so the schema guarantee applies to one whole response."
+   },
+   {
+    "t": "Ask the model to continue from the partial JSON in a new turn",
+    "ok": false,
+    "why": "Continuation suits plain text. Here the joined pieces are not guaranteed to satisfy the schema, and a bad record is costly."
+   },
+   {
+    "t": "Repair the JSON with a tolerant parser and load the fields",
+    "ok": false,
+    "why": "A repaired fragment can parse while holding truncated values or missing fields, which risks exactly the bad record."
+   },
+   {
+    "t": "Load the complete fields and request the missing ones later",
+    "ok": false,
+    "why": "This creates records assembled from two generations that may disagree, and the last complete field may be uncertain."
+   }
+  ],
+  "takeaway": "Never stitch interrupted structured output; regenerate it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Classify mid-stream errors by type, not status",
+  "difficulty": "hard",
+  "stem": "A team's retry helper retries when the status code is 429 or at least 500. Failures before a stream starts are retried correctly, but overloads that occur during a stream are reported to users at once. What is the correct fix?",
+  "exhibit": {
+   "title": "Caught error during streaming",
+   "lang": "text",
+   "code": "APIStatusError\n  status_code: 200\n  body:\n    type: error\n    error:\n      type: overloaded_error\n      message: Overloaded"
+  },
+  "options": [
+   {
+    "t": "Branch on the error type in the body when the failure arrives inside a stream",
+    "ok": true,
+    "why": "The HTTP status was already 200 when the stream failed, so only the error type identifies this as a retryable overload."
+   },
+   {
+    "t": "Add status 200 to the list of codes that the retry helper treats as transient",
+    "ok": false,
+    "why": "Any in-stream error carries that status, including ones that should not be retried, so this mixes all of them together."
+   },
+   {
+    "t": "Raise the SDK max_retries value so that it also covers errors within the stream",
+    "ok": false,
+    "why": "The SDK does not retry an error that occurs in a stream, whatever the retry count is."
+   },
+   {
+    "t": "Catch the SDK's OverloadedError class ahead of the general status error class",
+    "ok": false,
+    "why": "In-stream errors do not match the status-specific classes, because their status is not 529."
+   }
+  ],
+  "takeaway": "Errors inside a stream keep the 200 status, so classify them by error type.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Expired file references need a fresh upload",
+  "difficulty": "medium",
+  "stem": "A tax service uploads each client's statement with a 24-hour expiration, a policy its compliance team requires, and stores the file_id. Follow-up questions work on the first day and fail before inference two days later. The source statements remain in the company's own storage. What should the service do?",
+  "options": [
+   {
+    "t": "Upload the statement again when needed and store the new file_id",
+    "ok": true,
+    "why": "Expired files cannot be referenced. Re-uploading from the company's own copy keeps the required 24-hour lifetime."
+   },
+   {
+    "t": "Upload future statements without any expiration time set",
+    "ok": false,
+    "why": "That would stop the failures, but compliance requires the 24-hour lifetime, which rules it out."
+   },
+   {
+    "t": "Extend the expiration on the stored file before each question",
+    "ok": false,
+    "why": "Expiration is set once at upload and cannot be changed, so there is nothing to extend."
+   },
+   {
+    "t": "Download the expired file from the Files API and upload it",
+    "ok": false,
+    "why": "Expired content cannot be downloaded, and uploaded files are not downloadable at any time."
+   }
+  ],
+  "takeaway": "A file_id can outlive its file; keep the source and re-upload when it expires.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "File IDs do not resolve across workspaces",
+  "difficulty": "medium",
+  "stem": "A pipeline has one service that uploads manuals and another that chats about them. Each has its own API key in the same organization. The chat service fails on every file, although no file has expired or been deleted. What explains this?",
+  "options": [
+   {
+    "t": "The two keys belong to different workspaces, and files are scoped to one",
+    "ok": true,
+    "why": "A file is visible only within the workspace that uploaded it. The services need to share a workspace, or upload separately."
+   },
+   {
+    "t": "A file_id is valid only for the single API key that uploaded the file",
+    "ok": false,
+    "why": "Any key with access to the workspace can use its files, so the boundary is the workspace rather than the key."
+   },
+   {
+    "t": "The manuals are still being processed and are not ready to be referenced",
+    "ok": false,
+    "why": "Nothing shows a delay, and the failure hits every file in one service, which points at scope rather than timing."
+   },
+   {
+    "t": "Each file must be downloaded and uploaded again before another use",
+    "ok": false,
+    "why": "Files can be referenced many times without re-uploading, and uploaded files cannot be downloaded anyway."
+   }
+  ],
+  "takeaway": "The workspace is the boundary for uploaded files.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files",
+  "exhibit": {
+   "title": "Two service logs",
+   "lang": "text",
+   "code": "ingest  upload ok  id=file_011CNha8  workspace=wrkspc_A\nchat    request    id=file_011CNha8  workspace=wrkspc_B\nchat    404 not_found_error\n        \"File `file_011CNha8` not found.\""
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Uploaded files cannot be downloaded back",
+  "difficulty": "easy",
+  "stem": "A photo archive app deleted its local copies after uploading scans to the Files API. A new \"download original\" button calls the content endpoint with the stored file_id and receives a 400 error. The files still appear in the list. How should the design change?",
+  "options": [
+   {
+    "t": "Keep originals in the app's own storage and use the Files API for requests",
+    "ok": true,
+    "why": "Files that you upload are not downloadable. Only files created by skills or code execution can be retrieved."
+   },
+   {
+    "t": "Upload future scans with a longer expiration so they stay downloadable",
+    "ok": false,
+    "why": "Lifetime does not control download rights. An uploaded file is not downloadable at any age."
+   },
+   {
+    "t": "Download through a key that has admin rights over the whole workspace",
+    "ok": false,
+    "why": "The restriction applies to the kind of file, not to the permissions of the key that asks."
+   },
+   {
+    "t": "Ask Claude to read each scan and return the image data in its reply",
+    "ok": false,
+    "why": "A model reply would not reproduce the original bytes, so it cannot serve as a download of the source file."
+   }
+  ],
+  "takeaway": "The Files API is not a storage system for your originals.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Never trust file IDs supplied by end users",
+  "difficulty": "medium",
+  "stem": "A multi-user study app lets the browser send a file_id with each question, and the server forwards it to the API. All uploads share one workspace. A tester could summarize another student's essay by pasting its ID. Which changes close the hole? (Select TWO.)",
+  "options": [
+   {
+    "t": "Keep a server-side record of which user owns each file",
+    "ok": true,
+    "why": "The API does not scope files to end users, so the application must hold the mapping and enforce it."
+   },
+   {
+    "t": "Accept the app's own document key and look up the file_id",
+    "ok": true,
+    "why": "The browser never names a raw file_id, so a request can only reach files that the server resolves for that signed-in user."
+   },
+   {
+    "t": "Give each uploaded file a random name that is hard to guess",
+    "ok": false,
+    "why": "Access is by file_id, not filename, and a leaked ID would still work for anyone who submits it."
+   },
+   {
+    "t": "Tell the model to refuse essays written by other students",
+    "ok": false,
+    "why": "The model cannot know who owns a document, and authorization should not depend on a prompt."
+   },
+   {
+    "t": "Set every upload to expire one hour after it is created",
+    "ok": false,
+    "why": "This shortens the window but lets any user read others' files during that hour, and breaks later study sessions."
+   }
+  ],
+  "takeaway": "Treat file IDs as server-side references and authorize access in your own code.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Spreadsheet analysis belongs in code execution input",
+  "difficulty": "hard",
+  "stem": "A finance team's tool must total and pivot an .xlsx ledger with 90,000 rows across several sheets. Sending it as a document block fails. Answers must be computed exactly, and the code execution tool is allowed. What should the developer do?",
+  "options": [
+   {
+    "t": "Upload the ledger and pass it in a container_upload block with code execution",
+    "ok": true,
+    "why": "The model can run code over the whole file, so totals are computed rather than estimated and the rows need not fill the context."
+   },
+   {
+    "t": "Convert every sheet to CSV text and include the rows directly in the user message",
+    "ok": false,
+    "why": "This suits small sheets, but 90,000 rows strain the context and arithmetic over text is not guaranteed exact."
+   },
+   {
+    "t": "Export each sheet to PDF and attach the files as document blocks with citations",
+    "ok": false,
+    "why": "PDF suits reading and quoting. It does not give exact computation over tens of thousands of rows."
+   },
+   {
+    "t": "Split the ledger into small chunks, total each one in a request, then add results",
+    "ok": false,
+    "why": "This fits the context, but each partial total is still mental arithmetic by the model and errors accumulate."
+   }
+  ],
+  "takeaway": "To compute over a large dataset, hand the file to code execution instead of reading it as text.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Encrypted PDFs must be handled before sending",
+  "difficulty": "easy",
+  "stem": "A mortgage portal forwards customers' PDF uploads to Claude. A few requests fail, and every failing file is a bank statement that asks for a password when opened. Other PDFs of similar size work. What is the best handling?",
+  "options": [
+   {
+    "t": "Detect protected PDFs at upload and ask for an unlocked copy",
+    "ok": true,
+    "why": "Password-protected or encrypted PDFs are not supported. Catching this early gives the customer a clear action."
+   },
+   {
+    "t": "Put the password in the system prompt so Claude can open it",
+    "ok": false,
+    "why": "The API cannot decrypt a file from a prompt, and storing customer passwords there is also a security risk."
+   },
+   {
+    "t": "Reference these files through the Files API, not base64 data",
+    "ok": false,
+    "why": "The transport changes but the file is still encrypted, so its pages cannot be processed."
+   },
+   {
+    "t": "Split each protected statement into single pages and resend",
+    "ok": false,
+    "why": "The failures are tied to protection, not size, and splitting an encrypted file does not decrypt it."
+   }
+  ],
+  "takeaway": "Validate uploads for encryption before they reach the model.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/pdf-support"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Storage fills when files are never deleted",
+  "difficulty": "medium",
+  "stem": "A call-center tool uploads a transcript file for each call, asks one question about it, and keeps the result in its database. After eight months, uploads fail with a storage limit error. Transcripts are never queried again. What is the best fix?",
+  "options": [
+   {
+    "t": "Delete each file after its answer is stored, and clear the backlog",
+    "ok": true,
+    "why": "Files persist until deleted or expired. Each is used once, so removing it solves both the growth and the current block."
+   },
+   {
+    "t": "Add an expiration to new uploads and wait for space to free up",
+    "ok": false,
+    "why": "Expiration protects future uploads, but the existing files have none and it cannot be added, so uploads stay blocked."
+   },
+   {
+    "t": "Create a new workspace each month and point the uploads to it",
+    "ok": false,
+    "why": "The storage limit applies to the organization, so new workspaces do not free or add any space."
+   },
+   {
+    "t": "Compress each transcript before upload to use much less storage",
+    "ok": false,
+    "why": "This only delays the failure, and a compressed archive is not a readable plain text document block."
+   }
+  ],
+  "takeaway": "Uploaded files stay until removed, so delete or expire single-use files.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Invalid characters in uploaded file names",
+  "difficulty": "medium",
+  "stem": "An email-attachment pipeline uploads files under names built from the email subject. Most uploads work. A few return 400, all for subjects such as \"Re: Q3 <draft>?\". The files are small PDFs. What should the developer change?",
+  "options": [
+   {
+    "t": "Sanitize or generate the file name, and keep the subject as separate metadata",
+    "ok": true,
+    "why": "Names containing characters such as colon, angle brackets or question mark are rejected. A safe name avoids the error without losing the subject."
+   },
+   {
+    "t": "Retry the failed uploads with backoff until the Files endpoint accepts the name",
+    "ok": false,
+    "why": "The name is invalid, so the same upload fails every time. Only a changed name will succeed."
+   },
+   {
+    "t": "Convert those attachments to plain text and upload them under the same names",
+    "ok": false,
+    "why": "The content type is fine for the other PDFs. The rejected characters would still be in the name."
+   },
+   {
+    "t": "Send the failing attachments as base64 data and skip the Files API for them",
+    "ok": false,
+    "why": "This avoids the name check for some files but creates a second code path for a problem that one sanitizing step solves."
+   }
+  ],
+  "takeaway": "Do not use untrusted text as a file name without sanitizing it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Report tool failures back instead of dropping them",
+  "difficulty": "medium",
+  "stem": "In a field-service app, a parts lookup tool sometimes times out. The code then raises an exception that ends the whole conversation, and technicians lose their work. The agent could answer partly or try another tool. What should the code do? (Select TWO.)",
+  "options": [
+   {
+    "t": "Return a tool_result for that call with is_error set to true",
+    "ok": true,
+    "why": "Every call needs a result. Marking it as an error lets the model adapt rather than treat failure as data."
+   },
+   {
+    "t": "Say what failed and whether retrying makes sense in the result",
+    "ok": true,
+    "why": "A specific message lets the model choose between trying again, using another source, or telling the technician what is missing."
+   },
+   {
+    "t": "Return an empty successful result so the loop keeps running",
+    "ok": false,
+    "why": "An empty success reads as \"no parts exist\", which can lead to a confident and wrong answer."
+   },
+   {
+    "t": "Remove the failed tool call from the history before resending",
+    "ok": false,
+    "why": "Editing the assistant turn hides what happened, and can break verification of thinking blocks in the same turn."
+   },
+   {
+    "t": "Restart the conversation and replay the technician's messages",
+    "ok": false,
+    "why": "Replay repeats earlier work and tool actions, and the lookup may simply time out again."
+   }
+  ],
+  "takeaway": "A tool failure is information for the model, so return it as an error result.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Truncated JSON parsed without checking the stop reason",
+  "difficulty": "medium",
+  "stem": "A catalog job requests JSON with output_config.format. About 2 percent of records crash the parser, all for products with unusually long descriptions. What is the right fix?",
+  "options": [
+   {
+    "t": "Check for stop_reason max_tokens, and rerun those with a higher limit",
+    "ok": true,
+    "why": "A schema cannot protect output that is cut off. The stop reason identifies truncation, and more room completes the record."
+   },
+   {
+    "t": "Switch to a strict tool so that the JSON is guaranteed to be complete",
+    "ok": false,
+    "why": "Strict tools are also subject to the output limit, and a cut-off call can be left out entirely."
+   },
+   {
+    "t": "Add a prompt line that tells the model to always close every string",
+    "ok": false,
+    "why": "The model stops because it ran out of output tokens, which an instruction about syntax does not change."
+   },
+   {
+    "t": "Wrap the parser in a repair step that closes open quotes and braces",
+    "ok": false,
+    "why": "This stores silently truncated descriptions as if they were complete, which hides the real loss."
+   }
+  ],
+  "takeaway": "Check stop_reason before parsing, because structured output can still be truncated.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+  "exhibit": {
+   "title": "Failing response",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": { \"output_tokens\": 600 },\n  \"content\": [{ \"type\": \"text\",\n    \"text\": \"{\\\"sku\\\": \\\"A91\\\", \\\"summary\\\": \\\"Hand-woven\" }]\n}"
+  }
+ },
+ {
+  "objective": "2.4",
+  "angle": "Context window exhaustion is not fixed by max_tokens",
+  "difficulty": "hard",
+  "stem": "A legal review chat appends every exhibit and answer to one history. Late in long matters, answers stop early with stop_reason \"model_context_window_exceeded\". Lawyers still need the earlier findings, and max_tokens is already generous. What should the developer do?",
+  "options": [
+   {
+    "t": "Compact or trim the history, keeping the findings, before the next request",
+    "ok": true,
+    "why": "Input plus output filled the window. Reducing the history while preserving conclusions restores room for answers."
+   },
+   {
+    "t": "Raise max_tokens further so that the model has space to finish its answer",
+    "ok": false,
+    "why": "The window, not max_tokens, ended the response. A higher limit cannot create room that the input already occupies."
+   },
+   {
+    "t": "Start a fresh conversation for each new question in the same legal matter",
+    "ok": false,
+    "why": "This frees the window but discards the earlier findings, which the stem says the lawyers still need."
+   },
+   {
+    "t": "Send the same request again and join the two partial answers in the client",
+    "ok": false,
+    "why": "The history is just as large on the retry, so the window fills at about the same point."
+   }
+  ],
+  "takeaway": "When the context window ends a response, shrink the input; max_tokens is not the lever.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.4",
+  "angle": "Discard partial text after a mid-stream refusal",
+  "difficulty": "medium",
+  "stem": "A chemistry tutoring site renders text as it streams. One answer printed two paragraphs, then the message_delta event carried stop_reason \"refusal\". The page kept the paragraphs and saved them to the lesson history. What should the client do instead?",
+  "options": [
+   {
+    "t": "Remove the partial answer, keep it out of history, and show a clear message",
+    "ok": true,
+    "why": "A refusal can arrive after text is on screen. The partial output should be discarded rather than treated as an answer."
+   },
+   {
+    "t": "Keep the paragraphs, add a note that the answer was shortened, and save them",
+    "ok": false,
+    "why": "This treats a refusal like a length limit. The partial content should not be presented or reused as a valid answer."
+   },
+   {
+    "t": "Send the partial text back to the same model and ask it to finish the answer",
+    "ok": false,
+    "why": "The same model usually declines again, and resending the partial carries the refused content into the next turn."
+   },
+   {
+    "t": "Buffer no text and wait for content_block_stop before rendering each block",
+    "ok": false,
+    "why": "A block can close before the stop reason arrives, so this delays output without reliably catching the refusal."
+   }
+  ],
+  "takeaway": "Stop reasons arrive late in a stream, so be ready to retract what a refusal leaves behind.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ }
+]
