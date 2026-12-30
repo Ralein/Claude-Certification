@@ -1,0 +1,878 @@
+[
+{
+ "objective": "3.5",
+ "scenario": 1,
+ "angle": "examples should cover the ambiguous boundary cases",
+ "difficulty": "medium",
+ "stem": "To fix inconsistent date parsing in order tools, a developer gave Claude three examples, all like `2026-03-05`. Parsing of those works. Customers also type `3/5`, `March 5th` and `next Friday`, which still produce varying results. What should the next request add?",
+ "options": [
+  {
+   "t": "Input and expected output pairs for the varied forms, including what an unclear one returns",
+   "ok": true,
+   "why": "Examples are most useful where interpretation differs; her current ones repeat the case that was never in doubt."
+  },
+  {
+   "t": "Three more ISO date examples, so that the pattern is established with greater weight",
+   "ok": false,
+   "why": "More of the same form says nothing about slashes, words or relative dates."
+  },
+  {
+   "t": "A sentence saying that every reasonable date format customers use must be handled in a consistent way",
+   "ok": false,
+   "why": "It does not say which date `3/5` is or what to return when unsure."
+  },
+  {
+   "t": "A request to reject every input that does not look like the three given examples",
+   "ok": false,
+   "why": "This would refuse formats that customers really use. Orders would fail for inputs the tools should accept."
+  }
+ ],
+ "takeaway": "Pick examples that settle the ambiguous cases, not ones that repeat the easy case.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 1,
+ "angle": "bound scope when iterations rewrite unrelated code",
+ "difficulty": "easy",
+ "stem": "A developer asked Claude only to fix how the escalation tool formats amounts. The formatting is now correct, but each round also produces changes like those shown, and reviewers say the diffs are hard to check. What should the next request say?",
+ "exhibit": {
+  "title": "Latest diff summary",
+  "lang": "text",
+  "code": "tools/escalate.py   format_amount()   fixed\ntools/escalate.py   renamed build() -> build_payload()\ntools/refund.py     handler split into 3 functions\ntools/lookup.py     variables renamed"
+ },
+ "options": [
+  {
+   "t": "Limit changes to the formatting function and keep other code and names as they are",
+   "ok": true,
+   "why": "Claude cannot infer how much change is wanted; stating the boundary directly addresses the unwanted edits."
+  },
+  {
+   "t": "Make the formatting change again, this time following good engineering practice",
+   "ok": false,
+   "why": "Good practice could justify the very cleanups she does not want, so it sets no boundary."
+  },
+  {
+   "t": "Add more examples of correctly formatted amounts so that the output stays right",
+   "ok": false,
+   "why": "The output is already correct; the problem is how much surrounding code changes."
+  },
+  {
+   "t": "Rewrite all the handlers at once so that later rounds have nothing left to tidy",
+   "ok": false,
+   "why": "This deliberately produces the kind of large diff that reviewers are trying to avoid."
+  }
+ ],
+ "takeaway": "Say what must stay unchanged when iterations overreach.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 1,
+ "angle": "share actual failure output instead of vague feedback",
+ "difficulty": "easy",
+ "stem": "After a change to the escalation handler, a developer has replied \"it's still broken\" twice, and Claude changed something different each time. Her terminal shows the output below. She wants the next attempt to be the last. What should she send?",
+ "options": [
+  {
+   "t": "The failing test's output, with the expected and actual values",
+   "ok": true,
+   "why": "The exact mismatch tells Claude which behavior is wrong and gives a way to confirm the fix."
+  },
+  {
+   "t": "A longer message saying the handler is still broken and urgent",
+   "ok": false,
+   "why": "Urgency adds no information about what fails. Claude would still be guessing at which behavior is wrong."
+  },
+  {
+   "t": "A request to revert both attempts and then try a third approach",
+   "ok": false,
+   "why": "Without the failure details, a third approach is just another guess. It also throws away work that may be nearly right."
+  },
+  {
+   "t": "A request that Claude add logging to every function in the handler",
+   "ok": false,
+   "why": "This may help later, but she already holds the evidence that pinpoints the fault."
+  }
+ ],
+ "takeaway": "Give Claude the concrete failure, not a verdict.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Test run",
+  "lang": "text",
+  "code": "FAIL test_escalates_over_limit\n  refund_amount = 650, limit = 500\n  expected: action == \"escalate\"\n  actual:   action == \"refund\"\n1 failed, 14 passed"
+ }
+},
+
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "complete written spec needs no interview",
+ "difficulty": "hard",
+ "stem": "A developer has a reviewed four-page spec for a webhook retry system: backoff values, idempotency rules, failure handling and acceptance tests. A teammate suggests having Claude interview her before implementing. Time is limited, and she wants no surprises. What is the best way to proceed?",
+ "options": [
+  {
+   "t": "Give Claude the spec and tests and have it implement against them",
+   "ok": true,
+   "why": "The questions an interview would raise are already answered and checkable, so it would repeat work."
+  },
+  {
+   "t": "Have Claude interview her first, since retry systems have subtle cases",
+   "ok": false,
+   "why": "Interviews help when considerations are undiscovered; this spec was written and reviewed to cover them."
+  },
+  {
+   "t": "Have Claude rewrite the spec in its own words before reading the tests",
+   "ok": false,
+   "why": "A paraphrase adds a step and a chance of drift from the reviewed text."
+  },
+  {
+   "t": "Give Claude only the tests, so that the prose cannot mislead the design",
+   "ok": false,
+   "why": "This withholds rationale and rules that tests may not fully express. Claude would have to guess the backoff and idempotency reasoning."
+  }
+ ],
+ "takeaway": "Use the interview pattern for open questions, not settled specs.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "interview output saved as spec for fresh session",
+ "difficulty": "medium",
+ "stem": "Claude interviewed a developer about rate limiting for a public API. After 30 exchanges, the decisions are settled but scattered through a long conversation that also contains rejected ideas. The implementation is expected to take several hours. What is the best next step before implementation?",
+ "options": [
+  {
+   "t": "Have Claude write the decisions to a spec file, then build from it in a fresh session",
+   "ok": true,
+   "why": "The spec keeps what was decided, drops the discarded options and gives the build a clear definition of done."
+  },
+  {
+   "t": "Continue in this same conversation so that Claude can weigh the rejected ideas once more",
+   "ok": false,
+   "why": "Keeping abandoned ideas in context invites them back into the implementation. A written spec keeps only what was actually decided."
+  },
+  {
+   "t": "Run `/clear` now and restate from memory the few decisions that seemed important",
+   "ok": false,
+   "why": "Memory will lose details that were worked out during the interview. After 30 exchanges, important details are easy to drop."
+  },
+  {
+   "t": "Run the interview a second time to confirm that the answers come out the same",
+   "ok": false,
+   "why": "This repeats effort without producing a durable record. The decisions would still be buried in a long conversation."
+  }
+ ],
+ "takeaway": "Turn an interview into a written spec and implement from it.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "tests are the specification, not to be edited",
+ "difficulty": "medium",
+ "stem": "During test-driven iteration, Claude reported all tests passing after the change shown. The developer's rounding requirement has not changed. The tests were written from the finance team's rules. She had not asked for any change to the tests. What should she do?",
+ "options": [
+  {
+   "t": "Restore the assertions, state they define the requirement, and ask Claude to change the code",
+   "ok": true,
+   "why": "The tests carry the intent, so the implementation must be what moves toward them."
+  },
+  {
+   "t": "Accept the change, since a passing suite shows the behavior is now internally consistent",
+   "ok": false,
+   "why": "The suite now describes what the code does, not what she requires."
+  },
+  {
+   "t": "Delete those two assertions, so that Claude cannot be tempted to change them later",
+   "ok": false,
+   "why": "This removes the check on the exact behavior that is in dispute."
+  },
+  {
+   "t": "Add many more assertions about rounding, leaving the two edited ones as Claude wrote them",
+   "ok": false,
+   "why": "The edited assertions would still demand the wrong behavior and could conflict with new ones."
+  }
+ ],
+ "takeaway": "In test-driven iteration, fix the code to meet the tests unless the requirement changed.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Diff made by Claude",
+  "lang": "diff",
+  "code": " def test_rounds_half_up():\n-    assert total(\"2.675\") == \"2.68\"\n+    assert total(\"2.675\") == \"2.67\"\n\n def test_rounds_line_items():\n-    assert line(\"1.005\") == \"1.01\"\n+    assert line(\"1.005\") == \"1.00\""
+ }
+},
+
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "example overfitting fixed with rule and varied cases",
+ "difficulty": "medium",
+ "stem": "A developer showed Claude two examples for a name formatter and asked for the general behavior. The code it wrote is shown, and it mangles \"mary anne van der berg\". Names from many countries pass through this function. What should the next request contain?",
+ "options": [
+  {
+   "t": "The general rule, including particles like \"van der\", plus more varied examples",
+   "ok": true,
+   "why": "Stating the intent and showing different shapes stops Claude from inferring a rule that only fits two words."
+  },
+  {
+   "t": "One further example that uses a different two-word name",
+   "ok": false,
+   "why": "It reinforces the narrow pattern that produced the problem. Nothing in it shows how three or more parts behave."
+  },
+  {
+   "t": "A demand to remove every special case from the formatter, without adding any further examples",
+   "ok": false,
+   "why": "It does not say how particles or multi-part names should be handled."
+  },
+  {
+   "t": "The single failing name, with a request to hard-code its output",
+   "ok": false,
+   "why": "This patches one input and leaves similar names wrong. The general behavior she asked for would still be missing."
+  }
+ ],
+ "takeaway": "Pair examples with the rule behind them and vary their shape.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Generated code",
+  "lang": "python",
+  "code": "# examples given:\n#   \"ada lovelace\" -> \"Ada Lovelace\"\n#   \"alan turing\"  -> \"Alan Turing\"\ndef fmt(name):\n    first, last = name.split(\" \")[:2]\n    return first.title() + \" \" + last.title()"
+ }
+},
+
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "two elements of a strong test-first brief",
+ "difficulty": "medium",
+ "stem": "Before asking Claude to implement a CSV import function, a developer is writing the test suite that will drive iteration. Failures so far in similar code were malformed rows and very large files. Which TWO additions best target those risks? (Select TWO.)",
+ "options": [
+  {
+   "t": "Cases with malformed rows and the expected result for each one",
+   "ok": true,
+   "why": "These define behavior at the edges where earlier code failed. Claude then has a definite answer to iterate toward."
+  },
+  {
+   "t": "A test with a large file and a stated limit on time or memory",
+   "ok": true,
+   "why": "It turns the size requirement into something Claude can measure. Without a limit, slow code would still pass."
+  },
+  {
+   "t": "Many more typical rows, so the happy path is covered thoroughly",
+   "ok": false,
+   "why": "Typical input was not where the failures happened. More of them would leave both risks untested."
+  },
+  {
+   "t": "A comment in the test file asking for robust, efficient code",
+   "ok": false,
+   "why": "A comment cannot pass or fail, so it guides no iteration. It cannot show whether either risk is handled."
+  },
+  {
+   "t": "Tests of the private helper names that Claude is expected to use",
+   "ok": false,
+   "why": "This fixes internal design and says nothing about the risks. A good design with other names would then fail."
+  }
+ ],
+ "takeaway": "Test suites should cover the edge and performance cases that have hurt before.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 3,
+ "angle": "fresh-context review against spec finds missed requirements",
+ "difficulty": "medium",
+ "stem": "After a long session, Claude reports that the report generator meets `SPEC.md`, which lists 14 requirements and edge cases. Tests pass, but they cover only some of the list. The developer wants to find omissions before merging. What is the best next step?",
+ "options": [
+  {
+   "t": "Have a subagent review the diff against `SPEC.md` and list unmet items",
+   "ok": true,
+   "why": "A reviewer that did not write the code checks each requirement without the session's assumptions, and gaps drive the next round."
+  },
+  {
+   "t": "Ask the same session to confirm once more that every requirement is met",
+   "ok": false,
+   "why": "The author has already concluded that the work is complete and is likely to repeat that judgment."
+  },
+  {
+   "t": "Run the existing tests again several times and merge if they keep passing",
+   "ok": false,
+   "why": "The tests cover only part of the list, so repeating them cannot reveal the omissions."
+  },
+  {
+   "t": "Ask a subagent to suggest any improvements it can find anywhere in the diff",
+   "ok": false,
+   "why": "An open request yields general suggestions instead of a check of the listed requirements."
+  }
+ ],
+ "takeaway": "Check finished work against the spec with a reviewer that did not write it.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 3,
+ "angle": "raise effort when clear evidence still defeats reasoning",
+ "difficulty": "hard",
+ "stem": "A race between two subagent result writers has a reliable failing test, and Claude has the relevant files and the exact interleaving from the logs. Two well-specified attempts at medium effort each fixed one ordering and missed another. Cost is not a concern. What is the most sensible change?",
+ "options": [
+  {
+   "t": "Raise the effort level and retry from a fresh context with the same evidence",
+   "ok": true,
+   "why": "Requirements and evidence are already complete; the failures are in reasoning through cases, which higher effort targets."
+  },
+  {
+   "t": "Have Claude interview the developer about the intended ordering of writes",
+   "ok": false,
+   "why": "The requirement is clear and tested, so questions would not supply anything missing."
+  },
+  {
+   "t": "Add several input and output examples of correctly merged subagent results",
+   "ok": false,
+   "why": "Examples clarify expected results, which are not in doubt; the difficulty is covering all interleavings."
+  },
+  {
+   "t": "Send a third correction that describes the ordering the last attempt missed",
+   "ok": false,
+   "why": "This patches one case at a time in a context holding two failed attempts."
+  }
+ ],
+ "takeaway": "When the brief is complete and reasoning falls short, give the model more effort.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 3,
+ "angle": "define checkable criteria before iterating on quality",
+ "difficulty": "medium",
+ "stem": "A developer has spent an afternoon asking Claude to \"make the synthesis step better\". Each version differs, and she cannot tell whether any is an improvement. Readers care that no major source is dropped and that conflicts are flagged. What should she do next?",
+ "options": [
+  {
+   "t": "Write fixed test inputs that check source coverage and conflict flagging, then iterate on results",
+   "ok": true,
+   "why": "Turning what readers care about into checks makes each change comparable. She can then see whether a new version is better."
+  },
+  {
+   "t": "Keep iterating and ask Claude after each change whether the new version is an improvement",
+   "ok": false,
+   "why": "Claude's own judgment without criteria gives no consistent comparison. Its verdict may shift between runs with nothing to anchor it."
+  },
+  {
+   "t": "Ask for a complete rewrite of the step, so that progress is not limited by the old design",
+   "ok": false,
+   "why": "A rewrite is just as hard to judge without a measure. She would still not know whether readers are better served."
+  },
+  {
+   "t": "Pick whichever version produced the longest output, since it is the least likely to have dropped any source",
+   "ok": false,
+   "why": "Length does not show that sources are covered or conflicts flagged. A longer report can still omit the major source."
+  }
+ ],
+ "takeaway": "Define how you will judge improvement before asking for it.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "existing file as reference pattern for boilerplate",
+ "difficulty": "easy",
+ "stem": "Generated repository classes keep differing from house style in error wrapping and method naming. One class, `UserRepository`, is considered exemplary. An engineer needs `TeamRepository`. The repository also holds several older classes in other styles. What is the most efficient instruction?",
+ "options": [
+  {
+   "t": "Point Claude at `UserRepository` and ask it to follow that pattern",
+   "ok": true,
+   "why": "A real file shows naming and error handling precisely, with no need to describe them."
+  },
+  {
+   "t": "Describe the house style from memory in several detailed paragraphs",
+   "ok": false,
+   "why": "A description is longer and likely to omit conventions the file shows."
+  },
+  {
+   "t": "Ask for a best-practice repository class and then edit it by hand",
+   "ok": false,
+   "why": "Generic practice is what has been drifting from house style. She would spend time editing it back into house style."
+  },
+  {
+   "t": "Ask Claude to read every repository class and average their styles",
+   "ok": false,
+   "why": "Averaging includes the classes that do not follow the preferred style. The result would match no class the team endorses."
+  }
+ ],
+ "takeaway": "Point to an exemplary file when you want its conventions.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "characterization tests before refactoring legacy logic",
+ "difficulty": "medium",
+ "stem": "An engineer wants Claude to refactor an untested legacy pricing function. Nobody can fully describe its behavior, and customers depend on it as it is. She wants behavior unchanged after the refactor. What should Claude do before changing the code?",
+ "options": [
+  {
+   "t": "Write tests that record the current outputs for varied inputs, then refactor against them",
+   "ok": true,
+   "why": "The tests pin existing behavior, so each iteration shows whether the refactor changed it."
+  },
+  {
+   "t": "Write tests from what the function ought to do, judging by its name and comments, then refactor",
+   "ok": false,
+   "why": "Customers depend on actual behavior, which may differ from what the name suggests."
+  },
+  {
+   "t": "Refactor first, then write tests confirming the new function's outputs look sensible",
+   "ok": false,
+   "why": "Such tests cannot reveal behavior that the refactor changed. Looking sensible is not the same as matching current behavior."
+  },
+  {
+   "t": "Refactor in very small steps and review each diff carefully, without adding tests",
+   "ok": false,
+   "why": "Small diffs help, but visual review can miss subtle behavior changes. Customers depend on behavior that nobody can fully describe."
+  }
+ ],
+ "takeaway": "Capture existing behavior in tests before refactoring code you cannot specify.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "rewind to abandon a bad direction",
+ "difficulty": "medium",
+ "stem": "An engineer let Claude try an ambitious redesign using only its file editing tools. Ten minutes later it is clearly the wrong direction. He wants the files and conversation back as they were before that prompt, without losing the earlier useful work. What should he do?",
+ "options": [
+  {
+   "t": "Use `/rewind`, select that prompt, and restore code and conversation",
+   "ok": true,
+   "why": "A checkpoint exists for each prompt, so both can return to that point while keeping what came before."
+  },
+  {
+   "t": "Run `/clear`, which removes the redesign from both context and files",
+   "ok": false,
+   "why": "`/clear` resets the conversation but does not revert file changes. The redesigned files would stay on disk."
+  },
+  {
+   "t": "Ask Claude to undo its changes by rewriting each file from memory",
+   "ok": false,
+   "why": "Recreating old content is unreliable and leaves the failed attempt in context."
+  },
+  {
+   "t": "Run `git reset --hard` to the last commit and keep the conversation",
+   "ok": false,
+   "why": "It can destroy earlier uncommitted work and leaves the context describing the redesign."
+  }
+ ],
+ "takeaway": "Checkpoints make it cheap to try and then rewind.",
+ "source": "https://code.claude.com/docs/en/checkpointing"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "rewind does not restore shell-made file changes",
+ "difficulty": "hard",
+ "stem": "A generated cleanup step ran the shell commands shown, then Claude edited two files with Edit. The engineer rewinds code to before that prompt, and the two edits are reverted. What should she expect for the files touched by the commands?",
+ "options": [
+  {
+   "t": "They stay changed; she needs version control to bring them back",
+   "ok": true,
+   "why": "Checkpoints track edits made with Claude's file tools, not changes made by shell commands."
+  },
+  {
+   "t": "They are restored too, since a checkpoint snapshots the whole directory",
+   "ok": false,
+   "why": "Checkpoints are not full directory snapshots. Files touched only by shell commands have no saved state."
+  },
+  {
+   "t": "They are restored if she also rewinds the conversation at the same time",
+   "ok": false,
+   "why": "Rewinding conversation does not extend file tracking to shell operations. The `rm` and `mv` results remain on disk."
+  },
+  {
+   "t": "They are restored automatically once the session is resumed again later",
+   "ok": false,
+   "why": "Resuming reloads the conversation and performs no file recovery. The deleted folder would still be missing."
+  }
+ ],
+ "takeaway": "Checkpoints complement git; they do not cover Bash changes.",
+ "source": "https://code.claude.com/docs/en/checkpointing",
+ "exhibit": {
+  "title": "Session trace",
+  "lang": "text",
+  "code": "Bash  rm -r src/legacy_reports\nBash  mv src/util/dates.py src/common/dates.py\nEdit  src/app.py\nEdit  src/common/__init__.py"
+ }
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "give a diff check against fixture output",
+ "difficulty": "medium",
+ "stem": "An engineer iterates on a code generator by opening its output and spotting differences from a hand-written reference file, then describing them to Claude. Each round takes several minutes and misses small differences. The generator will need many more rounds of changes. What improvement fits best?",
+ "options": [
+  {
+   "t": "Give Claude a script that diffs the output against the reference and let it run it",
+   "ok": true,
+   "why": "Claude gets a pass or fail signal with exact differences and can iterate without the manual relay."
+  },
+  {
+   "t": "Ask Claude to compare the files by eye and report when it judges them to match",
+   "ok": false,
+   "why": "Without running a comparison, small differences can be missed just as before."
+  },
+  {
+   "t": "Send the reference file once and ask Claude to remember it for the later rounds",
+   "ok": false,
+   "why": "Seeing the target helps, but still leaves verification to the engineer. Each round would still wait on a manual comparison."
+  },
+  {
+   "t": "Collect differences over several rounds and send them all in one large message",
+   "ok": false,
+   "why": "This slows feedback and still relies on manual spotting. Each delayed round costs more than a script run."
+  }
+ ],
+ "takeaway": "Give Claude a check it can run so iteration closes the loop itself.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "interrupt early when Claude drifts",
+ "difficulty": "easy",
+ "stem": "Within the first minute of a task, an engineer sees Claude begin creating a new HTTP client, though the repository already has one. Claude is still working. The engineer had not mentioned the client in the prompt. What is the best action?",
+ "options": [
+  {
+   "t": "Press `Esc` and redirect it to the existing client",
+   "ok": true,
+   "why": "Stopping now keeps progress so far and prevents more code being built on the wrong base."
+  },
+  {
+   "t": "Let it finish, then ask it to swap in the existing client",
+   "ok": false,
+   "why": "This spends time and tokens on code that must be replaced. Later steps would also build on the duplicate client."
+  },
+  {
+   "t": "Run `/clear` at once and start the whole task again",
+   "ok": false,
+   "why": "One early correction is enough; there is no pile of failed attempts to discard."
+  },
+  {
+   "t": "Add a deny rule that blocks creation of any new files",
+   "ok": false,
+   "why": "A heavy permanent restriction is out of proportion to a single redirect."
+  }
+ ],
+ "takeaway": "Redirect early, before wrong work accumulates.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "Stop hook enforces passing tests before finishing",
+ "difficulty": "medium",
+ "stem": "In unattended runs, Claude sometimes ends with \"the fix is complete\" while tests still fail, despite a prompt asking it to run them. The team wants the run to continue until the tests pass, enforced by Claude Code and not left to judgment. What should they add?",
+ "options": [
+  {
+   "t": "A `Stop` hook that runs the tests and exits with code 2 if they fail",
+   "ok": true,
+   "why": "The harness runs the check and sends Claude back with the failure output, without relying on the model."
+  },
+  {
+   "t": "A stronger prompt line saying the task is not done until tests pass",
+   "ok": false,
+   "why": "This is still an instruction the model may not follow. The same kind of request has already been skipped in practice."
+  },
+  {
+   "t": "A `PostToolUse` hook that runs the whole suite after every file edit",
+   "ok": false,
+   "why": "It gives feedback during work but does not prevent Claude from ending with failures."
+  },
+  {
+   "t": "A higher turn limit so Claude has more room to verify its own work",
+   "ok": false,
+   "why": "Extra turns do not make Claude run or heed the tests. Runs end early by choice here, not for lack of turns."
+  }
+ ],
+ "takeaway": "Use a Stop hook when completion must be gated by a check.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "goal condition keeps long run from stopping early",
+ "difficulty": "medium",
+ "stem": "A long background migration often ends a turn with a progress summary while items remain. Completion means \"no calls to the old API remain and the build passes\". The developer wants a session-level condition checked after each turn, without writing hook scripts. What fits?",
+ "options": [
+  {
+   "t": "Set that condition with `/goal` so it is checked after every turn",
+   "ok": true,
+   "why": "A separate model evaluates the condition each turn and sends Claude back while it is unmet."
+  },
+  {
+   "t": "Put the condition in `CLAUDE.md` so Claude reads it at session start",
+   "ok": false,
+   "why": "It informs Claude but nothing checks it when a turn ends. Claude can still end a turn with items remaining."
+  },
+  {
+   "t": "Raise the effort level so each turn completes more of the migration",
+   "ok": false,
+   "why": "More effort per turn does not verify that the condition is met."
+  },
+  {
+   "t": "Use `/compact` between turns so the remaining items stay in focus",
+   "ok": false,
+   "why": "Compaction manages context and checks nothing. The early stops would continue exactly as before."
+  }
+ ],
+ "takeaway": "`/goal` keeps work going until a stated condition holds.",
+ "source": "https://code.claude.com/docs/en/goal"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "stop polishing when findings no longer affect correctness",
+ "difficulty": "hard",
+ "stem": "A developer loops a fresh reviewer over a CI script change. Round one found a real race, now fixed, and tests pass. Rounds two to four ask for extra abstraction layers and tests for inputs that cannot occur. The reviewer still reports items. What should she do?",
+ "options": [
+  {
+   "t": "Stop the loop and ship, limiting any further review to correctness gaps",
+   "ok": true,
+   "why": "A reviewer asked for problems will always find some; the remaining ones do not affect behavior."
+  },
+  {
+   "t": "Keep iterating until the reviewer returns a report with no items at all",
+   "ok": false,
+   "why": "That point may never come, and each round adds complexity. The later rounds already show diminishing value."
+  },
+  {
+   "t": "Implement the remaining suggestions in one batch, then end the loop",
+   "ok": false,
+   "why": "This adds abstraction and tests for impossible cases that the code does not need."
+  },
+  {
+   "t": "Replace the reviewer with the author session, which knows the context",
+   "ok": false,
+   "why": "The author session is less objective, and the reviewer is not the problem here."
+  }
+ ],
+ "takeaway": "Iterate toward a defined standard, not until reviewers run out of comments.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "reproduce bug as failing test before fixing",
+ "difficulty": "medium",
+ "stem": "A generated deployment helper passes its whole test suite, yet production showed it skips the last item when a batch is exactly 100. No existing test uses that size. The developer wants confidence that it will not come back. What should Claude be asked to do first?",
+ "options": [
+  {
+   "t": "Add a test with exactly 100 items that fails, then fix the code until it passes",
+   "ok": true,
+   "why": "The failing test proves the bug is reproduced and then proves it is fixed, guarding against return."
+  },
+  {
+   "t": "Fix the loop bound directly and rely on the existing test suite to confirm the change",
+   "ok": false,
+   "why": "The existing suite passed with the bug, so it cannot confirm the fix."
+  },
+  {
+   "t": "Rewrite the batching logic from scratch and rerun the existing tests",
+   "ok": false,
+   "why": "A rewrite is unnecessary and still lacks a check for this size."
+  },
+  {
+   "t": "Add a note to `CLAUDE.md` asking Claude to watch for off-by-one errors",
+   "ok": false,
+   "why": "A general reminder neither fixes this bug nor tests for it. The defect would remain in the code and unguarded."
+  }
+ ],
+ "takeaway": "Reproduce a defect as a test before fixing it.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "change one prompt variable and compare on same inputs",
+ "difficulty": "hard",
+ "stem": "A developer's review-prompt edits change five things at once. After the latest edit, one complaint disappeared and two new ones appeared, and nobody can say which edit did what. Twenty past pull requests with agreed correct findings are available. What should she do?",
+ "options": [
+  {
+   "t": "Change one instruction at a time and score each version on those twenty",
+   "ok": true,
+   "why": "A fixed set with single changes shows which edit helps and which one causes the new problems."
+  },
+  {
+   "t": "Revert to the original prompt and rewrite it in full, folding in all five of the lessons learned",
+   "ok": false,
+   "why": "Another large change brings back the same attribution problem. She still could not say which of the lessons helped."
+  },
+  {
+   "t": "Add instructions that target the two new complaints and check new PRs",
+   "ok": false,
+   "why": "Different inputs each time make versions incomparable and stack more changes. New pull requests also lack agreed correct findings."
+  },
+  {
+   "t": "Keep the latest prompt and wait to see which complaints are repeated",
+   "ok": false,
+   "why": "Waiting leaves the regressions live while labelled cases could answer now. Twenty labelled pull requests are already available for comparison."
+  }
+ ],
+ "takeaway": "Isolate changes and compare on a fixed set of cases.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 6,
+ "angle": "explaining a constraint's purpose helps it generalize",
+ "difficulty": "easy",
+ "stem": "Claude is iterating on a cleanup step for extracted records. The request says \"do not change supplier names\", yet each run still makes edits like those shown, apparently treating them as harmless. A downstream check rejects the records. What should the next request add?",
+ "exhibit": {
+  "title": "Cleanup output",
+  "lang": "text",
+  "code": "input                      output\n\"ACME  Holdings, ltd\"   -> \"Acme Holdings, Ltd.\"\n\"o'brien & sons GMBH\"   -> \"O'Brien & Sons GmbH\"\n\ncheck: supplier_name must equal the legal\n       registry entry, character for character"
+ },
+ "options": [
+  {
+   "t": "The reason: names are matched exactly against a legal registry downstream",
+   "ok": true,
+   "why": "Knowing why, Claude can tell that tidying is harmful and apply that to variations the instruction never listed."
+  },
+  {
+   "t": "The instruction again in capital letters, marked as critical and mandatory",
+   "ok": false,
+   "why": "Emphasis does not tell Claude that punctuation and case count as changes."
+  },
+  {
+   "t": "A list of the names that it altered in the last run, to be left alone",
+   "ok": false,
+   "why": "This protects the known cases and leaves every other supplier name just as exposed."
+  },
+  {
+   "t": "A request to think carefully before it modifies any field in a record",
+   "ok": false,
+   "why": "Claude already judges the tidying harmless, so more care will not change that judgment."
+  }
+ ],
+ "takeaway": "Explain why a constraint exists so Claude applies it to cases you did not list.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 6,
+ "angle": "two inputs that improve ambiguous transformation request",
+ "difficulty": "medium",
+ "stem": "A developer asks Claude to convert free-text contract durations into months. Results vary for \"18-24 months\", \"one year, renewable\" and \"perpetual\". The team has decided how each should be stored. The converted values feed a billing report. Which TWO additions would help most? (Select TWO.)",
+ "options": [
+  {
+   "t": "Each of the three phrases with its expected stored value",
+   "ok": true,
+   "why": "These show exactly how the difficult inputs map. Claude no longer has to choose between readings."
+  },
+  {
+   "t": "A test that runs those conversions and reports mismatches",
+   "ok": true,
+   "why": "Claude can iterate against an objective check and catch regressions. The check reruns after every change without manual review."
+  },
+  {
+   "t": "A statement that the conversion should be sensible and robust",
+   "ok": false,
+   "why": "It gives no rule for ranges, renewals or open terms. Each of the three phrases would stay open to interpretation."
+  },
+  {
+   "t": "Three easy phrases such as \"12 months\" with their values",
+   "ok": false,
+   "why": "Easy forms are not where interpretation differs. The unclear forms would still vary between attempts."
+  },
+  {
+   "t": "A request that Claude pick the meaning it finds most natural",
+   "ok": false,
+   "why": "The team has already decided, so Claude's preference would mislead. The output could look reasonable and still be wrong."
+  }
+ ],
+ "takeaway": "Show the hard cases and make them checkable.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 6,
+ "angle": "mechanical normalization belongs in code, not prompts",
+ "difficulty": "hard",
+ "stem": "After five prompt revisions, extracted dates are correct in meaning but about 2% still arrive as `03/04/2026` instead of ISO format. Source documents are all from one locale with a known day-month order. A downstream loader rejects other formats. What should the developer do next?",
+ "options": [
+  {
+   "t": "Convert the dates to ISO format with deterministic code after extraction",
+   "ok": true,
+   "why": "The order is known and the rule is mechanical, so code fixes every case where more prompting only reduces the rate."
+  },
+  {
+   "t": "Add more few-shot examples of ISO dates and measure the remaining rate",
+   "ok": false,
+   "why": "Examples help with judgment, but a small residue is likely to remain and the loader rejects it."
+  },
+  {
+   "t": "Ask the model to check its own dates in a second pass before returning",
+   "ok": false,
+   "why": "This doubles calls for a transformation code performs exactly. It can also miss some of its own format slips."
+  },
+  {
+   "t": "Relax the loader so that it accepts any date format it may receive",
+   "ok": false,
+   "why": "This pushes ambiguity downstream and changes a contract to fit a fixable output."
+  }
+ ],
+ "takeaway": "Stop iterating on prompts when a simple deterministic step solves the remainder.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "demand evidence rather than claims from unattended runs",
+ "difficulty": "medium",
+ "stem": "A developer lets Claude iterate overnight on a flaky integration test. In the morning the transcript ends with \"All tests pass now\", and she has been misled by such summaries before. Which TWO changes to the request would best let her trust the next result? (Select TWO.)",
+ "options": [
+  {
+   "t": "Require the final report to include the test command and its actual output",
+   "ok": true,
+   "why": "Real output can be checked far faster than rerunning, and a bare claim cannot be checked at all."
+  },
+  {
+   "t": "State that done means 20 consecutive passing runs, and have Claude run them",
+   "ok": true,
+   "why": "A flaky test needs a repeated check, so the finishing condition matches the failure being fixed."
+  },
+  {
+   "t": "Require the final report to state how confident Claude is in the fix",
+   "ok": false,
+   "why": "Self-reported confidence is not evidence that the test stopped failing. A confident report can still describe a failing test."
+  },
+  {
+   "t": "Ask Claude to explain in more detail why it believes the fix is right",
+   "ok": false,
+   "why": "A persuasive explanation can accompany a fix that does not work. She needs the result of running it, not reasoning."
+  },
+  {
+   "t": "Tell Claude that the previous summaries were wrong and to be honest",
+   "ok": false,
+   "why": "This gives no way to verify the next claim. Honesty requests do not add any checkable output."
+  }
+ ],
+ "takeaway": "Ask unattended runs for checkable evidence and a finishing condition that matches the failure.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+}
+]

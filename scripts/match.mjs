@@ -1,0 +1,10 @@
+// Match check: does each option belong to its question and agree with its explanation? plan | export <set> | status
+import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+const D = "docs-dev/match"; mkdirSync(D, { recursive: true }); const [cmd, n] = process.argv.slice(2);
+const id = (q) => createHash("sha1").update(q.stem + JSON.stringify(q.options)).digest("hex").slice(0, 8);
+const all = JSON.parse(readFileSync("docs-dev/manifest.json")).filter((m) => existsSync(m.file) && Date.now() - statSync(m.file).mtimeMs > (cmd === "plan" ? 6 : 0) * 60000).flatMap((m) => { try { return JSON.parse(readFileSync(m.file)).map((q, i) => ({ q, at: `${m.file}#${i + 1}`, id: id(q) })); } catch { return []; } });
+const plan = existsSync(D + "/plan.json") ? JSON.parse(readFileSync(D + "/plan.json")) : [];
+if (cmd === "plan") { const used = new Set(plan.flat()), todo = all.filter((x) => !used.has(x.id)); for (let i = 0; i < todo.length && (process.argv.includes("--rest") || todo.length - i >= 180); i += 180) plan.push(todo.slice(i, i + 180).map((x) => x.id)); writeFileSync(D + "/plan.json", JSON.stringify(plan)); console.log(plan.length, "sets;", todo.length, "new questions"); }
+if (cmd === "export") { const by = new Map(all.map((x) => [x.id, x])), [a, b] = process.argv.slice(4).map(Number); plan[n - 1].slice(a - 1, b).forEach((i) => { const x = by.get(i); if (!x) return; console.log(`\n${i} ${x.q.stem}`); if (x.q.exhibit) console.log(`<<${x.q.exhibit.title}\n${x.q.exhibit.code}>>`); x.q.options.forEach((o) => console.log(`${o.ok ? "RIGHT" : "WRONG"}: ${o.t} || ${o.why}`)); console.log("=> " + x.q.takeaway); }); }
+if (cmd === "status") { const by = new Map(all.map((x) => [x.id, x])); readdirSync(D).filter((f) => f.endsWith(".txt")).forEach((f) => readFileSync(`${D}/${f}`, "utf8").split("\n").forEach((l) => { const m = l.match(/^([0-9a-f]{8})\s+(.+)/); if (m && by.has(m[1])) console.log(by.get(m[1]).at, m[2]); })); }

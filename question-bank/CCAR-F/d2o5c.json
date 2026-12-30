@@ -1,0 +1,456 @@
+[
+ {
+  "objective": "2.5",
+  "scenario": 1,
+  "angle": "Read displays a customer's screenshot visually",
+  "difficulty": "easy",
+  "stem": "A customer attaches a PNG screenshot of a checkout error, and it is saved to the case folder. The agent needs the error code shown in the picture before looking up the order. Which tool use gets it?",
+  "options": [
+   {
+    "t": "Grep the PNG file for the words error and code and read the matching lines",
+    "ok": false,
+    "why": "The words are drawn as pixels in a compressed image, so a text search cannot find them."
+   },
+   {
+    "t": "Call Read on the image file itself and take the code from the picture shown",
+    "ok": true,
+    "why": "Read returns common image formats as visual content, so the model can see the error code directly."
+   },
+   {
+    "t": "Run cat on the image through Bash and scan the output for the code",
+    "ok": false,
+    "why": "This prints binary bytes into the context, which wastes space and does not reveal the picture."
+   },
+   {
+    "t": "Glob for the screenshot and infer the error from how the file is named",
+    "ok": false,
+    "why": "A file name rarely carries the error code, and Glob does not look inside the file."
+   }
+  ],
+  "takeaway": "Read can show image files to the model.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 1,
+  "angle": "truncated failure output, redirect to file and search",
+  "difficulty": "hard",
+  "stem": "A support diagnostic script replays a customer's sync and exits with an error. Its output is very long, and the agent receives only the start and end, with the middle removed and no saved file. The failing record is evidently in the removed part. What should the agent do?",
+  "options": [
+   {
+    "t": "Run the script again unchanged and hope the failing record lands in the visible part",
+    "ok": false,
+    "why": "The same output gets cut in the same way, so the middle stays hidden."
+   },
+   {
+    "t": "Pipe the script through head so that the first lines of output are returned",
+    "ok": false,
+    "why": "The start is already visible. The missing part is in the middle, which head would not show."
+   },
+   {
+    "t": "Redirect the output to a file, then Grep that file for the error and nearby lines",
+    "ok": true,
+    "why": "Writing to a file keeps the whole log, and a targeted search loads only the failing section."
+   },
+   {
+    "t": "Raise the Bash timeout so that the script has time to print its complete output",
+    "ok": false,
+    "why": "The script already finished. The output is being shortened by size, not by time."
+   }
+  ],
+  "takeaway": "When long output is cut, save it to a file and search it.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 2,
+  "angle": "narrow Glob to source folder when build output floods",
+  "difficulty": "medium",
+  "stem": "You ask Claude to find all TypeScript test files. Its Glob for **/*.test.ts returns a truncated list, mostly copies under dist/ and node_modules/. Your tests live only under packages/*/src. What should Claude do?",
+  "options": [
+   {
+    "t": "Delete the dist and node_modules folders first and then run the same Glob again",
+    "ok": false,
+    "why": "This destroys installed dependencies and build output just to tidy a search result."
+   },
+   {
+    "t": "Use Grep for the word test across the repository and collect the file names",
+    "ok": false,
+    "why": "Grep matches file contents, so it also returns many non-test files that mention the word."
+   },
+   {
+    "t": "Page through the same results repeatedly until each source test file has appeared",
+    "ok": false,
+    "why": "The list is capped and dominated by copies, so repeating it wastes context and may never show them all."
+   },
+   {
+    "t": "Glob again with packages/*/src/**/*.test.ts so that only source tests match",
+    "ok": true,
+    "why": "A narrower pattern excludes build and dependency folders, keeping the result within the cap and relevant."
+   }
+  ],
+  "takeaway": "When Glob results are truncated by noise, tighten the pattern to where the files live.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 2,
+  "angle": "cd outside project resets working directory",
+  "difficulty": "medium",
+  "stem": "Claude runs cd /tmp/scratch in one Bash call. The result ends with a note that the shell directory was reset to the project folder. The next command, ./gen.sh, fails as not found, although gen.sh is in /tmp/scratch. What should Claude do?",
+  "exhibit": {
+   "title": "Session",
+   "lang": "text",
+   "code": "$ cd /tmp/scratch\nShell cwd was reset to /work/app\n$ ./gen.sh\nno such file or directory: ./gen.sh"
+  },
+  "options": [
+   {
+    "t": "Run the script by its full path, /tmp/scratch/gen.sh, or cd within that command",
+    "ok": true,
+    "why": "A cd that ends outside the project does not carry over, so the path has to be given in the command itself."
+   },
+   {
+    "t": "Run cd /tmp/scratch a second time and then call ./gen.sh in the following command",
+    "ok": false,
+    "why": "The second cd would be reset in the same way, so the script would still not be found."
+   },
+   {
+    "t": "Add execute permission to gen.sh with chmod and then call ./gen.sh once again",
+    "ok": false,
+    "why": "The error says the file was not found in the current folder, not that it cannot be executed."
+   },
+   {
+    "t": "Export a variable holding the scratch path and then run ./gen.sh after that call",
+    "ok": false,
+    "why": "Exports do not persist between calls, and ./ still refers to the project folder."
+   }
+  ],
+  "takeaway": "Directory changes outside the project do not persist; use full paths.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 3,
+  "angle": "search registry string key for dynamically dispatched handler",
+  "difficulty": "hard",
+  "stem": "A document analysis subagent must find what runs when a job has type \"ocr_table\". Grep for function names containing ocr finds nothing. The dispatcher is shown. What should the subagent search for next?",
+  "options": [
+   {
+    "t": "The string ocr_table across the codebase, to find where that key is registered",
+    "ok": true,
+    "why": "With lookup by key, the link between type and function is the string itself, so searching it finds the registration."
+   },
+   {
+    "t": "The text handlers[job.type] across the code, to find each place that dispatches",
+    "ok": false,
+    "why": "This returns the dispatch site already known. It does not show which function is stored under the key."
+   },
+   {
+    "t": "Files matching *ocr* by name, to find the module that most likely handles it",
+    "ok": false,
+    "why": "A handler may live in a file named for tables or layout, so file names are only a guess."
+   },
+   {
+    "t": "Every function definition in the code, to see which one accepts a job argument",
+    "ok": false,
+    "why": "Many handlers take a job, so this yields a huge list without saying which is bound to the key."
+   }
+  ],
+  "takeaway": "For dispatch by key, search for the key string to find the registration.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "dispatch.js",
+   "lang": "js",
+   "code": "const handlers = {};\n\nexport function run(job) {\n  return handlers[job.type](job);\n}\n// handlers are filled in by other modules"
+  }
+ },
+ {
+  "objective": "2.5",
+  "scenario": 3,
+  "angle": "count mode to size matches across many documents",
+  "difficulty": "medium",
+  "stem": "The coordinator needs to know which of 300 downloaded filings discuss \"supply disruption\" most often, so that it can assign the heaviest ones to the analysis subagent first. No text from the filings is needed yet. Which call is best?",
+  "options": [
+   {
+    "t": "Grep in content mode with surrounding lines, then tally the matches by hand",
+    "ok": false,
+    "why": "This loads many passages into context when only per-file numbers are needed."
+   },
+   {
+    "t": "Grep in count mode for the phrase, which returns a number of matches per file",
+    "ok": true,
+    "why": "Count mode gives exactly the ranking signal without any document text."
+   },
+   {
+    "t": "Grep in files-with-matches mode, then rank the filings in the order returned",
+    "ok": false,
+    "why": "This shows which files mention the phrase but not how often, so the order is not a ranking."
+   },
+   {
+    "t": "Read each of the 300 filings in turn and note how often the phrase appears",
+    "ok": false,
+    "why": "Reading every filing would exhaust the context long before the ranking is done."
+   }
+  ],
+  "takeaway": "Use Grep's count mode when you need how often, not what it says.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 3,
+  "angle": "search the saved large output file instead of rerunning",
+  "difficulty": "medium",
+  "stem": "A subagent's Bash command that queries an internal index succeeds but prints far more than fits inline. The result shows a short preview and the path of a file holding the full output. The subagent needs the entries for one company. What should it do?",
+  "options": [
+   {
+    "t": "Rerun the query and pipe it through tail so that the last entries are shown",
+    "ok": false,
+    "why": "The wanted company may not be at the end, and rerunning repeats work already saved."
+   },
+   {
+    "t": "Treat the preview as representative and report on the entries that it shows",
+    "ok": false,
+    "why": "A short preview is not the full result, so conclusions from it may omit the company entirely."
+   },
+   {
+    "t": "Grep the saved file for the company name and read the matching entries",
+    "ok": true,
+    "why": "The full output is already on disk, so a targeted search brings only the relevant part into context."
+   },
+   {
+    "t": "Read the whole saved file from the first line to the last before doing anything",
+    "ok": false,
+    "why": "This loads the very bulk that was kept out of context, to find a few entries."
+   }
+  ],
+  "takeaway": "When output is saved to a file, search that file for what you need.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 3,
+  "angle": "Glob ordering by modification time finds recent notes",
+  "difficulty": "easy",
+  "stem": "Subagents save their findings as Markdown files under notes/. The synthesis agent wants to start with the most recently updated ones and has only file tools. Which approach is the simplest?",
+  "options": [
+   {
+    "t": "Grep every note for today's date and begin with the files that happen to match",
+    "ok": false,
+    "why": "A date in the text may be a publication date or missing, so it does not show when a file changed."
+   },
+   {
+    "t": "Read all the notes and judge from their content which ones are newest",
+    "ok": false,
+    "why": "This costs a lot of context and content is a weak signal of when a file was updated."
+   },
+   {
+    "t": "Edit each note to add a sequence number and then search for the highest one",
+    "ok": false,
+    "why": "Modifying files just to order them is unnecessary and changes their modification times."
+   },
+   {
+    "t": "Glob for notes/**/*.md and use the order, which follows modification time",
+    "ok": true,
+    "why": "Glob results are sorted by modification time, so recency is available without opening anything."
+   }
+  ],
+  "takeaway": "Glob returns files sorted by modification time.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 4,
+  "angle": "read a sibling module before writing boilerplate",
+  "difficulty": "medium",
+  "stem": "An engineer asks the agent to create a new repository class for invoices. The codebase has twenty similar classes, with local conventions for errors and logging that are not documented anywhere. What should the agent do before calling Write?",
+  "options": [
+   {
+    "t": "Write the class from common framework practice and adjust it after code review",
+    "ok": false,
+    "why": "Generic practice will miss the undocumented local conventions that are plainly available in the code."
+   },
+   {
+    "t": "Find one or two similar classes with Glob and Read them to copy the conventions",
+    "ok": true,
+    "why": "A couple of close examples show the error and logging patterns at a small context cost."
+   },
+   {
+    "t": "Read all twenty repository classes in full to average out their differences",
+    "ok": false,
+    "why": "This spends far more context than needed. A couple of representative files show the pattern."
+   },
+   {
+    "t": "Grep for the word class across the codebase and follow the most common shape",
+    "ok": false,
+    "why": "Matching lines show declarations only, not how errors and logging are handled."
+   }
+  ],
+  "takeaway": "Read a close existing example before generating new code.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 4,
+  "angle": "find tests covering a function by Glob then Grep",
+  "difficulty": "medium",
+  "stem": "Before the agent changes computeTax, an engineer wants to know which tests exercise it. Test files end in .spec.ts and live beside the code. computeTax is also called by two wrappers, calcTotal and calcRefund. Which TWO steps are needed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Grep the .spec.ts files for computeTax to find the tests that call it directly",
+    "ok": true,
+    "why": "Restricting the content search to test files returns the direct tests without other noise."
+   },
+   {
+    "t": "Glob for **/*computeTax* to find the test files that are named after the function",
+    "ok": false,
+    "why": "Tests are named after source files, not necessarily functions, so most coverage would be missed."
+   },
+   {
+    "t": "Grep the .spec.ts files for calcTotal and calcRefund to find indirect coverage",
+    "ok": true,
+    "why": "Tests of the wrappers also run computeTax, and they never mention its name."
+   },
+   {
+    "t": "Read every .spec.ts file in the repository and look for tax-related assertions",
+    "ok": false,
+    "why": "This is very costly when targeted searches identify the relevant files."
+   },
+   {
+    "t": "Grep the source files for import statements and count how often computeTax appears",
+    "ok": false,
+    "why": "Imports in production code show callers, not which tests exercise the behavior."
+   }
+  ],
+  "takeaway": "Search tests for both the function and the wrappers that call it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 4,
+  "angle": "resolve a path alias through project configuration",
+  "difficulty": "medium",
+  "stem": "While tracing a flow, the agent reaches import { post } from \"@core/ledger\". No folder or file called @core exists. The project is TypeScript and builds successfully. What is the best next step?",
+  "options": [
+   {
+    "t": "Conclude that the import refers to a third-party package and stop tracing there",
+    "ok": false,
+    "why": "A scoped-looking name may be an internal alias, so assuming a package would cut the trace short."
+   },
+   {
+    "t": "Glob for every file named ledger.ts and pick the first one in the result list",
+    "ok": false,
+    "why": "Several files can share a name. The first match is a guess about what the build resolves."
+   },
+   {
+    "t": "Read tsconfig.json to see which folder the @core alias points to, then Read the target",
+    "ok": true,
+    "why": "Path aliases are declared in configuration, which gives the exact file the build will use."
+   },
+   {
+    "t": "Grep for the word post across the repository and follow each definition found",
+    "ok": false,
+    "why": "A common word yields many unrelated matches, when the import path can be resolved exactly."
+   }
+  ],
+  "takeaway": "Resolve import aliases from the project's configuration.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 4,
+  "angle": "use git history through Bash for why questions",
+  "difficulty": "medium",
+  "stem": "In a legacy billing module, an engineer asks why a 37-second sleep was added before a retry. The code has no comment, and nothing in the current files mentions the number. The repository has a full git history. What should the agent do?",
+  "options": [
+   {
+    "t": "Grep the whole repository for the number 37 and read each file that matches it",
+    "ok": false,
+    "why": "The engineer's clue is that current files say nothing about it, so this turns up unrelated numbers."
+   },
+   {
+    "t": "Read every file in the billing module to reconstruct the design from the code",
+    "ok": false,
+    "why": "Current code shows what happens, not why a line was introduced."
+   },
+   {
+    "t": "Remove the sleep and run the tests to discover what behavior it was guarding",
+    "ok": false,
+    "why": "A timing workaround may guard an external system that tests do not cover, and this changes code unasked."
+   },
+   {
+    "t": "Run git blame on the line through Bash, then read the commit that added it",
+    "ok": true,
+    "why": "The commit message and its changes record the reason, and git is available through Bash."
+   }
+  ],
+  "takeaway": "Questions about why code exists are often answered by its history.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 5,
+  "angle": "get changed files from git diff for scoped review",
+  "difficulty": "easy",
+  "stem": "A CI job asks Claude to review only what a pull request changes. The branch is checked out with the base branch available, and the repository has thousands of files. How should Claude find what to review?",
+  "options": [
+   {
+    "t": "Run git diff against the base branch through Bash and review those changes",
+    "ok": true,
+    "why": "The diff lists exactly the changed files and lines, which scopes the review correctly."
+   },
+   {
+    "t": "Glob for all source files and pick the ones with the latest modification times",
+    "ok": false,
+    "why": "A fresh checkout gives files similar timestamps, so modification time does not show what the branch changed."
+   },
+   {
+    "t": "Grep the repository for recent dates in comments, since new work tends to be marked",
+    "ok": false,
+    "why": "Comment dates are optional and often stale, so most changed lines would carry no such marker at all."
+   },
+   {
+    "t": "Read the files named in the pull request title and review the whole of each",
+    "ok": false,
+    "why": "A title rarely lists every changed file, so parts of the change would be skipped."
+   }
+  ],
+  "takeaway": "Use the version control diff to scope a review.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "2.5",
+  "scenario": 6,
+  "angle": "aggregate many JSON outputs with a script",
+  "difficulty": "hard",
+  "stem": "The system has written 8,000 extraction results as separate JSON files. You need the share of records with a null tax_id, broken down by source_type. The files have varying key order and formatting. Which TWO choices suit this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Write a small script that parses each file and tallies nulls per source_type",
+    "ok": true,
+    "why": "Parsing handles formatting differences and computes exact figures without loading records into context."
+   },
+   {
+    "t": "Read the 8,000 files into context and ask the model to work out the percentages",
+    "ok": false,
+    "why": "This overflows context, and counting across thousands of records by eye is unreliable."
+   },
+   {
+    "t": "Run the script with Bash and have only the summary table returned to the agent",
+    "ok": true,
+    "why": "Only the small result enters context, however many files were processed."
+   },
+   {
+    "t": "Grep for \"tax_id\": null and divide that number of matching lines by 8,000",
+    "ok": false,
+    "why": "This gives one overall figure, depends on formatting, and cannot split by source_type."
+   },
+   {
+    "t": "Read a random sample of 20 files and report their null rate as the final answer",
+    "ok": false,
+    "why": "Twenty files are too few for a per-source breakdown when all data can be computed exactly."
+   }
+  ],
+  "takeaway": "Let a script do aggregation over large data and return only the result.",
+  "source": "https://code.claude.com/docs/en/tools-reference"
+ }
+]

@@ -1,0 +1,114 @@
+[
+{"objective":"4.6","angle":"Unstable tool serialization order defeats prompt caching","difficulty":"medium",
+"stem":"An internal assistant sends the same 20 tools and system prompt on every request, with a cache breakpoint after the system prompt. Cache reads are zero. Logged request bodies show the tool array in a different order each time, built from an unordered map. What is the best fix?",
+"options":[
+{"t":"Switch the breakpoint to the one-hour lifetime so entries last between requests","ok":false,"why":"Nothing matches in the first place, so a longer lifetime only keeps entries that later requests cannot reuse."},
+{"t":"Serialize the tool definitions in a fixed order so the prompt prefix is identical","ok":true,"why":"Tools come first in the cached prefix. A changing order alters that prefix and defeats every later match."},
+{"t":"Add a second breakpoint immediately after the tool array to cache the tools on their own","ok":false,"why":"A breakpoint on tools still hashes the reordered array, so it would miss just as often."},
+{"t":"Move the system prompt into the first user message so that it is cached with history","ok":false,"why":"The changing tool array still precedes everything in the prefix, so moving the prompt does not help."}
+],
+"takeaway":"Caching needs a byte-stable prefix, so serialize tools deterministically.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"4.6","angle":"Independent tool calls run sequentially dominate latency","difficulty":"medium",
+"stem":"A travel quote takes 14 seconds against a 7-second target. The trace is shown. The three lookups need only details the user already gave. Quality is currently satisfactory and must not drop. What change targets the largest share of the delay?",
+"exhibit":{"title":"Request trace","lang":"text","code":"model turn 1        1.2s  -> get_flights\nget_flights         3.8s\nmodel turn 2        1.1s  -> get_hotels\nget_hotels          3.5s\nmodel turn 3        1.1s  -> get_car_rates\nget_car_rates       2.4s\nmodel turn 4        1.2s  -> final answer\ntotal              14.3s"},
+"options":[
+{"t":"Move the whole flow to a faster model tier so each of the four turns returns sooner","ok":false,"why":"Model turns total about 4.6 seconds, so even large speedups there miss the target and may lower quality."},
+{"t":"Stream the final answer so that the traveler sees text as soon as it is generated","ok":false,"why":"Streaming helps only the last turn's perceived wait. More than 13 seconds pass before that turn starts."},
+{"t":"Cache the system prompt and tool definitions to shorten the processing of each model turn","ok":false,"why":"Caching trims part of model time, but tool execution and extra round trips dominate the trace."},
+{"t":"Have the model request all three lookups in one turn and execute them concurrently","ok":true,"why":"The lookups are independent. Running them together leaves roughly the slowest one and removes two model turns."}
+],
+"takeaway":"Independent tool calls should run in parallel; check the trace for serial waits.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+
+{"objective":"4.6","angle":"Perceived wait addressed by streaming the response","difficulty":"easy",
+"stem":"A writing assistant generates long drafts in about 25 seconds. Users say the blank screen feels broken and many leave before the draft appears. Draft quality scores well, and users do not ask for shorter drafts. What is the best first change?",
+"options":[
+{"t":"Stream the response so text appears within the first moments of generation","ok":true,"why":"The complaint is the blank wait. Streaming shows progress early without changing the draft or its quality."},
+{"t":"Lower max_tokens so that the drafts finish generating in less than ten seconds","ok":false,"why":"A lower cap truncates drafts, which users did not ask for and which harms the quality that scores well."},
+{"t":"Switch to the fastest model tier so the full draft returns much sooner","ok":false,"why":"It risks the good quality scores to solve a problem that is mainly about seeing nothing."},
+{"t":"Submit drafting requests as message batches and notify users when each is ready","ok":false,"why":"Batches carry no latency guarantee and can take far longer, which suits offline work, not a waiting writer."}
+],
+"takeaway":"When the pain is a blank screen, streaming improves perceived latency without touching quality.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"4.6","angle":"Overnight non-urgent workload suits message batches","difficulty":"easy",
+"stem":"Each night a company classifies 60,000 support tickets with one request per ticket. Results are needed by 9 a.m.; the job starts at 8 p.m. and uses no tools. Finance wants the spend reduced without changing the model or prompt. What should the architect propose?",
+"options":[
+{"t":"Pack 50 tickets into each request so that the instructions are sent far fewer times","ok":false,"why":"This changes the prompt, can mix up tickets, and finance asked to keep model and prompt as they are."},
+{"t":"Set a lower max_tokens on every request so each classification costs less to produce","ok":false,"why":"You pay for tokens actually produced. A lower cap saves little on short labels and risks cut-off output."},
+{"t":"Send the tickets through the Message Batches API and match results by custom_id","ok":true,"why":"Batches are discounted by half, usually finish well inside the window, and need no change to model or prompt."},
+{"t":"Run the same requests with higher concurrency so the job finishes much earlier","ok":false,"why":"Finishing sooner does not change the price per token, and the deadline is already comfortable."}
+],
+"takeaway":"Work nobody is waiting on belongs in batches, at half the price.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"4.6","angle":"One-hour cache lifetime for sparse but steady traffic","difficulty":"hard",
+"stem":"A contract tool sends an identical 80,000-token prefix about every 12 minutes all day. Caching uses the default 5-minute lifetime, and usage shows a cache write on every request and no reads. Writes cost 1.25x base input for 5 minutes and 2x for 1 hour; reads cost 0.1x. What should change?",
+"options":[
+{"t":"Remove caching so the prefix is billed at base price instead of at the write premium","ok":false,"why":"It beats today's 1.25x with no reads, but the one-hour option averages far below base price at this spacing."},
+{"t":"Use the one-hour lifetime so each request reads the entry written by an earlier one","ok":true,"why":"Requests arrive 12 minutes apart, so a one-hour entry stays alive and most requests pay 0.1x instead of 1.25x."},
+{"t":"Send a keep-alive request with the same prefix every four minutes to refresh the entry","ok":false,"why":"It works, but adds about two extra reads of the prefix per real request, which costs more and adds machinery."},
+{"t":"Add three more cache breakpoints across the prefix so that parts of it survive longer","ok":false,"why":"All entries share the five-minute lifetime, so every one would expire before the next request arrives."}
+],
+"takeaway":"Match the cache lifetime to the gap between requests.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"4.6","angle":"High effort wasted on simple classification","difficulty":"medium",
+"exhibit":{"title":"Usage per email (effort: high)","lang":"json","code":"{\n  \"input_tokens\": 700,\n  \"output_tokens\": 1900,\n  \"output_tokens_details\": {\n    \"thinking_tokens\": 1870\n  }\n}"},
+"stem":"An email router assigns one of six labels. A typical usage record is shown. An eval of 500 labeled emails scores 96%, and the business floor is 95%. Cost must come down. What should the team try first?",
+"options":[
+{"t":"Lower the effort setting and re-run the eval to confirm accuracy stays above 95%","ok":true,"why":"Thinking output dominates the spend on an easy task. Effort is the direct dial, and the eval guards the floor."},
+{"t":"Cap max_tokens at 100 so each request cannot spend more than a short label needs","ok":false,"why":"Thinking counts against the cap, so a tight limit can cut the response off before any label appears."},
+{"t":"Move to the smallest model tier at once, since six-way labeling is a simple task","ok":false,"why":"It may work, but switching models without evaluating risks the floor, and there is a smaller change available."},
+{"t":"Cache the routing instructions so that the input portion of each request is cheaper","ok":false,"why":"Input is not where the money goes here; the large thinking output would be billed exactly as before."}
+],
+"takeaway":"If thinking tokens dominate an easy task, turn effort down and verify against the floor.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"4.6","angle":"Segment evaluation before tiered model routing","difficulty":"hard",
+"stem":"A support platform sends all traffic to a large tier. A pilot shows a small tier matches it on 93% overall. Billing disputes are 8% of traffic, have a contractual accuracy floor, and were scored at 61% on the small tier. Spend must fall sharply. What is the best design?",
+"options":[
+{"t":"Move all traffic to the small tier, since overall agreement of 93% meets most needs","ok":false,"why":"The average hides billing disputes at 61%, which would breach their contractual floor."},
+{"t":"Keep all traffic on the large tier until a small tier passes on every category","ok":false,"why":"This forfeits large savings on the majority of traffic that the pilot shows the small tier can handle."},
+{"t":"Send billing disputes to the large tier and other validated categories to the small one","ok":true,"why":"It takes savings where quality holds and protects the category with the contractual floor."},
+{"t":"Use the small tier everywhere and have it escalate whenever it feels unsure","ok":false,"why":"Self-reported uncertainty is unreliable for a contractual floor, while the dispute category can be identified directly."}
+],
+"takeaway":"Route by segment using per-segment evals, not by the overall average.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"4.6","angle":"Instrumenting per-feature usage before optimizing","difficulty":"medium",
+"stem":"A product's monthly Claude bill rose 40%. It has five features sharing one API key, and logs keep only daily totals. Leadership asks the architect to cut costs this quarter. Engineers each suggest a different optimization. What should happen first?",
+"options":[
+{"t":"Enable prompt caching on all five features, since caching usually gives large savings","ok":false,"why":"It is often worthwhile, but without attribution nobody knows whether the growth is in cacheable input at all."},
+{"t":"Move the highest-traffic feature to a smaller tier and watch the next monthly bill","ok":false,"why":"Traffic volume is not the same as spend, the quality risk is unmeasured, and a monthly signal is slow."},
+{"t":"Set a tighter max_tokens on every feature to put a ceiling on output spend","ok":false,"why":"It assumes output drives the growth and risks truncating answers in features that did not change."},
+{"t":"Log token usage by type for each feature and find where the growth is concentrated","ok":true,"why":"The bill cannot be attributed today. Per-feature usage shows which lever applies before effort is spent."}
+],
+"takeaway":"Attribute spend by feature and token type before choosing an optimization.",
+"source":"https://platform.claude.com/docs/en/manage-claude/usage-cost-api"},
+
+{"objective":"4.6","angle":"Large mostly unused tool definitions loaded every request","difficulty":"medium",
+"stem":"An operations agent connects to eight MCP servers. Tool definitions add about 70,000 input tokens to every request, and traces show a typical task uses three tools. Users need the full range available occasionally. Caching is already on. What reduces input most while keeping capability?",
+"options":[
+{"t":"Use tool search so definitions are deferred and loaded when a task needs them","ok":true,"why":"Most definitions are unused on each task. Deferred loading shrinks the context while every tool stays reachable."},
+{"t":"Disconnect the five servers whose tools appear least often in recent traces","ok":false,"why":"It saves tokens but removes capability that users need occasionally, which the requirement rules out."},
+{"t":"Shorten every tool description to a single line to shrink the definitions","ok":false,"why":"Terse descriptions hurt tool selection, and all eight servers' tools would still be sent every time."},
+{"t":"Switch to the one-hour cache lifetime so the definitions stay cached longer","ok":false,"why":"Lifetime affects reuse cost only. The 70,000 tokens would still occupy context and be billed as reads."}
+],
+"takeaway":"When many tools are defined but few are used, defer them with tool search.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"},
+
+{"objective":"4.6","angle":"Levers that cut cost without changing model behavior","difficulty":"medium",
+"stem":"A regulated firm has validated its model and prompt and will not revalidate this year. Requests repeat a 30,000-token policy manual, and half of the volume is weekly report generation with no deadline pressure. Which TWO changes cut cost without needing revalidation of answers? (Select TWO.)",
+"options":[
+{"t":"Cache the policy manual prefix for the repeated requests","ok":true,"why":"Caching changes how input is billed and processed, not what the model sees or how it answers."},
+{"t":"Lower the effort setting across both interactive and report requests","ok":false,"why":"Effort changes how much the model thinks and can change answers, so it would need revalidation."},
+{"t":"Run the weekly report generation through the Message Batches API","ok":true,"why":"Same model and prompt at a discount, and the reports have no deadline that rules out batch timing."},
+{"t":"Summarize the policy manual to a third of its length before sending it","ok":false,"why":"It alters the model's source material, which could change answers on policy details."},
+{"t":"Route the report generation to a smaller model tier with the same prompt","ok":false,"why":"A different model is a behavior change that the firm has said it will not validate."}
+],
+"takeaway":"Caching and batching lower price while leaving the model's inputs and behavior alone.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"}
+]

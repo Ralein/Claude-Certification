@@ -1,0 +1,182 @@
+[
+{"objective":"6.3","angle":"Feed validation errors back on retry","difficulty":"hard",
+"stem":"A contract extractor validates each reply with business rules, and about 4% fail, mostly because an end date is read as the start date. The source text holds the correct values. Today the code resends the identical request once and often gets the same mistake. What should it do?",
+"options":[
+{"t":"Retry with the failed reply and the specific validation error included","ok":true,"why":"The information is in the document, and telling the model what was wrong gives the retry something new to act on."},
+{"t":"Resend the identical request several more times and take the first pass","ok":false,"why":"The same input often reproduces the same misreading, so repeated blind retries spend calls with little gain."},
+{"t":"Accept the values and record a warning for someone to check later","ok":false,"why":"Known-invalid data would flow downstream, although the correct values are available in the source."},
+{"t":"Loosen the date rule so that fewer extractions are rejected","ok":false,"why":"The rule is catching real errors. Weakening it lets wrong dates through."}
+],
+"takeaway":"A retry helps more when it says what failed.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"No retry when the value is not in the source","difficulty":"hard",
+"stem":"An extractor retries with error feedback whenever \"purchase_order\" is null, up to three times. A retry log for one such invoice is shown, and staff confirm the scan is clear and complete. What is the right change?",
+"exhibit":{"title": "Retry log, one invoice", "lang": "text", "code": "attempt  purchase_order   found in page text\n1        null             -\n2        null             -\n3        null             -\n4        \"PO-00000\"       no\npage text: no order number or PO field anywhere"},
+"options":[
+{"t":"Add to the retry message that a value must be found on this attempt","ok":false,"why":"Pressing for a value that does not exist is what produces fabricated numbers."},
+{"t":"Raise the retry limit so the model has more chances to locate it","ok":false,"why":"The document does not contain it, so more attempts add cost and raise the chance of invention."},
+{"t":"Accept null as a valid result and send those invoices to their own path","ok":true,"why":"Retries fix format and reading errors, not absent information. Null is the correct answer, to be handled by business logic."},
+{"t":"Move to a larger model tier for any invoice that returns a null value","ok":false,"why":"No model can read a number that is not on the page, so the higher cost brings nothing."}
+],
+"takeaway":"Retry mistakes, not missing information.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Bound retries and route persistent failures","difficulty":"medium",
+"stem":"A claims service loops \"while not valid: call Claude again\". One scanned form with contradictory entries cannot satisfy the validation rules, and it ran 400 calls overnight. What is the best change to the loop?",
+"options":[
+{"t":"Add exponential backoff so that the calls are spread over more time","ok":false,"why":"Backoff slows the loop but still never ends it, since the input cannot pass."},
+{"t":"Cap the attempts, then park the item for human review with its errors","ok":true,"why":"A bound stops runaway cost, and the parked item with errors gives a person what they need to resolve it."},
+{"t":"Drop the validation rules after the tenth attempt and accept the reply","ok":false,"why":"It ends the loop by storing data known to be invalid."},
+{"t":"Lower max_tokens on each retry so that the failed calls cost less","ok":false,"why":"It shrinks cost per call and may truncate output, while the loop stays unbounded."}
+],
+"takeaway":"Every validation retry loop needs a limit and a fallback.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Select content blocks by type, not position","difficulty":"medium",
+"stem":"After a model upgrade, code that reads response.content[0].text starts raising an attribute error on many requests. The request did not change and does not set a thinking parameter. A raw response is shown. What is the correct fix?",
+"exhibit":{"title":"Raw response content","lang":"json","code":"\"content\": [\n  {\"type\": \"thinking\",\n   \"thinking\": \"\",\n   \"signature\": \"EqQB...\"},\n  {\"type\": \"text\",\n   \"text\": \"{\\\"status\\\": \\\"approved\\\"}\"}\n]"},
+"options":[
+{"t":"Read content[1] instead, since the text is now the second block","ok":false,"why":"Thinking is not present on every response, so a fixed index will break again when it is absent."},
+{"t":"Catch the attribute error and repeat the request until text is first","ok":false,"why":"It wastes calls and may rarely succeed on a model that thinks on most requests."},
+{"t":"Select the blocks whose type is text, then parse their contents","ok":true,"why":"Responses can begin with other block types, so choosing by type works whether or not thinking appears."},
+{"t":"Parse the thinking field whenever the first block is not a text block","ok":false,"why":"The answer is in the text block. The thinking field is reasoning, here empty, and not the structured reply."}
+],
+"takeaway":"Find blocks by their type, never by their index.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.3","angle":"Tools plus JSON output: handle either block","difficulty":"medium",
+"stem":"A request defines a strict lookup tool and also sets output_config.format for the final answer. The handler parses the first response's text as the answer. Sometimes it finds no text to parse, and stop_reason is tool_use. What should the handler do?",
+"options":[
+{"t":"Remove the JSON output format, because it cannot be used along with tools","ok":false,"why":"The two can be used together. The issue is that the handler assumes the first response is final."},
+{"t":"Run the tool, return its result, and then parse the JSON from the final reply","ok":true,"why":"Claude may call the tool first. The structured answer arrives after the result is sent back, so branch on block type."},
+{"t":"Set tool_choice to none on the first request to get the JSON answer sooner","ok":false,"why":"The model would answer without the lookup it needs, giving well-formed but uninformed output."},
+{"t":"Parse the tool_use input as the answer, since it is also schema-checked","ok":false,"why":"That input is a request to look something up, following the tool's schema, not the answer."}
+],
+"takeaway":"With tools and structured output together, a tool call may come before the answer.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Arbitrary keys need an array of pairs","difficulty":"medium",
+"stem":"A developer wants Claude to return product attributes as an object whose keys vary by product, such as \"wattage\" or \"fabric\". With a raw JSON output schema, the object comes back empty every time. What schema design works?",
+"options":[
+{"t":"Set additionalProperties to true so any key can be returned","ok":false,"why":"Structured outputs require additionalProperties to be false, and any other setting is rejected."},
+{"t":"List every attribute that any product might have as optional","ok":false,"why":"The key set is open-ended, and many optional properties also make the compiled schema large."},
+{"t":"Return an array of items, each with a key and a value field","ok":true,"why":"A fixed item shape can carry any attribute name, which works within the requirement that objects list their keys."},
+{"t":"Leave the object without properties and describe the keys","ok":false,"why":"With no listed properties, Claude can only return an empty object, which is the present symptom."}
+],
+"takeaway":"Model open-ended maps as arrays of key and value pairs.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Recursive tree schema flattened with parent ids","difficulty":"medium",
+"stem":"A tool extracts a document's nested section outline. The schema defines a section that contains child sections through $ref, to any depth. The API rejects it with a 400 error. Depth varies widely between documents. What is the best redesign?",
+"options":[
+{"t":"Return a flat list of sections, each naming its parent section","ok":true,"why":"Recursive schemas are unsupported. A flat list with parent references represents any depth and can be rebuilt in code."},
+{"t":"Return the outline as one string holding the nested JSON text","ok":false,"why":"The nested text is no longer constrained by the schema, so parse failures return."},
+{"t":"Move the recursive definition into a strict tool's input schema","ok":false,"why":"Strict tools share the same schema limitations, so the recursion is rejected there too."},
+{"t":"Replace $ref with oneOf between a leaf section and a branch","ok":false,"why":"oneOf is itself unsupported, and a branch that holds sections would still be recursive."}
+],
+"takeaway":"Flatten trees into rows with parent links.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Schema too complex: simplify, limit strict tools","difficulty":"hard",
+"stem":"An agent marks all 30 of its tools strict, many with numerous optional parameters. Adding one more causes a 400 error, \"Schema is too complex for compilation.\" Only the payment and deletion tools would cause harm with bad input. What should the developer do?",
+"options":[
+{"t":"Retry the request with backoff until compilation succeeds","ok":false,"why":"The error reflects the size of the schemas, not load, so it will recur each time."},
+{"t":"Keep strict on the two risky tools and validate the others in code","ok":true,"why":"It shrinks the compiled grammar while keeping guarantees where bad input matters, with code checks covering the rest."},
+{"t":"Turn strict off on every tool and rely on the descriptions","ok":false,"why":"This removes the error but also the guarantee on payments and deletions, where bad input does harm."},
+{"t":"Merge all the tools into one tool with a free-form payload","ok":false,"why":"One untyped payload abandons validation entirely and makes tool selection much harder."}
+],
+"takeaway":"Spend schema complexity where invalid input would hurt.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Many unique schemas cause compile rate errors","difficulty":"hard",
+"stem":"A form builder creates a new JSON schema for every request, embedding the customer's name in property descriptions. Under load it gets the error shown, although token usage is far below limits. What is the best fix?",
+"exhibit":{"title": "Error response", "lang": "json", "code": "{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"rate_limit_error\",\n    \"details\": {\n      \"error_code\": \"schema_compilation_rate_limit_exceeded\"\n    }\n  }\n}"},
+"options":[
+{"t":"Raise max_tokens so that each compiled schema is reused longer","ok":false,"why":"max_tokens has no effect on schema compilation or on how often schemas change."},
+{"t":"Reduce input tokens by trimming the instructions in each request","ok":false,"why":"The limit being hit is compile time, not tokens, which are already well under limits."},
+{"t":"Keep schemas stable and move customer text into the message","ok":true,"why":"Any schema change, even a description, can trigger compilation. Fewer distinct schemas means far less compile time."},
+{"t":"Switch every property to optional so compiling takes less time","ok":false,"why":"Optional parameters can enlarge compiled schemas, and each request would still be unique."}
+],
+"takeaway":"Keep schemas fixed and put variable content outside them.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Read values by key, not property order","difficulty":"easy",
+"stem":"A script turns each structured reply into a CSV row by taking the object's values in the order they appear. The schema has optional properties, and some rows come out with values in the wrong columns, although every reply is schema-valid. What is the fix?",
+"options":[
+{"t":"Map each column by property name when building the row","ok":true,"why":"Optional properties can appear in different positions, so reading by key is the only dependable mapping."},
+{"t":"Reorder the schema so optional properties are listed last","ok":false,"why":"Position of optional properties is not guaranteed by listing order, so columns can still shift."},
+{"t":"Ask in the prompt for keys to follow the schema's order","ok":false,"why":"A request in the prompt is not a guarantee, and code would still depend on position."},
+{"t":"Reject replies whose key order differs from the schema","ok":false,"why":"These replies are valid. Rejecting them wastes calls for a fault that is in the script."}
+],
+"takeaway":"JSON objects should be read by key.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Parse streamed JSON only after completion","difficulty":"medium",
+"stem":"A UI streams a structured reply and calls json.loads on the accumulated text after each delta, showing an error banner whenever it fails. Users see banners flash on nearly every request, then the correct result. What should the code do?",
+"options":[
+{"t":"Parse after message_stop, once stop_reason shows the reply is complete","ok":true,"why":"Partial JSON is expected during streaming. The full object exists only at the end, and stop_reason confirms completeness."},
+{"t":"Parse after the first content_block_delta and keep that result","ok":false,"why":"The first delta holds only a fragment, so it cannot yield the complete object."},
+{"t":"Turn off the JSON schema so that partial text parses cleanly","ok":false,"why":"A fragment of JSON is incomplete with or without a schema, so parsing would still fail."},
+{"t":"Add closing braces to each partial string before parsing it","ok":false,"why":"It adds fragile repair logic and can show truncated values as if they were real."}
+],
+"takeaway":"Validate the finished message, not the stream in progress.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Forced tool choice versus JSON outputs for extraction","difficulty":"hard",
+"stem":"A pipeline extracts data by forcing a tool call with tool_choice. Quality is weak on ambiguous documents that need careful reasoning, and the team wants Claude to think before answering while still getting schema-conforming output. No external action is performed. What should they use?",
+"options":[
+{"t":"Keep the forced tool and ask in the prompt for careful reasoning","ok":false,"why":"A forced call begins the response immediately with no thinking, so the prompt request cannot buy that reasoning."},
+{"t":"Drop the schema and ask for reasoning followed by free text","ok":false,"why":"It allows reasoning but gives up the schema conformance that the team requires."},
+{"t":"Use JSON outputs with adaptive thinking in place of the forced tool","ok":true,"why":"Thinking can precede the schema-constrained text, which delivers both requirements without a pretend tool."},
+{"t":"Force the tool twice and keep the answer that both calls share","ok":false,"why":"Neither forced call includes thinking, and agreement between them does not add reasoning."}
+],
+"takeaway":"For structured answers that need reasoning, prefer JSON outputs to a forced tool.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Agent SDK retry exhaustion subtype handling","difficulty":"medium",
+"stem":"An Agent SDK job requests structured output with outputFormat. Occasionally billing receives an empty value, and the result message for one such run is shown. What should the code do?",
+"exhibit":{"title": "Result message", "lang": "json", "code": "{\n  \"type\": \"result\",\n  \"subtype\": \"error_max_structured_output_retries\",\n  \"is_error\": true\n}"},
+"options":[
+{"t":"Treat that subtype as a failure and do not bill from it","ok":true,"why":"It means no valid output remained after repeated attempts, so there is nothing trustworthy to pass on."},
+{"t":"Parse the last assistant text and bill from what it contains","ok":false,"why":"That text never passed validation, so it may be malformed or incomplete."},
+{"t":"Read structured_output from an earlier tool_use block","ok":false,"why":"Earlier attempts may have failed validation. The result message is the source of validated data."},
+{"t":"Ignore the subtype whenever the run did not raise an exception","ok":false,"why":"The failure is reported in the result, so the lack of an exception does not mean success."}
+],
+"takeaway":"Check the result subtype before trusting Agent SDK structured output.",
+"source":"https://code.claude.com/docs/en/agent-sdk/structured-outputs"},
+
+{"objective":"6.3","angle":"Code fences around JSON from an older parser","difficulty":"easy",
+"stem":"A prototype asks for JSON in the prompt and calls json.loads on the reply. It fails whenever Claude wraps the object in a markdown code fence. The model supports structured outputs, and the code is going to production next week. What is the best change?",
+"options":[
+{"t":"Add a prompt line that tells the model never to use code fences","ok":false,"why":"It lowers how often fences appear but leaves the other format failures possible in production."},
+{"t":"Request structured output with a schema and parse that reply","ok":true,"why":"The supported feature yields bare schema-conforming JSON, which removes fences and other format drift together."},
+{"t":"Strip three backticks from the start and end of every reply","ok":false,"why":"It handles this one symptom. Preambles, missing fields and wrong types would still get through."},
+{"t":"Evaluate the reply with a lenient parser that accepts fragments","ok":false,"why":"Lenient parsing can accept damaged data silently, which is risky in production."}
+],
+"takeaway":"Prefer a schema over string cleanup when the model supports it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Select two: verify reply before writing records","difficulty":"medium",
+"stem":"A service uses JSON outputs to create customer records. A review asks what the handler must still check on a schema-constrained reply before writing to the database. Which two checks are needed? (Select TWO.)",
+"options":[
+{"t":"That stop_reason shows the reply finished and was not refused","ok":true,"why":"Truncated or refused replies can fail to match the schema, so completion must be confirmed first."},
+{"t":"That values pass domain rules, such as the customer existing","ok":true,"why":"The schema cannot know whether an identifier or amount is real or permitted in your system."},
+{"t":"That no property outside the schema was added to the object","ok":false,"why":"A completed schema-constrained reply already excludes extra properties, since additionalProperties is false."},
+{"t":"That each required property is present in a completed reply","ok":false,"why":"The constraint already guarantees required properties once the reply has finished normally."},
+{"t":"That the reply is byte-identical on a second identical request","ok":false,"why":"Outputs can vary between runs, and identity would not show that either one is correct."}
+],
+"takeaway":"After a schema, check completion and meaning.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Tool input fails validation: return error result","difficulty":"easy",
+"stem":"In a tool loop, Claude calls schedule_visit with a date that has already passed. The schema accepts it because it is a well-formed date, and the application's own check rejects it. What should the application send back?",
+"options":[
+{"t":"A tool_result with is_error true that explains the date problem","ok":true,"why":"Claude can read the reason and correct the date, or ask the user, while the conversation stays valid."},
+{"t":"A tool_result reporting success, then silently pick a later date","ok":false,"why":"Claude and the user would believe the requested date was booked, which is false."},
+{"t":"No tool_result, and start a new conversation for the request","ok":false,"why":"It throws away context and gives Claude nothing to learn from, when an error result is supported."},
+{"t":"An HTTP 400 status to the API in place of the next request","ok":false,"why":"The application is the client here. Errors in tool execution are reported in a tool_result."}
+],
+"takeaway":"Report rejected tool inputs as error results so Claude can correct them.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"}
+]

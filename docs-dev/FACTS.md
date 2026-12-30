@@ -53,3 +53,4 @@ Use exact names, numbers, flags or limits ONLY if they are here or you confirmed
 - Transports: stdio, Streamable HTTP (single POST endpoint; no protocol-level sessions; GET stream removed). HTTP+SSE is legacy. Servers must validate Origin; local servers bind to localhost.
 - Primitives: tools (model-controlled), resources (application-controlled), prompts (user-controlled). Roots and Sampling are deprecated.
 - Tool execution errors: result with isError true (model can self-correct). Protocol errors: JSON-RPC errors. Never pass a client's token through to upstream APIs (token passthrough forbidden); validate token audience.
+- Thinking blocks and model switches: a block the new model cannot read NEVER causes an error; the API drops it for that request, does not bill it, and the reasoning is unavailable. Keep sending the full history unchanged. Errors come only from editing earlier content (prefix check, on newer models) or from an unsupported thinking type.

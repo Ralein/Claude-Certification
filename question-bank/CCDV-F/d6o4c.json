@@ -1,0 +1,172 @@
+[
+{"objective":"6.4","angle":"per-minute data is fetched at request time","difficulty":"easy",
+"stem":"A retail assistant answers product questions from a nightly document index. Descriptions and warranty terms come out right, but customers are often told an item is in stock when it sold out hours ago. Stock levels change minute by minute and live in an inventory service. What should the developer do?",
+"options":[
+{"t":"Add a tool that reads stock from the inventory service at question time","ok":true,"why":"Stock changes far faster than any index refresh, so it must be read from the live source when asked."},
+{"t":"Rebuild the whole document index every hour in place of once each night","ok":false,"why":"Hourly data is still stale for stock that changes by the minute, and rebuilding slow-changing descriptions is wasted work."},
+{"t":"Tell Claude to add that stock levels may be out of date to every answer","ok":false,"why":"A warning is honest but leaves customers with wrong availability when an accurate source exists."},
+{"t":"Put the full stock table in the system prompt and cache it for the day","ok":false,"why":"A cached daily table is as stale as the nightly index, and every change would invalidate the cache."}
+],
+"takeaway":"Match the data path to how fast the data changes.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"whole-corpus comparison favors full context over top-k","difficulty":"hard",
+"stem":"A procurement lead asks Claude to list every conflict among 25 supplier agreements, about 300,000 tokens in total, which fits the model's context window. This review runs once a quarter, and a missed conflict is expensive. A retrieval index over the agreements already exists. How should the request be built?",
+"options":[
+{"t":"Send all 25 agreements in full, each labeled, and ask for cited conflicts","ok":true,"why":"Finding every conflict requires seeing all clauses together. The set fits, runs rarely, and completeness matters more than cost."},
+{"t":"Use the existing index to retrieve the top 20 passages about conflicts","ok":false,"why":"Conflicting clauses rarely describe themselves as conflicts, so similarity search would miss many of them."},
+{"t":"Summarize each agreement separately and then compare the 25 summaries","ok":false,"why":"Summaries drop the exact terms where conflicts hide. This would suit a set too large to fit."},
+{"t":"Query the index once for each agreement and merge the matching passages","ok":false,"why":"This returns a subset chosen by guessed queries. A full view is available and a missed clause is costly."}
+],
+"takeaway":"When the question needs every document and they fit, send every document.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"enforce document permissions before content reaches context","difficulty":"medium",
+"stem":"An HR assistant retrieves from a collection that includes salary files visible only to certain managers. The prompt says to use a passage only if the user is allowed to see it, and lists each user's role. A tester still extracts a salary figure by rephrasing. What is the right fix?",
+"options":[
+{"t":"Filter search results by the user's permissions before they reach Claude","ok":true,"why":"Content the model never receives cannot be revealed. Access control belongs in code, using the authenticated identity."},
+{"t":"Strengthen the prompt with explicit examples of requests that must be refused","ok":false,"why":"Examples may block this phrasing, but the salary text is still in context and another phrasing can draw it out."},
+{"t":"Screen each reply with a small model that blocks text containing salary figures","ok":false,"why":"It would also block managers entitled to see them, and paraphrased figures can slip past the screen."},
+{"t":"Move salary files to a separate index and tell Claude when it may search it","ok":false,"why":"Whether to search is still the model's decision, so a persuasive user can still cause the lookup."}
+],
+"takeaway":"Do access control in retrieval code, not in the prompt.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"estimate the dominant cost of full-corpus grounding","difficulty":"medium",
+"stem":"An app answers 100,000 questions a day over a set of manuals. The team is choosing between the two designs below, which score equally on evals, with the same output cost. What does the arithmetic support for daily input cost?",
+"exhibit":{"title": "Cost notes", "lang": "text", "code": "input price:       $2.00 per million tokens\ncache read price:  $0.20 per million tokens\n\ndesign A: full manual set, 400,000 tokens,\n          read from cache on each question\ndesign B: retrieved passages, 4,000 tokens,\n          not cached"},
+"options":[
+{"t":"Retrieval: about $800 a day of input, against about $8,000 with the cache","ok":true,"why":"Cached: 40 billion tokens at $0.20 per million is $8,000. Retrieved: 400 million at $2 is $800."},
+{"t":"Full context: cache reads are a tenth of the price, so caching is the cheaper one","ok":false,"why":"The per-token price is lower, but it applies to a hundred times more tokens on each question."},
+{"t":"Either one: the discount and the smaller size cancel out to a similar daily bill","ok":false,"why":"A tenfold discount against a hundredfold size difference leaves cached full context ten times more expensive."},
+{"t":"Retrieval: about $80 a day of input, against about $80,000 with the full set","ok":false,"why":"$80,000 is the uncached full-context price, and $80 understates 400 million input tokens by a factor of ten."}
+],
+"takeaway":"Compare tokens times price for each design; a discount rarely offsets a hundredfold size gap.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.4","angle":"resolve conflicting sources by date and report conflict","difficulty":"medium",
+"stem":"An IT help bot sometimes blends VPN instructions into a procedure that works with neither client. Both runbooks below are still published, and the content team cannot clean them up soon. The developer pulls what the model received. What should the developer change?",
+"exhibit":{"title": "Passages sent to the model", "lang": "text", "code": "[1] runbook: remote-access\n    \"Open the VPN client, pick 'Staff',\n     approve the prompt on your phone.\"\n\n[2] runbook: working-from-home\n    \"Open the VPN client, enter your token\n     code, pick 'Legacy'.\"\n\nsource system has, per runbook: last_updated\nfields passed to the model: title, text"},
+"options":[
+{"t":"Pass each passage's update date, and say to follow the newest and note the conflict","ok":true,"why":"Claude gets the fact needed to choose and a rule for using it, and users learn that sources disagree."},
+{"t":"Tell Claude to merge differing steps carefully so that no instruction is lost","ok":false,"why":"Merging is the current failure. The two procedures are alternatives, not complementary halves."},
+{"t":"Retrieve a single passage per question so that conflicts cannot reach the model","ok":false,"why":"The one passage may be the old runbook, and many questions need several passages."},
+{"t":"Ask Claude to present both procedures and let each employee choose between them","ok":false,"why":"Employees cannot tell which is current. The update dates give a sound basis to decide for them."}
+],
+"takeaway":"Give Claude the metadata and the rule for settling conflicting sources.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"a citation does not prove the claim follows","difficulty":"hard",
+"stem":"A grant writing tool uses citations. An audit finds that every cited passage is real and in the right place, yet some sentences overstate it: \"may reduce costs\" becomes \"reduces costs by 30%\", with the citation attached. Submissions are high stakes and reviewed overnight. What should the developer add?",
+"options":[
+{"t":"A second pass that checks each claim against its cited passage and flags overreach","ok":true,"why":"Citations locate passages but do not certify that the sentence follows. The gap is support, so support must be checked."},
+{"t":"A code check that each cited_text appears verbatim in the source documents","ok":false,"why":"The API already extracts cited_text from the source. The audit found the passages are real."},
+{"t":"A code check that rejects any response containing a sentence with no citation","ok":false,"why":"The overstated sentences do carry citations, so this check would pass every one of them."},
+{"t":"Smaller custom content blocks so that each citation points to a narrower passage","ok":false,"why":"Narrower pointers help a human compare, but they do not detect that a sentence says more than its source."}
+],
+"takeaway":"Verify that cited passages actually support the claim, not only that they exist.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"6.4","angle":"answer documented parts and name the missing part","difficulty":"medium",
+"stem":"A travel assistant is told to reply NOT_FOUND when the documents do not answer the question. A user asks for both the baggage allowance and the pet fee. The documents cover baggage only, and the assistant replies NOT_FOUND to the whole message. What should the instruction say?",
+"options":[
+{"t":"Answer each part the documents support, and state which parts are not found","ok":true,"why":"The rule is applied per question part, so supported facts are delivered and the gap stays explicit."},
+{"t":"Answer the whole question if the documents support at least one part of it","ok":false,"why":"This invites Claude to fill in the pet fee without support, which the rule was meant to prevent."},
+{"t":"Ask the user to send each question separately before looking anything up","ok":false,"why":"This pushes the work onto users, when Claude can handle several parts if told how."},
+{"t":"Reply NOT_FOUND first, then offer the closest related fact from the documents","ok":false,"why":"Leading with NOT_FOUND misreports the baggage question, which the documents answer directly."}
+],
+"takeaway":"Define abstention per claim or question part, not per message.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"correct a false premise using the documents","difficulty":"medium",
+"stem":"A warranty bot is told to answer only from the supplied terms, and it has been accurate on ordinary claim questions. A developer reviews the exchange below, which led a customer to file a claim that was rejected. Which instruction addresses what went wrong?",
+"exhibit":{"title": "Exchange", "lang": "text", "code": "terms supplied:\n  \"The warranty lasts two years from purchase.\n   To claim, upload your receipt and a photo.\"\n\ncustomer: How do I claim my free replacement\n          in year three?\nbot:      In year three, upload your receipt and\n          a photo to start your replacement."},
+"options":[
+{"t":"Check the question's assumptions against the terms, and correct any that conflict","ok":true,"why":"The failure is accepting a false premise. The terms contradict it, so Claude should say so before anything else."},
+{"t":"Reply NOT_FOUND whenever a question mentions something the terms do not discuss","ok":false,"why":"The terms do address duration. The useful answer is that coverage ends after two years, not silence."},
+{"t":"Quote the relevant claim process word for word rather than describing it in new words","ok":false,"why":"A verbatim quote of the two-year process still leaves the customer believing year three is covered."},
+{"t":"Assume customers know their coverage, and answer the process they are asking about","ok":false,"why":"This produces exactly the current behavior and sends the customer to file a claim that will fail."}
+],
+"takeaway":"Grounding includes rejecting premises the sources contradict.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"verify quote fields by substring when using schemas","difficulty":"hard",
+"stem":"A pipeline must return a fixed JSON shape, enforced with output_config.format, from each inspection report, so citations cannot be enabled. Downstream staff must be able to trust that each finding's evidence comes from the report. The report text is available to the code. What should the developer build?",
+"options":[
+{"t":"A quote field per finding, checked in code as an exact substring of the report","ok":true,"why":"The schema keeps the shape, and a deterministic string check rejects evidence the report does not contain."},
+{"t":"A quote field per finding, marked as required and verbatim in the schema description","ok":false,"why":"The schema enforces presence and type. A description asking for verbatim text does not verify it."},
+{"t":"Citations enabled on the report, with the JSON shape requested only in the prompt","ok":false,"why":"This gives up the enforced shape the pipeline requires, and JSON-only prompting can suppress citations."},
+{"t":"A second model call that reads each quote and judges whether it sounds accurate","ok":false,"why":"A judgment about plausibility is weaker and costlier than an exact string comparison against available text."}
+],
+"takeaway":"When you cannot use citations, verify quoted evidence deterministically.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.4","angle":"label documents with sources for prompted attribution","difficulty":"easy",
+"stem":"A newsroom script pastes five press releases one after another into a single text block and asks Claude for a summary naming which release each fact came from. Facts are often credited to the wrong company. Editors read the output as plain prose, and one request per summary is fine. Which two changes help most? (Select TWO.)",
+"options":[
+{"t":"Wrap each release in its own tags with the source name alongside the content","ok":true,"why":"Clear boundaries and labels let Claude tie each fact to the right release in its prose."},
+{"t":"Ask Claude to pull quotes under each source name, then summarize them","ok":true,"why":"Gathering word-for-word evidence by source first fixes each fact's origin before the prose is written."},
+{"t":"Separate the releases with blank lines and number them in the order pasted","ok":false,"why":"Blank lines also occur inside releases, and a number does not put the company name next to its content."},
+{"t":"Send one request per release and have editors assemble the five summaries","ok":false,"why":"This avoids mixing but moves work to editors and loses the single combined summary they want."},
+{"t":"Tell Claude to double-check every attribution before it writes the summary","ok":false,"why":"Checking is unreliable when the boundaries between releases are unclear in the input itself."}
+],
+"takeaway":"Delimit and label each source so attribution has something to hold on to.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.4","angle":"inspect retrieved passages before fixing a false not-found","difficulty":"medium",
+"stem":"Users say a grounded assistant replies \"not found\" to questions that the team knows are covered in the documents. The assistant retrieves six passages per question and is instructed to answer only from them. The team has not yet looked at any traces. What should they do first?",
+"options":[
+{"t":"Check in traces whether the retrieved passages contain the answer","ok":true,"why":"This separates a retrieval miss from a model that declined despite having the answer; the fixes differ completely."},
+{"t":"Loosen the answer-only-from-passages rule so that Claude can infer more","ok":false,"why":"If the passage was never retrieved, a looser rule invites invention rather than finding the answer."},
+{"t":"Raise the number of retrieved passages from six to thirty for all queries","ok":false,"why":"It may hide a ranking problem at higher cost, and nothing yet shows that passages are missing."},
+{"t":"Move to a stronger model tier that reads the six passages more carefully","ok":false,"why":"No evidence shows the model misreads anything. Six passages is a small input for any current tier."}
+],
+"takeaway":"Diagnose retrieval and generation separately before changing either.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"let the model search again for multi-step questions","difficulty":"hard",
+"stem":"A support app runs one search on the user's question and passes the results to Claude. The collection is far too large to send whole. The trace shows a typical failure on a question about two linked facts. What should change?",
+"exhibit":{"title": "Trace", "lang": "text", "code": "question: \"Does the plan that includes SSO\n           allow data export?\"\nsearch 1 (the question text):\n  - \"SSO is included in the Summit plan.\"\n  - \"How to set up SSO\"\n  - \"Exporting a chart as an image\"\nanswer: \"Export rights for that plan were\n         not found.\"\nindex contains: \"Summit: data export enabled\""},
+"options":[
+{"t":"Give Claude the search tool so it can query again using what it has found","ok":true,"why":"The second query depends on the first result, so the model needs a loop where it can search again."},
+{"t":"Return four times as many passages from the single search on the question","ok":false,"why":"The question does not name the plan, so export passages for it may still rank nowhere near the top."},
+{"t":"Rewrite the user's question into three variants and search them all at once","ok":false,"why":"Parallel rephrasing helps wording mismatches, but none of the variants knows the plan name in advance."},
+{"t":"Summarize the whole collection once and send the summary with each question","ok":false,"why":"A summary of a very large collection loses the plan-by-plan feature details the question depends on."}
+],
+"takeaway":"Dependent lookups call for agentic search, not one retrieval pass.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/search-results"},
+
+{"objective":"6.4","angle":"use web search for current public facts with citations","difficulty":"easy",
+"stem":"A market research assistant answers from a folder of last year's analyst reports, supplied with citations. Users now also ask about announcements from the past week, and the assistant says the reports do not cover them. Those announcements are public. What is the most direct way to extend it?",
+"options":[
+{"t":"Add the web search tool alongside the reports, keeping sources cited","ok":true,"why":"It supplies current public information at question time, and web results carry citations to their sources."},
+{"t":"Allow Claude to answer recent questions from what it learned in training","ok":false,"why":"Training data cannot reliably include the past week, and such answers would have no source."},
+{"t":"Ask users to paste any announcement they want included into their question","ok":false,"why":"It works only when users already have the announcement, which is often what they are trying to find."},
+{"t":"Fine-tune a model on the announcements at the start of each month","ok":false,"why":"Monthly training cannot cover the past week and provides no citations to the announcements."}
+],
+"takeaway":"For fresh public facts, search at request time and keep the citations.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"},
+
+{"objective":"6.4","angle":"extract quotes first for long-document analysis","difficulty":"medium",
+"stem":"A developer asks Claude to assess an 80-page privacy policy against a short checklist. The assessment reads well but relies on general assumptions about what such policies say. The team wants one request and a readable report rather than API citation objects. Which prompt change is most useful?",
+"options":[
+{"t":"Ask for the relevant quotes first, then an assessment based on those quotes","ok":true,"why":"Pulling word-for-word quotes first anchors the analysis in the actual text, which helps with long documents."},
+{"t":"Ask for the assessment first, then a supporting quote for each conclusion","ok":false,"why":"Verifying afterward can help, but conclusions formed from assumptions then steer which quotes get picked."},
+{"t":"Ask Claude to reread the whole policy twice before it writes any assessment","ok":false,"why":"This gives no concrete output step that ties conclusions to specific text in the policy."},
+{"t":"Ask for a general summary of the policy, then assess the summary's points","ok":false,"why":"A summary is one more step away from the text and tends to reflect the same general assumptions."}
+],
+"takeaway":"On long documents, have Claude quote the evidence before analyzing it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"6.4","angle":"measures that cut unsupported claims in reports","difficulty":"medium",
+"stem":"A consulting tool drafts client reports from supplied interview notes. Some drafts contain statistics that appear nowhere in the notes, and when the notes lack a figure, Claude tends to estimate one. Partners want both habits stopped. Which two changes help most? (Select TWO.)",
+"options":[
+{"t":"State that a missing figure must be written as \"not in the notes\"","ok":true,"why":"Claude gets an acceptable output for gaps, which removes the pressure to fill them with estimates."},
+{"t":"Require a supporting quote per statistic, and cut any claim without one","ok":true,"why":"Tying every figure to text in the notes catches statistics that have no source."},
+{"t":"Ask Claude to label each statistic with its confidence from low to high","ok":false,"why":"A confidence label keeps unsupported figures in the report and is not evidence that they exist."},
+{"t":"Include a sample report full of precise figures to show the expected style","ok":false,"why":"A figure-heavy example encourages supplying numbers even when the notes do not contain them."},
+{"t":"Raise max_tokens so that drafts have room to explain where figures came from","ok":false,"why":"Output room is not the problem, and longer drafts can contain more unsupported figures."}
+],
+"takeaway":"Permit the gap and demand evidence for what is stated.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"}
+]

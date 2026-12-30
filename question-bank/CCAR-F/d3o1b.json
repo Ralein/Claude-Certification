@@ -1,0 +1,874 @@
+[
+ {
+  "objective": "3.1",
+  "scenario": 1,
+  "angle": "SDK setting sources omit project, so CLAUDE.md missing",
+  "difficulty": "medium",
+  "stem": "Your support agent, built with the Agent SDK, ignores the tone and escalation notes in the repository's CLAUDE.md. The same notes work in interactive Claude Code. The agent's options are shown. What should you change?",
+  "exhibit": {
+   "title": "agent.ts",
+   "lang": "ts",
+   "code": "const options = {\n  settingSources: [\"user\"],\n  mcpServers: { support },\n  allowedTools: [\"mcp__support__*\"],\n  maxTurns: 20,\n};"
+  },
+  "options": [
+   {
+    "t": "Copy the notes into ~/.claude/CLAUDE.md on the machine that runs the agent",
+    "ok": false,
+    "why": "The user source would load it, but the notes then sit outside version control on one machine."
+   },
+   {
+    "t": "Add \"project\" to the settingSources list so project instructions load",
+    "ok": true,
+    "why": "An explicit list loads only what it names. Without the project source the repository's CLAUDE.md is left out."
+   },
+   {
+    "t": "Raise maxTurns so that the agent has time to read CLAUDE.md before replying",
+    "ok": false,
+    "why": "Project instructions are loaded by configuration, not by the agent spending turns to read them."
+   },
+   {
+    "t": "Add Read to allowedTools so that the agent is permitted to open the notes",
+    "ok": false,
+    "why": "CLAUDE.md is loaded through setting sources. Tool permission would not put it into context at the start."
+   }
+  ],
+  "takeaway": "When the SDK sets setting sources explicitly, include project to load project CLAUDE.md.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 1,
+  "angle": "one-off slip does not justify a new CLAUDE.md rule",
+  "difficulty": "hard",
+  "stem": "In a throwaway script for inspecting one ticket export, Claude used tabs where the team uses spaces. It is the first time anyone has seen this, the script will be deleted today, and the CLAUDE.md is already near 200 lines. What should the developer do?",
+  "options": [
+   {
+    "t": "Add an indentation rule near the top of CLAUDE.md so it cannot be missed again",
+    "ok": false,
+    "why": "This spends space in every session on a single harmless slip in a file that is already long."
+   },
+   {
+    "t": "Add a hook that reformats each file after Claude writes it, across the project",
+    "ok": false,
+    "why": "Automation suits a recurring problem that matters. A single slip in a disposable script shows neither."
+   },
+   {
+    "t": "Leave the instructions as they are, and add a rule only if the slip recurs",
+    "ok": true,
+    "why": "Nothing durable is affected and there is no pattern yet, so the context budget is better kept."
+   },
+   {
+    "t": "Create a rules file for indentation so that CLAUDE.md itself does not grow",
+    "ok": false,
+    "why": "A rules file without scoping still loads each session, so it adds the same context for no shown need."
+   }
+  ],
+  "takeaway": "Add instructions for repeated or costly mistakes, not for every single slip.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 1,
+  "angle": "running session still holds CLAUDE.md read at start",
+  "difficulty": "medium",
+  "stem": "A developer's Claude Code session has been open since morning. At noon a teammate pushed a new rule to the root CLAUDE.md, and the developer pulled it. Claude keeps working the old way, and the session has not been compacted. What is the most direct fix?",
+  "options": [
+   {
+    "t": "Move the rule into the user-level CLAUDE.md, which is checked on each turn",
+    "ok": false,
+    "why": "User-level files are not reread every turn either, and this would take the rule out of team control."
+   },
+   {
+    "t": "Wait a few turns, since Claude Code rereads the root file periodically",
+    "ok": false,
+    "why": "There is no periodic reread. The session works with what it loaded."
+   },
+   {
+    "t": "Add the same rule to CLAUDE.local.md so that it gets higher priority",
+    "ok": false,
+    "why": "A second copy in another file is also loaded at startup, so the running session still would not see it."
+   },
+   {
+    "t": "Start a fresh session so that the updated file is loaded again from disk",
+    "ok": true,
+    "why": "CLAUDE.md is read when a session starts, so a new session picks up the pulled change."
+   }
+  ],
+  "takeaway": "Changes to CLAUDE.md reach a session when it loads the file again.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 2,
+  "angle": "per-package imports of standards chosen by maintainers",
+  "difficulty": "medium",
+  "stem": "A monorepo keeps standards as separate files in standards/. Each package's maintainers know which ones apply to them, for example the API package needs http and errors but not ui. Developers usually start Claude Code inside a package. What setup fits best?",
+  "options": [
+   {
+    "t": "A CLAUDE.md in each package that uses @ imports to pull in the standards it needs",
+    "ok": true,
+    "why": "Maintainers pick the relevant files, the standards stay in one place, and each package loads its own selection."
+   },
+   {
+    "t": "A root CLAUDE.md that imports each file in standards/, so every package gets them all",
+    "ok": false,
+    "why": "Every session would load standards that do not apply, such as ui rules in the API package."
+   },
+   {
+    "t": "A CLAUDE.md in each package with a pasted copy of the standards it needs",
+    "ok": false,
+    "why": "Copies drift apart. A change to one standard must then be repeated in many packages."
+   },
+   {
+    "t": "A user-level CLAUDE.md where each developer imports what they tend to use",
+    "ok": false,
+    "why": "Selection would depend on each developer, not on the package, and would not be shared."
+   }
+  ],
+  "takeaway": "Use imports to let each package pull in only the shared standards it needs.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 2,
+  "angle": "conflicting instructions across levels need resolving",
+  "difficulty": "medium",
+  "stem": "Inside web/, Claude produces a mix of export styles for React components. Both instruction files shown are loaded. The web team's convention is the intended one for components. What is the best fix?",
+  "options": [
+   {
+    "t": "Rely on the subdirectory file overriding the root and simply wait for consistency",
+    "ok": false,
+    "why": "The files are concatenated, not overridden, so both instructions remain and either may be followed."
+   },
+   {
+    "t": "Copy the web rule into the root file as well, so that it appears in two places instead",
+    "ok": false,
+    "why": "The root then contradicts itself, and repeating one side does not remove the other."
+   },
+   {
+    "t": "Reword the root rule to exclude web components, so the two rules no longer conflict",
+    "ok": true,
+    "why": "Removing the contradiction at its source leaves one clear instruction for each kind of file."
+   },
+   {
+    "t": "Delete web/CLAUDE.md and keep only the root rule so that there is a single source",
+    "ok": false,
+    "why": "This removes the conflict but enforces the wrong convention on components."
+   }
+  ],
+  "takeaway": "Contradictory instructions are not reliably resolved by location; remove the contradiction.",
+  "source": "https://code.claude.com/docs/en/memory",
+  "exhibit": {
+   "title": "Two instruction files",
+   "lang": "text",
+   "code": "# CLAUDE.md\n- Use named exports.\n\n# web/CLAUDE.md\n- React components use default exports."
+  }
+ },
+ {
+  "objective": "3.1",
+  "scenario": 2,
+  "angle": "which instructions are back right after compaction",
+  "difficulty": "medium",
+  "stem": "A long refactoring session has just been compacted. Before Claude opens any more files, you want to know which instructions are certain to be back in full. Which TWO are reloaded from disk right away? (Select TWO.)",
+  "options": [
+   {
+    "t": "The project's root CLAUDE.md file",
+    "ok": true,
+    "why": "The root project file is read again from disk after compaction, so its rules return as written."
+   },
+   {
+    "t": "A naming rule typed into the chat earlier",
+    "ok": false,
+    "why": "Conversation text is summarized, so the exact instruction may be weakened or lost."
+   },
+   {
+    "t": "A .claude/rules file that has no paths field",
+    "ok": true,
+    "why": "Rules without a path scope behave like root instructions and are reloaded from disk."
+   },
+   {
+    "t": "A CLAUDE.md inside a subdirectory already visited",
+    "ok": false,
+    "why": "Subdirectory files load again on demand, when Claude next works with files in that folder."
+   },
+   {
+    "t": "A rules file scoped to **/*.tsx by paths",
+    "ok": false,
+    "why": "Path-scoped rules return when a matching file is used again, not at the moment of compaction."
+   }
+  ],
+  "takeaway": "After compaction, root and unscoped instructions return at once; scoped ones return on demand.",
+  "source": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 2,
+  "angle": "remember requests go to private auto memory",
+  "difficulty": "medium",
+  "stem": "A developer told Claude, \"remember that integration tests need the local queue running.\" It works for him in later sessions, but teammates' sessions still try to run the tests without it. Nothing changed in the repository. What should he do?",
+  "options": [
+   {
+    "t": "Ask Claude to add it to the project CLAUDE.md and commit it",
+    "ok": true,
+    "why": "Remember requests are saved to auto memory on his machine. A committed project file reaches the team."
+   },
+   {
+    "t": "Ask each teammate to copy his auto memory folder into theirs",
+    "ok": false,
+    "why": "Manual copying of personal notes drifts quickly and is not how teams share instructions."
+   },
+   {
+    "t": "Repeat the remember request using the words for the whole team",
+    "ok": false,
+    "why": "The wording does not change where auto memory is stored, which is local to him."
+   },
+   {
+    "t": "Add the note to his user-level CLAUDE.md so it loads more reliably",
+    "ok": false,
+    "why": "A user-level file is just as private, so teammates would still not receive it."
+   }
+  ],
+  "takeaway": "Auto memory is local; team knowledge belongs in committed project instructions.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 2,
+  "angle": "dot-claude folder is an equivalent project location",
+  "difficulty": "easy",
+  "stem": "A team wants its shared project instructions committed but kept out of the already crowded repository root, next to the other Claude Code configuration. Every developer should get them automatically in every session. Where should the file go?",
+  "options": [
+   {
+    "t": "In .claude/CLAUDE.md inside the repository, committed",
+    "ok": true,
+    "why": "This is an equivalent project location to the root file, loaded for everyone and shared through version control."
+   },
+   {
+    "t": "In ~/.claude/CLAUDE.md on each developer's machine",
+    "ok": false,
+    "why": "This is the user-level location, which is private to a person and not committed with the repository."
+   },
+   {
+    "t": "In docs/CLAUDE.md inside the repository",
+    "ok": false,
+    "why": "A file in a subdirectory loads only when Claude works with files there, not in every session."
+   },
+   {
+    "t": "In CLAUDE.local.md inside the .claude folder",
+    "ok": false,
+    "why": "Local instruction files are meant to be personal and uncommitted, so they would not be shared."
+   }
+  ],
+  "takeaway": "Project instructions can live at ./CLAUDE.md or ./.claude/CLAUDE.md.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 2,
+  "angle": "declined external import leaves standards unloaded",
+  "difficulty": "hard",
+  "stem": "Developers clone a company-standards folder beside the repository, and the project CLAUDE.md imports from it. One developer has the folder, yet her sessions ignore the standards. She recalls rejecting a file-approval dialog in her first session. What is the most durable fix for the team?",
+  "options": [
+   {
+    "t": "Ask her to reword her prompts so that they mention the company style guide",
+    "ok": false,
+    "why": "The file is not loaded, so mentioning it in prompts does not supply its contents."
+   },
+   {
+    "t": "Bring the standards inside the repository and import them from that location",
+    "ok": true,
+    "why": "An import inside the working directory is not external, so it loads for everyone without a dialog to decline."
+   },
+   {
+    "t": "Change the import to an absolute path pointing at the same sibling folder",
+    "ok": false,
+    "why": "The target is still outside the working directory, so it remains an external import."
+   },
+   {
+    "t": "Tell each new developer to accept the dialog when it appears the first time",
+    "ok": false,
+    "why": "This relies on each person, and the dialog does not return for someone who already declined."
+   }
+  ],
+  "takeaway": "Imports from outside the project need approval; keep team standards inside it.",
+  "source": "https://code.claude.com/docs/en/memory",
+  "exhibit": {
+   "title": "Project CLAUDE.md",
+   "lang": "markdown",
+   "code": "# App\n\nRun tests with npm test.\n\n## Style\n@../company-standards/style.md"
+  }
+ },
+ {
+  "objective": "3.1",
+  "scenario": 3,
+  "angle": "import paths resolve relative to the containing file",
+  "difficulty": "medium",
+  "stem": "In the research system's repository, the citation rules never reach Claude. The file exists at docs/citations.md, and the instructions file sits in the .claude folder. What should the import line be changed to?",
+  "exhibit": {
+   "title": ".claude/CLAUDE.md",
+   "lang": "markdown",
+   "code": "# Research system\n\nAgents live in agents/, prompts in prompts/.\n\n## Citations\n@docs/citations.md"
+  },
+  "options": [
+   {
+    "t": "@./docs/citations.md, to mark the path as starting from the current folder",
+    "ok": false,
+    "why": "The leading dot still means the folder of the importing file, which is .claude."
+   },
+   {
+    "t": "`@../docs/citations.md`, wrapped in backticks to protect the path",
+    "ok": false,
+    "why": "Text in backticks is treated literally, so nothing would be imported."
+   },
+   {
+    "t": "@../docs/citations.md, which first steps up and out of the .claude folder",
+    "ok": true,
+    "why": "Relative imports resolve from the file that contains them, so the path must go up one level first."
+   },
+   {
+    "t": "@citations.md, so that Claude searches the repository for that name",
+    "ok": false,
+    "why": "Imports are exact paths. There is no search by file name."
+   }
+  ],
+  "takeaway": "Relative @ imports resolve from the importing file's folder, not the project root.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 3,
+  "angle": "log which instruction files load across automated runs",
+  "difficulty": "hard",
+  "stem": "Hundreds of unattended runs a day use nested CLAUDE.md and rules files. A few reports ignore the sourcing rules, and nobody can tell whether those runs ever loaded them. No one can sit in an interactive session for each run. What is the best way to find out?",
+  "options": [
+   {
+    "t": "Run /memory in a new interactive session and check which files are listed",
+    "ok": false,
+    "why": "This shows what one fresh session would load, not what the failing runs loaded on demand."
+   },
+   {
+    "t": "Ask each agent at the end of its run to list the rules it remembers following",
+    "ok": false,
+    "why": "A model's recollection is not a reliable record of which files entered its context."
+   },
+   {
+    "t": "Copy all the sourcing rules into the root file so that loading is never in doubt",
+    "ok": false,
+    "why": "This changes the system before learning the cause, and the rules may have loaded and been ignored."
+   },
+   {
+    "t": "Add an InstructionsLoaded hook that records each file and why it loaded",
+    "ok": true,
+    "why": "The hook produces per-run evidence that can be joined to the failing reports."
+   }
+  ],
+  "takeaway": "Use the InstructionsLoaded hook to audit instruction loading at scale.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 3,
+  "angle": "directory-level file for conventions of one component",
+  "difficulty": "easy",
+  "stem": "The report generator in reports/ has formatting conventions that matter only when working on that component. The other agents' code should not carry them in context. The team wants the conventions committed. Where should they go?",
+  "options": [
+   {
+    "t": "In the root CLAUDE.md, under a heading for the report generator",
+    "ok": false,
+    "why": "The root file loads in every session, including work that never touches reports."
+   },
+   {
+    "t": "In a reports/CLAUDE.md file that is committed with the component",
+    "ok": true,
+    "why": "A directory-level file is shared and loads when Claude works with files in that folder."
+   },
+   {
+    "t": "In each developer's ~/.claude/CLAUDE.md as a personal section",
+    "ok": false,
+    "why": "User-level files are not shared and would load in every project."
+   },
+   {
+    "t": "In a file under docs/ that developers mention when they need it",
+    "ok": false,
+    "why": "It would reach Claude only when someone remembers to ask."
+   }
+  ],
+  "takeaway": "Put component-specific conventions in that directory's CLAUDE.md.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 4,
+  "angle": "imports organize but do not reduce context",
+  "difficulty": "medium",
+  "stem": "An engineer split an 800-line CLAUDE.md into eight files and imported all eight with @ lines, expecting a lighter context. A week later, Claude follows the instructions no better. What explains this?",
+  "options": [
+   {
+    "t": "Imported files are read only when Claude decides that a task needs their content",
+    "ok": false,
+    "why": "Imports are expanded at launch with the parent file. That on-demand behavior is how skills work."
+   },
+   {
+    "t": "Imports are limited to a few files, so most of the eight are being silently dropped",
+    "ok": false,
+    "why": "The documented limit is on nesting depth, not on how many files one file imports."
+   },
+   {
+    "t": "The imported files are expanded at launch, so the same text is still in context",
+    "ok": true,
+    "why": "Splitting with imports improves organization only. The total loaded content is unchanged."
+   },
+   {
+    "t": "Imported content is placed after the conversation, where it carries less weight",
+    "ok": false,
+    "why": "Imported files load alongside the file that references them, at the start of the session."
+   }
+  ],
+  "takeaway": "To cut context, scope or move content; importing it does not help.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 4,
+  "angle": "exclude other teams' ancestor instruction files",
+  "difficulty": "medium",
+  "stem": "An engineer works in a large monorepo where a parent folder's CLAUDE.md, maintained by another team, loads in her sessions and pushes their build commands. She cannot edit that file, and only she wants it skipped. What should she do?",
+  "options": [
+   {
+    "t": "Write rules in CLAUDE.local.md that tell Claude to ignore the other team's file",
+    "ok": false,
+    "why": "Both sets of instructions remain in context, which wastes space and leaves a conflict."
+   },
+   {
+    "t": "Add the parent file to claudeMdExcludes in her .claude/settings.local.json",
+    "ok": true,
+    "why": "This setting skips matching instruction files, and the local settings file keeps the choice to herself."
+   },
+   {
+    "t": "Add the file's path to .gitignore so that Claude Code treats it as absent",
+    "ok": false,
+    "why": "Git ignore rules do not unload a tracked instructions file."
+   },
+   {
+    "t": "Delete the parent file in her working copy and leave the deletion uncommitted",
+    "ok": false,
+    "why": "The deletion is easy to commit by accident and returns with later checkouts."
+   }
+  ],
+  "takeaway": "Use claudeMdExcludes to skip instruction files that do not apply to you.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 4,
+  "angle": "generate a starting CLAUDE.md then curate it",
+  "difficulty": "easy",
+  "stem": "The agent team has just inherited an undocumented legacy service with no CLAUDE.md. They want a first version quickly that captures build and test commands and visible conventions. What is the most efficient approach?",
+  "options": [
+   {
+    "t": "Run /init, then review the output and add what the code itself cannot show",
+    "ok": true,
+    "why": "/init analyzes the codebase for commands and conventions, and people supply the knowledge it cannot discover."
+   },
+   {
+    "t": "Write a full architecture document by hand before using Claude Code at all",
+    "ok": false,
+    "why": "This delays all benefit and spends effort on detail that Claude can read from the code."
+   },
+   {
+    "t": "Copy the CLAUDE.md from another service and use it unchanged until problems appear",
+    "ok": false,
+    "why": "Another service's commands and conventions would mislead Claude from the first session."
+   },
+   {
+    "t": "Paste the whole README and dependency list into a new CLAUDE.md file",
+    "ok": false,
+    "why": "This is long and may be stale, and much of it can be read when needed."
+   }
+  ],
+  "takeaway": "Start with /init and refine the file with knowledge the code does not contain.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 4,
+  "angle": "launch in subfolder still loads parent files",
+  "difficulty": "medium",
+  "stem": "An engineer starts Claude Code in billing/api/. Instructions exist at the repository root, in billing/, in billing/api/ and in billing/api/tests/. No file has been opened yet. Which of these are in context?",
+  "options": [
+   {
+    "t": "Only billing/api/, because the start folder decides which single file applies",
+    "ok": false,
+    "why": "Claude Code also loads files from the directories above the working directory."
+   },
+   {
+    "t": "All four, because each file in the repository is loaded when the session starts",
+    "ok": false,
+    "why": "Files below the working directory wait until Claude works with files there."
+   },
+   {
+    "t": "The root, billing/ and billing/api/ files, with tests/ loading later on use",
+    "ok": true,
+    "why": "Files at and above the start folder load at launch, while subdirectory files load on demand."
+   },
+   {
+    "t": "The root file and tests/, since root and leaf files take priority over others",
+    "ok": false,
+    "why": "There is no such priority. The folders in between are loaded too, and tests/ is not yet."
+   }
+  ],
+  "takeaway": "At launch you get the working directory's instructions and everything above it.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 4,
+  "angle": "added directory's CLAUDE.md is not loaded by default",
+  "difficulty": "medium",
+  "stem": "An engineer runs Claude Code in app/ with --add-dir ../shared-lib. Claude can edit the library's files but ignores the conventions in shared-lib/CLAUDE.md, which are not in the memory file list. What should the engineer do?",
+  "options": [
+   {
+    "t": "Set CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 at launch",
+    "ok": true,
+    "why": "Added directories grant file access, and their memory files load only when this variable is set."
+   },
+   {
+    "t": "Pass --add-dir ../shared-lib twice so the folder is treated as a project",
+    "ok": false,
+    "why": "Repeating the flag adds no new behavior for instruction files."
+   },
+   {
+    "t": "Rename shared-lib/CLAUDE.md to shared-lib/.claude/CLAUDE.md",
+    "ok": false,
+    "why": "Both locations are skipped for added directories unless the variable is set."
+   },
+   {
+    "t": "Add shared-lib to the permission settings' list of allowed read paths",
+    "ok": false,
+    "why": "Claude can already read and edit the files. Permissions are not what loads instructions."
+   }
+  ],
+  "takeaway": "Additional directories need an opt-in before their CLAUDE.md files load.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 4,
+  "angle": "share personal project notes across git worktrees",
+  "difficulty": "hard",
+  "stem": "An engineer keeps personal notes for one project in CLAUDE.local.md. She now uses several git worktrees of it, and new worktrees lack the notes. The notes must not apply to her other projects or be committed. Which approach works best?",
+  "options": [
+   {
+    "t": "Move the notes to ~/.claude/CLAUDE.md so that every new worktree picks them up as well",
+    "ok": false,
+    "why": "That reaches the worktrees but also loads in all her other projects."
+   },
+   {
+    "t": "Commit CLAUDE.local.md to the repository so each worktree checks it out",
+    "ok": false,
+    "why": "This shares her personal notes with the whole team."
+   },
+   {
+    "t": "Copy CLAUDE.local.md by hand into each new worktree after creating it",
+    "ok": false,
+    "why": "It works, but the copies drift apart and one is easily forgotten."
+   },
+   {
+    "t": "Keep the notes in a home-folder file that the project's instructions import by path",
+    "ok": true,
+    "why": "Every worktree reads the same file through the import, and it stays tied to this project."
+   }
+  ],
+  "takeaway": "Import a home-directory file to share personal project notes across worktrees.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 5,
+  "angle": "managed CLAUDE.md for organization-wide guidance",
+  "difficulty": "medium",
+  "stem": "Your security group wants a short reminder about handling customer data to reach Claude in every repository on developer machines and self-hosted CI runners. Individuals must not be able to exclude it. It is guidance, not a command to block. Where should it go?",
+  "options": [
+   {
+    "t": "In a CLAUDE.md committed to each repository by its own maintainers",
+    "ok": false,
+    "why": "New repositories can miss it, and project files can be edited or excluded."
+   },
+   {
+    "t": "In the managed policy CLAUDE.md, deployed to machines by IT tooling",
+    "ok": true,
+    "why": "It applies to every session on the machine and cannot be skipped with exclusion settings."
+   },
+   {
+    "t": "In each user's ~/.claude/CLAUDE.md, added during onboarding of new staff",
+    "ok": false,
+    "why": "Users own that file and can change or remove it."
+   },
+   {
+    "t": "In a managed deny rule that blocks any command touching customer data",
+    "ok": false,
+    "why": "This is enforcement, and it cannot express handling guidance. It would also block legitimate work."
+   }
+  ],
+  "takeaway": "Organization-wide guidance belongs in the managed CLAUDE.md; enforcement belongs in managed settings.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 5,
+  "angle": "vendor shared standards so CI checkout has them",
+  "difficulty": "hard",
+  "stem": "Twelve repositories must share one review standard, and each repository must pin which version of it applies. CI jobs run claude -p in fresh containers that contain only the checkout. What should you do?",
+  "options": [
+   {
+    "t": "Import the standard from ~/standards/review.md in each project CLAUDE.md",
+    "ok": false,
+    "why": "Fresh containers have nothing in the home directory, and no version is pinned by the repository."
+   },
+   {
+    "t": "Deploy the standard as a managed CLAUDE.md to developer machines and runners",
+    "ok": false,
+    "why": "This gives every repository the same current version, so a repository cannot pin its own."
+   },
+   {
+    "t": "Include the standard as a git submodule in each repository and import it from there",
+    "ok": true,
+    "why": "The checkout then holds the file at a pinned commit, and CLAUDE.md loads it from inside the project."
+   },
+   {
+    "t": "Paste the standard into each repository's CLAUDE.md and update all of the copies by script",
+    "ok": false,
+    "why": "This can work, but copies are easy to edit locally and no longer identify one shared version."
+   }
+  ],
+  "takeaway": "Keep shared instructions inside the checkout when CI has nothing else.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 5,
+  "angle": "bare mode skips CLAUDE.md so pass it explicitly",
+  "difficulty": "hard",
+  "stem": "You added --bare to the CI review command so that hooks and MCP servers in contributors' branches cannot run. Reviews then stopped following the team conventions kept in the repository's CLAUDE.md. You must keep that protection. What should you do?",
+  "options": [
+   {
+    "t": "Keep --bare and pass the file in with --append-system-prompt-file",
+    "ok": true,
+    "why": "Bare mode skips discovery, so the instructions have to be supplied explicitly. Hooks and project servers stay off."
+   },
+   {
+    "t": "Remove --bare so that CLAUDE.md is discovered again as it was before",
+    "ok": false,
+    "why": "This restores the conventions but also lets repository hooks and servers run, which must be prevented."
+   },
+   {
+    "t": "Keep --bare and move the conventions into .claude/CLAUDE.md instead",
+    "ok": false,
+    "why": "Bare mode skips CLAUDE.md discovery in that location too."
+   },
+   {
+    "t": "Keep --bare and ask in the prompt for the usual team conventions",
+    "ok": false,
+    "why": "Claude has not loaded them, so a reference by name gives it nothing to apply."
+   }
+  ],
+  "takeaway": "In bare mode, supply any needed instructions with an explicit flag.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 5,
+  "angle": "document intentional patterns to cut review false positives",
+  "difficulty": "medium",
+  "stem": "The CI review keeps flagging the codebase's deliberate use of catch-all handlers at service boundaries. Developers have started ignoring its comments. The pattern is documented only in team chat, and local Claude sessions also try to \"fix\" it. What should you do?",
+  "options": [
+   {
+    "t": "Filter out every CI comment that mentions exception handling before posting",
+    "ok": false,
+    "why": "This also hides real error-handling bugs elsewhere and does nothing for local sessions."
+   },
+   {
+    "t": "Tell the reviewer in the CI prompt to be conservative about error handling",
+    "ok": false,
+    "why": "Vague caution does not say which pattern is intended and leaves local sessions unchanged."
+   },
+   {
+    "t": "Record in project CLAUDE.md where catch-all handlers are intended and why",
+    "ok": true,
+    "why": "Both CI and local sessions then know the boundary pattern is deliberate, while other cases are still reviewed."
+   },
+   {
+    "t": "Have CI run the review twice and post only findings that appear in both",
+    "ok": false,
+    "why": "A misunderstanding of a convention is consistent, so it would appear in both runs."
+   }
+  ],
+  "takeaway": "Write intentional patterns into project instructions so reviews stop flagging them.",
+  "source": "https://code.claude.com/docs/en/github-actions"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 5,
+  "angle": "runner's user-level file skews CI review results",
+  "difficulty": "medium",
+  "stem": "Two self-hosted runners review the same commit with the same claude -p command. One posts terse comments and skips style issues. That runner's home folder holds a ~/.claude/CLAUDE.md left by the engineer who set it up. What should you do?",
+  "options": [
+   {
+    "t": "Copy that personal file to the other runner so that both behave in the same way",
+    "ok": false,
+    "why": "This spreads one person's preferences and keeps CI behavior outside version control."
+   },
+   {
+    "t": "Add a CI prompt line asking both runners to be thorough and to comment on style",
+    "ok": false,
+    "why": "The leftover file stays loaded and may conflict with the new line."
+   },
+   {
+    "t": "Pin both runners to a higher effort level so that the reviews become more alike",
+    "ok": false,
+    "why": "Effort does not remove an instruction that tells one runner to behave differently."
+   },
+   {
+    "t": "Remove that file and keep any wanted review rules in the project CLAUDE.md",
+    "ok": true,
+    "why": "CI then depends on committed instructions that are identical on every runner."
+   }
+  ],
+  "takeaway": "CI behavior should come from committed instructions, not a machine's user-level file.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 5,
+  "angle": "HTML comments keep maintainer notes out of context",
+  "difficulty": "easy",
+  "stem": "Reviewers of your CI configuration want CLAUDE.md to carry notes on who owns each rule and when to revisit it. These notes are for people and should not take up Claude's context. How should they be written?",
+  "options": [
+   {
+    "t": "As block-level HTML comments next to the rules that they describe",
+    "ok": true,
+    "why": "Such comments are removed before the file's content is placed into context, but stay visible to editors."
+   },
+   {
+    "t": "As a final section headed For humans only, at the end of the file",
+    "ok": false,
+    "why": "A heading is ordinary text, so the whole section is still loaded."
+   },
+   {
+    "t": "As a separate notes file pulled in with an @ import at the end",
+    "ok": false,
+    "why": "Imported files are loaded into context, which is what should be avoided."
+   },
+   {
+    "t": "As fenced code blocks placed directly under each rule they describe",
+    "ok": false,
+    "why": "Code blocks are kept in context, including anything written inside them."
+   }
+  ],
+  "takeaway": "Use block-level HTML comments for notes meant only for maintainers.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 6,
+  "angle": "path in backticks is not treated as import",
+  "difficulty": "medium",
+  "stem": "The extraction project's CLAUDE.md contains the line: Follow the normalization rules in `@docs/normalization.md`. The file exists, but Claude only learns its contents if a developer asks it to open the file. The rules are needed in every session. Why, and what is the fix?",
+  "options": [
+   {
+    "t": "The docs folder is skipped by imports, so the file must be moved to the root",
+    "ok": false,
+    "why": "Imports can reach any folder. The location of the file is not the problem."
+   },
+   {
+    "t": "The backticks make the path literal text, so remove them to import the file",
+    "ok": true,
+    "why": "Import parsing skips code spans, so only a bare @ path is expanded into context."
+   },
+   {
+    "t": "Imports must sit on a line of their own, so delete the words before the path",
+    "ok": false,
+    "why": "An import can appear within a sentence. The code formatting is what blocks it."
+   },
+   {
+    "t": "Markdown files need approval to be imported, so convert the file to plain text",
+    "ok": false,
+    "why": "Approval concerns files outside the project, not the file type."
+   }
+  ],
+  "takeaway": "Leave @ import paths outside backticks and code blocks.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 6,
+  "angle": "import nesting depth stops at four hops",
+  "difficulty": "hard",
+  "stem": "The currency rules in the extraction project are never followed, and they are absent from context. Other rules in the chain load correctly. All paths are right and inside the repository. What is the simplest fix?",
+  "exhibit": {
+   "title": "Import chain",
+   "lang": "text",
+   "code": "CLAUDE.md          imports  standards.md\nstandards.md       imports  extraction.md\nextraction.md      imports  fields.md\nfields.md          imports  money.md\nmoney.md           imports  currency.md"
+  },
+  "options": [
+   {
+    "t": "Shorten money.md so that its import line appears near the top of the file",
+    "ok": false,
+    "why": "The position of an import line does not change how deep it sits in the chain."
+   },
+   {
+    "t": "Import currency.md higher up, for example directly from CLAUDE.md itself",
+    "ok": true,
+    "why": "It sits five hops from CLAUDE.md, past the limit of four. Importing it closer brings it in."
+   },
+   {
+    "t": "Add capital-letter emphasis to the currency rules so they are not skipped",
+    "ok": false,
+    "why": "The text is not in context at all, so emphasis cannot be seen."
+   },
+   {
+    "t": "Change the last import to an absolute path so that it resolves reliably",
+    "ok": false,
+    "why": "The paths are already correct. The limit concerns depth, not how the path is written."
+   }
+  ],
+  "takeaway": "Keep import chains shallow; files beyond four hops are not loaded.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.1",
+  "scenario": 6,
+  "angle": "trim derivable content so pitfalls are followed",
+  "difficulty": "medium",
+  "stem": "The extraction repository's CLAUDE.md is 380 lines: a directory tree, a dependency list, an architecture overview and, at the end, five non-obvious pitfalls about vendor invoices that Claude often misses. Which TWO changes are most useful? (Select TWO.)",
+  "options": [
+   {
+    "t": "Cut the tree and dependency list, which Claude can read from the repository",
+    "ok": true,
+    "why": "Derivable content spends context in every session and dilutes the instructions that matter."
+   },
+   {
+    "t": "Keep the five pitfalls in a short, clearly headed section of the file",
+    "ok": true,
+    "why": "They cannot be inferred from code, so they are the content that earns its place."
+   },
+   {
+    "t": "Move the five pitfalls to a developer wiki to make the file much shorter",
+    "ok": false,
+    "why": "Claude would no longer see the knowledge it most needs."
+   },
+   {
+    "t": "Split the file into several imports and keep all of the current content",
+    "ok": false,
+    "why": "Imports load at launch, so the context and dilution would be unchanged."
+   },
+   {
+    "t": "Add a second copy of the pitfalls at the very top of the current file",
+    "ok": false,
+    "why": "Duplication lengthens the file and leaves the unneeded bulk in place."
+   }
+  ],
+  "takeaway": "CLAUDE.md should hold what Claude cannot work out from the code.",
+  "source": "https://code.claude.com/docs/en/memory"
+ }
+]

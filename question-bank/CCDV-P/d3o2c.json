@@ -1,0 +1,542 @@
+[
+ {
+  "objective": "3.2",
+  "angle": "release markers to correlate regressions with changes",
+  "difficulty": "easy",
+  "stem": "A team's dashboards show task success dropping at some point last week. During that week they released two prompt edits, one tool schema change and a retrieval index rebuild. Engineers spend hours matching chat messages to graph timestamps. What should they add to the dashboards?",
+  "options": [
+   {
+    "t": "A timeline marker for each release and data change, with its version",
+    "ok": true,
+    "why": "Changes shown on the same time axis as the metric let the team narrow the cause immediately and pick what to roll back."
+   },
+   {
+    "t": "A finer time resolution on the success graph, down to one minute",
+    "ok": false,
+    "why": "A sharper onset helps only if the change times are also visible, which is the part that is missing."
+   },
+   {
+    "t": "A second panel showing latency percentiles for the same seven days",
+    "ok": false,
+    "why": "Latency may be unaffected by these changes and does not say which release or rebuild coincided with the drop."
+   },
+   {
+    "t": "A lower alert threshold so that drops are noticed the moment they start",
+    "ok": false,
+    "why": "Earlier notice is useful but still leaves engineers matching the drop to changes by hand."
+   }
+  ],
+  "takeaway": "Put deploys, prompt versions and data rebuilds on the same timeline as your metrics.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "output shape distribution after model change protects parsers",
+  "difficulty": "medium",
+  "stem": "A pipeline asks Claude for a short summary that a downstream system stores in a 600-character field. After moving to a newer model, API success is unchanged, but the downstream team reports more cut-off records. The summaries read well; a sample comparison is shown. Which signal should the pipeline have been watching?",
+  "options": [
+   {
+    "t": "The distribution of summary lengths against the 600-character field limit",
+    "ok": true,
+    "why": "The downstream contract is about size, and a model change can shift output length even when quality and success look fine."
+   },
+   {
+    "t": "The share of responses that end with a max_tokens stop reason each hour",
+    "ok": false,
+    "why": "A downstream character limit is separate from the model's output limit, so responses can finish normally and still be too long."
+   },
+   {
+    "t": "A judge score for summary quality, sampled from live responses each day",
+    "ok": false,
+    "why": "The summaries read well, so a quality judge would likely pass them while the field still truncates them."
+   },
+   {
+    "t": "The mean latency per summary, compared with the previous model's mean",
+    "ok": false,
+    "why": "Longer output may add some latency, but that is an indirect and unreliable sign of exceeding the field."
+   }
+  ],
+  "takeaway": "Monitor the properties downstream systems depend on, especially after a model change.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/migration-guide",
+  "exhibit": {
+   "title": "Sample of 500 summaries",
+   "lang": "text",
+   "code": "                     old model   new model\nstop_reason end_turn     500         500\nmedian characters        410         520\np95 characters           560         790"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "cost per completed task rather than per request",
+  "difficulty": "hard",
+  "stem": "After a model change, a coding-review agent's cost per API request fell 10%, and the team reported a saving. The monthly bill then rose. Weekly figures are shown. Which metric should the team adopt as its main cost indicator?",
+  "exhibit": {
+   "title": "Weekly totals",
+   "lang": "text",
+   "code": "                        before     after\nreviews completed       5,000      5,100\nAPI requests           40,000     61,000\ncost per request       $0.050     $0.045\ntotal cost             $2,000     $2,745"
+  },
+  "options": [
+   {
+    "t": "Cost per completed review, tracked together with review quality",
+    "ok": true,
+    "why": "The new behavior uses more requests per review, so the unit of value shows the real increase that per-request cost hid."
+   },
+   {
+    "t": "Cost per million tokens, blended across input, output and cached reads",
+    "ok": false,
+    "why": "A lower blended rate can coexist with far more tokens per review, so it hides the same problem."
+   },
+   {
+    "t": "Total weekly spend, compared with the previous week on one dashboard",
+    "ok": false,
+    "why": "Total spend moves with review volume, so it cannot separate growth in demand from growth in cost per job."
+   },
+   {
+    "t": "Cost per API request, with separate lines for each model and effort level",
+    "ok": false,
+    "why": "This is the measure that misled the team, since more requests per review are invisible at this unit."
+   }
+  ],
+  "takeaway": "Measure cost per unit of completed work, not per call.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "3.2",
+  "angle": "drop in tool invocation rate as behavior regression",
+  "difficulty": "hard",
+  "stem": "A support assistant is meant to look up the customer's order before answering delivery questions. After a prompt edit meant to shorten replies, latency and token use fell and no errors appeared. Some answers now state delivery dates that are wrong. Which monitoring signal would have flagged this earliest?",
+  "options": [
+   {
+    "t": "The share of delivery questions answered with an order lookup call",
+    "ok": true,
+    "why": "Skipping the lookup makes runs faster and cheaper while answers become guesses, and this rate drops immediately."
+   },
+   {
+    "t": "The error rate of the order lookup tool across all of its calls",
+    "ok": false,
+    "why": "A tool that is not called produces no errors, so the error rate can look perfectly healthy."
+   },
+   {
+    "t": "The share of replies longer than the new target for reply length",
+    "ok": false,
+    "why": "This checks that the edit achieved its goal, not that the assistant still gets facts from the system."
+   },
+   {
+    "t": "The p95 latency of delivery answers compared with the week before",
+    "ok": false,
+    "why": "Latency fell, which looks like an improvement, so it would not have raised any concern."
+   }
+  ],
+  "takeaway": "Track how often expected tools are used; faster and cheaper can mean skipped work.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "max turns result subtype rate signals stuck agents",
+  "difficulty": "medium",
+  "stem": "An Agent SDK data-cleanup service sets max_turns to 30. Most runs finish in about eight turns. After a schema change in the source system, users say jobs end without results, while API errors stay near zero. One failed run's final message is shown. Which alert fits this failure?",
+  "options": [
+   {
+    "t": "A rising share of runs ending with the error_max_turns result subtype",
+    "ok": true,
+    "why": "Agents looping on the changed schema hit the turn cap, which ends the run with that subtype even though every API call succeeded."
+   },
+   {
+    "t": "A rising share of model requests that return an HTTP error status",
+    "ok": false,
+    "why": "The calls succeed. Running out of turns is an outcome of the agent loop, not an API error."
+   },
+   {
+    "t": "A rising share of responses that stop because of the max_tokens limit",
+    "ok": false,
+    "why": "That concerns one response being cut off. Here the whole run is stopping at the turn cap."
+   },
+   {
+    "t": "A rising number of runs started per hour compared with the usual volume",
+    "ok": false,
+    "why": "Users might retry, but run volume is an indirect sign and does not say how runs are ending."
+   }
+  ],
+  "takeaway": "Alert on how agent runs end, not only on whether API calls succeed.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+  "exhibit": {
+   "title": "Final message",
+   "lang": "json",
+   "code": "{ \"type\": \"result\",\n  \"subtype\": \"error_max_turns\",\n  \"num_turns\": 30,\n  \"session_id\": \"7f3a\" }"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "alert on sessions that fail to recover after API errors",
+  "difficulty": "hard",
+  "stem": "A company pages whenever any developer's Claude Code session logs an api_error event. Claude Code retries internally and logs this event only after giving up on a request. Pages fire often, but most sessions carry on fine shortly after. The team wants to page only on real stalls. What should the alert use?",
+  "options": [
+   {
+    "t": "Errored sessions with no later successful main-conversation request",
+    "ok": true,
+    "why": "Looking for a later completed request separates sessions that recovered from those that stalled, which the single event cannot do."
+   },
+   {
+    "t": "Errors whose attempt number is lower than the configured retry limit",
+    "ok": false,
+    "why": "A low attempt number can still mean retries ran out, because the count restarts after a streaming failure."
+   },
+   {
+    "t": "The first retry of each request, so that trouble is seen much earlier",
+    "ok": false,
+    "why": "Retries are internal and most succeed, so alerting on them would be noisier, not quieter."
+   },
+   {
+    "t": "A doubling of api_error events compared with the same hour yesterday",
+    "ok": false,
+    "why": "A relative count can flag a surge but still cannot tell whether any particular session is stuck."
+   }
+  ],
+  "takeaway": "Alert on unrecovered failures, identified by what happens after the error.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.2",
+  "angle": "batch pipeline indicator is completion by deadline",
+  "difficulty": "medium",
+  "stem": "A nightly job sends 50,000 claim summaries through the Message Batches API, and adjusters need them by 07:00. The team currently alerts on per-request latency, which says nothing useful for batch work. Which indicator best reflects what adjusters actually need?",
+  "options": [
+   {
+    "t": "Share of claims with a successful summary available by 07:00 each day",
+    "ok": true,
+    "why": "It measures the promise to users directly, counting errored, expired or late items as misses, whatever the individual timings."
+   },
+   {
+    "t": "Share of batch requests submitted successfully before midnight each day",
+    "ok": false,
+    "why": "Submission is necessary but batches can still take hours, expire or contain errored items after that."
+   },
+   {
+    "t": "Average processing time of the batch, compared with the past month",
+    "ok": false,
+    "why": "An average duration can look normal while many items expire or fail, leaving adjusters without summaries."
+   },
+   {
+    "t": "Share of results that match their custom_id when they are collected",
+    "ok": false,
+    "why": "Matching by identifier is basic correctness of the collection code, not whether summaries arrive on time."
+   }
+  ],
+  "takeaway": "For batch work, set the indicator on usable output delivered by the deadline.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "3.2",
+  "angle": "seasonal baseline for anomaly detection",
+  "difficulty": "medium",
+  "stem": "A retail assistant's token use is far higher at midday than at night, and higher again on weekends, as shown. A fixed hourly threshold either fires every Saturday or is set so high that a weekday runaway goes unnoticed. What should the team use instead?",
+  "options": [
+   {
+    "t": "A threshold relative to the usual value for that hour and weekday",
+    "ok": true,
+    "why": "Comparing with the matching period absorbs the daily and weekly cycle while still catching unusual consumption at quiet times."
+   },
+   {
+    "t": "A fixed threshold set at twice the highest weekend value on record",
+    "ok": false,
+    "why": "This stops false alarms but makes a large weekday anomaly, even several times normal, invisible."
+   },
+   {
+    "t": "A comparison of each hour with the hour immediately before it",
+    "ok": false,
+    "why": "Normal morning ramps would trigger it, and a slow runaway could grow without any single large step."
+   },
+   {
+    "t": "A daily total threshold, so that hourly swings stop mattering",
+    "ok": false,
+    "why": "Daily totals delay detection by up to a day and still differ between weekdays and weekends."
+   }
+  ],
+  "takeaway": "Compare against the same hour and weekday when traffic is seasonal.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Typical tokens per hour (millions)",
+   "lang": "text",
+   "code": "           Tue    Sat\n03:00      0.4    0.8\n12:00      4.0    8.1\nfixed limit: 9.0 (misses a Tue 03:00 spike to 3.0)"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "thumbs feedback is a biased partial quality signal",
+  "difficulty": "medium",
+  "stem": "A writing assistant's only quality indicator is the share of thumbs-up among rated replies, currently steady at 90%. About 1% of replies are rated. A product lead concludes that quality cannot have changed. The team also logs when users regenerate or discard a reply. What should they add? (Select TWO.)",
+  "options": [
+   {
+    "t": "Scored random samples drawn from all replies, not only rated ones",
+    "ok": true,
+    "why": "Raters are self-selected and few, so a random sample measures the unrated majority and can move when ratings do not."
+   },
+   {
+    "t": "A trend of how often replies are regenerated or discarded by users",
+    "ok": true,
+    "why": "These actions cover every reply without asking anything of users, giving a behavioral signal independent of who chooses to rate."
+   },
+   {
+    "t": "A prompt asking every user to rate each reply before they continue",
+    "ok": false,
+    "why": "Forced ratings annoy users and produce careless clicks, and they change the product to fix measurement."
+   },
+   {
+    "t": "A longer window for the thumbs-up share to reduce its random noise",
+    "ok": false,
+    "why": "More data narrows noise but keeps the same self-selection, so unrated problems stay unseen."
+   },
+   {
+    "t": "A tighter alert that fires when the thumbs-up share drops below 89%",
+    "ok": false,
+    "why": "A more sensitive threshold on a biased 1% signal mostly adds false alarms rather than coverage."
+   }
+  ],
+  "takeaway": "Voluntary feedback is biased; pair it with random sampling.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.2",
+  "angle": "groundedness indicator for retrieval answers on live traffic",
+  "difficulty": "medium",
+  "stem": "A policy assistant answers from retrieved documents. Dashboards show retrieval always returns results, latency is normal and users rarely complain. An audit finds answers that add conditions found in no document. Which live indicator would track this problem?",
+  "options": [
+   {
+    "t": "Share of sampled answers whose claims are all supported by retrieved text",
+    "ok": true,
+    "why": "It measures the failure itself by comparing statements with the passages supplied, which availability and retrieval counts cannot."
+   },
+   {
+    "t": "Share of requests where retrieval returns at least one passage",
+    "ok": false,
+    "why": "This is already at full and says nothing about whether the answer stays within the passages."
+   },
+   {
+    "t": "Share of answers that include the name of at least one source document",
+    "ok": false,
+    "why": "An answer can name a document and still add conditions that appear nowhere in it."
+   },
+   {
+    "t": "Average similarity score of the passages retrieved for each question",
+    "ok": false,
+    "why": "This reflects retrieval relevance, while the audit found the generated text going beyond what was retrieved."
+   }
+  ],
+  "takeaway": "For grounded applications, monitor claim support, not just retrieval health.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "3.2",
+  "angle": "downstream correction rate for schema-valid extraction",
+  "difficulty": "medium",
+  "stem": "An invoice extraction service uses structured outputs, and its schema-valid rate is 100%. The accounts team fixes a growing number of wrong totals, recording each fix, but they only open invoices that look suspicious. Which two measures together give an honest view of accuracy? (Select TWO.)",
+  "options": [
+   {
+    "t": "The share of processed invoices that accounts staff later correct",
+    "ok": true,
+    "why": "Corrections show real wrong values from existing data, and a rise gives an immediate signal on live traffic."
+   },
+   {
+    "t": "Regular human review of a random sample of uncorrected invoices",
+    "ok": true,
+    "why": "Staff open only suspicious ones, so random review estimates the errors that corrections never reveal."
+   },
+   {
+    "t": "The share of responses matching the schema, checked every hour",
+    "ok": false,
+    "why": "This is already at 100% while values are wrong, so checking more often reveals nothing."
+   },
+   {
+    "t": "The share of responses with a stop_reason other than end_turn",
+    "ok": false,
+    "why": "This catches truncation or refusal, but the reported errors are complete responses containing wrong values."
+   },
+   {
+    "t": "The average number of fields returned as null on each invoice",
+    "ok": false,
+    "why": "Nulls show missing values, while the accounts team is fixing values that are present but wrong."
+   }
+  ],
+  "takeaway": "Schema-valid is not correct; measure corrections to know accuracy.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "3.2",
+  "angle": "demote alerts that never lead to action",
+  "difficulty": "easy",
+  "stem": "An on-call rotation receives about 40 pages a week from an agent service. A review finds that 34 come from a CPU alert and a per-request token alert, and no page from either has ever led to any action. Engineers have started ignoring pages. What should the team do?",
+  "options": [
+   {
+    "t": "Demote those two to dashboard signals and page on user-impacting symptoms",
+    "ok": true,
+    "why": "Alerts with no action cause fatigue that endangers real pages. Keeping the data visible loses nothing while restoring trust."
+   },
+   {
+    "t": "Raise both thresholds by a fixed margin and review again next quarter",
+    "ok": false,
+    "why": "They would fire less but still page for conditions nobody acts on, for another three months."
+   },
+   {
+    "t": "Add a second on-call engineer so the volume of pages can be shared",
+    "ok": false,
+    "why": "This spreads the noise across more people without making any of the pages more useful."
+   },
+   {
+    "t": "Batch the pages into an hourly digest sent to the on-call engineer",
+    "ok": false,
+    "why": "A digest would also delay the few pages that do need prompt action."
+   }
+  ],
+  "takeaway": "Page only on conditions that need action; keep the rest on dashboards.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "incomplete latest usage buckets cause false drop alerts",
+  "difficulty": "hard",
+  "stem": "A monitor polls the organization usage report every minute with 1-minute buckets and alerts when token volume falls by half, to detect outages. It fires many times a day although the application logs show steady traffic. What is the best correction?",
+  "options": [
+   {
+    "t": "Evaluate only buckets old enough for their usage data to have arrived",
+    "ok": true,
+    "why": "Usage can take around 30 minutes to appear, so recent buckets look nearly empty. For outages, the application's own metrics are faster."
+   },
+   {
+    "t": "Poll every ten seconds so that each new bucket is filled in sooner",
+    "ok": false,
+    "why": "Polling faster does not speed up data arrival and exceeds the recommended polling frequency."
+   },
+   {
+    "t": "Switch to daily buckets so that brief dips can no longer trigger",
+    "ok": false,
+    "why": "Daily buckets would hide the noise along with any outage, making the monitor useless for its purpose."
+   },
+   {
+    "t": "Lower the trigger so the alert needs volume to fall by four fifths",
+    "ok": false,
+    "why": "A just-ended bucket can be completely empty, so a stricter drop still fires on missing data."
+   }
+  ],
+  "takeaway": "Do not alert on usage buckets that are still filling.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/usage-cost-api"
+ },
+ {
+  "objective": "3.2",
+  "angle": "canary rollout with predefined automatic rollback criteria",
+  "difficulty": "hard",
+  "stem": "A team releases a revised system prompt for a high-volume claims chat. Offline evals pass, but past releases have still hurt live behavior in ways that showed up hours later, usually out of office hours. Which release design best limits the harm to users?",
+  "options": [
+   {
+    "t": "Send a small traffic share first and roll back on preset metric limits",
+    "ok": true,
+    "why": "A canary with agreed limits on refusals, escalations and errors limits exposure and reverses the change without waiting for a person."
+   },
+   {
+    "t": "Send all traffic at once and have an engineer watch dashboards for an hour",
+    "ok": false,
+    "why": "Every user is exposed, and past problems appeared hours later than this watch period."
+   },
+   {
+    "t": "Send all traffic at once and keep the old prompt ready for a manual revert",
+    "ok": false,
+    "why": "A ready revert helps, but full exposure continues until someone notices, often overnight."
+   },
+   {
+    "t": "Run the offline evals three times and release only if every run passes",
+    "ok": false,
+    "why": "Repeating offline checks does not cover the live behaviors that earlier releases broke."
+   }
+  ],
+  "takeaway": "Release gradually and decide rollback criteria before you start.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.2",
+  "angle": "alert on absent telemetry data",
+  "difficulty": "medium",
+  "stem": "A collector endpoint changed during a network migration. An agent fleet kept serving users, its exporters failed silently, and every dashboard showed no errors for four days because no new points arrived. What should the team add to prevent a repeat?",
+  "options": [
+   {
+    "t": "An alert that fires when expected telemetry stops arriving",
+    "ok": true,
+    "why": "Silence looked like health. Treating missing data as a failure condition catches a broken pipeline regardless of cause."
+   },
+   {
+    "t": "A lower threshold on the error rate alert for every agent",
+    "ok": false,
+    "why": "With no data there is no rate to compare, so no error threshold would ever fire."
+   },
+   {
+    "t": "A longer export interval so that failures are retried longer",
+    "ok": false,
+    "why": "A changed endpoint keeps failing however data is batched, and longer intervals increase loss."
+   },
+   {
+    "t": "A weekly review of dashboards by the on-call engineer",
+    "ok": false,
+    "why": "This may eventually notice flat lines, but days of blindness could still pass between reviews."
+   }
+  ],
+  "takeaway": "No data is not good news; alert when signals go missing.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "objective": "3.2",
+  "angle": "confirm infrastructure-driven behavior change with fixed eval",
+  "difficulty": "hard",
+  "stem": "A service on one fixed model ID shows a slight change in how often it asks clarifying questions. Code, prompts, tools and the input mix are confirmed unchanged. The team has a stored evaluation run from last month on fixed inputs. What should they do next?",
+  "options": [
+   {
+    "t": "Rerun the fixed evaluation and compare it with last month's stored run",
+    "ok": true,
+    "why": "Infrastructure updates can cause minor differences under the same ID. A controlled comparison confirms and sizes the change before acting."
+   },
+   {
+    "t": "Rewrite the prompt now to push the clarifying question rate back down",
+    "ok": false,
+    "why": "Changing the prompt before measuring could overcorrect for noise and adds a new variable."
+   },
+   {
+    "t": "Conclude that nothing changed, because the model ID is the same as before",
+    "ok": false,
+    "why": "A fixed ID pins weights and configuration, but minor behavior differences from infrastructure updates can still occur."
+   },
+   {
+    "t": "Migrate to a newer model ID so that behavior becomes predictable again",
+    "ok": false,
+    "why": "A migration is a far larger change in behavior than the slight shift observed."
+   }
+  ],
+  "takeaway": "Verify a suspected shift with the same fixed evaluation before changing anything.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "3.2",
+  "angle": "per-tenant cost baselines for anomalous usage",
+  "difficulty": "medium",
+  "stem": "A platform's tenants vary widely: the largest use 500 times more tokens than the smallest. Last week a small tenant's usage grew 40-fold because an integration bug resent requests. The global token alert did not move. Which detection approach fits best?",
+  "options": [
+   {
+    "t": "Compare each tenant's usage with its own recent baseline",
+    "ok": true,
+    "why": "A 40-fold jump is obvious against that tenant's history even when it is tiny in the fleet total."
+   },
+   {
+    "t": "Apply one fixed token limit per hour to every tenant equally",
+    "ok": false,
+    "why": "A limit low enough for small tenants blocks the large ones, and a high one misses the small tenant's bug."
+   },
+   {
+    "t": "Alert when the largest tenant's share of total tokens changes",
+    "ok": false,
+    "why": "A small tenant can grow enormously without moving the largest tenant's share noticeably."
+   },
+   {
+    "t": "Lower the global token alert until small spikes can trigger it",
+    "ok": false,
+    "why": "Normal swings from large tenants would dwarf the small spike and cause constant false alarms."
+   }
+  ],
+  "takeaway": "Detect anomalies relative to each tenant's own history.",
+  "source": "Exam guide"
+ }
+]

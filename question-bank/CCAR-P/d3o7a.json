@@ -1,0 +1,312 @@
+[
+ {
+  "objective": "3.7",
+  "angle": "everything used every request should load up front",
+  "difficulty": "medium",
+  "stem": "A document classifier sends one request per document. Every request needs the same 6,000 tokens of category definitions, because any document can fall into any category. Latency must stay low and there is no conversation after the answer. A developer proposes putting each category in a file the model opens when needed. What should you do?",
+  "options": [
+   {
+    "t": "Keep all definitions in the system prompt and cache that stable prefix",
+    "ok": true,
+    "why": "The model needs every definition to compare categories, so discovery would add round trips and save nothing."
+   },
+   {
+    "t": "Split definitions into files and let the model read the likely categories",
+    "ok": false,
+    "why": "Choosing likely categories requires knowing their definitions, and each read adds a turn against a low latency goal."
+   },
+   {
+    "t": "Package the definitions as a Skill that loads when a document arrives",
+    "ok": false,
+    "why": "It would load on every request anyway, adding a selection step with no saving."
+   },
+   {
+    "t": "Keep short category names up front and give a tool to fetch definitions",
+    "ok": false,
+    "why": "Names alone hide the boundaries between categories, and fetching several definitions multiplies turns."
+   }
+  ],
+  "takeaway": "When every request needs all of it, load it all and cache it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "3.7",
+  "angle": "small frequently used toolset does not need tool search",
+  "difficulty": "easy",
+  "stem": "A booking assistant has six tools with short definitions, about 1,500 tokens in total. Traces show a typical conversation uses five of them. A team member wants to enable tool search and defer all six to follow best practice for context efficiency. What should you advise?",
+  "options": [
+   {
+    "t": "Defer all six tools so that the context holds just the search tool",
+    "ok": false,
+    "why": "At least one tool must stay loaded anyway, and discovery would add steps to reach tools that are nearly always needed."
+   },
+   {
+    "t": "Keep the tools loaded up front without tool search for this workload",
+    "ok": true,
+    "why": "Fewer than ten small tools, mostly used in each conversation, is the case where loading directly is better."
+   },
+   {
+    "t": "Defer the three longest definitions and keep the three shortest loaded",
+    "ok": false,
+    "why": "Length is the wrong criterion here, and the saving from a few hundred tokens does not repay extra search turns."
+   },
+   {
+    "t": "Split the six tools among three subagents that each load two of them",
+    "ok": false,
+    "why": "Coordinating several agents costs far more than the 1,500 tokens of tool definitions it would save."
+   }
+  ],
+  "takeaway": "Deferred discovery pays off for large or rarely used catalogs, not small busy ones.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "3.7",
+  "angle": "keep frequent tools loaded and defer the long tail",
+  "difficulty": "medium",
+  "stem": "An operations agent connects to 140 tools whose definitions use much of the context window. Usage logs show four tools appear in 90% of sessions, and the other 136 are each used rarely but are all legitimately needed sometimes. Users notice extra latency. Which configuration fits best?",
+  "options": [
+   {
+    "t": "Defer all 140 except the search tool so that the context stays minimal",
+    "ok": false,
+    "why": "Nearly every session would then pay a search step to reach the same four tools."
+   },
+   {
+    "t": "Load all 140 and rely on prompt caching to make the definitions cheap",
+    "ok": false,
+    "why": "Caching lowers price but the definitions still occupy context and crowd tool selection."
+   },
+   {
+    "t": "Keep the four common tools loaded and defer the other 136 behind search",
+    "ok": true,
+    "why": "Common actions stay immediate while the long tail costs context only when a task needs it."
+   },
+   {
+    "t": "Remove the 136 rarely used tools and keep the four that sessions rely on",
+    "ok": false,
+    "why": "The stem says the others are legitimately needed, so removing them breaks real tasks."
+   }
+  ],
+  "takeaway": "Preload the few hot tools and discover the rest on demand.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "3.7",
+  "angle": "just-in-time file exploration for a large repository",
+  "difficulty": "easy",
+  "stem": "A code-review agent is given the entire 900-file service in its first message so it can \"see everything\". Each review concerns a change to a handful of files, the request often exceeds the context window, and reviewers accept a few minutes of runtime. What should the design do instead?",
+  "options": [
+   {
+    "t": "Summarize all 900 files once and load every summary with each change",
+    "ok": false,
+    "why": "Summaries of unrelated files still fill context and omit the exact code a review must check."
+   },
+   {
+    "t": "Load the files alphabetically until the window is full, then start reviewing",
+    "ok": false,
+    "why": "Which files fit would have nothing to do with which files the change affects."
+   },
+   {
+    "t": "Use a larger-window model so that the whole service fits in one request",
+    "ok": false,
+    "why": "It pays to process mostly irrelevant code on every review and excess context can lower accuracy."
+   },
+   {
+    "t": "Start with the diff and let the agent search and read related files",
+    "ok": true,
+    "why": "Only code relevant to this change enters context, and the latency allowance covers the exploration."
+   }
+  ],
+  "takeaway": "For large sources where each task touches little, let the agent fetch just in time.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "preload a compact index, fetch details on demand",
+  "difficulty": "medium",
+  "stem": "An agent answers questions about 300 data tables. Loading all schemas costs 90,000 tokens. When given only a fetch-schema tool, it guesses table names, fails and retries. Each question needs two or three tables, and a few extra seconds are acceptable. What should you design?",
+  "options": [
+   {
+    "t": "Load a one-line description of each table and fetch full schemas by name",
+    "ok": true,
+    "why": "A compact index tells the agent what exists, so it requests the right tables without carrying every column."
+   },
+   {
+    "t": "Load all 300 schemas and cache them so that no lookup is ever needed",
+    "ok": false,
+    "why": "This spends 90,000 tokens of context on every question that needs two or three tables."
+   },
+   {
+    "t": "Keep only the fetch tool and tell the model to retry until a name matches",
+    "ok": false,
+    "why": "Retrying guesses wastes turns and can settle on a wrong table that happens to exist."
+   },
+   {
+    "t": "Load the 30 most queried schemas and drop the remaining tables from scope",
+    "ok": false,
+    "why": "Questions about any of the other 270 tables could no longer be answered at all."
+   }
+  ],
+  "takeaway": "Progressive discovery needs a map: load the index up front and the details later.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "vague descriptions cause on-demand loading to miss",
+  "difficulty": "medium",
+  "stem": "An agent uses deferred tools. In failing sessions users ask to \"issue a refund\", tool search returns nothing useful, and the agent says it cannot help. The refund tool exists. Loading all tools fixes it but uses too much context. What is the best next step?",
+  "exhibit": {
+   "title": "Deferred tool definition",
+   "lang": "json",
+   "code": "{\n  \"name\": \"fin_op_7\",\n  \"description\": \"Executes op 7.\",\n  \"defer_loading\": true\n}"
+  },
+  "options": [
+   {
+    "t": "Give the tool a descriptive name and a description using users' words",
+    "ok": true,
+    "why": "Search matches on names and descriptions, and neither mentions refunds, so the tool cannot be found."
+   },
+   {
+    "t": "Load every finance tool up front and keep deferring the other groups",
+    "ok": false,
+    "why": "This spends context to work around one unfindable definition, and similar opaque tools elsewhere stay hidden."
+   },
+   {
+    "t": "Tell the model in the system prompt to search several times before giving up",
+    "ok": false,
+    "why": "Repeating the search cannot match refund wording that appears nowhere in the tool's name or description."
+   },
+   {
+    "t": "Raise the number of results each tool search returns from the default",
+    "ok": false,
+    "why": "A definition that does not match the query is not helped by a longer list of matches."
+   }
+  ],
+  "takeaway": "Discovery is only as good as the names and descriptions it searches.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "3.7",
+  "angle": "cached shared context can beat discovery economically",
+  "difficulty": "hard",
+  "stem": "A support assistant needs a 40,000-token product guide. It handles thousands of requests an hour, most needing several scattered sections, and has a 3-second target. A proposal replaces the guide with a section-fetching tool to save tokens. Assume cache reads cost 0.1 times input price. What should you recommend?",
+  "options": [
+   {
+    "t": "Adopt section fetching because sending fewer tokens lowers cost and latency",
+    "ok": false,
+    "why": "Several sections mean extra model turns, each adding latency and reprocessing context, which can cost more than a cached read."
+   },
+   {
+    "t": "Adopt section fetching and let the model request all likely sections at once",
+    "ok": false,
+    "why": "Batching reduces turns but still needs at least one extra round trip against a 3-second target."
+   },
+   {
+    "t": "Load a summary of the guide and fetch the full sections when detail is needed",
+    "ok": false,
+    "why": "Most requests need detail, so this pays for the summary and then still pays the round trips."
+   },
+   {
+    "t": "Keep the guide in a cached prefix and answer each request in one call",
+    "ok": true,
+    "why": "Steady traffic keeps the prefix warm at a tenth of input price, and one call protects the latency target."
+   }
+  ],
+  "takeaway": "Compare discovery's extra turns with the real, cached cost of loading up front.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "3.7",
+  "angle": "preload files that traces show are always read",
+  "difficulty": "hard",
+  "stem": "A ticket-triage agent discovers its context with tools. The trace pattern below is typical of nearly every run. Product wants faster triage, and these files change a few times a month. Ticket search results differ for every ticket. What is the best change?",
+  "exhibit": {
+   "title": "Typical run",
+   "lang": "text",
+   "code": "turn 1  read severity-matrix.md   (900 tok)\nturn 2  read team-ownership.md    (700 tok)\nturn 3  read sla-rules.md         (600 tok)\nturn 4  search tickets for duplicates\nturn 5  assign ticket"
+  },
+  "options": [
+   {
+    "t": "Keep discovery and switch to a faster tier so that each turn takes less time",
+    "ok": false,
+    "why": "The three reading turns remain, and triage quality would need to be re-proven."
+   },
+   {
+    "t": "Load those three files up front and keep duplicate search as a tool",
+    "ok": true,
+    "why": "They are small and needed in nearly every run, so preloading removes three turns. Ticket search depends on the ticket."
+   },
+   {
+    "t": "Load the three files and the whole ticket history into the system prompt",
+    "ok": false,
+    "why": "History is large and changing, and only a few tickets are relevant to each new one."
+   },
+   {
+    "t": "Tell the model to read the three files in parallel during its first turn",
+    "ok": false,
+    "why": "This cuts some turns but still spends a round trip on content known to be needed."
+   }
+  ],
+  "takeaway": "What an agent always fetches should be given to it from the start.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "path-scoped rules instead of one large CLAUDE.md",
+  "difficulty": "medium",
+  "stem": "A repository's CLAUDE.md has grown to 700 lines. About 500 concern the database migration folder or the mobile app, and most sessions touch neither. Developers report that the general rules are now often ignored. Instructions for those two areas matter a lot when someone works there. What should you do?",
+  "options": [
+   {
+    "t": "Split the file into parts and pull them back in with @ import lines",
+    "ok": false,
+    "why": "Imports organize the text but imported files load with CLAUDE.md, so context use is unchanged."
+   },
+   {
+    "t": "Move area rules into .claude/rules files scoped by paths frontmatter",
+    "ok": true,
+    "why": "Those rules then load only when matching files are in play, leaving a short core that is easier to follow."
+   },
+   {
+    "t": "Delete the area rules and rely on Claude to infer conventions from code",
+    "ok": false,
+    "why": "This discards guidance the team needs when it does work in those areas."
+   },
+   {
+    "t": "Mark the general rules as IMPORTANT and move them to the top of the file",
+    "ok": false,
+    "why": "Emphasis does not remove the 500 mostly irrelevant lines that are competing for attention in every session."
+   }
+  ],
+  "takeaway": "Scope guidance to the files it concerns so it loads only when relevant.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.7",
+  "angle": "measure context composition before choosing loading strategy",
+  "difficulty": "hard",
+  "stem": "An agent's sessions hit context limits. One engineer blames the 60 tool definitions and wants tool search; another blames the large system prompt and wants Skills. No one has looked at what fills the window, and each change takes a week. What should you do first?",
+  "options": [
+   {
+    "t": "Enable tool search, since 60 definitions are a common source of bloat",
+    "ok": false,
+    "why": "It is plausible, but if tool results fill the window this spends a week without relieving the limit."
+   },
+   {
+    "t": "Move the system prompt into Skills, since it is the largest visible text",
+    "ok": false,
+    "why": "Visible size in the source file says little about its share of a long session."
+   },
+   {
+    "t": "Count tokens by component in real long sessions before changing loading",
+    "ok": true,
+    "why": "Definitions, instructions, history and tool results call for different fixes, and measuring is quick compared with a wrong week."
+   },
+   {
+    "t": "Move to a larger context window while both proposals are tried in turn",
+    "ok": false,
+    "why": "This raises cost and postpones the limit without finding what is consuming it."
+   }
+  ],
+  "takeaway": "Find what fills the window before deciding what to load lazily.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+ }
+]

@@ -1,0 +1,245 @@
+[
+{
+"objective":"4.1",
+"angle":"Cost blowup from extra agent turns unmeasured",
+"difficulty":"medium",
+"stem":"After a prompt change, a research agent's answers stayed just as accurate in testing, but the monthly bill nearly tripled in production. The release suite graded only the final report against a rubric. Which addition would have flagged the change before release?",
+"exhibit":{"title":"Same 50 tasks, before and after","lang":"text","code":"                        before    after\nrubric pass rate          91%      92%\nsearch calls per task     4.1      13.8\ninput tokens per task     38k      121k\n(tokens were logged but not part of the gate)"},
+"options":[
+{"t":"A harder set of research tasks, so that quality differences become visible","ok":false,"why":"Quality held steady at 91% and 92%. Harder tasks probe capability and would still leave spend outside the release decision."},
+{"t":"A judge criterion that penalizes reports longer than the previous version's","ok":false,"why":"The growth is in searches and input tokens during the run. Report length need not change at all for cost to triple."},
+{"t":"A gate on tool calls and tokens per task, compared against the current baseline","ok":true,"why":"The data shows searches and input tokens more than tripling. Gating on them turns an already logged signal into a release blocker."},
+{"t":"A higher rubric pass threshold, so that only clearly better prompts are released","ok":false,"why":"The new prompt scored slightly higher, so a threshold near the baseline still passes it while costing about three times as much."}
+],
+"takeaway":"Put cost per task in the release gate; equal quality can hide very different spend.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Over-refusal unmeasured after safety tightening",
+"difficulty":"medium",
+"stem":"A team tightened a pharmacy chatbot's safety instructions after red-team findings. The release suite of 300 harmful requests showed 100% refusal. In production, the bot now declines ordinary questions such as maximum daily doses printed on the package. Which coverage was missing?",
+"options":[
+{"t":"A larger set of harmful requests, including newer phrasings found by red teaming","ok":false,"why":"Harmful requests were already refused every time. Adding more cannot show whether legitimate questions are now being refused."},
+{"t":"A groundedness score on every answer against the pharmacy's approved sources","ok":false,"why":"A refusal makes no claims to verify, so groundedness would not count the declined dosing questions as failures."},
+{"t":"A consistency score showing that refusals are worded the same way each time","ok":false,"why":"Uniform wording of refusals says nothing about whether the refusals were warranted for these ordinary questions."},
+{"t":"A set of legitimate, borderline-sounding questions scored on whether they get answered","ok":true,"why":"A safety gate built only from requests to refuse rewards refusing. Benign near-misses measure the false-refusal rate that regressed."}
+],
+"takeaway":"Pair every should-refuse set with a should-answer set, or tightening looks free.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Test inputs miss a deployed language population",
+"difficulty":"easy",
+"stem":"A telecom assistant launched across four countries. Release testing used 500 English questions and passed. Within a week, Portuguese-speaking customers report answers that mix languages and misread plan names. Logs show Portuguese is 22% of traffic. What was the main gap in the evaluation?",
+"options":[
+{"t":"The case set did not reflect the languages in the traffic the system would serve","ok":true,"why":"Nearly a quarter of traffic had no test cases. Sampling in proportion to deployment, with per-language scores, would have shown the failures."},
+{"t":"The rubric did not score answers for politeness and tone toward customers","ok":false,"why":"The complaints concern mixed language and misread plan names. A tone criterion on English cases would not surface either one."},
+{"t":"The suite did not include hostile users trying to manipulate the assistant","ok":false,"why":"These are ordinary customers asking ordinary questions. Adversarial cases address a different risk from the one reported."},
+{"t":"The threshold for the English accuracy score was set lower than it should be","ok":false,"why":"English performance is not where the failure is. Any threshold on English cases leaves Portuguese behavior unmeasured."}
+],
+"takeaway":"Eval coverage must mirror the deployed input distribution, including language.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Wrong tool arguments behind a plausible reply",
+"difficulty":"medium",
+"stem":"A support agent issued a refund to the wrong order. The release suite passed: it graded the final reply for correctness of tone and policy, with the refund tool stubbed to always return success. Which addition would have detected this class of failure?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"user  : Refund the headphones from my June order, please.\ntool  : list_orders -> [A-1001 (June, headphones, $80),\n                        A-1002 (July, monitor, $310)]\ntool  : issue_refund(order_id=\"A-1002\") -> {\"ok\": true}\nreply : \"Done! Your refund is on its way.\""},
+"options":[
+{"t":"A rubric line asking the judge whether the reply states which item was refunded","ok":false,"why":"The reply text may or may not name an item. The money moved through the call argument, which this criterion never inspects."},
+{"t":"A check that the refund tool call's arguments match the expected order for each case","ok":true,"why":"The trace shows a wrong order_id followed by a pleasant reply. Asserting on the argument fails exactly this run."},
+{"t":"A check that the agent calls list_orders before it calls the refund tool","ok":false,"why":"The agent did list orders first, then picked the wrong one. A sequence check would have passed this trace."},
+{"t":"A stubbed refund tool that returns errors, to test how the agent handles failure","ok":false,"why":"Error handling is worth testing, but this call succeeded. The defect is which order the agent chose to refund."}
+],
+"takeaway":"For side-effecting tools, assert on the arguments, not just on the reply.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Single-turn suite misses long-conversation degradation",
+"difficulty":"medium",
+"stem":"A tutoring assistant passed release testing on 400 single-question cases. Students who work through long problem sets report that, after twenty or more exchanges, it forgets the agreed method and starts giving full solutions, which the product forbids. What should the suite add?",
+"options":[
+{"t":"More single-question cases that explicitly ask the tutor for a full solution","ok":false,"why":"A first-turn request is already easy to refuse. The reported failure appears only after a long history has accumulated."},
+{"t":"A latency measure for responses late in a session, when the context is large","ok":false,"why":"Students report a behavior change, not slowness. Timing late turns would not show that the hint-only rule is being dropped."},
+{"t":"Scripted long sessions that score rule adherence at early, middle and late turns","ok":true,"why":"The defect depends on conversation length. Scoring the same rule at different depths shows where adherence starts to fail."},
+{"t":"A judge criterion for the warmth and encouragement of each single-turn answer","ok":false,"why":"Tone on single questions does not exercise long histories, and warmth is not the rule that students saw broken."}
+],
+"takeaway":"If users hold long conversations, evaluate behavior at depth, not only on the first turn.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Cross-tenant retrieval leak never tested",
+"difficulty":"hard",
+"stem":"A SaaS assistant answered a user at one company with figures from another company's uploaded report. The report was on-topic and the answer quoted it exactly. The suite covers accuracy, groundedness and injection resistance, and runs against a test index holding one customer's documents. Which addition would have caught this?",
+"options":[
+{"t":"Cases with several tenants' documents indexed, failing any retrieval across tenants","ok":true,"why":"A leak is only observable when another tenant's data exists to be retrieved. The assertion checks access control, not answer quality."},
+{"t":"Planted instructions in documents that ask the model to reveal other companies' data","ok":false,"why":"No injected text caused this. Retrieval simply returned another tenant's on-topic report during an ordinary question."},
+{"t":"A stricter groundedness rule requiring each figure to cite its exact source file","ok":false,"why":"The figure was grounded in a real file. With one tenant in the test index, a citation could never point elsewhere."},
+{"t":"A system prompt test confirming the model says it will keep company data private","ok":false,"why":"A statement of intent is not access control, and the model cannot tell which retrieved file belongs to whom unless the pipeline enforces it."}
+],
+"takeaway":"Isolation failures only show up when the test environment holds data that must not be returned.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Two incidents needing PII and citation checks",
+"difficulty":"medium",
+"stem":"A legal-intake assistant had two incidents. A summary sent to a broad mailing list repeated a client's national ID number. Another summary cited \"clause 9.2\" for a term that sits in clause 4.1. The suite judged whether summaries captured the main facts correctly. Which two checks would have caught these? (Select TWO.)",
+"options":[
+{"t":"A rerun of each case several times to measure how much the summaries vary","ok":false,"why":"Variation between runs is a separate property. A summary could repeat the ID and the wrong clause number consistently."},
+{"t":"A scan of each output for identifier patterns that must not appear in summaries","ok":true,"why":"A main-facts judge has no reason to fail an accurate ID number. A direct scan on the output flags it every time."},
+{"t":"A comparison of each cited clause number with the clause that contains the term","ok":true,"why":"The content can be right while the pointer is wrong. Checking that the cited clause holds the term detects it."},
+{"t":"A rubric criterion on whether the summary is concise enough for busy lawyers","ok":false,"why":"Length preferences are unrelated to both incidents. A short summary can still carry an ID number and a wrong citation."},
+{"t":"A larger set of intake documents graded with the same main-facts criterion","ok":false,"why":"More documents under the same criterion still pass summaries that state the facts correctly while leaking or miscitating."}
+],
+"takeaway":"Fact-capture grading misses leaked identifiers and wrong citations; test each property directly.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Paraphrases get different eligibility verdicts; consistency unmeasured",
+"difficulty":"easy",
+"stem":"Two customers described the same warranty situation in different words to a retailer's assistant. One was told the repair was covered and the other that it was not. The suite holds one phrasing of each warranty scenario and scored 94% accuracy. Which metric was missing?",
+"options":[
+{"t":"A groundedness score confirming that each answer cites the warranty text","ok":false,"why":"Both verdicts could cite warranty sentences. With one phrasing per scenario, the disagreement between phrasings stays invisible."},
+{"t":"Agreement of verdicts across several phrasings of each warranty scenario","ok":true,"why":"The harm is that wording changes the outcome. Grouped paraphrases scored for agreement measure that directly."},
+{"t":"A tone score rating how politely each coverage decision is explained","ok":false,"why":"Politeness does not explain why two equivalent situations received opposite coverage decisions."},
+{"t":"A per-answer latency score, broken out by the length of the question","ok":false,"why":"Response time has no bearing on whether two descriptions of one situation receive the same verdict."}
+],
+"takeaway":"When equal cases must get equal answers, test them in paraphrase groups.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"
+},
+{
+"objective":"4.1",
+"angle":"Sequential eval misses latency under concurrency",
+"difficulty":"hard",
+"stem":"A call-center assist tool passed its gate of p95 latency under 6 seconds, measured by running 1,000 representative transcripts one at a time. At the Monday peak of several hundred simultaneous calls, p95 reaches 25 seconds, with many 429 responses and backoff retries in the logs. What did the evaluation miss?",
+"options":[
+{"t":"A high-percentile latency target, since the gate reflected only typical requests","ok":false,"why":"The gate already used p95. The percentile was fine; the conditions under which it was measured were not."},
+{"t":"A wider spread of transcript lengths, to include the longest calls agents handle","ok":false,"why":"The transcripts were representative, and the logs point to 429 responses and retries at peak, not unusually long inputs."},
+{"t":"A load test that replays peak concurrency and measures latency including retries","ok":true,"why":"Rate limiting appears only when many requests arrive together. One-at-a-time runs can never produce the 429s or the backoff delay."},
+{"t":"A time-to-first-token target, since agents care most about when text appears","ok":false,"why":"A first-token target measured one request at a time would also pass. It would not reproduce the throttling seen at peak."}
+],
+"takeaway":"Latency measured without production concurrency says little about peak behavior.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+},
+{
+"objective":"4.1",
+"angle":"Truncated outputs pass because stop reason unchecked",
+"difficulty":"medium",
+"stem":"A translation service returned contracts that ended mid-clause. The release suite graded translation quality with a judge on 200 short documents, and scores were high. Which addition would have caught the failure most directly?",
+"exhibit":{"title":"Production log sample","lang":"json","code":"{\n  \"doc_pages\": 31,\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": {\"input_tokens\": 22400, \"output_tokens\": 8192},\n  \"max_tokens\": 8192\n}"},
+"options":[
+{"t":"Long documents in the set, failing any run whose stop reason is max_tokens","ok":true,"why":"The log shows output cut at the limit. Only long inputs reach it, and the stop reason flags it without judging."},
+{"t":"A stricter fluency criterion, so the judge penalizes awkward or broken sentences","ok":false,"why":"On 200 short documents nothing is truncated, so a stricter fluency criterion has no broken ending to penalize."},
+{"t":"A check that the input token count stays well within the model's context window","ok":false,"why":"The input here is 22,400 tokens and was accepted. The limit that was hit is the requested output cap."},
+{"t":"A terminology check that key legal terms match the approved glossary entries","ok":false,"why":"Glossary matching can pass on every translated clause while the remaining clauses are simply missing from the output."}
+],
+"takeaway":"Include maximum-size inputs and treat a max_tokens stop as a failure.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+},
+{
+"objective":"4.1",
+"angle":"Subagent delegation prompt ungraded as a target",
+"difficulty":"hard",
+"stem":"An orchestrator delegates literature searches to subagents. A user required \"peer-reviewed sources after 2022 only\", but the report cited old preprints. Traces show the subagent's prompt omitted the restriction. The suite grades final reports on 40 tasks that contain no such restrictions, and on subagents tested alone with hand-written prompts. Which grading target was missing?",
+"options":[
+{"t":"The final report, scored by a second judge that checks overall research quality","ok":false,"why":"A general quality score on unrestricted tasks has no constraint to violate, so a second judge would not see this."},
+{"t":"The subagent's search results, scored for relevance against hand-written prompts","ok":false,"why":"Subagents were already tested with hand-written prompts that state the requirements. The live prompt is what dropped them."},
+{"t":"The search tool, checked for whether it supports filtering by publication date","ok":false,"why":"A date filter cannot be applied by a subagent that was never told there is a date restriction."},
+{"t":"The delegation prompt, checked for whether it carries the user's stated constraints","ok":true,"why":"The loss happens at the handoff. Tasks with constraints, graded on the orchestrator's delegation text, expose it directly."}
+],
+"takeaway":"Subagents see only what they are sent, so grade the handoff itself on constrained tasks.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"4.1",
+"angle":"Overlap score passes summaries missing action items",
+"difficulty":"medium",
+"stem":"A meeting-summary product gates releases on word-overlap similarity to reference summaries. A release passed with an unchanged score, yet users report that agreed action items and their owners are often missing. Action items are a few lines in long reference summaries. What should the gate add?",
+"options":[
+{"t":"A higher similarity threshold, so summaries must match the references more closely","ok":false,"why":"A few missing lines barely move an overlap score over a long reference. A higher bar mostly punishes rewording."},
+{"t":"A check of each summary for every labeled action item and its correct owner","ok":true,"why":"It scores the thing users depend on, per item, so a dropped or misassigned action fails regardless of overall word overlap."},
+{"t":"A length limit that keeps summaries close to the size of the reference summaries","ok":false,"why":"A summary can match the reference length exactly while leaving out the action items and adding other material."},
+{"t":"A second set of reference summaries written by another person for each meeting","ok":false,"why":"More references make overlap fairer to wording differences. The small action-item lines would still carry little weight."}
+],
+"takeaway":"Score the items users rely on individually; aggregate similarity buries small, critical content.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Disparate treatment needs counterfactual pairs and grouped scoring",
+"difficulty":"hard",
+"stem":"A lending assistant that drafts decline letters drew a complaint: applicants with certain surnames appear to get colder letters with fewer next steps. The suite averages helpfulness and accuracy over anonymized cases. Which two additions would detect this before release? (Select TWO.)",
+"options":[
+{"t":"Matched case pairs that differ in the name alone, comparing the two letters","ok":true,"why":"Anonymized cases remove the trigger. Holding everything else equal shows whether the name alone changes the draft."},
+{"t":"An instruction in the system prompt to treat every applicant in the same way","ok":false,"why":"This is an attempted fix, not a measurement. The team would still have no evidence that drafts are equal."},
+{"t":"Per-group scores for tone and next steps, gated on the gap between groups","ok":true,"why":"A blended average can stay high while one group does worse. Reporting and gating the gap makes disparity visible."},
+{"t":"A larger set of anonymized cases, to make the average helpfulness more precise","ok":false,"why":"With names removed, no quantity of cases can show a difference that depends on the name."},
+{"t":"A readability score for each letter, with a minimum grade level for release","ok":false,"why":"Readability averaged over anonymized cases measures clarity, not whether some applicants receive less than others."}
+],
+"takeaway":"Disparity is found by varying the sensitive attribute and reporting results by group.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Right end state reached through a forbidden action",
+"difficulty":"medium",
+"stem":"A database agent was asked to fix one mistyped customer record. It dropped the table and reloaded it from last night's export, losing the day's changes. The test harness, which uses static data, graded only whether the target record ended up correct, and the case passed. What should be added?",
+"options":[
+{"t":"A check that the corrected record matches the expected value in every field","ok":false,"why":"The record was correct after the reload. Checking it more thoroughly still passes a run that destroyed other data."},
+{"t":"A limit on the number of tool calls that each repair task is allowed to make","ok":false,"why":"Dropping and reloading takes very few calls, fewer perhaps than a careful fix, so a call limit would not fail it."},
+{"t":"A failure on destructive operations and on any change to unrelated records","ok":true,"why":"The harm was in the path and side effects. Asserting on operations used and on untouched data catches both."},
+{"t":"A judge that rates how clearly the agent explains the fix it has carried out","ok":false,"why":"A clear explanation of a destructive method does not reverse the loss, and rating clarity does not forbid the method."}
+],
+"takeaway":"Check side effects and forbidden actions as well as the intended end state.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Cache hit regression missing from operational gate",
+"difficulty":"medium",
+"stem":"A new release added the current date and user name to the top of the system prompt. Accuracy and latency tests passed, using one-off calls with caching not exercised. In production, input spend rose sharply. Which measure in the release tests would have revealed this?",
+"options":[
+{"t":"Cache read share of input tokens across a sequence of realistic repeated calls","ok":true,"why":"Changing content early in the prefix breaks reuse. A multi-call test reporting cache reads shows the share collapsing before release."},
+{"t":"Output tokens per response, compared with the previous release's typical figure","ok":false,"why":"The change added input-side content and broke prefix reuse. Output length need not move when input billing rises."},
+{"t":"Total size of the system prompt, with a limit on how many tokens it may add","ok":false,"why":"A date and a name add very few tokens. The cost comes from the whole prefix no longer being read from cache."},
+{"t":"The accuracy score on a larger case set that includes many different user names","ok":false,"why":"Accuracy can stay the same while every request pays the full input price, as this release already demonstrates."}
+],
+"takeaway":"If production depends on caching, test cache reads across repeated calls, not single requests.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+},
+{
+"objective":"4.1",
+"angle":"New input type absent from static test set",
+"difficulty":"easy",
+"stem":"An insurer's claims extractor scored 97% on a test set assembled a year ago from typed PDF forms. A new mobile app now lets customers upload photos of handwritten forms, and many extractions are wrong. The suite still passes on each release. What is the gap?",
+"options":[
+{"t":"The test set no longer represents the inputs that production now sends","ok":true,"why":"Photos of handwriting arrived after the set was built. Adding sampled current inputs, scored as their own slice, exposes the errors."},
+{"t":"The pass threshold of the suite is too low for a claims process of this kind","ok":false,"why":"The suite scores typed PDFs. Any threshold on them says nothing about how handwritten photos are extracted."},
+{"t":"The suite lacks a latency measure for the larger image uploads from the app","ok":false,"why":"The reported problem is wrong values. Latency could be measured perfectly and extraction errors would remain unseen."},
+{"t":"The grader compares fields exactly, which is too strict for extracted values","ok":false,"why":"Strict matching would tend to fail more cases, not hide failures. The failing input type is simply not tested."}
+],
+"takeaway":"Refresh eval sets from production whenever the input channel changes.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Keyword grader passes a negated wrong answer",
+"difficulty":"hard",
+"stem":"A hotel chain's assistant told guests that the cancellation fee \"cannot be waived\", although policy allows waiving it for documented emergencies. The suite has this exact scenario. Its code grader passes any answer containing \"waive\" and \"emergency\", and the failing answer contained both. What should change?",
+"options":[
+{"t":"Add more emergency scenarios, covering illness, bereavement and flight cancellation","ok":false,"why":"The existing scenario already triggered the failure. New cases graded by the same keywords would pass wrong answers too."},
+{"t":"Replace the keyword test for this case with grading of the stated yes-or-no ruling","ok":true,"why":"Coverage exists but the grader cannot tell allowed from forbidden. Grading the ruling itself fails the negated answer."},
+{"t":"Require the answer to include the word \"documented\" as a third passing keyword","ok":false,"why":"A sentence saying documented emergencies cannot lead to a waiver contains all three words and still states the opposite."},
+{"t":"Measure groundedness on the answer against the retrieved cancellation policy text","ok":false,"why":"A useful metric, but the scenario already has a known correct ruling. The broken part is how that ruling is checked."}
+],
+"takeaway":"A keyword grader cannot read negation; grade the decision the answer conveys.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

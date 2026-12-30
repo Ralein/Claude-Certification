@@ -1,0 +1,869 @@
+[
+ {
+  "objective": "3.2",
+  "scenario": 1,
+  "angle": "move long reference into supporting files of skill",
+  "difficulty": "medium",
+  "stem": "A /triage-escalation skill has grown to 900 lines, mostly tables of error codes for five products. A given run needs only one product's table. The steps themselves are short and work well. How should you restructure it?",
+  "options": [
+   {
+    "t": "Keep steps in SKILL.md and link per-product files that are read when needed",
+    "ok": true,
+    "why": "Supporting files stay out of context until read, so each run loads the short steps and one table."
+   },
+   {
+    "t": "Move all five tables into CLAUDE.md so the skill itself becomes short again",
+    "ok": false,
+    "why": "The tables would then load in every session, including work unrelated to triage."
+   },
+   {
+    "t": "Compress the tables into dense prose so that the same codes take fewer lines",
+    "ok": false,
+    "why": "This still loads all five products and may make lookups less accurate."
+   },
+   {
+    "t": "Add context: fork so that the 900 lines are read by a separate subagent",
+    "ok": false,
+    "why": "The main session is spared, but the subagent still loads every table, and the triage loses conversation context."
+   }
+  ],
+  "takeaway": "Keep SKILL.md short and put large reference material in supporting files.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 1,
+  "angle": "rule skipped despite skill needs a hook",
+  "difficulty": "hard",
+  "stem": "A /fix-agent-bug skill says never to run the live refund script while debugging. In one long session Claude ran it anyway and issued a real refund. Refunds cannot be reversed, and the rule must hold whether or not the skill is in use. What should you do?",
+  "options": [
+   {
+    "t": "Move the rule to the first line of the skill so that compaction keeps it",
+    "ok": false,
+    "why": "That helps the rule survive, but it is still an instruction and applies only after the skill has been invoked."
+   },
+   {
+    "t": "Add the rule to CLAUDE.md so that it is present from the start of each session",
+    "ok": false,
+    "why": "It is always visible there, but remains guidance that the model can fail to follow."
+   },
+   {
+    "t": "Add a PreToolUse hook in the project settings that blocks the live refund script",
+    "ok": true,
+    "why": "A hook runs on every matching tool call, independent of skills and of what the model decides."
+   },
+   {
+    "t": "Add disallowed-tools: Bash to the skill so that no script can be run at all",
+    "ok": false,
+    "why": "This lasts only while the skill is active and also blocks the commands needed for debugging."
+   }
+  ],
+  "takeaway": "For irreversible actions, enforce with a hook or deny rule, not skill text.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 1,
+  "angle": "live data needs a tool while skills carry procedure",
+  "difficulty": "medium",
+  "stem": "Developers want Claude Code to check a customer's current order state while debugging the support agent. The state changes by the minute and sits behind an internal API with authentication. A colleague proposes a skill describing the order data model. What fits the need?",
+  "options": [
+   {
+    "t": "A skill with the data model and several example orders in supporting files",
+    "ok": false,
+    "why": "Static examples cannot say what a given order looks like right now."
+   },
+   {
+    "t": "An MCP server that exposes a live order lookup tool to the Claude Code sessions",
+    "ok": true,
+    "why": "Current, authenticated data needs a callable tool. A skill could still add guidance on using it."
+   },
+   {
+    "t": "A CLAUDE.md section listing the order states and how they usually change",
+    "ok": false,
+    "why": "This is background knowledge in every session and gives no access to live values."
+   },
+   {
+    "t": "A slash command that asks the developer to paste the order record each time",
+    "ok": false,
+    "why": "This works by hand but leaves the fetching to a person when Claude could do it."
+   }
+  ],
+  "takeaway": "Skills teach procedures and knowledge; tools give access to live systems.",
+  "source": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "forked skill cannot see the conversation",
+  "difficulty": "medium",
+  "stem": "After a long discussion about which three functions to refactor, a developer runs /plan-tests, shown below. The resulting plan covers unrelated code. What is the best fix?",
+  "options": [
+   {
+    "t": "Add agent: general-purpose so that the subagent has access to more tools",
+    "ok": false,
+    "why": "Extra tools do not tell the subagent what was discussed."
+   },
+   {
+    "t": "Add background: false so that the skill waits and reads the conversation",
+    "ok": false,
+    "why": "Waiting changes when the result arrives, not what the subagent can see."
+   },
+   {
+    "t": "Raise the skill's effort level so that it infers the functions more carefully",
+    "ok": false,
+    "why": "No amount of reasoning recovers a discussion the subagent never received."
+   },
+   {
+    "t": "Remove context: fork so that the skill runs inside the current conversation",
+    "ok": true,
+    "why": "The task depends on the discussion, and an inline skill can see it. A fork starts fresh."
+   }
+  ],
+  "takeaway": "Do not fork a skill whose task depends on the conversation so far.",
+  "source": "https://code.claude.com/docs/en/skills",
+  "exhibit": {
+   "title": "plan-tests/SKILL.md",
+   "lang": "markdown",
+   "code": "---\ndescription: Writes a test plan\ncontext: fork\n---\nWrite a test plan for the functions\nwe discussed."
+  }
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "skill takes precedence over same-named command file",
+  "difficulty": "easy",
+  "stem": "A repository has an old .claude/commands/release.md. A developer adds .claude/skills/release/SKILL.md with updated steps and leaves the old file in place. What happens when someone types /release?",
+  "options": [
+   {
+    "t": "The skill runs, because it takes precedence over a command of that name",
+    "ok": true,
+    "why": "When a skill and a command file share a name, Claude Code uses the skill."
+   },
+   {
+    "t": "The command file runs, because it was created first and already owns the name",
+    "ok": false,
+    "why": "Creation order plays no part in which one is chosen."
+   },
+   {
+    "t": "Both run in turn, so the old steps are followed before the new ones",
+    "ok": false,
+    "why": "One definition answers the name. They are not chained together."
+   },
+   {
+    "t": "An error is shown until one of the two definitions has been removed",
+    "ok": false,
+    "why": "The conflict is resolved by precedence without an error."
+   }
+  ],
+  "takeaway": "A skill wins over a command file with the same name.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "compaction truncates long invoked skill",
+  "difficulty": "hard",
+  "stem": "A developer invoked a very long /refactor-guide skill at the start of a session. After compaction, Claude still follows the opening steps but ignores the constraints listed at the end. The file is unchanged. What is the best lasting fix?",
+  "options": [
+   {
+    "t": "Restart the session after each compaction and begin the refactoring again",
+    "ok": false,
+    "why": "This discards useful task state and does not make the skill more robust."
+   },
+   {
+    "t": "Shorten the skill and move the essential constraints up to near its beginning",
+    "ok": true,
+    "why": "After compaction only the start of a large skill may be kept, so vital rules need to sit early."
+   },
+   {
+    "t": "Add disable-model-invocation: true so that the skill stays loaded in full",
+    "ok": false,
+    "why": "This controls who may invoke it and has no effect on compaction."
+   },
+   {
+    "t": "Add context: fork so that the refactoring runs outside the compacted session",
+    "ok": false,
+    "why": "This is a big behavior change that loses the conversation, to solve an ordering problem."
+   }
+  ],
+  "takeaway": "Put the most important instructions early in a skill, and keep it concise.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "command subfolder becomes a namespace in name",
+  "difficulty": "easy",
+  "stem": "You create .claude/commands/frontend/component.md and another file at .claude/commands/backend/component.md. A teammate asks what to type to run the frontend one. What do you tell them?",
+  "options": [
+   {
+    "t": "/component, followed by the word frontend as its argument",
+    "ok": false,
+    "why": "The word would be passed as input and does not select a subfolder's file."
+   },
+   {
+    "t": "/frontend/component, mirroring the folder path under commands",
+    "ok": false,
+    "why": "The separator used in the command name is a colon, not a slash."
+   },
+   {
+    "t": "/frontend:component, with the folder name as a prefix",
+    "ok": true,
+    "why": "A subfolder under commands becomes a colon-separated prefix, which keeps the two files distinct."
+   },
+   {
+    "t": "/component-frontend, with the folder name added as a suffix",
+    "ok": false,
+    "why": "Claude Code does not build suffixed names from folders."
+   }
+  ],
+  "takeaway": "Subfolders under commands become colon-separated namespaces.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "edited skill content applies on next invocation",
+  "difficulty": "medium",
+  "stem": "A developer invoked /api-style, noticed a wrong rule, and fixed the SKILL.md file in the same session. Claude keeps applying the old rule for the rest of the task. What is the simplest way to apply the correction?",
+  "options": [
+   {
+    "t": "Wait for the next turn, when Claude rereads each active skill from disk",
+    "ok": false,
+    "why": "A loaded skill stays in the conversation as it was. It is not reread on later turns."
+   },
+   {
+    "t": "Invoke /api-style again so the updated content enters the conversation",
+    "ok": true,
+    "why": "Skill file changes are picked up in the session, and a new invocation adds the changed content."
+   },
+   {
+    "t": "Quit and restart Claude Code, since skills are read at startup alone",
+    "ok": false,
+    "why": "Restarting is unnecessary, as edits to skills are detected while the session runs."
+   },
+   {
+    "t": "Compact the conversation so that the old rule is removed and reread",
+    "ok": false,
+    "why": "Compaction carries the earlier invocation forward rather than loading the edited file."
+   }
+  ],
+  "takeaway": "After editing a skill, invoke it again to bring in the new text.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "fork brainstorming to keep options out of context",
+  "difficulty": "medium",
+  "stem": "A /design-options skill explores several rejected architectures at length before recommending one. Developers find that later coding drifts toward ideas that were rejected. The skill receives the full problem as its argument. Which frontmatter change addresses this?",
+  "options": [
+   {
+    "t": "allowed-tools: Read, so that the brainstorming cannot modify files",
+    "ok": false,
+    "why": "Editing is not the problem. The discarded ideas are what linger in the conversation."
+   },
+   {
+    "t": "user-invocable: false, so that developers cannot start a brainstorm",
+    "ok": false,
+    "why": "This removes the feature instead of containing its output."
+   },
+   {
+    "t": "effort: low, so that fewer alternative architectures get explored",
+    "ok": false,
+    "why": "Thinner exploration weakens the recommendation and still leaves alternatives in context."
+   },
+   {
+    "t": "context: fork, so that only the final result returns to the session",
+    "ok": true,
+    "why": "Exploration happens in an isolated context, so rejected alternatives do not accumulate in the main one."
+   }
+  ],
+  "takeaway": "Fork exploratory skills whose intermediate ideas should not influence later work.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 3,
+  "angle": "choose read-only agent type for forked research skill",
+  "difficulty": "medium",
+  "stem": "A forked /survey-prompts skill searches the research system's repository and reports on how prompts are structured. It has twice edited files while doing so. You want the forked worker to search and read but not edit. What should you set?",
+  "options": [
+   {
+    "t": "agent: general-purpose, together with a note asking it not to edit",
+    "ok": false,
+    "why": "That agent type can edit, so the note is only a request."
+   },
+   {
+    "t": "agent: Explore, the built-in type that lacks the Edit and Write tools",
+    "ok": true,
+    "why": "The agent field chooses the subagent type, and Explore is built for searching without modifying files."
+   },
+   {
+    "t": "background: false, so that you can watch and stop it from making edits",
+    "ok": false,
+    "why": "This changes whether you wait for the result, not what the worker may do."
+   },
+   {
+    "t": "allowed-tools: Read Grep Glob, so that other tools are no longer available",
+    "ok": false,
+    "why": "This field pre-approves tools. It is not a reliable way to remove editing."
+   }
+  ],
+  "takeaway": "Pick the forked skill's agent type to match the access the task needs.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 3,
+  "angle": "evaluate skill invocation and output against baseline",
+  "difficulty": "hard",
+  "stem": "You wrote a skill for merging subagent findings. It seemed to work while you were authoring it in a long session. Before the team relies on it, you want evidence that it helps and is used. Which TWO checks would give it? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run realistic prompts in fresh sessions with and without the skill and compare",
+    "ok": true,
+    "why": "A baseline shows what the skill adds, and fresh sessions remove help from authoring context."
+   },
+   {
+    "t": "Ask Claude in your authoring session whether the skill's instructions are clear",
+    "ok": false,
+    "why": "That session already holds the intent, so its judgment is biased and measures no behavior."
+   },
+   {
+    "t": "Test which realistic requests cause Claude to load it, and which should not",
+    "ok": true,
+    "why": "Good output is useless if the skill does not trigger when wanted, so invocation is measured separately."
+   },
+   {
+    "t": "Confirm that the skill appears in the menu and runs when typed by its name",
+    "ok": false,
+    "why": "This shows it is installed, not that it improves results or triggers correctly."
+   },
+   {
+    "t": "Count the lines in SKILL.md and compare them with the recommended maximum",
+    "ok": false,
+    "why": "Size is good hygiene but says nothing about whether the output improves."
+   }
+  ],
+  "takeaway": "Test a skill's triggering and its output against a no-skill baseline.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 3,
+  "angle": "template file in skill directory for consistent format",
+  "difficulty": "medium",
+  "stem": "A /final-report skill describes the required report layout in three sentences. Reports from different runs order sections differently and format citations inconsistently. The research content itself is fine. What is the best improvement?",
+  "options": [
+   {
+    "t": "Add a filled-in report template to the skill folder and refer to it",
+    "ok": true,
+    "why": "A concrete example pins down order and citation format far better than a short description."
+   },
+   {
+    "t": "Add the sentence \"be consistent with earlier reports\" to the skill's body",
+    "ok": false,
+    "why": "A new run has no view of earlier reports to be consistent with."
+   },
+   {
+    "t": "Add context: fork so that each report is written from a clean context",
+    "ok": false,
+    "why": "Isolation does not define the layout, and the research findings may be lost."
+   },
+   {
+    "t": "Shorten the description so that Claude matches the skill more accurately",
+    "ok": false,
+    "why": "The skill is being used. Its output format is what varies."
+   }
+  ],
+  "takeaway": "Ship a template with a skill when output must follow a precise shape.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "personal skill silently shadows team skill",
+  "difficulty": "medium",
+  "stem": "One engineer's /explain-module produces a different format from everyone else's. She is on the latest branch, and the committed skill file is identical. Months ago she experimented with skills of her own. What is the likeliest cause?",
+  "options": [
+   {
+    "t": "Her session cached the older committed version from a previous sign-in",
+    "ok": false,
+    "why": "Skills are read from the files on disk, which she has confirmed are current."
+   },
+   {
+    "t": "Project skills are loaded after a delay, so her first runs use a default",
+    "ok": false,
+    "why": "There is no default version of a team's custom skill."
+   },
+   {
+    "t": "A skill of the same name in her home folder overrides the project one",
+    "ok": true,
+    "why": "Personal skills take precedence over project skills with the same name."
+   },
+   {
+    "t": "Her CLAUDE.local.md takes the place of the body of the project skill",
+    "ok": false,
+    "why": "It adds instructions but does not replace a skill's content."
+   }
+  ],
+  "takeaway": "A same-named personal skill takes precedence over the project skill.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "write standing instructions rather than one-time steps",
+  "difficulty": "hard",
+  "stem": "A /modernize skill says \"Run the tests\" as step 4. Claude runs them once, then makes many further edits over later turns without testing. Tests are fast, and the team wants them run after changes but accepts judgment about trivial ones. What should you change?",
+  "options": [
+   {
+    "t": "Add a hook that runs the full suite after every single file edit",
+    "ok": false,
+    "why": "This removes the judgment the team wants to keep, running tests even for trivial changes."
+   },
+   {
+    "t": "Invoke /modernize again before each further edit that Claude makes",
+    "ok": false,
+    "why": "This relies on the developer and adds repeated skill content to the conversation."
+   },
+   {
+    "t": "Move step 4 to the top so that it is read before any of the other steps",
+    "ok": false,
+    "why": "Position does not turn a one-time step into an ongoing expectation."
+   },
+   {
+    "t": "Reword it to say tests follow each meaningful change for the whole task",
+    "ok": true,
+    "why": "Skill text is not reread, so guidance should be phrased as applying throughout the task."
+   }
+  ],
+  "takeaway": "Phrase ongoing expectations in a skill as standing instructions.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "hide a shared skill locally without editing it",
+  "difficulty": "medium",
+  "stem": "A committed /legacy-migrate skill keeps triggering for one engineer who never works on migrations. Teammates rely on it. She wants it gone from her own sessions without changing any committed file. What should she do?",
+  "options": [
+   {
+    "t": "Add disable-model-invocation: true to the committed SKILL.md frontmatter",
+    "ok": false,
+    "why": "This edits the shared file and changes behavior for the whole team."
+   },
+   {
+    "t": "Set the skill to off under skillOverrides in her local settings file",
+    "ok": true,
+    "why": "The override hides the skill for her alone and leaves the committed skill untouched."
+   },
+   {
+    "t": "Delete the skill folder in her checkout and avoid staging the deletion",
+    "ok": false,
+    "why": "The deletion is easy to commit by mistake and returns on a fresh checkout."
+   },
+   {
+    "t": "Create an empty personal command with the same name in her home folder",
+    "ok": false,
+    "why": "A project skill wins over a command file of the same name, so this has no effect."
+   }
+  ],
+  "takeaway": "Use skillOverrides to change a skill's visibility without editing it.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "skill listing budget drops descriptions",
+  "difficulty": "hard",
+  "stem": "A repository has grown to 140 skills. Some rarely used ones no longer load automatically, although their names still appear. A check shows their descriptions were dropped from the listing to fit its size budget. Which TWO actions address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Trim long descriptions and put the key use case at the start of each one",
+    "ok": true,
+    "why": "Shorter descriptions let more of them fit, and early key words still match requests."
+   },
+   {
+    "t": "Set low-priority skills to name-only so that others keep descriptions",
+    "ok": true,
+    "why": "Listing a skill by name frees budget for the descriptions that matter."
+   },
+   {
+    "t": "Make each skill body shorter so that the listing takes up less room",
+    "ok": false,
+    "why": "Bodies load when invoked and are not part of the listing."
+   },
+   {
+    "t": "Copy the dropped descriptions into CLAUDE.md under one long heading",
+    "ok": false,
+    "why": "This spends more context in each session and creates a second list to maintain."
+   },
+   {
+    "t": "Add context: fork to the rare skills to move them out of the listing",
+    "ok": false,
+    "why": "Forking affects where a skill runs, not whether its description is listed."
+   }
+  ],
+  "takeaway": "When the skill listing overflows, shorten descriptions or list minor skills by name.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "nested package skill loads after touching files",
+  "difficulty": "medium",
+  "stem": "An engineer starts Claude Code at the monorepo root and types /seed-data, a skill stored in apps/web/.claude/skills/. No web files have been opened, and it is not recognized. A colleague who starts inside apps/web can use it. What is the explanation?",
+  "options": [
+   {
+    "t": "Skills in subfolders are unsupported unless the root settings list them",
+    "ok": false,
+    "why": "Nested skill folders are supported without being listed anywhere."
+   },
+   {
+    "t": "The root session needs the skill copied into the user-level skills folder",
+    "ok": false,
+    "why": "Copying would work around it, but it is not required and creates a duplicate."
+   },
+   {
+    "t": "The nested skill becomes available once Claude works with files there",
+    "ok": true,
+    "why": "Skills below the start folder load when Claude first reads or edits a file in that directory."
+   },
+   {
+    "t": "Nested skills are named by their folder, so it must be typed as /web-seed-data",
+    "ok": false,
+    "why": "A prefix applies for name clashes and uses a path with a colon, not this form."
+   }
+  ],
+  "takeaway": "Skills in subdirectories load on first work in that directory.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "arguments appended when skill has no placeholder",
+  "difficulty": "medium",
+  "stem": "An engineer types /scaffold-endpoint invoices using the skill shown. They have not edited the file. What will Claude receive?",
+  "exhibit": {
+   "title": "SKILL.md",
+   "lang": "markdown",
+   "code": "---\nname: scaffold-endpoint\ndescription: Creates a new REST endpoint\n---\nCreate a handler, a route and a test\nfor the requested resource."
+  },
+  "options": [
+   {
+    "t": "The body with the word resource replaced by the typed word, invoices",
+    "ok": false,
+    "why": "Ordinary words are not placeholders and are not substituted."
+   },
+   {
+    "t": "The body alone, with the typed word discarded as no placeholder exists",
+    "ok": false,
+    "why": "Input is not thrown away when the skill lacks a placeholder."
+   },
+   {
+    "t": "An error asking the author to add a $ARGUMENTS placeholder to the file",
+    "ok": false,
+    "why": "A placeholder is optional, so no error is raised."
+   },
+   {
+    "t": "The body followed by an ARGUMENTS line that carries the word invoices",
+    "ok": true,
+    "why": "When nothing in the body takes the input, Claude Code appends it at the end."
+   }
+  ],
+  "takeaway": "Arguments without a placeholder are appended to the skill content.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "narrow description instead of disabling auto invocation",
+  "difficulty": "hard",
+  "stem": "This skill loads on nearly every CI pull request and bloats reviews. It is valuable on the few that alter migrations, and no one is present to type it. What should you change?",
+  "options": [
+   {
+    "t": "Set disable-model-invocation: true so that it no longer loads by itself",
+    "ok": false,
+    "why": "With nobody to type it in CI, the skill would then never run for migration changes."
+   },
+   {
+    "t": "Rewrite the description to apply when migration files or schemas change",
+    "ok": true,
+    "why": "A specific description stops loading on unrelated changes while keeping it for the ones that matter."
+   },
+   {
+    "t": "Add context: fork so that its content is kept out of the review context",
+    "ok": false,
+    "why": "It would still launch on nearly every pull request and add cost."
+   },
+   {
+    "t": "Fold its content into CLAUDE.md and remove the skill from the project",
+    "ok": false,
+    "why": "The content would then load on every pull request, which makes the bloat permanent."
+   }
+  ],
+  "takeaway": "If a skill over-triggers but is still wanted automatically, sharpen its description.",
+  "source": "https://code.claude.com/docs/en/skills",
+  "exhibit": {
+   "title": "db-migration-check/SKILL.md",
+   "lang": "markdown",
+   "code": "---\nname: db-migration-check\ndescription: Use for code changes\n---\nCheck each migration for locking risks\nand a tested rollback path."
+  }
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "invoke a skill from headless print mode",
+  "difficulty": "easy",
+  "stem": "A committed /security-pass skill should run on every pull request in a CI job that uses claude -p. The job has the checkout and does not use bare mode. How should the job start the skill?",
+  "options": [
+   {
+    "t": "Add a --skill security-pass flag to the claude command line",
+    "ok": false,
+    "why": "There is no such flag for choosing a skill."
+   },
+   {
+    "t": "Pass the skill file to --mcp-config so that it is registered as a tool",
+    "ok": false,
+    "why": "That option loads MCP server configuration, not skills."
+   },
+   {
+    "t": "Pipe the skill's frontmatter into the command on standard input",
+    "ok": false,
+    "why": "Frontmatter is metadata, and piping it does not invoke the skill."
+   },
+   {
+    "t": "Put /security-pass at the start of the prompt given to claude -p",
+    "ok": true,
+    "why": "A prompt beginning with the skill name runs it directly in headless mode."
+   }
+  ],
+  "takeaway": "In headless mode, start a skill by leading the prompt with its name.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "non-zero exit in injected command aborts skill",
+  "difficulty": "hard",
+  "stem": "This CI skill works on clean branches. On branches with lint problems, the lint script exits 1, and the job reports that the shell command failed, with no review at all. You want the problems reviewed. What should you change?",
+  "options": [
+   {
+    "t": "Raise the job's turn limit so that Claude can retry the failing command",
+    "ok": false,
+    "why": "The invocation is aborted before Claude sees the skill, so there are no turns to use."
+   },
+   {
+    "t": "Add the lint command to allowed-tools so that its failure is permitted",
+    "ok": false,
+    "why": "Pre-approval concerns permission, not exit codes."
+   },
+   {
+    "t": "Append || true to the injected command so that its output still comes through",
+    "ok": true,
+    "why": "A failing injected command aborts the whole skill. Masking the exit code lets the report reach Claude."
+   },
+   {
+    "t": "Add context: fork so that a failure stays inside the separate subagent",
+    "ok": false,
+    "why": "The injection still fails while the skill content is being built."
+   }
+  ],
+  "takeaway": "A failed injected command stops the skill; neutralize expected non-zero exits.",
+  "source": "https://code.claude.com/docs/en/skills",
+  "exhibit": {
+   "title": "lint-review/SKILL.md",
+   "lang": "markdown",
+   "code": "---\ndescription: Reviews lint problems\nallowed-tools: Bash(npm run lint)\n---\n## Lint report\n!`npm run lint`\n\nExplain each problem and suggest a fix."
+  }
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "reference bundled script independent of working directory",
+  "difficulty": "medium",
+  "stem": "A skill ships scripts/check.py in its own folder and tells Claude to run python scripts/check.py. It fails in CI jobs that start in a service subfolder, and for developers who install the skill in their home folder. What should the skill use?",
+  "options": [
+   {
+    "t": "A path built from ${CLAUDE_SKILL_DIR}, which points at the skill's own folder",
+    "ok": true,
+    "why": "The variable resolves to wherever the skill is installed, regardless of the current directory."
+   },
+   {
+    "t": "A path starting .claude/skills/, written relative to the repository root",
+    "ok": false,
+    "why": "This fails from a subfolder and for copies installed in a home folder."
+   },
+   {
+    "t": "A step asking Claude to search for check.py before it runs the script",
+    "ok": false,
+    "why": "A search adds turns and may find a different file with the same name."
+   },
+   {
+    "t": "A copy of the script pasted into the body for Claude to rewrite and run",
+    "ok": false,
+    "why": "Regenerating code each run is slower and can introduce differences."
+   }
+  ],
+  "takeaway": "Use ${CLAUDE_SKILL_DIR} to reach files that ship with a skill.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "plugin distributes skills across many repositories",
+  "difficulty": "medium",
+  "stem": "Fifteen repositories need the same three review skills. The skills change monthly, and copies committed to each repository have already drifted apart. Teams should be able to take a new version centrally. What is the best approach?",
+  "options": [
+   {
+    "t": "A script that copies the latest skill folders into each repository weekly",
+    "ok": false,
+    "why": "This keeps fifteen copies, which local edits can still make diverge between runs."
+   },
+   {
+    "t": "A plugin containing the three skills, published through a marketplace",
+    "ok": true,
+    "why": "One versioned source is installed where needed, and updates come from a single place."
+   },
+   {
+    "t": "A shared folder in each developer's ~/.claude/skills kept up by hand",
+    "ok": false,
+    "why": "Manual copies drift as well, and CI runners may not have them."
+   },
+   {
+    "t": "A long CLAUDE.md section in every repository describing the three reviews",
+    "ok": false,
+    "why": "This duplicates the text fifteen times and loads it in every session."
+   }
+  ],
+  "takeaway": "Package skills as a plugin to share and version them across repositories.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "per-skill effort instead of raising it everywhere",
+  "difficulty": "medium",
+  "stem": "In CI, evals show that the /concurrency-audit skill misses subtle race conditions at the pipeline's default effort and finds them at high. Other review skills already meet their targets, and cost matters. What should you change?",
+  "options": [
+   {
+    "t": "Raise the effort setting for the whole CI pipeline to high for every job",
+    "ok": false,
+    "why": "Every other skill would pay more for no measured benefit."
+   },
+   {
+    "t": "Ask in the audit skill's text for Claude to take extra care with races",
+    "ok": false,
+    "why": "A wording change is untested, while the evals already show a setting that works."
+   },
+   {
+    "t": "Run the audit skill twice at default effort and merge the two sets",
+    "ok": false,
+    "why": "Two shallow passes may miss the same races, and the evals did not support it."
+   },
+   {
+    "t": "Set effort: high in that one skill's frontmatter and leave the others",
+    "ok": true,
+    "why": "The higher setting applies where the evidence shows it is needed, without raising cost elsewhere."
+   }
+  ],
+  "takeaway": "Set effort on the skill whose results need it.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 6,
+  "angle": "forked guideline-only skill returns nothing useful",
+  "difficulty": "medium",
+  "stem": "An /extraction-conventions skill lists naming and null-handling rules, with no task. A developer added context: fork to save context. Now invoking it returns a vague reply, and the main session's edits ignore the rules. Why?",
+  "options": [
+   {
+    "t": "The subagent applies the rules and then hands them back to the main session",
+    "ok": false,
+    "why": "The subagent's result comes back, not an active set of rules."
+   },
+   {
+    "t": "Forked skills are limited to read-only tools, so the rules cannot be applied",
+    "ok": false,
+    "why": "Tool access depends on the agent type, and the default is not read-only."
+   },
+   {
+    "t": "The fork gets the guidelines without a task, so they never reach the edits",
+    "ok": true,
+    "why": "A forked subagent has nothing to do with bare guidelines, and the main context does not receive them."
+   },
+   {
+    "t": "Forked skills need an argument, and the developer invoked it without any",
+    "ok": false,
+    "why": "Arguments are optional. The problem is that the body contains no task."
+   }
+  ],
+  "takeaway": "Run reference guidance inline; fork skills that carry a task.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 6,
+  "angle": "positional placeholders split arguments by position",
+  "difficulty": "medium",
+  "stem": "A skill body says: Convert the $0 schema from version $1 to $2. A developer types /upgrade-schema \"purchase order\" 3 4. What does Claude receive?",
+  "options": [
+   {
+    "t": "Convert the purchase schema from version order to 3",
+    "ok": false,
+    "why": "Quoted words stay together as one argument, so the positions do not shift."
+   },
+   {
+    "t": "Convert the purchase order schema from version 3 to 4",
+    "ok": true,
+    "why": "Indexes start at zero and shell-style quoting keeps the two-word name as the first argument."
+   },
+   {
+    "t": "Convert the $0 schema from version purchase order to 3",
+    "ok": false,
+    "why": "Numbering starts at zero, so $0 is filled by the first argument."
+   },
+   {
+    "t": "Convert the \"purchase order\" 3 4 schema from version $1 to $2",
+    "ok": false,
+    "why": "$0 takes one positional argument, not the whole input string."
+   }
+  ],
+  "takeaway": "$0, $1 and $2 are zero-based arguments, and quotes group words.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 6,
+  "angle": "loaded skill body costs context on later turns",
+  "difficulty": "easy",
+  "stem": "An /add-field skill includes three pages explaining the history of the extraction schema, followed by six steps. It is invoked early in long sessions, which then run short of context. The history never affects the steps. What is the best change?",
+  "options": [
+   {
+    "t": "Cut the history from the skill body and keep it in project documentation",
+    "ok": true,
+    "why": "Skill content stays in the conversation after loading, so unused text is a continuing cost."
+   },
+   {
+    "t": "Move the history below the six steps so that it is read after the work",
+    "ok": false,
+    "why": "The whole body is loaded at once, wherever the text sits."
+   },
+   {
+    "t": "Add a note telling Claude that the history section may be safely ignored",
+    "ok": false,
+    "why": "Ignored text still occupies context."
+   },
+   {
+    "t": "Move the history to the description so that it is loaded when matched",
+    "ok": false,
+    "why": "Descriptions sit in context for every session, so this is even costlier."
+   }
+  ],
+  "takeaway": "Keep skill bodies to what the task needs, since they stay in context.",
+  "source": "https://code.claude.com/docs/en/skills"
+ }
+]

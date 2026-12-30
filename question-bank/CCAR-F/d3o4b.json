@@ -1,0 +1,873 @@
+[
+{
+ "objective": "3.4",
+ "scenario": 1,
+ "angle": "manual edit approval chosen for sensitive code",
+ "difficulty": "easy",
+ "stem": "Claude has produced a plan to change refund authorization logic. The developer agrees with the plan, but wants to inspect every code change before it is written, because mistakes in this file move money. What should she choose at the approval prompt?",
+ "options": [
+  {
+   "t": "Approve the plan, choosing the option under which she reviews each edit manually",
+   "ok": true,
+   "why": "This starts implementation while asking her to accept each edit, which is exactly the control she wants."
+  },
+  {
+   "t": "Approve the plan with the option that switches the session to auto mode",
+   "ok": false,
+   "why": "Auto mode proceeds without her reviewing each edit, relying on a classifier to catch risky actions."
+  },
+  {
+   "t": "Keep planning until the plan lists the exact text of every future edit",
+   "ok": false,
+   "why": "A plan is a proposal; reviewing actual edits as they happen is the reliable way to inspect the changes."
+  },
+  {
+   "t": "Reject the plan and type each change into the file herself from the plan",
+   "ok": false,
+   "why": "This gives control but discards the implementation help, when manual approval provides both."
+  }
+ ],
+ "takeaway": "Plan approval lets you choose how closely to supervise the implementation.",
+ "source": "https://code.claude.com/docs/en/permission-modes"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 1,
+ "angle": "wrong assumption in plan calls for keep planning",
+ "difficulty": "medium",
+ "stem": "Claude's plan for adding partial refunds assumes each order has a single payment. The developer knows that split payments are common, which changes the data model and most of the listed steps. Claude is waiting at the approval prompt. What is the best response?",
+ "options": [
+  {
+   "t": "Keep planning and state the split-payment constraint so the design is reworked",
+   "ok": true,
+   "why": "The flaw is in the foundation, so the approach should be redesigned before any edit is allowed."
+  },
+  {
+   "t": "Approve the plan, then correct the split-payment handling once tests reveal it",
+   "ok": false,
+   "why": "This builds on a known wrong assumption and invites rework across the files it touches."
+  },
+  {
+   "t": "Open the plan in an editor, add one line about split payments and approve it",
+   "ok": false,
+   "why": "Editing suits small corrections; here most steps and the data model depend on the faulty assumption."
+  },
+  {
+   "t": "Exit plan mode and give the split-payment detail while Claude is implementing",
+   "ok": false,
+   "why": "Exiting allows edits before there is any revised design for the new constraint."
+  }
+ ],
+ "takeaway": "When a plan's premise is wrong, send it back before approving.",
+ "source": "https://code.claude.com/docs/en/permission-modes"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 1,
+ "angle": "switch to planning when scope turns out larger",
+ "difficulty": "medium",
+ "stem": "A developer began in direct execution to add one eligibility check, and two files are already edited but uncommitted. Claude then sends the message shown. The ticket did not mention other services. Nothing has been deployed. What should the developer do?",
+ "options": [
+  {
+   "t": "Pause the edits, switch to plan mode, and design how those four rule sets should converge",
+   "ok": true,
+   "why": "New evidence shows an architectural question, so it should be settled before more code depends on a guess."
+  },
+  {
+   "t": "Finish the single check as first requested in all four services, keeping their differences",
+   "ok": false,
+   "why": "Claude found that a correct change needs reconciliation, so copying the check preserves the inconsistency."
+  },
+  {
+   "t": "Continue directly and let Claude choose whichever service's behavior seems most common",
+   "ok": false,
+   "why": "Which refund behavior is right is a business decision that should not be settled silently in code."
+  },
+  {
+   "t": "Revert everything and write a full specification by hand before involving Claude again",
+   "ok": false,
+   "why": "Claude can investigate and help design in plan mode, so abandoning it adds manual work."
+  }
+ ],
+ "takeaway": "Change to plan mode when a simple task reveals a design decision.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Claude's message mid-task",
+  "lang": "text",
+  "code": "Refund eligibility is implemented separately in 4 services:\n  billing:  30 days from purchase\n  support:  30 days from delivery\n  returns:  45 days, electronics 14\n  web:      30 days, no exceptions\nA correct check has to reconcile these."
+ }
+},
+
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "apply settled plan to further similar modules directly",
+ "difficulty": "medium",
+ "stem": "A team planned the conversion of one service module from callbacks to async functions, reviewed the result, and wrote the pattern into the repository. Eleven more modules have the same structure and no special cases. What is the sensible approach for the next one?",
+ "options": [
+  {
+   "t": "Execute directly, pointing Claude at the already converted module as the pattern to follow",
+   "ok": true,
+   "why": "The design decisions are already made and documented, so a further planning round adds little."
+  },
+  {
+   "t": "Plan each of the eleven modules from scratch, since every conversion touches many functions",
+   "ok": false,
+   "why": "Number of functions is not ambiguity; the modules share a structure with a reviewed solution."
+  },
+  {
+   "t": "Plan all eleven at once and reconsider whether async functions are the right target",
+   "ok": false,
+   "why": "That reopens a decision the team has made and reviewed, without new information."
+  },
+  {
+   "t": "Convert them with a text-replacement script and skip Claude for the remaining modules",
+   "ok": false,
+   "why": "Callback-to-async conversion changes control flow, which simple replacement handles poorly. Each module needs judgment about awaits and errors."
+  }
+ ],
+ "takeaway": "Once a design is settled and proven, repeating it can be direct execution.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "mandatory planning for all tasks adds needless friction",
+ "difficulty": "medium",
+ "stem": "A team lead required plan mode for every Claude Code task after a bad refactor. A month later, developers complain that typo and config-value fixes take twice as long, and many approve plans without reading them. What is the best adjustment?",
+ "options": [
+  {
+   "t": "Replace the blanket rule with criteria: plan for design choices or cross-module effects",
+   "ok": true,
+   "why": "It keeps planning where the refactor risk lives and removes friction from contained changes, which also restores attention."
+  },
+  {
+   "t": "Keep the blanket rule and require a second developer to read each plan before approval",
+   "ok": false,
+   "why": "This doubles the cost on trivial fixes and addresses rubber-stamping by adding more steps."
+  },
+  {
+   "t": "Drop plan mode for the whole team and rely on code review to catch any bad refactors",
+   "ok": false,
+   "why": "The original failure was real; review after implementation catches design errors late."
+  },
+  {
+   "t": "Require plan mode for any change touching more than one file and direct execution otherwise",
+   "ok": false,
+   "why": "File count misjudges both a mechanical multi-file rename and a risky one-file design change."
+  }
+ ],
+ "takeaway": "Match planning to ambiguity and impact rather than mandating it for everything.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "small correction edits the plan directly",
+ "difficulty": "medium",
+ "stem": "Claude's plan for a refactor is sound, but step 4 names the old test command, `npm test`, where the repository now uses `pnpm test:unit`. The developer is at the approval prompt and wants the written plan itself to be right, without another planning round. What should she do?",
+ "options": [
+  {
+   "t": "Press `Ctrl+G`, correct step 4 in the editor, then approve the plan",
+   "ok": true,
+   "why": "The plan can be edited directly before Claude proceeds, which suits a small factual fix in an otherwise sound design."
+  },
+  {
+   "t": "Choose to keep planning and ask Claude to research the test setup again",
+   "ok": false,
+   "why": "This suits a flawed approach, but here one command is wrong and she already knows the correct value."
+  },
+  {
+   "t": "Approve as written and let the failing command show Claude the mistake",
+   "ok": false,
+   "why": "This leaves the written plan wrong and relies on Claude noticing and recovering during implementation."
+  },
+  {
+   "t": "Reject the plan and start a new session with the command in the prompt",
+   "ok": false,
+   "why": "It throws away a sound plan and the exploration behind it in order to fix one line."
+  }
+ ],
+ "takeaway": "Fix small plan errors by editing the plan; keep planning when the approach is wrong.",
+ "source": "https://code.claude.com/docs/en/permission-modes"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "two signals that a task warrants planning",
+ "difficulty": "easy",
+ "stem": "A developer wants a short checklist for deciding when to start a task in plan mode. The list is for a team that wants to avoid both rework and needless planning. It will be added to the onboarding guide. Which TWO signals are good reasons? (Select TWO.)",
+ "options": [
+  {
+   "t": "Several reasonable designs exist and they lead to different maintenance costs",
+   "ok": true,
+   "why": "Choosing among approaches is best done before code commits the team to one."
+  },
+  {
+   "t": "Changes must cross module boundaries whose dependencies are not yet understood",
+   "ok": true,
+   "why": "Exploring dependencies first avoids discovering them after edits have been made. The plan can then order the edits safely."
+  },
+  {
+   "t": "The file to change is long, although the change itself is one added condition",
+   "ok": false,
+   "why": "File length does not add design choices to a single, clear condition."
+  },
+  {
+   "t": "The developer wants the result quickly and has a specific fix already in mind",
+   "ok": false,
+   "why": "A known fix under time pressure points toward direct execution. Speed is not a reason to add a design step."
+  },
+  {
+   "t": "The failure has a clear stack trace pointing to one function in one file",
+   "ok": false,
+   "why": "A located, contained bug is the typical direct-execution case. There is no design choice left to make."
+  }
+ ],
+ "takeaway": "Plan when the approach is open or the dependencies are unknown.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "project default permission mode set to plan",
+ "difficulty": "easy",
+ "stem": "One repository holds fragile infrastructure definitions. The team wants terminal sessions there to begin in plan mode without each developer remembering a flag, while other repositories keep their usual behavior. Several people share the repository. Some of them are new to the tool. What should they do?",
+ "options": [
+  {
+   "t": "Set `permissions.defaultMode` to `plan` in that repository's `.claude/settings.json`",
+   "ok": true,
+   "why": "A committed project setting applies to everyone working in that repository and nowhere else."
+  },
+  {
+   "t": "Set `permissions.defaultMode` to `plan` in each developer's `~/.claude/settings.json`",
+   "ok": false,
+   "why": "User settings apply to every repository on the machine and are not shared by the team."
+  },
+  {
+   "t": "Write \"always begin in plan mode\" at the top of the repository's `CLAUDE.md` file",
+   "ok": false,
+   "why": "CLAUDE.md is context for the model and does not set the session's permission mode."
+  },
+  {
+   "t": "Add a shell alias to the onboarding guide that passes `--permission-mode plan`",
+   "ok": false,
+   "why": "An alias depends on each developer installing it and can affect other repositories."
+  }
+ ],
+ "takeaway": "Set a per-project default permission mode in project settings.",
+ "source": "https://code.claude.com/docs/en/permission-modes"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 3,
+ "angle": "clear regression is reverted directly, redesign planned later",
+ "difficulty": "easy",
+ "stem": "Since this morning's one-commit change, the report agent has produced empty bibliographies for every user. The commit is identified, reverting it is safe, and tests cover the previous behavior. The same area is also due for a larger redesign. What should the developer do now?",
+ "options": [
+  {
+   "t": "Revert the commit directly, run the tests, and plan the redesign afterwards",
+   "ok": true,
+   "why": "The immediate fix is known and verifiable; the open design questions belong to separate later work."
+  },
+  {
+   "t": "Start in plan mode and design the redesign so that it also repairs this bug",
+   "ok": false,
+   "why": "This delays restoring service until design decisions are made, although a safe fix is already available."
+  },
+  {
+   "t": "Start in plan mode to compare reverting against patching the new commit",
+   "ok": false,
+   "why": "The revert is safe and tested, so a comparison adds delay while every user is affected."
+  },
+  {
+   "t": "Redesign the bibliography code directly while the failure is still fresh",
+   "ok": false,
+   "why": "This mixes an architectural change into an urgent fix without planning it, which raises the risk."
+  }
+ ],
+ "takeaway": "Fix a clear, reversible regression directly and plan larger work separately.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 3,
+ "angle": "prompt description tweak with evals goes direct",
+ "difficulty": "medium",
+ "stem": "The coordinator sometimes sends PDF questions to the search subagent. The developer has a clear fix: add one sentence to the document subagent's description. An eval set of routing cases runs in a few minutes, and the change is one line to revert. How should she proceed?",
+ "options": [
+  {
+   "t": "Make the edit directly and then run the routing evals to compare",
+   "ok": true,
+   "why": "The change is tiny, reversible and measurable, so trying it is cheaper than planning it."
+  },
+  {
+   "t": "Plan the change, since any edit to a description affects orchestration",
+   "ok": false,
+   "why": "It does affect routing, but the evals measure that directly and the edit is trivial to undo."
+  },
+  {
+   "t": "Plan a redesign of all subagent descriptions before changing this one",
+   "ok": false,
+   "why": "This expands a single observed problem into a redesign without evidence that others are wrong."
+  },
+  {
+   "t": "Delegate to Explore to read the codebase for every routing dependency",
+   "ok": false,
+   "why": "The fault and fix are identified, and the eval set already checks routing behavior."
+  }
+ ],
+ "takeaway": "A small, measurable, reversible change can simply be made and tested.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 3,
+ "angle": "explore subagent before a multi-phase change",
+ "difficulty": "medium",
+ "stem": "A developer is about to restructure how subagents report errors, a three-phase task of discovery, design and implementation. Discovery means reading long logging output and many handler files. The main session must keep the agreed requirements intact through all phases. What is the best arrangement?",
+ "options": [
+  {
+   "t": "Have the Explore subagent do discovery and return findings, then design and build in the main session",
+   "ok": true,
+   "why": "Bulky reading stays in the subagent's context, so the main session keeps room for requirements and design."
+  },
+  {
+   "t": "Do discovery in the main session, then ask Claude to forget the files that it no longer needs",
+   "ok": false,
+   "why": "Claude cannot selectively drop content on request, so the context stays filled."
+  },
+  {
+   "t": "Give each of the three phases to a separate Explore subagent, including the implementation",
+   "ok": false,
+   "why": "Explore is meant for searching and reading without changes, so it cannot implement."
+  },
+  {
+   "t": "Do all three phases in the main session and rely on automatic compaction to keep it small",
+   "ok": false,
+   "why": "Compaction summarizes older content and can blur the requirements the developer needs intact."
+  }
+ ],
+ "takeaway": "Push verbose discovery to a subagent and keep decisions in the main session.",
+ "source": "https://code.claude.com/docs/en/sub-agents"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "targeted lookup needs no plan or delegation",
+ "difficulty": "medium",
+ "stem": "An engineer asks, \"Where is `MAX_UPLOAD_MB` defined, and what is its value?\" The repository is large and unfamiliar to her. Nothing is going to be changed. She only needs those two facts before a meeting. What should the agent do?",
+ "options": [
+  {
+   "t": "Grep for the constant's name and read the few lines around the definition",
+   "ok": true,
+   "why": "A single targeted search answers the question with little context and no setup."
+  },
+  {
+   "t": "Enter plan mode and produce an exploration plan before searching the code",
+   "ok": false,
+   "why": "Plan mode guards design before changes; this is a factual lookup with nothing to design."
+  },
+  {
+   "t": "Delegate a very thorough exploration of the configuration system to Explore",
+   "ok": false,
+   "why": "A broad subagent run costs far more than the one search the question needs."
+  },
+  {
+   "t": "Read the configuration folder in full so that related settings are also known",
+   "ok": false,
+   "why": "This loads much more than asked and fills context with unrelated settings."
+  }
+ ],
+ "takeaway": "Scale the method to the question; simple lookups need a simple search.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "boilerplate from existing template executes directly",
+ "difficulty": "easy",
+ "stem": "An engineer needs a new CRUD endpoint for `Tag` records. The repository has nine endpoints generated from the same template, with identical layout and tests, and the fields are listed in the ticket. No new behavior is requested. What approach fits?",
+ "options": [
+  {
+   "t": "Execute directly, using an existing endpoint and its tests as the model",
+   "ok": true,
+   "why": "The structure is fixed by precedent and the inputs are given, so there is nothing to design."
+  },
+  {
+   "t": "Plan first, because an endpoint spans routing, storage and test files",
+   "ok": false,
+   "why": "Several files are involved, but the template already decides how each one looks."
+  },
+  {
+   "t": "Plan first, to evaluate whether the nine endpoints should be redesigned",
+   "ok": false,
+   "why": "A redesign was not requested and would turn a small task into a large one."
+  },
+  {
+   "t": "Explore the whole repository with subagents before writing any new code",
+   "ok": false,
+   "why": "The relevant pattern is already identified, so broad exploration adds little. The ticket also lists every field the endpoint needs."
+  }
+ ],
+ "takeaway": "Strong precedent plus clear inputs favors direct execution.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "Explore subagent lacks CLAUDE.md constraints",
+ "difficulty": "hard",
+ "stem": "`CLAUDE.md` says `third_party/` holds stale forks that must be ignored when answering questions. The main session follows this, but a delegated Explore run reported a function from `third_party/` as the live implementation. The delegation is shown below. What is the best fix?",
+ "exhibit": {
+  "title": "Delegation from the main session",
+  "lang": "text",
+  "code": "Agent(\n  subagent_type: \"Explore\",\n  prompt: \"Find where session tokens are\n           validated. Thoroughness: medium.\"\n)"
+ },
+ "options": [
+  {
+   "t": "State the `third_party/` exclusion in the delegation prompt given to Explore",
+   "ok": true,
+   "why": "Explore starts without the CLAUDE.md files, so a constraint it needs must be passed in the prompt."
+  },
+  {
+   "t": "Add the exclusion to `CLAUDE.md` again, in stronger and more prominent wording",
+   "ok": false,
+   "why": "The wording is not the problem: Explore does not load CLAUDE.md at all."
+  },
+  {
+   "t": "Raise the thoroughness level so Explore reads enough to spot the stale forks",
+   "ok": false,
+   "why": "More reading does not tell it which copy the team considers live."
+  },
+  {
+   "t": "Stop using Explore and read the whole repository in the main session instead",
+   "ok": false,
+   "why": "This gives up context isolation when a sentence in the prompt solves the problem."
+  }
+ ],
+ "takeaway": "Pass needed constraints to Explore explicitly; it does not read CLAUDE.md.",
+ "source": "https://code.claude.com/docs/en/sub-agents"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "irreversible data migration with tiny diff needs plan",
+ "difficulty": "hard",
+ "stem": "A task reads: \"Drop the unused `legacy_email` column.\" The code diff is a four-line migration. The agent has not checked whether reporting jobs or other repositories still read the column, and the database has no point-in-time restore. What should happen first?",
+ "options": [
+  {
+   "t": "Plan: find remaining readers and define backup and rollback before writing it",
+   "ok": true,
+   "why": "The step cannot be undone and its dependencies are unknown, which outweighs the small diff."
+  },
+  {
+   "t": "Execute directly, since the ticket states that the column is already unused",
+   "ok": false,
+   "why": "That claim is unverified, and a wrong one destroys data with no restore."
+  },
+  {
+   "t": "Execute directly, then run the application's test suite to confirm safety",
+   "ok": false,
+   "why": "Application tests do not cover external reporting jobs and cannot bring dropped data back."
+  },
+  {
+   "t": "Execute directly, relying on a checkpoint rewind if anything goes wrong",
+   "ok": false,
+   "why": "Checkpoints restore files edited by Claude, not data removed from a database."
+  }
+ ],
+ "takeaway": "Irreversibility and unknown dependencies call for planning, whatever the diff size.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "unfamiliar code but contained diagnosed bug goes direct",
+ "difficulty": "hard",
+ "stem": "An engineer is new to the codebase. A failing unit test points to an off-by-one in a pagination helper: it returns 21 items when the limit is 20. The helper's contract is written in its docstring, and the test encodes it. She wonders if unfamiliarity means she should plan. What is best?",
+ "options": [
+  {
+   "t": "Fix the helper directly and run the test, reading callers only if something fails",
+   "ok": true,
+   "why": "The defect, the intended behavior and the check are all explicit, so unfamiliarity adds little risk."
+  },
+  {
+   "t": "Plan first and have Claude document the service's architecture before the fix is made",
+   "ok": false,
+   "why": "Useful for onboarding, but not needed to make a helper meet its documented contract."
+  },
+  {
+   "t": "Plan first, because a helper may have callers that depend on the current extra item",
+   "ok": false,
+   "why": "The docstring and test define the contract, so relying on an extra item would itself be a bug."
+  },
+  {
+   "t": "Change the test to expect 21 items until she understands the code well enough",
+   "ok": false,
+   "why": "This hides a confirmed defect and contradicts the documented behavior. The limit of 20 would then never be enforced."
+  }
+ ],
+ "takeaway": "A diagnosed bug with a clear contract is direct work even in unfamiliar code.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "explore summary gaps are filled by targeted reads",
+ "difficulty": "medium",
+ "stem": "Explore returned the summary shown. Before designing a change, the engineer needs to know exactly how the two currency checks differ. The summary does not describe what either check does, and the design depends on it. What should the agent do next?",
+ "options": [
+  {
+   "t": "Read the two specific code locations in the main session and compare them",
+   "ok": true,
+   "why": "The summary has located them; a focused read gives the exact logic at small context cost."
+  },
+  {
+   "t": "Design from the summary and assume the two checks apply the same conditions",
+   "ok": false,
+   "why": "The design would rest on a guess about the very thing that needs to be known."
+  },
+  {
+   "t": "Run a new very thorough exploration of the whole billing module from scratch",
+   "ok": false,
+   "why": "This repeats broad work when the two places are already identified. It spends context without targeting the difference."
+  },
+  {
+   "t": "Ask the finished subagent's summary to be expanded without reading any code",
+   "ok": false,
+   "why": "A restatement cannot add exact conditions that the summary never captured, and code is the source."
+  }
+ ],
+ "takeaway": "Use exploration to locate, then read precisely what the design depends on.",
+ "source": "https://code.claude.com/docs/en/sub-agents",
+ "exhibit": {
+  "title": "Explore summary",
+  "lang": "text",
+  "code": "Billing module overview\n- Entry point: billing/charge.py\n- Currency is validated in two places:\n  billing/charge.py:88\n  billing/adapters/legacy.py:214\n- 3 callers; tests under tests/billing/"
+ }
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "plan mode is not a hard read-only guarantee",
+ "difficulty": "hard",
+ "stem": "A security lead requires that a CI job which analyzes untrusted pull requests cannot modify the checkout at all. An engineer proposes `--permission-mode plan`. The job only needs to read and search files. The requirement must hold even if the pull request contains hostile text. What should you recommend?",
+ "options": [
+  {
+   "t": "Restrict the built-in tools with `--tools \"Read,Grep,Glob\"`",
+   "ok": true,
+   "why": "With no shell or edit tools available, the built-in toolset cannot write, which is a firm boundary."
+  },
+  {
+   "t": "Use `--permission-mode plan`, which makes the whole session read-only",
+   "ok": false,
+   "why": "Plan mode holds back file edits, but shell commands run during planning can change files."
+  },
+  {
+   "t": "Add to the prompt that the checkout is untrusted and must not be changed",
+   "ok": false,
+   "why": "A prompt is guidance the model may fail to follow, especially with untrusted content present."
+  },
+  {
+   "t": "Use `--allowedTools \"Read,Grep,Glob\"`, which removes all other tools",
+   "ok": false,
+   "why": "That flag pre-approves tools; it does not remove the others from the session."
+  }
+ ],
+ "takeaway": "For a guarantee, restrict which tools exist rather than relying on plan mode.",
+ "source": "https://code.claude.com/docs/en/cli-reference"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "failing test with clear assertion goes direct with check",
+ "difficulty": "easy",
+ "stem": "A CI bot must repair the test failure shown in the log. The bot can run the test suite. The handler belongs to a small service. The job runs on every pull request, so it should not stall. How should it work?",
+ "options": [
+  {
+   "t": "Execute directly: add the null check, then run the tests to confirm",
+   "ok": true,
+   "why": "The cause is shown and the result can be verified automatically, so no design step is needed."
+  },
+  {
+   "t": "Plan first and post the plan, then wait for an engineer to approve it",
+   "ok": false,
+   "why": "This stalls the pipeline on a one-line fix whose outcome the tests can verify."
+  },
+  {
+   "t": "Plan first to review error handling across every handler in the service",
+   "ok": false,
+   "why": "A service-wide review is a separate project and would widen the bot's changes."
+  },
+  {
+   "t": "Execute directly by changing the assertion to expect the 500 status",
+   "ok": false,
+   "why": "This accepts the defect, since a missing record should not produce a server error."
+  }
+ ],
+ "takeaway": "Known cause plus an automatic check suits direct execution.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Test log",
+  "lang": "text",
+  "code": "FAIL test_get_record_missing\n  expected 404, got 500\n  AttributeError: 'NoneType' object has\n  no attribute 'id'\n  at handlers/records.py:31 in get_record"
+ }
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "restructuring interdependent pipeline workflows needs plan",
+ "difficulty": "medium",
+ "stem": "A developer wants to consolidate 18 workflow files into shared reusable ones. Some jobs depend on artifacts produced by others, several carry deployment secrets, and a broken pipeline blocks all merges. She has not yet traced which jobs depend on which. What should she do first?",
+ "options": [
+  {
+   "t": "Plan in Claude Code: map job dependencies and secrets, and order the steps",
+   "ok": true,
+   "why": "Hidden dependencies and a high cost of breakage call for a designed, staged change."
+  },
+  {
+   "t": "Refactor directly, one file per commit, and repair whatever stops working",
+   "ok": false,
+   "why": "Small commits help recovery but each breakage still blocks every merge until fixed."
+  },
+  {
+   "t": "Refactor directly in one large commit so the pipeline is never half migrated",
+   "ok": false,
+   "why": "An unexplored all-at-once change can break several dependencies together and is hard to debug."
+  },
+  {
+   "t": "Refactor directly after telling Claude not to change anything about behavior",
+   "ok": false,
+   "why": "The instruction does not reveal the artifact dependencies or secret scoping that must be preserved."
+  }
+ ],
+ "takeaway": "Plan refactors where dependencies are hidden and breakage stops the team.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "two-stage headless plan then approved execution",
+ "difficulty": "hard",
+ "stem": "A team wants large automated refactors in CI: a proposed approach must be approved by a maintainer before any file changes, and the approval may come hours later. Jobs are non-interactive. The refactors often touch dozens of files. Which design fits?",
+ "options": [
+  {
+   "t": "Job one plans and posts the result; job two, after approval, resumes and implements",
+   "ok": true,
+   "why": "It separates proposal from execution with a human gate, and resuming keeps what planning learned."
+  },
+  {
+   "t": "One job runs in plan mode and waits at the approval prompt until a maintainer replies",
+   "ok": false,
+   "why": "A non-interactive run cannot hold an interactive approval prompt for hours. The run would end with no approval recorded."
+  },
+  {
+   "t": "One job edits directly, and the maintainer reviews the pull request before merging",
+   "ok": false,
+   "why": "This reviews finished changes, while the requirement is approval before any file changes."
+  },
+  {
+   "t": "One job edits directly after the prompt tells Claude to seek approval before writing",
+   "ok": false,
+   "why": "No one can answer in a headless run, and a prompt request is not an enforced gate."
+  }
+ ],
+ "takeaway": "In headless pipelines, make the approval gate a boundary between two runs.",
+ "source": "https://code.claude.com/docs/en/headless"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "targeted planning rule derived from rework data",
+ "difficulty": "medium",
+ "stem": "Automated changes made by the pipeline were reviewed for last quarter, and the results are shown. The team is deciding where to add a planning step. Leadership wants fewer reverts without slowing everything down. Which TWO actions fit this evidence? (Select TWO.)",
+ "options": [
+  {
+   "t": "Require a reviewed plan for tasks that cross service boundaries",
+   "ok": true,
+   "why": "Nearly all reverts come from this class, which is where design review pays off."
+  },
+  {
+   "t": "Keep direct execution for single-file fixes that tests can verify",
+   "ok": true,
+   "why": "That large class rarely fails, so added planning would cost time for little gain."
+  },
+  {
+   "t": "Require a reviewed plan for all tasks until reverts fall to zero",
+   "ok": false,
+   "why": "This burdens the reliable majority to address a failure concentrated elsewhere. Single-file fixes reverted once in 412 runs."
+  },
+  {
+   "t": "Stop automating cross-service tasks and assign all of them to people",
+   "ok": false,
+   "why": "The data points to missing design, which planning addresses before giving up the work."
+  },
+  {
+   "t": "Raise the turn limit so that direct execution can correct itself",
+   "ok": false,
+   "why": "No evidence shows runs ran out of turns; the failures concern cross-service design."
+  }
+ ],
+ "takeaway": "Let failure data decide which task classes need planning.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Last quarter",
+  "lang": "text",
+  "code": "task type             runs   reverted\nsingle-file fix        412          1\ndependency bump         95          0\ncross-service change    41          8"
+ }
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "test generation for one pure function goes direct",
+ "difficulty": "easy",
+ "stem": "A pipeline step must add unit tests for one pure function that converts currency amounts. The rounding rule is documented, and the repository has an established test layout. Nothing else in the codebase needs to change. What is the right mode of work?",
+ "options": [
+  {
+   "t": "Direct execution, writing the tests and running them",
+   "ok": true,
+   "why": "Scope, expected behavior and layout are known, so there is nothing that needs a separate design step."
+  },
+  {
+   "t": "Plan mode, so that the test strategy gets approved",
+   "ok": false,
+   "why": "One pure function with a documented rule leaves little strategy to approve."
+  },
+  {
+   "t": "Plan mode, since money calculations are sensitive",
+   "ok": false,
+   "why": "Sensitivity calls for good tests and review, not for planning a clear, small task."
+  },
+  {
+   "t": "Explore first, mapping all currency code in the repo",
+   "ok": false,
+   "why": "The function is pure and specified, so other code is not needed to test it."
+  }
+ ],
+ "takeaway": "Narrow, specified tasks do not need planning.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 6,
+ "angle": "picking two extraction tasks suited to direct execution",
+ "difficulty": "medium",
+ "stem": "A developer has five tasks in the extraction codebase and wants to skip planning where that is safe. The sample set is labelled and runs automatically. He is under deadline pressure this week. Which TWO are good candidates for direct execution? (Select TWO.)",
+ "options": [
+  {
+   "t": "Add an optional `purchase_order` field, copying a similar field that exists",
+   "ok": true,
+   "why": "The change is additive, has a precedent in the schema and can be checked against samples."
+  },
+  {
+   "t": "Fix a date parser crash whose stack trace points to one unhandled format",
+   "ok": true,
+   "why": "The cause and location are known, and a test can confirm the fix."
+  },
+  {
+   "t": "Turn a party name string into an object that three consumers must read",
+   "ok": false,
+   "why": "This changes a shared contract and needs a transition strategy for consumers and records."
+  },
+  {
+   "t": "Choose between queued and synchronous handling for much larger documents",
+   "ok": false,
+   "why": "The options differ in infrastructure and failure handling, which calls for planning."
+  },
+  {
+   "t": "Split the single extraction pass into stages with a new merge component",
+   "ok": false,
+   "why": "This is an architectural change across several modules with competing designs. It needs a design comparison before any edit."
+  }
+ ],
+ "takeaway": "Additive, precedented, verifiable changes can be made directly.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 6,
+ "angle": "two-stage pipeline redesign with tradeoffs starts in plan",
+ "difficulty": "medium",
+ "stem": "A single extraction call now mishandles long contracts. The developer is considering per-section extraction with a merge step, a two-pass outline-then-extract design, or a larger model tier. Each affects code, cost and error handling differently. What should happen before editing?",
+ "options": [
+  {
+   "t": "Use plan mode to study the failures and compare the designs, then pick one",
+   "ok": true,
+   "why": "There are several viable approaches with different consequences, which is what plan mode is for."
+  },
+  {
+   "t": "Implement the merge design directly, as splitting long input is a common fix",
+   "ok": false,
+   "why": "Common does not mean right here; merge errors and cross-section references must be weighed first."
+  },
+  {
+   "t": "Switch the model tier directly and keep the code exactly as it is today",
+   "ok": false,
+   "why": "It is one candidate, but choosing it without examining the failures skips the comparison."
+  },
+  {
+   "t": "Implement all three designs directly and keep whichever seems to work best",
+   "ok": false,
+   "why": "Building three pipelines is costly when analysis can rule some out early."
+  }
+ ],
+ "takeaway": "Compare architectural options before building one.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 6,
+ "angle": "clear planning context after long exploration",
+ "difficulty": "hard",
+ "stem": "In plan mode, Claude read over a hundred sample documents and produced a solid, self-contained plan for new parsers. The context window is now about 85% full, and implementation will be long. The exploration details are already reflected in the plan. What is the best next step?",
+ "options": [
+  {
+   "t": "Save the plan to a file and start implementation in a fresh session that reads it",
+   "ok": true,
+   "why": "The plan carries what matters, and a clean context gives the long implementation room."
+  },
+  {
+   "t": "Approve and implement in place, letting auto-compaction run whenever it is needed",
+   "ok": false,
+   "why": "This can work, but compaction mid-implementation summarizes unpredictably while bulk exploration adds nothing."
+  },
+  {
+   "t": "Start a fresh session now and ask it to repeat the exploration before implementing",
+   "ok": false,
+   "why": "Re-reading a hundred documents repeats finished work and refills the context. The finished plan already records what was learned."
+  },
+  {
+   "t": "Keep planning until the context is compacted, so that the plan can be refined more",
+   "ok": false,
+   "why": "The plan is already solid, and further planning consumes context without a stated gap."
+  }
+ ],
+ "takeaway": "Once a plan is self-contained, implement from it with a clean context.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+}
+]

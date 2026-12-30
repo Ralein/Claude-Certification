@@ -1,0 +1,697 @@
+[
+ {
+  "objective": "4.2",
+  "angle": "gather evidence before attributing to the provider",
+  "difficulty": "medium",
+  "stem": "Latency and timeouts on an LLM feature jumped this afternoon, and an engineer wants to tell leadership right away that the provider is at fault. No provider incident is posted. The team's telemetry is shown. What is the best next step?",
+  "options": [
+   {
+    "t": "Revert release 88 or trim the added documents, then check whether latency returns to normal",
+    "ok": true,
+    "why": "Input size rose thirteenfold with the release, which is a close and testable suspect. Blaming the provider needs it ruled out."
+   },
+   {
+    "t": "Report a provider outage to leadership now, and revise the statement later if needed",
+    "ok": false,
+    "why": "No provider incident is posted and a local change lines up in time, so the claim is unsupported."
+   },
+   {
+    "t": "Open a provider support case and wait for a reply before changing anything on your side",
+    "ok": false,
+    "why": "A case may help, but waiting leaves a testable local cause and users unaddressed."
+   },
+   {
+    "t": "Raise the client timeout so that slow calls succeed while the cause stays unclear",
+    "ok": false,
+    "why": "It hides timeouts and lengthens user waits without finding which change slowed calls."
+   }
+  ],
+  "takeaway": "Rule out your own recent changes before attributing an incident upstream.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Telemetry",
+   "lang": "text",
+   "code": "14:00  release 88 deployed (adds reference docs to prompt)\ntime    p95_s   timeouts  avg_input_tokens\n13:50   4.1     0.2%      3,100\n14:05   11.8    4.9%      41,000\n14:20   12.3    5.2%      40,800"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "severity follows user impact, not error rate",
+  "difficulty": "medium",
+  "stem": "Two issues are open. Issue A: 6% of chat requests fail with a visible error and succeed on retry. Issue B: 0.2% of medication summaries silently drop an allergy, and clinicians read them before prescribing. One responder is free. Which should be treated as more severe?",
+  "options": [
+   {
+    "t": "Issue A, because its failure rate is thirty times higher than that of the other issue",
+    "ok": false,
+    "why": "Rate alone ignores that these failures are visible, recoverable and cause little harm."
+   },
+   {
+    "t": "Issue B, because a silent omission can lead to patient harm before anyone notices that it happened",
+    "ok": true,
+    "why": "Severity reflects consequence and detectability. A rare hidden error in prescribing outweighs visible retriable ones."
+   },
+   {
+    "t": "Issue A, because users can see those errors and will report them to leadership first",
+    "ok": false,
+    "why": "Visibility affects complaints, not harm. It is the invisible error that can reach a patient."
+   },
+   {
+    "t": "Both equally, splitting the responder's time evenly until one of them is resolved",
+    "ok": false,
+    "why": "The risks differ greatly, so splitting delays containment of the dangerous one."
+   }
+  ],
+  "takeaway": "Rank incidents by potential harm and detectability, not by raw error rate.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "exercise the rollback path before it is needed",
+  "difficulty": "medium",
+  "stem": "During an incident, restoring the previous prompt took 90 minutes, most of it spent on finding the old text. Prompts are edited directly in a web console that keeps no version history, so engineers rebuilt the old text from chat messages. Which postmortem action best addresses this?",
+  "options": [
+   {
+    "t": "Ask editors to paste the old prompt into the team chat before they change it each time",
+    "ok": false,
+    "why": "A manual habit is what produced the fragile source used during this incident."
+   },
+   {
+    "t": "Give more engineers access to the console so that someone can always make the change",
+    "ok": false,
+    "why": "Access was not the delay. The previous text did not exist in a recoverable form."
+   },
+   {
+    "t": "Version prompts, deploy them by version, and rehearse restoring the previous one",
+    "ok": true,
+    "why": "It makes rollback one known step, and rehearsal shows that it works before the next incident."
+   },
+   {
+    "t": "Freeze the prompt for a quarter so that no further change can require a rollback",
+    "ok": false,
+    "why": "Freezing the prompt blocks needed fixes and still leaves no stored previous version to restore."
+   }
+  ],
+  "takeaway": "A rollback you have not stored and rehearsed is not a rollback plan.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "passing suite missed traffic slice",
+  "difficulty": "medium",
+  "stem": "A prompt change passed a 300-case eval suite and then failed badly on scanned, handwritten forms, which are 25% of live traffic. The suite holds only typed forms. What is the most useful follow-up so that the next change is tested properly?",
+  "options": [
+   {
+    "t": "Raise the pass threshold on the existing suite from its current level to a stricter one",
+    "ok": false,
+    "why": "No threshold applied to typed forms can measure how the prompt behaves on handwritten ones."
+   },
+   {
+    "t": "Double the number of typed cases so that the suite's scores are statistically tighter",
+    "ok": false,
+    "why": "Tighter estimates of typed-form performance still miss the handwritten inputs that actually failed in production."
+   },
+   {
+    "t": "Require manual sign-off by a manager for every prompt change from now on",
+    "ok": false,
+    "why": "A manager's approval does not test behavior on the handwritten inputs that failed after release."
+   },
+   {
+    "t": "Add handwritten forms in proportion to their risk, and report scores per form type",
+    "ok": true,
+    "why": "The suite lacked a quarter of real traffic. Separate scores stop typed results from hiding weakness."
+   }
+  ],
+  "takeaway": "An eval suite must cover the input types that production actually receives.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "deterministic test for a harness bug",
+  "difficulty": "medium",
+  "stem": "An incident was traced to harness code that dropped the second tool_result when two tools ran in parallel. The code is now fixed. The team debates how best to guard against a recurrence in later releases. Which regression test is best?",
+  "options": [
+   {
+    "t": "A unit test feeding the harness a two-tool response and checking both results are sent",
+    "ok": true,
+    "why": "The defect is deterministic code. A test with a stubbed response checks it exactly, fast and on every commit."
+   },
+   {
+    "t": "A live eval that prompts Claude to call two tools and grades whether the answer is right",
+    "ok": false,
+    "why": "It depends on the model choosing parallel calls, so it may pass without exercising the bug."
+   },
+   {
+    "t": "An alert on 400 responses in production that pages the on-call engineer when they rise",
+    "ok": false,
+    "why": "This is useful detection, but it fires only after users have already been affected by the bug."
+   },
+   {
+    "t": "A system prompt instruction asking Claude to call at most one tool in each response",
+    "ok": false,
+    "why": "It avoids the path for now, does not test the harness and slows the agent."
+   }
+  ],
+  "takeaway": "Guard deterministic bugs with deterministic tests, not with model evals.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.2",
+  "angle": "halt canary when a guardrail metric worsens",
+  "difficulty": "easy",
+  "stem": "A new model is at 5% of traffic. Its task success score is 3 points higher than the current model's, but its refusal rate on legitimate requests is 6% against 0.5%. The plan says to move to 25% today. What should the team do?",
+  "exhibit": {
+   "title": "Canary report",
+   "lang": "text",
+   "code": "metric              current   canary(5%)\ntask_success        88%       91%\nrefusal_rate        0.5%      6.0%\np95_latency_s       5.2       5.0\ncost_per_task       $0.031    $0.029"
+  },
+  "options": [
+   {
+    "t": "Proceed to 25%, because success, latency and cost are all better than the current model",
+    "ok": false,
+    "why": "It exposes five times more users to a twelvefold rise in refusals of legitimate requests."
+   },
+   {
+    "t": "Hold the rollout, read the refused requests, and fix or roll back before expanding",
+    "ok": true,
+    "why": "A guardrail metric has regressed sharply. Gains elsewhere do not offset legitimate users being turned away."
+   },
+   {
+    "t": "Proceed to 25% and add a fallback so that refused requests go to the current model",
+    "ok": false,
+    "why": "Fallback may help, but it is untested here and should be evaluated before widening exposure."
+   },
+   {
+    "t": "Cancel the migration permanently, since the new model has proved unsuitable for the task",
+    "ok": false,
+    "why": "The refusals may be fixable by prompt changes, which has not been checked."
+   }
+  ],
+  "takeaway": "Do not expand a canary while a guardrail metric is failing.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "4.2",
+  "angle": "waiting is right for a recovering blip",
+  "difficulty": "hard",
+  "stem": "For four minutes, 3% of calls returned 529. The client retries with backoff, and almost all requests succeeded on retry. The rate is now 0.4% and falling, users saw slightly slower answers, and the monthly error budget is 90% unused. What should the on-call engineer do?",
+  "options": [
+   {
+    "t": "Fail over all traffic to the backup model now, before the errors can climb again",
+    "ok": false,
+    "why": "Switching a recovering system adds risk for a problem that retries already absorbed."
+   },
+   {
+    "t": "Increase the retry count and shorten the backoff so that retries resolve faster",
+    "ok": false,
+    "why": "Faster, more numerous retries add load during an overload, and current retries are working."
+   },
+   {
+    "t": "Keep watching the error rate, record the event, and act only if it rises again",
+    "ok": true,
+    "why": "Retries handled it, the rate is falling and the budget is healthy, so intervention adds more risk than benefit."
+   },
+   {
+    "t": "Disable the feature for ten minutes to make sure no user meets another error",
+    "ok": false,
+    "why": "Disabling the feature creates a certain outage in order to prevent a small one that is fading."
+   }
+  ],
+  "takeaway": "When safeguards absorbed a fading blip, observe rather than intervene.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "4.2",
+  "angle": "track model retirement as incident prevention",
+  "difficulty": "easy",
+  "stem": "A nightly classification service stopped working because every call returned not_found_error for its model. The model ID had reached its announced retirement date, and no one on the team owned that information. The service is now moved to a current model. What prevents a recurrence?",
+  "options": [
+   {
+    "t": "Use a fallback that silently retries any failed call on whichever model is newest",
+    "ok": false,
+    "why": "An untested replacement model could change the classifications without anyone on the team noticing."
+   },
+   {
+    "t": "Add retries with longer backoff so that calls to a retired model eventually succeed",
+    "ok": false,
+    "why": "A retired model does not come back, so no amount of retrying or backoff can succeed."
+   },
+   {
+    "t": "Keep the model ID in code and test it once a year when the team plans its budget",
+    "ok": false,
+    "why": "A yearly check can easily fall after a retirement date, which would repeat the same outage."
+   },
+   {
+    "t": "Give someone ownership of deprecation notices, and schedule eval-gated migrations",
+    "ok": true,
+    "why": "The retirement was announced ahead of time. An owner and a planned, tested migration use that notice."
+   }
+  ],
+  "takeaway": "Model retirements are announced in advance; assign someone to act on them.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "4.2",
+  "angle": "untested fallback failed during the outage",
+  "difficulty": "medium",
+  "stem": "During a primary-model outage, traffic moved to a fallback configuration that had not been run in eight months. Every request failed with a 400 because it still sent a parameter the fallback model rejects. What is the most valuable action item?",
+  "options": [
+   {
+    "t": "Run the fallback path on a schedule with real request shapes, and alert when it fails",
+    "ok": true,
+    "why": "Standby code goes stale. Running it regularly finds rejected parameters and other incompatibilities before an outage does."
+   },
+   {
+    "t": "Remove the parameter from the fallback configuration and record that it is now correct",
+    "ok": false,
+    "why": "This fixes today's error, but the path can break again unnoticed with the next change."
+   },
+   {
+    "t": "Add a second fallback model behind the first one, in case the first fails in future",
+    "ok": false,
+    "why": "A second path that is also never run is likely to fail in the same way when needed."
+   },
+   {
+    "t": "Retry failed fallback calls with backoff until the primary model becomes available",
+    "ok": false,
+    "why": "A 400 is a malformed request and fails the same way on every retry."
+   }
+  ],
+  "takeaway": "A fallback you do not exercise is a fallback you do not have.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "4.2",
+  "angle": "purge bad entries from agent memory",
+  "difficulty": "hard",
+  "stem": "A faulty tool told a support agent that all premium customers get free replacements. The tool was fixed yesterday. Today some new sessions still offer free replacements. The agent has a persistent memory directory that it reads at the start of each task. What should happen next?",
+  "exhibit": {
+   "title": "Memory file, /memories/policies.md",
+   "lang": "text",
+   "code": "- Returns need an order number.\n- Premium customers: free replacement on any item.\n  (learned from policy_lookup)\n- Escalate chargebacks to billing."
+  },
+  "options": [
+   {
+    "t": "Roll back the system prompt to the version used before the faulty tool was introduced",
+    "ok": false,
+    "why": "The wrong rule is stored in memory, which a prompt rollback does not alter."
+   },
+   {
+    "t": "Remove the false rule from memory, and check what else was saved while the tool was faulty",
+    "ok": true,
+    "why": "The bad data persisted past the fix. Cleaning memory, including related entries, stops it from spreading."
+   },
+   {
+    "t": "Restart the agent service so that sessions that are still running are cleared out",
+    "ok": false,
+    "why": "The affected sessions are new ones, and persistent memory survives a restart."
+   },
+   {
+    "t": "Add a prompt rule saying replacements are not free, and keep the memory unchanged",
+    "ok": false,
+    "why": "This leaves two contradictory statements in context for the agent to choose between."
+   }
+  ],
+  "takeaway": "Fixing the source does not erase what an agent already remembered.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "4.2",
+  "angle": "in-flight sessions after a rollback",
+  "difficulty": "hard",
+  "stem": "A bad instruction shipped in a new system prompt and was rolled back. The service fixes each conversation's system prompt when the conversation starts, and some conversations stay open for days. New conversations are fine, but the bad advice still appears. The advice can cause financial loss. What should be done?",
+  "options": [
+   {
+    "t": "Wait for the older conversations to close, since new ones already use the restored prompt",
+    "ok": false,
+    "why": "Conversations last days and the advice can cause loss, so waiting is not acceptable."
+   },
+   {
+    "t": "Restart all servers so that every process reloads the restored prompt from storage",
+    "ok": false,
+    "why": "The prompt is fixed per conversation, so reloading does not change stored conversations."
+   },
+   {
+    "t": "Move open conversations onto the restored prompt, or end them with a notice",
+    "ok": true,
+    "why": "The rollback never reached them. They must be updated or closed, because each further turn can cause harm."
+   },
+   {
+    "t": "Ask users in open conversations to disregard any earlier advice about their money",
+    "ok": false,
+    "why": "The bad instruction is still active, so the advice would keep being generated."
+   }
+  ],
+  "takeaway": "Check which running sessions a rollback actually reaches.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "reprocess only affected batch records",
+  "difficulty": "easy",
+  "stem": "A batch job summarized 80,000 insurance claims. A template bug left the claim amount out of the prompt for one region, as the check below shows. The summaries for other regions are correct. How should the team repair the output?",
+  "options": [
+   {
+    "t": "Resubmit all 80,000 claims with the corrected template so that every summary matches",
+    "ok": false,
+    "why": "This pays again for about 77,000 summaries that were rendered correctly and need no change."
+   },
+   {
+    "t": "Ask Claude to edit the 3,000 wrong summaries by inserting the amounts it can infer",
+    "ok": false,
+    "why": "The claim amounts were never sent to the model, so inferring them would invent financial data."
+   },
+   {
+    "t": "Keep the output and add a note that some regional summaries may lack the amounts",
+    "ok": false,
+    "why": "The records are identifiable and cheap to fix, so leaving them wrong is unnecessary."
+   },
+   {
+    "t": "Fix the template, resubmit just those records, and merge the results by custom_id",
+    "ok": true,
+    "why": "The affected set is known exactly, and custom_id lets the new results replace the bad ones reliably."
+   }
+  ],
+  "takeaway": "Scope repairs to the affected records and match them by ID.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+  "exhibit": {
+   "title": "Template check",
+   "lang": "text",
+   "code": "batch requests       80,000\nregion=north custom_id  claim-N-*   3,012\n  prompt: \"Claim amount: {amount_eur}\"  -> rendered empty\nother regions         76,988  rendered correctly"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "report mitigated rather than resolved",
+  "difficulty": "easy",
+  "stem": "A faulty release was rolled back and error rates are normal. About 500 customers received wrong account summaries that have not yet been corrected, and the root cause is still unknown. The status page needs an update. Which wording is most accurate?",
+  "options": [
+   {
+    "t": "Resolved. Service is back to normal and there is nothing more for customers to do",
+    "ok": false,
+    "why": "Wrong summaries remain uncorrected, so customers may still act on bad information."
+   },
+   {
+    "t": "Mitigated. New answers are correct; affected summaries are being fixed and we are investigating",
+    "ok": true,
+    "why": "It reports that harm has stopped spreading while being honest that cleanup and analysis remain."
+   },
+   {
+    "t": "Investigating. We are aware of a problem and have no further information to share yet",
+    "ok": false,
+    "why": "The team does have information, including that new answers are now correct."
+   },
+   {
+    "t": "Monitoring. A minor issue was seen earlier and we are keeping an eye on the system",
+    "ok": false,
+    "why": "It understates a problem that sent wrong account data to hundreds of customers."
+   }
+  ],
+  "takeaway": "Mitigated means the bleeding stopped; resolved means the damage is handled too.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "size human review as a degraded mode",
+  "difficulty": "hard",
+  "stem": "After bad outputs, a team proposes sending every LLM-drafted letter to human review until the cause is fixed. The service produces 4,000 letters a day, and reviewers can check 500. Errors found so far are all in letters that cite a fee, about 300 a day. What is the best interim control?",
+  "options": [
+   {
+    "t": "Review all letters as proposed, letting the unreviewed ones queue until capacity frees up",
+    "ok": false,
+    "why": "A backlog of 3,500 a day stalls the business and will likely force reviewers to rush."
+   },
+   {
+    "t": "Review a random 500 letters a day, and send the other letters without any check",
+    "ok": false,
+    "why": "A random sample would pass most of the risky fee letters unchecked."
+   },
+   {
+    "t": "Hold fee-citing letters for review, send the rest, and spot-check for other errors",
+    "ok": true,
+    "why": "Capacity covers the 300 risky letters fully, with room to sample others in case the pattern is wider."
+   },
+   {
+    "t": "Stop generating letters entirely until the underlying cause has been found and fixed",
+    "ok": false,
+    "why": "The risk is concentrated in a small identifiable group that reviewers can fully cover."
+   }
+  ],
+  "takeaway": "Aim limited review capacity at the risky slice, and sample the rest.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "timeline shows detection as the weak link",
+  "difficulty": "medium",
+  "stem": "A postmortem timeline for a wrong-answer incident is shown below. Leadership has budget for one improvement and wants the one that would most reduce the time that users are exposed to wrong answers next time around. Which should be chosen?",
+  "exhibit": {
+   "title": "Incident timeline",
+   "lang": "text",
+   "code": "Mon 09:00  bad release deployed\nWed 16:40  customer emails about wrong answers\nWed 16:45  on-call acknowledges\nWed 16:55  cause identified (release)\nWed 17:00  rollback complete"
+  },
+  "options": [
+   {
+    "t": "Faster rollback tooling, so that restoring the previous release takes seconds",
+    "ok": false,
+    "why": "Rollback took five minutes out of more than two days of exposure."
+   },
+   {
+    "t": "Automated quality checks on live answers after each release, with alerts when quality drops",
+    "ok": true,
+    "why": "Almost all the exposure was before anyone knew. Detection is the step worth shortening."
+   },
+   {
+    "t": "A stricter on-call response target, so that pages are acknowledged at once",
+    "ok": false,
+    "why": "Acknowledgment took only five minutes of an exposure that lasted more than two days."
+   },
+   {
+    "t": "Better traces, so that engineers can identify the cause of a fault sooner",
+    "ok": false,
+    "why": "The cause was found in ten minutes, a tiny share of the total."
+   }
+  ],
+  "takeaway": "Use the timeline to find the longest interval, and fix that one.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "review a near miss like an incident",
+  "difficulty": "medium",
+  "stem": "An agent tried to run a command that would have deleted a production table. A permission prompt stopped it because an engineer happened to be watching. Nothing was lost. The same agent also runs unattended overnight with broader auto-approval. What should the team do?",
+  "options": [
+   {
+    "t": "Note that the permission prompt worked as designed, and take no further action",
+    "ok": false,
+    "why": "It worked because someone was watching, which the overnight runs do not have."
+   },
+   {
+    "t": "Add an instruction telling the agent never to delete tables without being asked",
+    "ok": false,
+    "why": "An instruction is not an enforced control for an unattended destructive action."
+   },
+   {
+    "t": "Stop using agents for any task that touches systems connected to production data",
+    "ok": false,
+    "why": "This discards much of the agents' value before the specific unattended-permission gap has been examined."
+   },
+   {
+    "t": "Review it as an incident, and deny such commands by rule in unattended runs",
+    "ok": true,
+    "why": "Luck prevented harm. An enforced deny protects the overnight runs, where no one can intervene."
+   }
+  ],
+  "takeaway": "Treat near misses as free lessons and close the gap that luck covered.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "4.2",
+  "angle": "ongoing graded sampling for silent drift",
+  "difficulty": "medium",
+  "stem": "A translation feature degraded slowly over a month as customers began uploading a new kind of technical manual. No release occurred, no errors were raised, and the offline evals stayed green throughout the month. What monitoring should the postmortem add?",
+  "options": [
+   {
+    "t": "Grade a sample of live outputs continuously, tracked by document type over time",
+    "ok": true,
+    "why": "Only live quality measurement sees new input kinds that the fixed offline set does not contain."
+   },
+   {
+    "t": "Run the existing offline suite hourly instead of only when a release is made",
+    "ok": false,
+    "why": "The same cases would keep passing, since they contain none of the new manuals."
+   },
+   {
+    "t": "Alert on any rise in API error rates or latency across the translation service",
+    "ok": false,
+    "why": "The degradation raised no errors and need not change latency, so these alerts would stay silent."
+   },
+   {
+    "t": "Track monthly customer satisfaction and investigate whenever the score declines",
+    "ok": false,
+    "why": "It is slow and coarse, and a whole month can pass before the drop is visible."
+   }
+  ],
+  "takeaway": "Offline evals cannot see input drift; grade live traffic to catch it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "proportionate fix for a low-harm style incident",
+  "difficulty": "hard",
+  "stem": "An assistant began ending its answers with cheerful sign-offs that a few customers found odd. No facts or actions were affected, and a prompt edit removed them. The postmortem proposes follow-ups, and the team is small. Which follow-up fits this incident?",
+  "options": [
+   {
+    "t": "A second model that screens every answer for tone and blocks it before it is sent",
+    "ok": false,
+    "why": "It adds cost, latency and a new failure mode for a cosmetic issue."
+   },
+   {
+    "t": "A code filter that strips the final sentence of every answer before it is shown",
+    "ok": false,
+    "why": "It would delete real content from many answers to remove an occasional sign-off."
+   },
+   {
+    "t": "A tone check added to the existing eval suite, without adding any new runtime controls",
+    "ok": true,
+    "why": "A cheap regression case matches the low harm. Style is well handled by the prompt plus testing."
+   },
+   {
+    "t": "Human review of all prompt changes by a committee before any can be released",
+    "ok": false,
+    "why": "A committee is a heavy process for a harmless style slip and would slow every future fix."
+   }
+  ],
+  "takeaway": "Scale follow-up controls to the harm the incident actually caused.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "feature flag beats redeploy for containment",
+  "difficulty": "medium",
+  "stem": "A new summarization step is leaking internal notes into customer emails. It sits behind a feature flag that takes effect in seconds. A full rollback redeploys the service, takes 40 minutes and also removes an urgent security patch shipped with it. What should happen now?",
+  "options": [
+   {
+    "t": "Start the full rollback, since it is the established way to return to a known state",
+    "ok": false,
+    "why": "It takes 40 minutes of further leaking and reopens the security hole."
+   },
+   {
+    "t": "Turn the flag off, confirm that emails are clean, and then debug the step offline",
+    "ok": true,
+    "why": "It stops the leak in seconds and keeps the security patch in place."
+   },
+   {
+    "t": "Write a corrected prompt for the step, test it quickly, and deploy it to all users",
+    "ok": false,
+    "why": "Leaking continues while it is written, and a rushed fix may not hold."
+   },
+   {
+    "t": "Pause all outgoing customer email until a proper fix has been reviewed and released",
+    "ok": false,
+    "why": "It stops far more than necessary when one step can be switched off."
+   }
+  ],
+  "takeaway": "Prefer the fastest, narrowest switch that stops the harm.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "bring privacy owners into a data exposure",
+  "difficulty": "medium",
+  "stem": "Logs show that for a short period an assistant included one tenant's contract details in answers to another tenant. A developer has fixed the retrieval filter and confirmed the fix. She proposes closing the ticket quietly since it lasted only an hour. Which two steps are needed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Notify security, privacy and legal owners so that they can judge disclosure duties",
+    "ok": true,
+    "why": "Cross-tenant exposure may carry contractual or legal notification duties that a developer should not decide alone."
+   },
+   {
+    "t": "Delete the logs that show the other tenant's details so that they cannot leak again",
+    "ok": false,
+    "why": "It destroys the evidence needed to scope the exposure and may breach retention duties."
+   },
+   {
+    "t": "Determine from preserved logs which tenants saw whose data, and what was shown",
+    "ok": true,
+    "why": "Any notification or remedy depends on the actual scope, which the logs can establish."
+   },
+   {
+    "t": "Add a prompt rule that tells Claude to mention only the current tenant's contracts",
+    "ok": false,
+    "why": "Other tenants' text should never reach the context, and the filter fix already handles that."
+   },
+   {
+    "t": "Wait to see whether any tenant raises the matter before telling anyone about it",
+    "ok": false,
+    "why": "Waiting risks missed deadlines and greater loss of trust if it surfaces later."
+   }
+  ],
+  "takeaway": "A data exposure is not closed by the code fix; scope it and escalate it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "select changes that close detection gaps",
+  "difficulty": "medium",
+  "stem": "For a week an agent silently skipped its final verification tool call after a harness change, and reported tasks as done. Nothing alerted. Traces record every tool call. Which two changes would best catch this class of problem early? (Select TWO.)",
+  "options": [
+   {
+    "t": "Alert when the share of completed tasks with a verification call drops",
+    "ok": true,
+    "why": "It watches the exact behavior that went missing, using data already in the traces."
+   },
+   {
+    "t": "Alert when the average response latency of the agent rises above its normal level",
+    "ok": false,
+    "why": "Skipping a step would make runs faster, so this would not fire."
+   },
+   {
+    "t": "Add a release check that replays tasks and asserts the verification call happens",
+    "ok": true,
+    "why": "It catches the harness change before it ships, which monitoring alone cannot."
+   },
+   {
+    "t": "Count how often the agent's final message contains the word \"verified\" each day",
+    "ok": false,
+    "why": "The agent's claim is not evidence that the tool was actually called."
+   },
+   {
+    "t": "Alert when total token spend per day falls more than half below the usual level",
+    "ok": false,
+    "why": "One skipped call barely changes daily spend, far below a threshold of half the usual level."
+   }
+  ],
+  "takeaway": "Monitor and test the behavior you depend on, not the agent's claim about it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "objective": "4.2",
+  "angle": "incident agent proposes, human approves changes",
+  "difficulty": "hard",
+  "stem": "A team wants a Claude agent to help during production incidents. It will read logs and dashboards. A past bad manual rollback made an outage worse, and the team has no evals yet for the agent's judgment. Which setup fits now?",
+  "options": [
+   {
+    "t": "Let the agent run rollbacks itself, since it responds far faster than a paged person",
+    "ok": false,
+    "why": "Its judgment is unevaluated and a wrong rollback has already proved costly."
+   },
+   {
+    "t": "Give it read-only access to investigate and propose, with a person approving changes",
+    "ok": true,
+    "why": "It speeds diagnosis while keeping irreversible or risky actions behind human judgment."
+   },
+   {
+    "t": "Keep the agent out of incidents until an eval suite proves it never makes mistakes",
+    "ok": false,
+    "why": "No system meets a bar of never erring, and read-only investigation help carries little risk."
+   },
+   {
+    "t": "Let it change production, but record each command so that the team can review it later",
+    "ok": false,
+    "why": "A record helps afterwards but does not stop a harmful change from happening."
+   }
+  ],
+  "takeaway": "Start incident agents read-only and keep changes behind human approval.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ }
+]

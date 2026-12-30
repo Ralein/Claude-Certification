@@ -48,3 +48,6 @@ In a test, a reader could pick the right option without seeing the stem in nearl
 - No throwaway distractors ("use a bigger model", "add a stronger warning") unless the stem makes them tempting.
 - In select-two items, the two right answers must not be obvious halves of one plan.
 The `why` of the runner-up in a FLIP item should say which stem fact rules it out.
+
+## Editing safely (added after a fault)
+Some length-balancing edits replaced the right option of the WRONG question, because a script addressed items by number. When you change an option, replace it by its exact old text and stop with an error unless that text occurs exactly once in the file. Never overwrite an option by item index. After your last edit to a file, print it with `node scripts/show.mjs <file> --key` and confirm that every option still belongs to its question and matches its own explanation.

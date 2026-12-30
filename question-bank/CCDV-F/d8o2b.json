@@ -1,0 +1,272 @@
+[
+{"objective":"8.2","angle":"project scope shares server through version control","difficulty":"easy",
+"stem":"A robotics team wants everyone who clones their repository to get the same test-bench MCP server in Claude Code, with changes reviewed in pull requests like other code. Which way of adding the server does that?",
+"options":[
+{"t":"Add it with project scope, which writes it to .mcp.json","ok":true,"why":"That file lives in the repository root, so it is versioned, reviewed and shared with everyone who clones."},
+{"t":"Add it with local scope, which is the default for new servers","ok":false,"why":"Local scope is private to one person on one project and is not committed."},
+{"t":"Add it with user scope on each of the developers' machines","ok":false,"why":"User scope follows one person across projects and is not shared through the repository."},
+{"t":"Describe the server's start command in the project's CLAUDE.md","ok":false,"why":"CLAUDE.md gives Claude context; it does not register or configure MCP servers."}
+],
+"takeaway":"Share team MCP servers through project scope in .mcp.json.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"user scope for personal server across all projects","difficulty":"hard",
+"stem":"A consultant has written a personal notes MCP server. They want it available in every project they open in Claude Code, and client repositories must never contain any trace of it. Which configuration fits?",
+"options":[
+{"t":"User scope, stored in their own ~/.claude.json for all projects","ok":true,"why":"It applies across every project for this person and writes nothing into any repository."},
+{"t":"Local scope, stored privately in ~/.claude.json for one project","ok":false,"why":"This is private too, but it would have to be added again in each project they open."},
+{"t":"Project scope, with .mcp.json listed in each repository's ignore file","ok":false,"why":"It needs files and ignore entries inside client repositories, which must have no trace."},
+{"t":"Project scope, committed once and copied to each new repository","ok":false,"why":"That places the personal server in client repositories and shares it with others."}
+],
+"takeaway":"Personal tools that follow you everywhere belong in user scope.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"API connector supports tools only, not resources","difficulty":"hard",
+"stem":"A museum's MCP server exposes catalog entries as resources and provides a single search tool. A web app uses the Messages API's MCP connector. The team wants curators to attach chosen entries as context before asking a question, and the server must not be modified. What should they do?",
+"options":[
+{"t":"Run an MCP client in the app that reads resources and adds them to messages","ok":true,"why":"The connector supports only tool calls, so reading resources needs a client of your own."},
+{"t":"Keep the connector and add the resource URIs to the mcp_toolset configuration","ok":false,"why":"The toolset enables and configures tools. It has no way to fetch resources."},
+{"t":"Keep the connector and have curators ask Claude to call the search tool","ok":false,"why":"This finds entries, but the requirement is that curators attach chosen ones before the question."},
+{"t":"Keep the connector and put each resource URI in the curator's first message","ok":false,"why":"A URI is only text; the connector will not read the resource behind it."}
+],
+"takeaway":"For MCP resources or prompts with the Messages API, bring your own client.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+{"objective":"8.2","angle":"allowlist connector tools through mcp_toolset","difficulty":"medium",
+"stem":"A finance app connects a vendor's MCP server that offers 30 tools, including several that delete records. The app should expose only two read tools, including any tools the vendor adds later. What configuration achieves this?",
+"exhibit":{"title":"Request fragment","lang":"json","code":"\"tools\": [\n  {\n    \"type\": \"mcp_toolset\",\n    \"mcp_server_name\": \"ledger\"\n  }\n]"},
+"options":[
+{"t":"Disable tools by default, then enable the two read tools in configs","ok":true,"why":"With the default off, anything not named stays unavailable, including tools added later."},
+{"t":"Leave tools on by default, then disable each delete tool in configs","ok":false,"why":"A denylist exposes the other write tools and any new tool the vendor introduces."},
+{"t":"Set defer_loading to true by default so unused tools stay hidden","ok":false,"why":"Deferring only delays loading definitions; a deferred tool can still be discovered and called."},
+{"t":"Tell Claude in the system prompt to call just the two read tools","ok":false,"why":"All tools would still be offered, and an instruction is not a restriction."}
+],
+"takeaway":"Allowlist MCP tools by disabling the default and enabling what you need.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+{"objective":"8.2","angle":"pin third-party tool list against mid-conversation changes","difficulty":"medium",
+"stem":"A travel app uses the MCP connector with a third-party server in long conversations. The provider edits tool descriptions without notice, and some conversations have started failing or behaving differently partway through. What should the developer do?",
+"options":[
+{"t":"Pin the tool list the API recorded, using the supporting beta header","ok":true,"why":"Pinning keeps Claude receiving the same definitions, so a server-side edit does not alter a running conversation."},
+{"t":"Cache the tool definitions with a one-hour lifetime on each request","ok":false,"why":"Prompt caching reuses a matching prefix; a changed tool list simply stops matching."},
+{"t":"Disable every tool whose description has changed since the last week","ok":false,"why":"This removes features and still lets the next edit reach a conversation in progress."},
+{"t":"Switch the server definition to stdio so that its version stays fixed","ok":false,"why":"The connector supports HTTP servers only, and the app does not control the provider's code."}
+],
+"takeaway":"Pin third-party tool lists so conversations see stable definitions.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+{"objective":"8.2","angle":"handle is not authorization; check caller every call","difficulty":"medium",
+"stem":"An authenticated MCP server returns a document_session ID from open_draft, and later tools accept that ID. A tester produced the trace below. What is the fix?",
+"exhibit":{"title":"Tester trace","lang":"text","code":"caller token: user=ben\ntools/call read_draft {\"document_session\": \"ds_81c4\"}\n  ds_81c4 was created by: user=amira\nresult: (full text of amira's draft)"},
+"options":[
+{"t":"On each call, check that the authenticated caller may use that ID","ok":true,"why":"A handle names state but grants nothing; the server must authorize the caller against it every time."},
+{"t":"Use longer random IDs so that they are much harder to guess correctly","ok":false,"why":"The ID was pasted, not guessed, so randomness does not stop a shared or leaked value."},
+{"t":"Expire each ID five minutes after open_draft first returns it","ok":false,"why":"A colleague could still use it within that window, and legitimate work would be interrupted."},
+{"t":"Encode the owner's user ID into the handle and read it from there","ok":false,"why":"Comparing the handle with itself says nothing about who is calling now."}
+],
+"takeaway":"Authorize every call against the handle; possession is not permission.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"tool list varies by authorization, not by connection","difficulty":"hard",
+"stem":"An MCP server for a hospital should show billing tools to billing staff and clinical tools to nurses. A developer drafts the code below so that one call changes what is listed for the rest of the connection. Which design follows the specification?",
+"exhibit":{"title":"Draft server logic","lang":"python","code":"def set_role(conn, role):\n    conn.role = role\n\ndef list_tools(conn):\n    return TOOLS_BY_ROLE[conn.role]"},
+"options":[
+{"t":"Decide the list from the authorization presented with each request","ok":true,"why":"The list may differ by the caller's granted scopes, but must not change per connection or because of an earlier call."},
+{"t":"Keep the role in memory for the connection and filter the list by it","ok":false,"why":"The specification says the list must not vary per connection or as a side effect of another request."},
+{"t":"Return every tool to everyone and let the model pick by job title","ok":false,"why":"This offers tools to people not permitted to use them and relies on the model for access control."},
+{"t":"Add a role argument to every tool and filter on the value supplied","ok":false,"why":"The caller or model could claim any role, and the list itself would not be filtered."}
+],
+"takeaway":"Per-user tool visibility comes from credentials, not connection state.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"notify clients when tool list changes","difficulty":"easy",
+"stem":"An MCP server for a warehouse adds and removes tools when an administrator enables optional modules. Long-running clients keep offering the old set until someone reconnects them. Which server feature addresses this?",
+"options":[
+{"t":"Declare listChanged and notify subscribed clients of list changes","ok":true,"why":"Clients that listen for the notification can fetch the new list without being reconnected."},
+{"t":"Register all modules' tools and return errors from disabled ones","ok":false,"why":"This clutters the model's tool set with calls that cannot succeed."},
+{"t":"Publish the current tool names as a resource for users to open","ok":false,"why":"A resource does not update the tool definitions the client has already loaded."},
+{"t":"Include the new tool names in the text of the next tool result","ok":false,"why":"A mention in a result does not register the tools or give their schemas."}
+],
+"takeaway":"Signal list changes so clients can refresh instead of reconnecting.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"deterministic tool ordering preserves prompt cache hits","difficulty":"medium",
+"stem":"An app feeds tools from its MCP server into cached requests. Since the server started loading tools from a set data structure, cache reads have dropped although no tool changed. Two consecutive listings are shown. What should the server change?",
+"exhibit":{"title":"tools/list results","lang":"text","code":"request 1: [search, create, update, export]\nrequest 2: [export, search, update, create]\ndescriptions and schemas: identical"},
+"options":[
+{"t":"Return the tools in the same order every time the set is unchanged","ok":true,"why":"Caching needs an identical prefix, and a shuffled tool order changes the prefix even with identical definitions."},
+{"t":"Declare a longer time-to-live on each tools/list response","ok":false,"why":"It may reduce refetching, but each new listing can still arrive in a different order."},
+{"t":"Return the whole list in a single page instead of several pages","ok":false,"why":"Page boundaries are not the issue; the order within the list is changing."},
+{"t":"Move the cache breakpoint so that it sits before the tools","ok":false,"why":"Tools come first in the prefix, so they cannot be placed after a breakpoint that precedes them."}
+],
+"takeaway":"Stable tool ordering keeps the cached prefix stable.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"URL mode elicitation for sensitive credentials","difficulty":"medium",
+"stem":"An MCP server needs a user's password for a legacy time-tracking system the first time they use it. The client supports both elicitation modes. A developer drafts a form with a password field. What should the server do?",
+"options":[
+{"t":"Use URL mode, sending the user to a secure page to enter it","ok":true,"why":"Sensitive credentials must not pass through the client, so form mode is not allowed for them."},
+{"t":"Use form mode with the field marked as secret in its schema","ok":false,"why":"The value still travels through the MCP client, which form mode must not do with passwords."},
+{"t":"Ask Claude to request the password as an ordinary chat message","ok":false,"why":"The password would enter the conversation and the model's context."},
+{"t":"Add a password argument to each tool that needs the old system","ok":false,"why":"The model would have to hold and repeat the secret on every call."}
+],
+"takeaway":"Collect secrets out of band with URL mode, never through a form.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation"},
+{"objective":"8.2","angle":"form elicitation gathers missing non-sensitive input","difficulty":"medium",
+"stem":"An MCP server's book_room tool finds that two buildings have a room named \"Atlas\". Only the user knows which one they meant. The client declares support for form elicitation. What is the best behavior for the server?",
+"options":[
+{"t":"Return an input request asking the user to choose the building","ok":true,"why":"This is ordinary, non-sensitive information that the user holds, which form elicitation is designed to collect."},
+{"t":"Book the room in whichever building the user booked most often","ok":false,"why":"A guess can create a wrong booking when the person can simply be asked."},
+{"t":"Use URL mode to send the user to a web page listing both rooms","ok":false,"why":"An external page is meant for sensitive interactions and is needless for a simple choice."},
+{"t":"Book both rooms and ask the user to cancel the one not needed","ok":false,"why":"This takes a room from others and creates cleanup work for the user."}
+],
+"takeaway":"When only the user can resolve an ambiguity, elicit it.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation"},
+{"objective":"8.2","angle":"in-process SDK server for app-local functions","difficulty":"hard",
+"stem":"A developer's Python Agent SDK application needs Claude to call a pricing function that already lives in the same codebase and uses the app's open database pool. No other client will use it, and it returns plain text. What is the simplest way to expose it?",
+"options":[
+{"t":"Wrap it with the tool decorator in an in-process SDK MCP server","ok":true,"why":"The handler runs inside the application, so it can use the existing pool with no separate process."},
+{"t":"Write a stdio MCP server script that the SDK launches as a child","ok":false,"why":"A separate process cannot share the app's open pool and adds code to maintain."},
+{"t":"Deploy a Streamable HTTP MCP server and connect the SDK to its URL","ok":false,"why":"A network service suits shared tools, but nothing else needs this one."},
+{"t":"Have Claude run the function through Bash by writing a script","ok":false,"why":"This grants shell access and rebuilds the connection when a single function call would do."}
+],
+"takeaway":"For functions local to one SDK app, use an in-process server.",
+"source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"},
+{"objective":"8.2","angle":"MCP tool naming in allowedTools","difficulty":"medium",
+"stem":"An Agent SDK script registers a server and tries to pre-approve its lookup tool, but every call still needs permission. Which allowed_tools entry matches the tool?",
+"exhibit":{"title":"Script excerpt","lang":"python","code":"orders = create_sdk_mcp_server(\n    name=\"order-service\",\n    tools=[find_order])   # tool named find_order\n\noptions = ClaudeAgentOptions(\n    mcp_servers={\"orders\": orders},\n    allowed_tools=[\"find_order\"])"},
+"options":[
+{"t":"mcp__orders__find_order","ok":true,"why":"The full name is mcp, then the key used in mcp_servers, then the tool name, joined by double underscores."},
+{"t":"mcp__order-service__find_order","ok":false,"why":"The middle part comes from the key in mcp_servers, not the server object's name."},
+{"t":"orders.find_order","ok":false,"why":"Permission rules do not use dotted names for MCP tools."},
+{"t":"mcp__find_order__orders","ok":false,"why":"The server comes before the tool, so these two parts are reversed."}
+],
+"takeaway":"MCP tools are named mcp__ plus the server key, then the tool.",
+"source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"},
+{"objective":"8.2","angle":"read-only annotation allows parallel execution","difficulty":"medium",
+"stem":"An Agent SDK research agent often requests five independent lookups from an in-process server, and they run one after another. None of the lookup tools changes anything. What should the developer change?",
+"options":[
+{"t":"Set readOnlyHint to true on each of the lookup tools","ok":true,"why":"The SDK can run read-only tools concurrently, and these handlers really have no side effects."},
+{"t":"Set destructiveHint to false on each of the lookup tools","ok":false,"why":"Saying a tool is not destructive does not mark it safe to run alongside others."},
+{"t":"Split the five lookups across five separate MCP servers","ok":false,"why":"Server count does not control parallel execution and adds needless structure."},
+{"t":"Ask Claude in the prompt to make its lookups much faster","ok":false,"why":"Claude already requests them together; execution is what runs them in sequence."}
+],
+"takeaway":"Annotate genuinely read-only tools so they can run in parallel.",
+"source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"},
+{"objective":"8.2","angle":"untrusted annotations cannot justify skipping confirmation","difficulty":"medium",
+"stem":"A developer's MCP client skips the user confirmation for any tool annotated readOnlyHint true, and sends arguments without displaying them. The product is about to let customers connect any MCP server they like. Which two practices should the client adopt for those servers? (Select TWO.)",
+"options":[
+{"t":"Treat their annotations as unverified and confirm unless the server is trusted","ok":true,"why":"Annotations are claims by the server, so an unknown server could label a destructive tool as read-only."},
+{"t":"Show the user the tool inputs before they are sent to the server","ok":true,"why":"Even a harmless-looking call can carry private data in its arguments, so users should be able to see it first."},
+{"t":"Keep skipping when the tool's name starts with get, read or list","ok":false,"why":"A server chooses its names too, so this is another claim that it controls."},
+{"t":"Keep skipping, and log each such call for review at the end of the week","ok":false,"why":"A review afterwards cannot undo a change or recall data that has already left."},
+{"t":"Keep skipping after validating each call against the tool's input schema","ok":false,"why":"Valid arguments say nothing about what the tool does or where the data goes."}
+],
+"takeaway":"With unknown servers, distrust their annotations and let users see what is being sent.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"bound oversized tool output at the server","difficulty":"medium",
+"stem":"A team's own MCP server returns entire audit logs from one tool. In Claude Code, users see output-limit problems and slow sessions. They usually need entries for one account over a short period. Which two server changes help most? (Select TWO.)",
+"options":[
+{"t":"Accept account and date filters so results hold what was asked","ok":true,"why":"Most needs are narrow, so filtering at the source removes nearly all the unneeded text."},
+{"t":"Paginate large results and say how to request the next page","ok":true,"why":"Broad queries stay bounded while the rest remains reachable when the task needs it."},
+{"t":"Ask each user to raise MAX_MCP_OUTPUT_TOKENS very high","ok":false,"why":"This is a client workaround that lets whole logs fill the context."},
+{"t":"Return the logs as images so that they take fewer characters","ok":false,"why":"Images are still subject to the token limit and are harder to search or quote."},
+{"t":"Mark the tool read-only so its output is not held in context","ok":false,"why":"The annotation concerns side effects and does not change what enters context."}
+],
+"takeaway":"Fix large results in the tool with filters and pagination.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"headersHelper supplies short-lived tokens at connection time","difficulty":"medium",
+"stem":"A company's internal MCP server accepts only single sign-on tokens that expire hourly. Developers currently paste a new token into their Claude Code configuration several times a day. An internal command prints a fresh token. What should the configuration use?",
+"options":[
+{"t":"A headersHelper command that outputs the Authorization header","ok":true,"why":"Claude Code runs it when connecting, so each connection gets a current token with no pasting."},
+{"t":"An environment variable expanded inside the headers field","ok":false,"why":"The variable is read from the environment and would still need updating as tokens expire."},
+{"t":"A long-lived shared token stored in the project's .mcp.json file","ok":false,"why":"The server accepts hourly tokens, and a committed shared secret is unsafe."},
+{"t":"A SessionStart hook that rewrites the configuration file","ok":false,"why":"Editing configuration by hook is fragile when a purpose-built setting supplies headers at connect time."}
+],
+"takeaway":"Generate short-lived MCP credentials at connection time.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"restrict headless run to explicitly supplied servers","difficulty":"medium",
+"stem":"A CI job runs claude -p on pull requests from outside contributors. The job needs one internal MCP server, defined in a file the pipeline controls. A reviewer notes that a contributor could add entries to .mcp.json in their branch. Which two settings should the job use? (Select TWO.)",
+"options":[
+{"t":"Pass the pipeline's own file with --mcp-config","ok":true,"why":"This supplies the needed server from a file the contributor cannot change."},
+{"t":"Add --strict-mcp-config to ignore other sources","ok":true,"why":"Headless runs load project servers without asking, and this flag skips everything not passed explicitly."},
+{"t":"Rely on the approval prompt for project servers","ok":false,"why":"In claude -p runs there is no prompt, so project servers load without approval."},
+{"t":"Add --max-turns so a rogue server gets little time","ok":false,"why":"A short run still starts the server process and can call its tools."},
+{"t":"Use --continue so that earlier approvals apply","ok":false,"why":"Resuming a conversation does nothing to limit which servers are loaded."}
+],
+"takeaway":"In untrusted checkouts, load only the MCP servers you pass in.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"project server pending approval in interactive session","difficulty":"easy",
+"stem":"A new hire clones a repository whose .mcp.json defines a database server. Running claude mcp list shows the server as pending approval, and its tools are unavailable. Teammates use it without trouble. What should the new hire do?",
+"options":[
+{"t":"Run claude in the project folder and approve the server","ok":true,"why":"Project-scoped servers need each user's approval before interactive sessions use them."},
+{"t":"Copy the server entry into their own user configuration","ok":false,"why":"This duplicates the setup and drifts from the team's file when approval is all that is needed."},
+{"t":"Reinstall the database client that the server depends on","ok":false,"why":"The status says approval is pending, not that the server failed to start."},
+{"t":"Ask a teammate to commit an approval in project settings","ok":false,"why":"A cloned repository cannot approve its own servers before the folder is trusted by the user."}
+],
+"takeaway":"Each user approves project-scoped servers for themselves.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"slow server startup needs longer connection timeout","difficulty":"easy",
+"stem":"A stdio MCP server loads a large index for about 50 seconds before it can answer. In Claude Code it shows as failed at startup, although it works when run by hand. The load time cannot be reduced this week. What is the appropriate change?",
+"options":[
+{"t":"Raise the startup limit with the MCP_TIMEOUT variable","ok":true,"why":"The server needs more than the default startup time, and this setting extends it."},
+{"t":"Raise the output limit with MAX_MCP_OUTPUT_TOKENS","ok":false,"why":"That controls how large a tool result may be, not how long startup may take."},
+{"t":"Switch the server entry from project scope to user scope","ok":false,"why":"Scope decides who gets the server and does not affect how long it may take."},
+{"t":"Mark the server's tools with a read-only annotation","ok":false,"why":"Annotations describe tools that are already listed; this server never gets that far."}
+],
+"takeaway":"Match the client's startup timeout to how long the server really needs.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"plugin-bundled server tool names in hook matchers","difficulty":"medium",
+"stem":"A team's PreToolUse hook guards a database server with the matcher mcp__warehouse__.*. They then moved the server into their plugin, and queries now run unguarded. What should the matcher be?",
+"exhibit":{"title":"Plugin manifest and hook","lang":"json","code":"plugin.json\n{ \"name\": \"data-kit\",\n  \"mcpServers\": { \"warehouse\": { \"command\": \"wh-mcp\" } } }\n\nhooks.json\n{ \"PreToolUse\": [ { \"matcher\": \"mcp__warehouse__.*\" } ] }"},
+"options":[
+{"t":"mcp__plugin_data-kit_warehouse__.*","ok":true,"why":"Plugin server tools include the plugin name and server key, so the bare server matcher never fires."},
+{"t":"mcp__data-kit__warehouse__.*","ok":false,"why":"This omits the plugin prefix and separates the parts differently from the actual tool names."},
+{"t":"mcp__data-kit_warehouse__.*","ok":false,"why":"The callable names include the word plugin before the plugin name."},
+{"t":"data-kit:mcp__warehouse__.*","ok":false,"why":"Colon namespacing applies to other plugin components, not to MCP tool names."}
+],
+"takeaway":"Update permission rules and hooks when a server moves into a plugin.",
+"source":"https://code.claude.com/docs/en/mcp"},
+{"objective":"8.2","angle":"stdio servers take credentials from environment","difficulty":"medium",
+"stem":"A developer's stdio MCP server calls a weather provider with an API key. A colleague suggests implementing the MCP OAuth flow so that the server is \"properly secured\". The server is launched locally by each user's client. How should it get the key?",
+"options":[
+{"t":"Read it from an environment variable set in the server's launch config","ok":true,"why":"The specification says stdio implementations should get credentials from the environment rather than use its OAuth flow."},
+{"t":"Implement the authorization specification with a local authorization server","ok":false,"why":"That flow is defined for HTTP transports; stdio implementations should not follow it."},
+{"t":"Take the key as an argument on every tool, supplied by the model","ok":false,"why":"This places the secret in the model's context and in the transcript."},
+{"t":"Ask for the key with form elicitation the first time a tool runs","ok":false,"why":"Form mode must not be used to request API keys or other secrets."}
+],
+"takeaway":"Local stdio servers receive secrets through their environment.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"},
+{"objective":"8.2","angle":"authorization discovery for protected HTTP server","difficulty":"medium",
+"stem":"A team protects its remote MCP server with their identity provider. Standards-compliant clients receive a bare 403 and cannot tell where to sign in. What should the server provide so that clients can start authorization on their own?",
+"options":[
+{"t":"A 401 that points to protected resource metadata naming the issuer","ok":true,"why":"Clients use that metadata to discover the authorization server and then obtain a token."},
+{"t":"A tool that returns the sign-in web address when the model calls it","ok":false,"why":"The client cannot call tools until authorized, and discovery happens at the transport level."},
+{"t":"A 302 redirect from the MCP endpoint to the provider's login page","ok":false,"why":"MCP clients do not discover authorization by following redirects from POST requests."},
+{"t":"A shared API key printed in the server's setup documentation","ok":false,"why":"This replaces per-user authorization with a shared secret and still is not discoverable."}
+],
+"takeaway":"Challenge with 401 and publish resource metadata for discovery.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"},
+{"objective":"8.2","angle":"request minimal scopes then step up","difficulty":"hard",
+"stem":"A remote MCP server supports reading calendars and, less often, deleting events. It currently asks every client to grant all scopes at first sign-in, and security objects. What approach follows least privilege without removing features?",
+"options":[
+{"t":"Challenge for read access first, and ask for more when a delete is tried","ok":true,"why":"Scope challenges let privileges grow only when an operation needs them."},
+{"t":"Keep requesting all scopes, and confirm each delete with a dialog","ok":false,"why":"The token would still carry delete rights from the start if it were stolen."},
+{"t":"Issue read scopes alone and drop the delete tool from the server","ok":false,"why":"This is safe but removes a feature the stem says must stay."},
+{"t":"Request all scopes but shorten the token lifetime to ten minutes","ok":false,"why":"A shorter life limits exposure in time, while every token still holds excess rights."}
+],
+"takeaway":"Start with the smallest scopes and step up when an action requires it.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"},
+{"objective":"8.2","angle":"output schema and structured content for programmatic consumers","difficulty":"medium",
+"stem":"An MCP weather tool returns a sentence such as \"Mild, about 18 degrees, light wind.\" A client application now needs to plot temperature and wind, and its regular expressions break when the wording shifts. What should the server do?",
+"options":[
+{"t":"Define an outputSchema and return matching structuredContent","ok":true,"why":"The client gets typed fields it can validate, instead of parsing prose."},
+{"t":"Freeze the sentence wording and document it for client authors","ok":false,"why":"It may hold for a while, but the client still parses free text with no validation."},
+{"t":"Annotate the tool as idempotent so that results are consistent","ok":false,"why":"Idempotence concerns repeated effects, not the format of the result."},
+{"t":"Return the sentence twice, once per language the client supports","ok":false,"why":"More prose does not give the client fields it can read reliably."}
+],
+"takeaway":"Offer structured results when software, not only a model, reads them.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"check MCP server status from SDK init message","difficulty":"medium",
+"stem":"An Agent SDK job on a new host produced a confident stock report without using the inventory server at all. No exception was raised. The first message of the run is shown below. How should the application guard against this?",
+"exhibit":{"title":"System init message","lang":"json","code":"{\n  \"type\": \"system\",\n  \"subtype\": \"init\",\n  \"mcp_servers\": [\n    {\"name\": \"inventory\", \"status\": \"failed\"}\n  ]\n}"},
+"options":[
+{"t":"Check each required server's status at startup and stop if not connected","ok":true,"why":"The run continues without a failed server's tools, so the application has to check the status itself."},
+{"t":"Wrap the query call in try and except to catch server connection errors","ok":false,"why":"The stem shows no exception is raised; the agent simply proceeds without the tools."},
+{"t":"Add the server's tools to allowed_tools so that they are always present","ok":false,"why":"That list pre-approves calls. It cannot make tools exist when the server has not connected."},
+{"t":"Tell Claude in the system prompt to use the inventory server every time","ok":false,"why":"Claude cannot call tools that are not available, and it may still write a report."}
+],
+"takeaway":"Verify MCP connection status before trusting an agent run that depends on it.",
+"source":"https://code.claude.com/docs/en/agent-sdk/mcp"}
+]

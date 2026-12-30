@@ -1,0 +1,125 @@
+[
+{
+"objective":"5.3","angle":"thumbs ratings are self-selected, add random sampling","difficulty":"medium",
+"stem":"A software company tracks its Claude support bot with thumbs ratings. About 2% of conversations get one, mostly from people who are annoyed or delighted. The score is stable, yet a manual look found many polite but wrong answers nobody rated. What should the developer add to the measurement?",
+"options":[
+{"t":"A larger and more prominent rating prompt at the end of each conversation with the bot","ok":false,"why":"More ratings would help somewhat, but users often cannot tell a polite answer is wrong, and responders still self-select."},
+{"t":"Regular review of a random sample of all conversations, rated or not, against a correctness rubric","ok":true,"why":"Random sampling covers silent users and checks correctness directly, which voluntary ratings cannot do."},
+{"t":"Review of every conversation that received a thumbs down, with findings fed to the team","ok":false,"why":"Worth doing for diagnosis, but it never looks at the unrated wrong answers that were found."},
+{"t":"A weighting that counts each thumbs down more heavily than a thumbs up in the total score","ok":false,"why":"Reweighting the same 2% cannot reveal problems in the conversations nobody rated."}
+],
+"takeaway":"Voluntary feedback is a biased slice; measure a random sample too.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"randomize A/B by user for multi-session assistant","difficulty":"medium",
+"stem":"A language-learning app wants to A/B test a new tutoring prompt. Learners return daily and the tutor builds on earlier sessions. The success measure is the share of learners still active after two weeks. The developer must choose what to randomize. Which unit fits?",
+"options":[
+{"t":"Each request, so that both prompts receive the largest possible number of samples","ok":false,"why":"A learner would bounce between tutoring styles, and their retention could not be credited to either prompt."},
+{"t":"Each session, so that a learner keeps one prompt until the current lesson has finished","ok":false,"why":"The outcome spans two weeks of sessions, which would mix both prompts for the same learner."},
+{"t":"Each learner, assigned once at the start and kept on that same prompt for the whole of the test","ok":true,"why":"The effect accumulates per person and the metric is per learner, so assignment must be stable at that level."},
+{"t":"Each calendar day, alternating so that all learners see the new prompt every other day","ok":false,"why":"Everyone gets both treatments, leaving no separate groups whose two-week retention can be compared."}
+],
+"takeaway":"Randomize at the level where the experience and the outcome live.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"extraction quality from audited samples and downstream corrections","difficulty":"medium",
+"stem":"A logistics firm extracts fields from customs documents with Claude. Clerks correct mistakes in a downstream system, but they only open documents that fail a later validation. The team wants a live quality metric per field. What should they build?",
+"options":[
+{"t":"The share of documents that fail later validation, reported daily for all fields together","ok":false,"why":"Wrong values that pass validation are never counted, and one total hides which field is failing."},
+{"t":"The share of clerk corrections for each field, computed over all of the documents that were processed on that day","ok":false,"why":"Unopened documents would be counted as correct, although nobody has ever checked any of them."},
+{"t":"A judge rating of each extraction's overall quality on a five-point scale across the traffic","ok":false,"why":"An overall rating is a poor fit for exact fields and does not give per-field accuracy."},
+{"t":"Field-level accuracy from a random sample audited against the source, reported with clerk corrections","ok":true,"why":"Random audits include documents that look fine, so silent errors are measured, and corrections add targeted detail."}
+],
+"takeaway":"For extraction, measure field accuracy against verified samples, not only reported errors.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"guardrail metrics alongside primary A/B outcome","difficulty":"medium",
+"stem":"A retailer's A/B test shows a new sales-assistant prompt raising add-to-cart rate by 6%, the test's primary metric. The product manager wants to ship. The developer also collected the figures shown for the same period. What should the developer recommend?",
+"exhibit":{"title":"Two-week A/B results","lang":"text","code":"metric                      control    variant\nadd-to-cart rate             11.0%      11.7%\nreturns within 14 days        7.9%      11.4%\n\"item not as described\"       0.6%       2.3%"},
+"options":[
+{"t":"Hold the variant: returns and misdescription complaints rose, so check its product claims","ok":true,"why":"The gain appears to come with inaccurate selling. Guardrail metrics show harm that the primary metric rewards."},
+{"t":"Ship the variant, since the primary metric was fixed in advance and it clearly improved","ok":false,"why":"A pre-set primary metric does not make large increases in returns and complaints acceptable."},
+{"t":"Run the test for two more weeks and ship if the add-to-cart gain stays at the same level","ok":false,"why":"Longer running can firm up estimates, but shipping on add-to-cart alone still ignores the harm shown."},
+{"t":"Ship the variant and add a line to the return policy page about reading descriptions first","ok":false,"why":"This shifts blame to customers while the assistant appears to be describing items wrongly."}
+],
+"takeaway":"Pair the target metric with guardrails that catch how it can be gamed.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"repeated peeking and early stopping inflates false wins","difficulty":"hard",
+"stem":"A developer planned a two-week A/B test of a new support prompt, sized for 8,000 conversations per arm. No harm metrics have moved. Looking at the dashboard on day 3, the lead wants to stop and ship. What should the developer advise?",
+"exhibit":{"title":"A/B dashboard","lang":"text","code":"day   per arm   variant minus control   p-value\n 1       550          +1.9 pts           0.31\n 2     1,100          -0.6 pts           0.68\n 3     1,700          +3.1 pts           0.04"},
+"options":[
+{"t":"Stop now, since the p-value crossed the usual threshold and no harm metric has moved","ok":false,"why":"Checking repeatedly and stopping at the first crossing produces false wins far more often than 5%."},
+{"t":"Run to the planned size, then decide using the analysis that was set out beforehand","ok":true,"why":"The result has already flipped once. The planned sample protects against reading a temporary swing as an effect."},
+{"t":"Stop now and ship to half the users, then confirm the gain by watching the next two weeks","ok":false,"why":"This acts on an unreliable result and replaces the planned comparison with a weaker observation."},
+{"t":"Stop the test and restart it from zero with a stricter threshold before looking again","ok":false,"why":"Restarting discards valid data. Simply completing the planned test answers the question."}
+],
+"takeaway":"Do not stop at the first significant peek; finish the planned test or use a sequential design.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"shadow run before exposing users to agent with side effects","difficulty":"hard",
+"stem":"A rebuilt refund agent passes offline evals, which use synthetic orders. Before any customer is affected, the team wants to know how it decides on real requests compared with the current agent. A wrong refund cannot be recalled. Which approach fits?",
+"options":[
+{"t":"An A/B test giving the new agent 5% of real requests, with its refunds reviewed weekly","ok":false,"why":"Five percent of customers would receive irreversible decisions before anyone had compared behavior."},
+{"t":"A canary release to one region, rolled back if refund volume departs from the usual range","ok":false,"why":"Real refunds still go out, and wrong decisions can occur without changing total volume much."},
+{"t":"Shadow mode on live requests with write actions stubbed, comparing its decisions","ok":true,"why":"It sees real inputs while customers only get the current agent's actions, so differences can be studied safely."},
+{"t":"A larger synthetic suite modeled on last month's requests, run against both of the agents","ok":false,"why":"Useful, but still synthetic. The stated need is behavior on the real requests themselves."}
+],
+"takeaway":"Shadow testing measures behavior on live inputs without live consequences.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"log version attributes so feedback can be attributed","difficulty":"easy",
+"stem":"An assistant's prompt changes several times a week and models are upgraded now and then. Users submit ratings, stored as a score and a timestamp. When satisfaction dropped last week, nobody could tell which change the low ratings followed. What should be recorded?",
+"options":[
+{"t":"The user's account age and plan type with every rating, so that low scores can be grouped","ok":false,"why":"Useful segments, but they do not say which prompt or model produced the rated answer."},
+{"t":"A free-text comment box, made mandatory whenever a user submits a low rating","ok":false,"why":"Comments may hint at problems, yet they still do not identify the version, and forcing them reduces ratings."},
+{"t":"The deployment calendar, shared so that rating timestamps can be matched against it by hand","ok":false,"why":"Overlapping rollouts and cached sessions make time matching ambiguous with several changes a week."},
+{"t":"The response ID, prompt version and model ID that produced each rated answer","ok":true,"why":"Tying each rating to exact versions lets scores be compared by change instead of guessed from dates."}
+],
+"takeaway":"Feedback is only actionable if it is linked to what generated the answer.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"draft edit size as generation quality signal","difficulty":"medium",
+"stem":"Recruiters use Claude to draft candidate outreach emails, then edit before sending. The team tracks \"draft sent\" at 92% and calls quality high. Recruiters say they often rewrite most of the text. Both the draft and the sent email are stored. Which metric would reflect quality better?",
+"options":[
+{"t":"The share of drafts sent with little or no rewriting, measured by comparing the two texts","ok":true,"why":"It captures how much of the draft was actually usable, which the send rate hides when recruiters rewrite."},
+{"t":"The number of drafts each recruiter requests per day, as a sign that they value the tool","ok":false,"why":"High request counts may come from retrying poor drafts, so usage is not quality."},
+{"t":"The reply rate from candidates to the sent emails, compared month by month over the year","ok":false,"why":"Replies depend on the role, market and the recruiter's edits, so they say little about the draft itself."},
+{"t":"The average length of the sent emails compared with the average length of the drafts","ok":false,"why":"Two entirely different emails can have the same length, so this measure misses rewriting altogether."}
+],
+"takeaway":"For drafting tools, measure how much of the output survives.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"sampled live groundedness check for retrieval answers","difficulty":"easy",
+"stem":"A regulatory-research assistant answers from retrieved filings. There is no reference answer for live questions, and the firm worries about claims that the sources do not support. The budget allows automated checks on a small share of traffic. What should be measured?",
+"options":[
+{"t":"The average response length and the number of citations included in each of the answers","ok":false,"why":"Citation counts do not show that the cited text supports the claim beside it."},
+{"t":"A judge's check, on sampled traffic, that each claim is supported by the retrieved passages","ok":true,"why":"Groundedness needs no reference answer, only the answer and its sources, and sampling fits the budget."},
+{"t":"The similarity between each live answer and the answer to the closest golden-set question","ok":false,"why":"Similar questions can need different facts, and similarity does not test support by sources."},
+{"t":"The retriever's top similarity score for each question, alerting when it falls below a floor","ok":false,"why":"It hints at weak retrieval but says nothing about whether the answer stayed within what was retrieved."}
+],
+"takeaway":"Without reference answers, check answers against their sources.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+},
+{
+"objective":"5.3","angle":"agent success verified in system of record","difficulty":"medium",
+"stem":"A scheduling agent books maintenance visits. The team's live success metric is the share of sessions where the agent says the visit is booked, currently 96%. Technicians report missing and duplicate visits. Which TWO measures would give a truer picture? (Select TWO.)",
+"options":[
+{"t":"The share of sessions whose requested visit exists in the scheduling system afterward","ok":true,"why":"The system of record shows whether the task happened, independent of what the agent claims."},
+{"t":"The rate of duplicate or conflicting bookings created per hundred agent sessions","ok":true,"why":"Duplicates are a reported harm that a success-only measure ignores, and they are directly countable."},
+{"t":"The share of sessions in which the customer thanks the agent before closing the chat","ok":false,"why":"Politeness after a confident claim does not show that a correct booking exists."},
+{"t":"The average number of tool calls the agent makes before it reports that booking is done","ok":false,"why":"An efficiency signal that does not reveal whether the resulting booking is present or correct."},
+{"t":"A judge's rating of how clearly the agent's final message confirms the date and the time","ok":false,"why":"It grades the wording of the claim, which is already the unreliable part."}
+],
+"takeaway":"Measure agent success by the state it leaves behind, including unwanted side effects.",
+"source":"Exam guide"
+}
+]

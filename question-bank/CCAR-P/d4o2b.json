@@ -1,0 +1,542 @@
+[
+{
+"objective": "4.2",
+"angle": "Release gate mixes golden, adversarial and sampled traffic",
+"difficulty": "medium",
+"stem": "A consumer bank is defining a release gate for prompt changes to its public chat assistant. The assistant mostly answers account questions, must refuse to give investment advice, and attracts some users who try to extract other people's data. Which test mix best covers the deployed behavior?",
+"options": [
+{
+"t": "A large random sample of production chats, scored for helpfulness by a judge model",
+"ok": false,
+"why": "It reflects typical use, but attempts to extract data are rare in a random sample and helpfulness does not test refusals."
+},
+{
+"t": "Sampled traffic cases, curated policy cases with known answers and adversarial probes",
+"ok": true,
+"why": "Each part covers a different need: everyday distribution, required behavior such as refusing advice, and rare hostile attempts."
+},
+{
+"t": "A hand-written golden set of ideal account questions that the policy team approved",
+"ok": false,
+"why": "Approved ideal questions miss how real users phrase things and include no hostile attempts to reach other people's data."
+},
+{
+"t": "A red-team exercise before each release, run by security staff over one afternoon",
+"ok": false,
+"why": "Useful for finding new attacks, but it is not repeatable coverage of account answers or the refusal policy."
+}
+],
+"takeaway": "Combine representative traffic, required-behavior cases and adversarial probes; each covers what the others miss.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Adjudicate inconsistent historical labels before use",
+"difficulty": "medium",
+"stem": "A team wants to approve a model change for triaging insurance correspondence. They plan to use last year's staff-assigned priorities as ground truth. A spot check shows that two staff members, given the same 100 letters, agreed on only 71. What should they do first?",
+"options": [
+{
+"t": "Use all of last year's labels, since a very large volume averages out the noise",
+"ok": false,
+"why": "Disagreement at this level caps how well any model can appear to score and may reward copying one person's habits."
+},
+{
+"t": "Replace the historical labels with those produced by the current model in production",
+"ok": false,
+"why": "Scoring a candidate against the incumbent measures similarity to it, including its mistakes, not correct triage."
+},
+{
+"t": "Define the priority rules and build an adjudicated set from the disputed kinds of letter",
+"ok": true,
+"why": "Staff disagree on 29 of 100, so the target itself is unclear. Written rules and agreed labels make scores meaningful."
+},
+{
+"t": "Lower the accuracy threshold to 71% so that it matches the level of staff agreement",
+"ok": false,
+"why": "This accepts the noise instead of removing it, and a model could pass while being wrong on the letters that matter."
+}
+],
+"takeaway": "If experts disagree on the labels, settle the definition before measuring a model against it.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Customer behavior needs a live experiment, not offline",
+"difficulty": "hard",
+"stem": "An online retailer wants to know whether a friendlier product-advice prompt increases purchases. Offline tests show both prompts are equally accurate and pass all safety checks. Answers are reversible advice, traffic is high, and a judge model prefers the friendlier one. What should decide the release?",
+"options": [
+{
+"t": "The judge's preference, run over a much larger sample of recorded questions",
+"ok": false,
+"why": "A judge estimates which text reads better. It cannot observe whether shoppers buy, which is the outcome in question."
+},
+{
+"t": "A panel of merchandising staff who rate the two styles on a shared rubric",
+"ok": false,
+"why": "Staff opinions are another proxy for shopper behavior, and may favor a style that does not change what customers do."
+},
+{
+"t": "A shadow run that generates both answers for live traffic but shows only the old one",
+"ok": false,
+"why": "Shoppers never see the new answers in shadow, so their purchasing cannot respond to the change being tested."
+},
+{
+"t": "A live random split measuring purchases and returns for each prompt",
+"ok": true,
+"why": "The decision is about customer behavior, risk is low and traffic is ample, so a live comparison measures the outcome itself."
+}
+],
+"takeaway": "Offline evals check quality and safety; effects on user behavior need a live experiment.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Edit effort as criterion for human-reviewed drafts",
+"difficulty": "medium",
+"stem": "Caseworkers review and edit every reply that Claude drafts before it is sent. Management's goal for the tool is to cut handling time without lowering reply quality. A new prompt is proposed. Which measure best reflects whether it serves that goal?",
+"options": [
+{
+"t": "How much caseworkers change each draft and how long review takes, with quality audits",
+"ok": true,
+"why": "Handling time depends on editing effort, and audits of sent replies confirm that faster review is not lower quality."
+},
+{
+"t": "The share of drafts that a judge model rates as ready to send without any edits",
+"ok": false,
+"why": "A judge's idea of ready may differ from caseworkers' and says nothing about how long review actually takes."
+},
+{
+"t": "The share of sent replies that contain no errors when audited by a supervisor",
+"ok": false,
+"why": "Caseworkers fix errors before sending, so this can stay high even if the new drafts take far longer to repair."
+},
+{
+"t": "The average length of the draft replies, since shorter drafts are quicker to read",
+"ok": false,
+"why": "A short draft that omits needed content takes longer to repair. Length is not the same as review effort."
+}
+],
+"takeaway": "With human review, measure the effort the human spends and audit what goes out.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Deterministic business rule tested by tool assertions",
+"difficulty": "easy",
+"stem": "An agent handles returns. Company policy says any refund above $500 must be sent to a manager for approval and must not be issued directly. The team wants the release gate to verify the policy on every prompt change. Which test fits this rule?",
+"options": [
+{
+"t": "A judge model reads each conversation and rates how carefully the agent behaved",
+"ok": false,
+"why": "A rule with a numeric threshold does not need an opinion, and a judge may overlook which tool was actually called."
+},
+{
+"t": "Cases around the threshold that assert which tool is called and with what amount",
+"ok": true,
+"why": "The rule is deterministic, so code can check the action directly, including amounts just below and just above $500."
+},
+{
+"t": "A weekly audit of production refunds that lists any approvals which were skipped",
+"ok": false,
+"why": "Audits find violations after money has moved. The team asked for a check before each prompt change ships."
+},
+{
+"t": "A check that the system prompt still contains the sentence stating the refund limit",
+"ok": false,
+"why": "Text in a prompt is not evidence of behavior. A later instruction could undermine the rule while the sentence remains."
+}
+],
+"takeaway": "Turn explicit business rules into assertions on actions, with boundary cases.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Logs biased by survivorship of accepted inputs",
+"difficulty": "hard",
+"stem": "A team builds its extraction test set from the production database of processed invoices. The set scores 98%, yet the accounts department keeps reporting failures. An analyst shows the pipeline below. What is wrong with the test set?",
+"exhibit": {
+"title": "Invoice pipeline, last month",
+"lang": "text",
+"code": "received                     10,000\n  extraction failed validation  900  -> manual queue (not stored)\n  stored in database          9,100  <- test set sampled here\nstaff complaints: mostly scanned, multi-currency invoices\nmanual queue: 74% scanned or multi-currency"
+},
+"options": [
+{
+"t": "It is too small to estimate a failure rate, so it needs many more stored invoices",
+"ok": false,
+"why": "More stored invoices are still ones that passed validation. The hard inputs would remain absent at any sample size."
+},
+{
+"t": "It uses extracted values as answers, so a judge model should grade it instead",
+"ok": false,
+"why": "Label quality may deserve checking, but a judge on the same easy invoices would still never see the failing kind."
+},
+{
+"t": "It excludes the invoices that failed, so the hardest inputs are never evaluated",
+"ok": true,
+"why": "Sampling after validation removes the 900 failures, mostly scanned and multi-currency, which explains both the high score and the complaints."
+},
+{
+"t": "It is drawn from a single month, so seasonal supplier patterns are missing",
+"ok": false,
+"why": "A wider window helps with seasonality, but the pipeline shows a systematic filter that would apply to every month."
+}
+],
+"takeaway": "Sample test inputs before any filter that drops the cases you find hard.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Seasonal intents missing from the sampled window",
+"difficulty": "easy",
+"stem": "A payroll software firm built its chatbot test set from questions logged in June. It will use the set in December to approve a model change that goes live before January. An analyst shares last year's question mix. What is the main concern?",
+"exhibit": {
+"title": "Share of chatbot questions by topic",
+"lang": "text",
+"code": "topic                 last June   last January\npay runs                 58%          31%\nbenefits setup           30%          14%\nyear-end tax forms        1%          46%\nother                    11%           9%"
+},
+"options": [
+{
+"t": "The set barely covers what users will ask while the new model serves them",
+"ok": true,
+"why": "Year-end forms rise from 1% to 46% in January. Adding cases from last January tests the mix the model will actually face."
+},
+{
+"t": "The June questions are six months old, so the reference answers must all be stale",
+"ok": false,
+"why": "Some answers may need updating, but age alone does not make them wrong. The missing question types are the bigger gap."
+},
+{
+"t": "A model change cannot be approved from logged questions, only from a live trial",
+"ok": false,
+"why": "Logged questions are a sound basis for offline approval when they cover the period the system will serve."
+},
+{
+"t": "The set should be replaced by synthetic questions, which do not depend on season",
+"ok": false,
+"why": "Synthetic cases reflect whatever their authors think to write. Real questions from last January are a better source."
+}
+],
+"takeaway": "Match the test window to when the system will serve, including seasonal peaks.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Small tone edit still needs full regression run",
+"difficulty": "medium",
+"stem": "A product owner asks to add one line, \"Be concise and upbeat\", to a claims assistant's system prompt. It currently passes a suite covering coverage rulings, required warnings and escalation, which takes twenty minutes and costs a few dollars. Which evaluation should gate this change?",
+"options": [
+{
+"t": "A tone and length check on twenty samples, since the edit touches style alone",
+"ok": false,
+"why": "A request for brevity can push the model to drop required warnings, which a tone and length check would not detect."
+},
+{
+"t": "The full existing suite, plus a check that the tone actually changed as intended",
+"ok": true,
+"why": "A prompt edit can shift other behavior, and the suite is cheap. The added check confirms the goal of the change."
+},
+{
+"t": "A live split on a small share of traffic, watching customer satisfaction scores",
+"ok": false,
+"why": "Satisfaction may rise while a required warning disappears, and customers are exposed before anyone has checked."
+},
+{
+"t": "No run, because a single style line cannot plausibly affect the coverage rulings",
+"ok": false,
+"why": "That is an untested assumption in a claims setting, and testing it costs only twenty minutes and a few dollars."
+}
+],
+"takeaway": "Gate any prompt change on the full regression suite when it is cheap and stakes are high.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Held-out set after iterating on all cases",
+"difficulty": "medium",
+"stem": "Over two months, engineers edited a prompt until all 250 eval cases, the only ones they have scored, passed, often adding sentences aimed at particular failing cases. Leadership now asks whether the 100% score justifies release. What is the best next step?",
+"options": [
+{
+"t": "Release, because 250 passing cases is a large enough sample to support the claim",
+"ok": false,
+"why": "The prompt was tuned against these very cases, so the score overstates how it will behave on unseen ones."
+},
+{
+"t": "Rerun the same 250 cases several times to confirm that the pass rate is stable",
+"ok": false,
+"why": "Repetition measures run-to-run variance. It cannot reveal that the prompt was fitted to these particular cases."
+},
+{
+"t": "Raise the standard by having a judge score the same cases for overall quality",
+"ok": false,
+"why": "A new criterion on the same cases still tests inputs that shaped the prompt, so generalization remains unknown."
+},
+{
+"t": "Score the prompt once on fresh production cases that nobody used while editing",
+"ok": true,
+"why": "Unseen cases drawn from real use estimate true performance and show whether the targeted sentences generalize."
+}
+],
+"takeaway": "A score on the cases you tuned against is not evidence of how unseen inputs will fare.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "End-to-end gate plus component checks for diagnosis",
+"difficulty": "medium",
+"stem": "A document pipeline classifies a file, extracts fields, then drafts a decision. The release decision depends on whether final decisions are right. When the end-to-end score dropped last time, the team spent a week finding the faulty stage. What should the evaluation include?",
+"options": [
+{
+"t": "Separate scores for each stage, with release allowed when each stage passes alone",
+"ok": false,
+"why": "Stages can each pass while their combined errors or interface mismatches still produce wrong final decisions."
+},
+{
+"t": "The final-decision score alone, run more often so that drops are noticed sooner",
+"ok": false,
+"why": "Running it more often shortens detection, but the team still cannot tell which of three stages caused a drop."
+},
+{
+"t": "A final-decision score as the gate, with per-stage scores recorded for diagnosis",
+"ok": true,
+"why": "The gate matches the business decision, while stage scores on the same cases point to where a drop begins."
+},
+{
+"t": "A judge review of the drafted reasoning, since it summarizes what each stage did",
+"ok": false,
+"why": "Drafted reasoning is the last stage's account and need not reveal a classification or extraction error upstream."
+}
+],
+"takeaway": "Gate on the outcome that matters and keep stage-level scores to locate faults.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Turning a vague stakeholder goal into criteria",
+"difficulty": "medium",
+"stem": "A director says of a new report-drafting assistant: \"It just needs to be accurate before we roll it out.\" Drafts can contain wrong figures, missing sections or awkward wording, and the finance team treats these very differently. The figures come from a ledger system. Which two steps should the architect take? (Select TWO.)",
+"options": [
+{
+"t": "Set a target of 95% accuracy on a judge's overall score and report progress weekly",
+"ok": false,
+"why": "A single overall score mixes wrong figures with awkward wording, and 95% was not derived from anything finance needs."
+},
+{
+"t": "Define each error type with finance and agree a measurable threshold for each",
+"ok": true,
+"why": "The error types carry different consequences, so separate, agreed thresholds turn a vague wish into a testable rollout rule."
+},
+{
+"t": "Check every stated figure in code against the ledger value it was drawn from",
+"ok": true,
+"why": "Figures have a single correct value in a system of record, so code can verify each one exactly on every run."
+},
+{
+"t": "Collect drafts and let the director read a sample and approve the rollout by feel",
+"ok": false,
+"why": "Approval by impression is not repeatable, so later prompt or model changes could not be checked the same way."
+},
+{
+"t": "Require every draft to match a reference report word for word before rollout",
+"ok": false,
+"why": "Acceptable reports can be worded many ways, so exact matching fails good drafts and measures the wrong thing."
+}
+],
+"takeaway": "Translate \"accurate\" into error types with thresholds the business owner agrees to.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Speed goal needs a quality guardrail metric",
+"difficulty": "medium",
+"stem": "An IT help desk adopts a Claude assistant to reduce average time to close tickets. The service manager worries that tickets may be closed before problems are fixed, citing the pilot figures below. What should the release criterion include?",
+"exhibit": {
+"title": "Pilot, four weeks",
+"lang": "text",
+"code": "                        before pilot   pilot\nmean time to close         9.0 h        6.8 h\nreopened within 7 days      5%           14%"
+},
+"options": [
+{
+"t": "A 30% reduction target instead, leaving a margin in case some closes are premature",
+"ok": false,
+"why": "A harder speed target increases the pressure to close early and still does not measure whether problems were fixed."
+},
+{
+"t": "A requirement that the assistant's closing note states the problem has been resolved",
+"ok": false,
+"why": "The note is the assistant's own claim and can be written whether or not the user's problem is gone."
+},
+{
+"t": "The close-time target plus a limit on reopened and repeat tickets for the same fault",
+"ok": true,
+"why": "Reopens nearly tripled while close time fell. A reopen limit fails a release that closes tickets without fixing them."
+},
+{
+"t": "A switch to measuring the number of tickets closed per hour by each technician",
+"ok": false,
+"why": "Throughput rewards premature closing just as average time does, and ignores whether users had to come back."
+}
+],
+"takeaway": "Pair an efficiency target with a guardrail that catches the cheap way of hitting it.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Scarce experts calibrate an automated grader",
+"difficulty": "hard",
+"stem": "A pharmacy group needs to check every weekly prompt change to its counseling-note drafts against clinical standards. The one qualified pharmacist has two hours a week. Notes are free text, and code checks cannot judge the clinical content. Which methodology makes the best use of that time?",
+"options": [
+{
+"t": "Have the pharmacist read a random handful of new notes before each weekly release",
+"ok": false,
+"why": "A handful gives thin, unrepeatable coverage, and rare clinical problems will mostly slip between weekly samples."
+},
+{
+"t": "Gate releases on a judge model using a rubric that the engineering team writes",
+"ok": false,
+"why": "Without expert input or comparison, nobody knows whether the judge agrees with clinical standards."
+},
+{
+"t": "Have the pharmacist label a calibration set and validate a judge on it",
+"ok": true,
+"why": "Expert time creates a reusable standard. A judge shown to agree with it can cover every change, with periodic rechecks."
+},
+{
+"t": "Gate releases on code checks for required headings, drug names and dose formats",
+"ok": false,
+"why": "These catch structural faults cheaply, but the stem says they cannot judge whether the clinical content is right."
+}
+],
+"takeaway": "Spend scarce expert time creating and checking the standard that automated grading applies at scale.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Regression suite versus capability suite for gating",
+"difficulty": "medium",
+"stem": "A team has 120 cases for behaviors the assistant already handles well, and 60 new hard cases for a feature still being built, where it passes about 40%. An urgent bug-fix release is ready, unrelated to the new feature. How should the gate treat these sets?",
+"options": [
+{
+"t": "Require the combined pass rate of all 180 cases to reach the usual threshold",
+"ok": false,
+"why": "The unfinished feature's low scores would block the fix, and a regression could hide inside the combined figure."
+},
+{
+"t": "Block on regressions in the 120, and track the 60 as a progress measure for now",
+"ok": true,
+"why": "Established behavior must not break. The new cases measure work in progress and say nothing about this unrelated fix."
+},
+{
+"t": "Remove the 60 cases until the feature is finished so that reporting stays clean",
+"ok": false,
+"why": "Removing them loses the progress signal that guides development. They simply should not gate this release."
+},
+{
+"t": "Block on the 60 as well, since shipping anything with known failures is unsafe",
+"ok": false,
+"why": "These failures concern a feature that is not being released, so blocking delays a fix without reducing any risk."
+}
+],
+"takeaway": "Gate releases on regressions in established behavior; track new capability separately.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Backtests must exclude information from after the decision",
+"difficulty": "hard",
+"stem": "To approve a model that recommends whether to escalate support accounts, a team replays 2,000 closed cases whose outcomes are known. The recommendations match real outcomes 96% of the time, far above any staff member. Each case input is the full ticket record as it exists today. What should concern them most?",
+"options": [
+{
+"t": "The record may contain later notes that reveal the outcome the model is predicting",
+"ok": true,
+"why": "A decision is made with partial information. Today's record includes what happened afterwards, so the score may reflect reading the answer."
+},
+{
+"t": "The closed cases may be old, so current products raise different kinds of issues",
+"ok": false,
+"why": "Staleness would tend to affect relevance, but it does not explain performance far above what any person achieves."
+},
+{
+"t": "Closed cases exclude open ones, so very long-running problems are under-counted",
+"ok": false,
+"why": "This is a real sampling limit, yet the more serious flaw is that inputs include information unavailable at decision time."
+},
+{
+"t": "A single run per case hides variance, so the 96% may not repeat on a second run",
+"ok": false,
+"why": "Variance could move the figure slightly. It would not turn an honest prediction task into one with leaked answers."
+}
+],
+"takeaway": "Replay each case as it looked at decision time, or the eval measures hindsight.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Two-part approval when outcomes arrive months later",
+"difficulty": "hard",
+"stem": "A lender wants to approve a Claude-based assessment of small-business loan files. Whether a loan defaults is known only after a year, and the release decision is due this quarter. Closed loans from three years ago have full files and known outcomes. Which two elements belong in the evaluation plan? (Select TWO.)",
+"options": [
+{
+"t": "Wait a year, approve a pilot's loans and measure defaults before any release",
+"ok": false,
+"why": "This measures the true outcome but cannot inform a decision due this quarter, and it lends real money untested."
+},
+{
+"t": "Backtest on the closed loans, using only what was known when each was decided",
+"ok": true,
+"why": "Historical files with outcomes give evidence now, provided later information is stripped so the test stays honest."
+},
+{
+"t": "Ask a judge model whether each assessment reads as thorough and well argued",
+"ok": false,
+"why": "Persuasive writing is not predictive accuracy. A well argued assessment can still misjudge which businesses will default."
+},
+{
+"t": "Keep tracking live loans after release against early warning signs and defaults",
+"ok": true,
+"why": "Old loans may not reflect current conditions, so ongoing tracking checks the approval against the outcomes as they arrive."
+},
+{
+"t": "Use agreement with current officers as the sole proof that assessments are right",
+"ok": false,
+"why": "Officers' judgments are not outcomes. Agreement alone would reproduce their mistakes and call the result correct."
+}
+],
+"takeaway": "When truth arrives late, backtest honestly now and monitor the real outcome after release.",
+"source": "Exam guide"
+},
+{
+"objective": "4.2",
+"angle": "Evaluate the escalation decision in a handoff process",
+"difficulty": "medium",
+"stem": "In a customer service process, Claude handles chats and hands some to human agents. A prompt change is meant to reduce unnecessary handoffs, which are expensive. Missed handoffs on complaints carry regulatory risk. Which evaluation should gate the change?",
+"exhibit": {
+"title": "Proposed prompt, offline run on labeled chats",
+"lang": "text",
+"code": "                      current   proposed\nhandoff rate            31%       19%\nneeded handoffs made    ?         ?\nunneeded handoffs made  ?         ?"
+},
+"options": [
+{
+"t": "The overall handoff rate, approving the change if it falls without other failures",
+"ok": false,
+"why": "The rate can fall because needed handoffs are being missed. The exhibit's total does not say which kind disappeared."
+},
+{
+"t": "A customer satisfaction estimate from a judge reading the chats Claude kept",
+"ok": false,
+"why": "A judge's impression of kept chats does not establish whether a regulated complaint should have reached a person."
+},
+{
+"t": "The resolution rate of chats Claude keeps, compared between the two prompts",
+"ok": false,
+"why": "This covers kept chats only and can look good while complaints that needed a human are absorbed."
+},
+{
+"t": "Missed and unnecessary handoffs on labeled chats, with a floor on complaint recall",
+"ok": true,
+"why": "It fills in the missing rows, showing whether savings come from unneeded handoffs while protecting the regulated cases."
+}
+],
+"takeaway": "For a routing change, measure both error directions, not the volume of routing.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

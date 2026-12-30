@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "4.1",
+  "angle": "missing tool_result for one of several parallel calls",
+  "difficulty": "easy",
+  "stem": "A travel agent app started failing with a 400 error on about 8% of turns. Every failing turn is one where Claude asked for flights and hotels in the same response. The harness runs both calls, and if the hotel call raises an exception it logs it and sends back only the flight result. Where is the fault?",
+  "options": [
+   {
+    "t": "In the harness, which must send one result for every tool_use block, including an error result for the failed call",
+    "ok": true,
+    "why": "The next user message needs one tool_result per tool_use. A failed call still gets one, with is_error set, so Claude can react."
+   },
+   {
+    "t": "In the model, which should not request two tools at once when one of them is known to be unreliable",
+    "ok": false,
+    "why": "Parallel calls are valid and the model cannot know which call will raise. The request fails because a result is missing."
+   },
+   {
+    "t": "In the hotel service, whose intermittent exceptions should be fixed so that both calls succeed on every single turn",
+    "ok": false,
+    "why": "Improving the service lowers the frequency, but any future failure would break the conversation again for the same structural reason."
+   },
+   {
+    "t": "In the retry policy, which should resend the same request with backoff until the API accepts it",
+    "ok": false,
+    "why": "A 400 for a malformed message list is deterministic. Sending the identical body again returns the identical error."
+   }
+  ],
+  "takeaway": "Every tool_use block needs a matching tool_result, including the calls that failed.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.1",
+  "angle": "refusal with HTTP 200 surfacing as blank answer",
+  "difficulty": "easy",
+  "stem": "A security training portal sometimes shows students an empty answer box. API error rates are flat, latency is normal, and the request logs record HTTP 200 for the blank cases. The harness displays whatever text blocks the response contains. Most blanks follow questions about exploit techniques. What should the developer check first?",
+  "options": [
+   {
+    "t": "The stop_reason and stop_details fields of the blank responses, to see whether the requests are being refused",
+    "ok": true,
+    "why": "A declined request returns 200 with stop_reason refusal and may have no content. Error dashboards do not count it."
+   },
+   {
+    "t": "The server logs for 529 and 500 responses that the client library retried and then dropped",
+    "ok": false,
+    "why": "The blank cases are recorded as 200 and error rates are flat, so there is no server error to find."
+   },
+   {
+    "t": "The max_tokens setting, in case answers about exploits are cut off before any text is produced",
+    "ok": false,
+    "why": "A length stop is possible in principle, but the topic pattern points to a declined request. The stop reason would settle it."
+   },
+   {
+    "t": "The front-end rendering code, in case the code samples that appear in exploit answers are breaking the display component",
+    "ok": false,
+    "why": "Rendering bugs are plausible with code, but checking the raw response comes first and a topic-linked blank suggests no content arrived."
+   }
+  ],
+  "takeaway": "A refusal is a successful HTTP response, so inspect stop_reason before reading content.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "4.1",
+  "angle": "correct passage never reached the context",
+  "difficulty": "medium",
+  "stem": "An HR assistant told an employee that parental leave is 12 weeks. The current policy says 16. The trace records the five passages placed in the prompt: none mentions the 16-week figure, and one is a general benefits overview that says 12 weeks. The answer matches that overview. Which component should be investigated first?",
+  "options": [
+   {
+    "t": "Generation, by instructing Claude to double-check any figure before it states one in an answer",
+    "ok": false,
+    "why": "Claude reported the figure it was given. Re-checking against the same passages cannot produce a number that is not there."
+   },
+   {
+    "t": "Retrieval, to find why the current policy passage was not among the passages supplied",
+    "ok": true,
+    "why": "The answer is faithful to the context but the context lacks the right source, so the failure happened before the model saw anything."
+   },
+   {
+    "t": "The model tier, by testing whether a larger model knows that leave policies change often",
+    "ok": false,
+    "why": "A company's current leave figure is private data. No model tier can supply it without being given the passage."
+   },
+   {
+    "t": "The answer format, by requiring a quoted source sentence next to each figure that is given",
+    "ok": false,
+    "why": "Quoting would show the overview as the source and help users verify, but the right passage would still be missing."
+   }
+  ],
+  "takeaway": "If the right evidence never reached the prompt, fix retrieval or indexing, not generation.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "evidence present in context but answer contradicts it",
+  "difficulty": "medium",
+  "stem": "A lab's protocol assistant answered that a reagent is stable at room temperature. The trace shows the top-ranked passage, fully included in the prompt, says it must be refrigerated after opening. Replaying the exact request 20 times gives the wrong answer in 7 runs. Which conclusion fits the evidence?",
+  "options": [
+   {
+    "t": "The index is stale, so the documents should be re-ingested before any further testing is done",
+    "ok": false,
+    "why": "The correct, current statement is already in the prompt, so ingestion delivered what was needed."
+   },
+   {
+    "t": "The retriever ranks the passage too low, so a reranking step should be added to the pipeline",
+    "ok": false,
+    "why": "The passage is ranked first and fully included. Ranking cannot improve on that position."
+   },
+   {
+    "t": "Generation is failing intermittently, so tighten grounding instructions and measure the error rate",
+    "ok": true,
+    "why": "The evidence was present and the error varies across identical requests, which places the fault in generation and calls for a measured rate."
+   },
+   {
+    "t": "The harness is corrupting the request, so compare the logged payload with what the code built",
+    "ok": false,
+    "why": "Harness corruption would not explain 13 correct answers from the very same replayed request."
+   }
+  ],
+  "takeaway": "Right evidence in the prompt plus a wrong answer is a generation failure; measure how often it happens.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.1",
+  "angle": "first step for a rare non-deterministic failure",
+  "difficulty": "medium",
+  "stem": "About 1 in 30 runs of a contract-review prompt misses an indemnity clause. An engineer edited the prompt, ran the failing contract once, saw the clause found, and wants to ship. Full request logs for the failures are available. What should happen before the fix is accepted?",
+  "options": [
+   {
+    "t": "Lower the sampling temperature as far as it goes, then run the failing contract once more to confirm",
+    "ok": false,
+    "why": "No sampling setting guarantees identical outputs, and one passing run still says nothing about a 1 in 30 failure."
+   },
+   {
+    "t": "Ask the model to explain why it missed the clause, and accept the fix if the explanation matches it",
+    "ok": false,
+    "why": "A model's account of an earlier output is not evidence of the cause or of how often the edit now succeeds."
+   },
+   {
+    "t": "Ship to a small share of traffic and watch for user complaints about missed clauses over a week",
+    "ok": false,
+    "why": "A missed indemnity clause is often not noticed by users, and complaints are a slow and weak measure of a rare miss."
+   },
+   {
+    "t": "Replay the logged failing requests many times with old and new prompts and compare miss rates",
+    "ok": true,
+    "why": "A rare failure needs enough trials to show a rate change. One passing run is expected even without any fix."
+   }
+  ],
+  "takeaway": "Verify a fix for a non-deterministic failure by comparing failure rates over many trials.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "tool turns upstream timeout into empty success",
+  "difficulty": "medium",
+  "stem": "A store's support agent told several customers they had no orders, although their accounts show recent purchases. The team pulled the trace below from one of those conversations to see where things went wrong. What is the origin of the failure?",
+  "exhibit": {
+   "title": "Trace excerpt",
+   "lang": "text",
+   "code": "assistant  tool_use lookup_orders {\"customer_id\":\"C-8841\"}\ntool-svc   upstream GET /orders  -> timeout after 5000 ms\ntool-svc   returning {\"orders\": []} status=ok\nuser       tool_result {\"orders\": []}\nassistant  \"I don't see any orders on your account.\""
+  },
+  "options": [
+   {
+    "t": "The model output, because it stated a firm conclusion about the account instead of saying that it was not certain of the result",
+    "ok": false,
+    "why": "The model received a well-formed successful result with no orders. Reporting that is a reasonable reading of it."
+   },
+   {
+    "t": "The tool service, which reported a lookup that had timed out to the model as if it were a successful empty result",
+    "ok": true,
+    "why": "The service swallowed the timeout. The model had no way to tell an unavailable system from a customer with no orders."
+   },
+   {
+    "t": "The harness, which should have called lookup_orders a second time before passing on a result",
+    "ok": false,
+    "why": "A retry might help, but the harness was told the call succeeded, so it had no signal that retrying was needed."
+   },
+   {
+    "t": "The customer data, because the order records for this account are missing from the database",
+    "ok": false,
+    "why": "The trace shows the database was never read successfully; the request timed out before returning anything."
+   }
+  ],
+  "takeaway": "A tool must report failure as failure; an empty success invites confident wrong answers.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.1",
+  "angle": "subagent lacks constraint the orchestrator held",
+  "difficulty": "medium",
+  "stem": "A user told a research orchestrator to use only sources published since 2025. The final report cites a 2019 study. The orchestrator's plan mentions the date limit. The search subagent's prompt, shown in the trace, reads \"Find studies on remote work and productivity.\" The search tool supports date filters. Where did the failure arise?",
+  "options": [
+   {
+    "t": "In the search tool, which returned a 2019 study even though newer studies are available",
+    "ok": false,
+    "why": "The tool was called without a date filter. Returning older matches for an unfiltered query is correct behavior."
+   },
+   {
+    "t": "In the subagent's model, which should have inferred that recent sources are generally preferred",
+    "ok": false,
+    "why": "A general preference for recency is not the user's stated limit. The subagent was never told about it."
+   },
+   {
+    "t": "In the handoff, where the orchestrator did not pass the date limit into the subagent's prompt",
+    "ok": true,
+    "why": "A subagent sees only the prompt it is given, not the parent conversation, so the constraint was lost at delegation."
+   },
+   {
+    "t": "In the final synthesis, which should have removed older citations before writing the report",
+    "ok": false,
+    "why": "A filter at the end would catch this symptom, but the subagent would keep searching without the limit and waste its work."
+   }
+  ],
+  "takeaway": "Subagents start without the parent's context, so constraints must travel in the delegation prompt.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "4.1",
+  "angle": "truncated tool call executed with partial arguments",
+  "difficulty": "hard",
+  "stem": "A document pipeline sometimes saves reports that stop mid-table. The model writes the report as the content argument of a save_report tool. The harness runs any tool_use block it finds. Failures cluster in reports over 20 pages, and the tool logs show exactly the content it was given. Which two changes address the cause? (Select TWO.)",
+  "options": [
+   {
+    "t": "Check stop_reason before running the tool, and treat a max_tokens stop as an incomplete call",
+    "ok": true,
+    "why": "A length stop can leave the arguments cut off. The harness must detect this before it saves a partial report as if complete."
+   },
+   {
+    "t": "Fix save_report so that it no longer drops the end of large arguments while writing the file",
+    "ok": false,
+    "why": "The tool logs show it saved exactly what it received, so the content was already incomplete on arrival."
+   },
+   {
+    "t": "Give long reports enough output room, by raising max_tokens or writing them in separate sections",
+    "ok": true,
+    "why": "Failures cluster in long reports, which points to the output limit. More budget, or smaller writes, stops the cutoff."
+   },
+   {
+    "t": "Clear old tool results from the history so that long source material leaves more room in context",
+    "ok": false,
+    "why": "Losing context room would more likely raise a context error or leave content gaps than halt one argument mid-table."
+   },
+   {
+    "t": "Tell the model in the system prompt that every table must be finished before the tool is called",
+    "ok": false,
+    "why": "A hard output limit stops generation regardless of instructions, so the model cannot obey this once the limit is reached."
+   }
+  ],
+  "takeaway": "Check stop_reason before executing a tool call, and size the output budget to the longest expected argument.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "4.1",
+  "angle": "history trimming removes an early user constraint",
+  "difficulty": "hard",
+  "stem": "A meal-planning assistant sometimes suggests peanut dishes to a user who reported a peanut allergy. It happens only in long chats, never in the first 30 turns. The harness keeps the system prompt plus the most recent 40 messages to control cost. Which explanation should be tested first?",
+  "options": [
+   {
+    "t": "The message that stated the allergy has been trimmed from the history that gets sent",
+    "ok": true,
+    "why": "The API is stateless. Once the early message falls outside the window, the model cannot know about the allergy."
+   },
+   {
+    "t": "The model gives less weight to safety details as a conversation grows longer and longer",
+    "ok": false,
+    "why": "Attention effects are possible, but a fixed 40-message trim offers a direct and checkable explanation for the turn threshold."
+   },
+   {
+    "t": "The recipe tool returns peanut dishes without filtering them against the user's profile",
+    "ok": false,
+    "why": "An unfiltered tool would cause failures in short chats too, and none appear before turn 30."
+   },
+   {
+    "t": "The system prompt lacks a rule that says food allergies must be respected at all times",
+    "ok": false,
+    "why": "A general rule cannot help the model if it no longer has the fact that this user is allergic."
+   }
+  ],
+  "takeaway": "When failures appear only after N turns, check what the harness stops sending at N.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "4.1",
+  "angle": "outdated document version outranks current one",
+  "difficulty": "hard",
+  "stem": "A field-service assistant gave a technician a torque value from the old revision of a pump manual. The index holds both revisions; the newer one was ingested last week. Claude quoted the first passage shown below. What best addresses the cause?",
+  "options": [
+   {
+    "t": "Instruct Claude to prefer whichever passage appears later in the list when two values conflict",
+    "ok": false,
+    "why": "Position reflects retrieval score, not revision, so this rule would pick the wrong value whenever ranking changes."
+   },
+   {
+    "t": "Switch to a larger model tier so that conflicting figures are noticed and weighed more carefully",
+    "ok": false,
+    "why": "A stronger model may flag the conflict, but with no revision or date it still cannot tell which value is current."
+   },
+   {
+    "t": "Remove superseded revisions from the index, or tag every passage with its revision and filter on it",
+    "ok": true,
+    "why": "The data layer serves two conflicting truths with nothing to tell them apart. Fixing what is indexed removes the cause."
+   },
+   {
+    "t": "Raise the number of retrieved passages so the newer revision has more chances to be included",
+    "ok": false,
+    "why": "The newer passage was already retrieved. More passages do not tell the model which one is current."
+   }
+  ],
+  "takeaway": "Conflicting document versions are a data problem; resolve currency before the model has to guess.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Retrieved passages",
+   "lang": "text",
+   "code": "[1] score=0.83  pump-manual\n    \"Tighten casing bolts to 45 Nm.\"\n[2] score=0.81  pump-manual\n    \"Tighten casing bolts to 55 Nm.\"\nmetadata fields: source, score"
+  }
+ }
+]

@@ -1,0 +1,194 @@
+[
+{"objective":"5.2","angle":"Plan migration early after deprecation notice","difficulty":"easy",
+"stem":"A library's catalog assistant uses a model that has just been announced as deprecated. The team has other work planned for this quarter and next. The assistant works well today. What is the right response to the notice summarized below?",
+"exhibit":{"title": "Notice summary", "lang": "text", "code": "model:        the ID in your config\nstatus:       deprecated\nretirement:   several months from today\nreplacement:  newer model in the same tier"},
+"options":[
+{"t":"Schedule evals on the replacement now and migrate before the date","ok":true,"why":"Retired models stop working, so the months available should be used to test and fix differences."},
+{"t":"Keep the current ID until errors appear, then change it","ok":false,"why":"Failures would hit users with no tested replacement ready, although months of warning were available."},
+{"t":"Change the ID today, since deprecated models stop answering","ok":false,"why":"A deprecated model still works until retirement, and switching untested risks regressions."},
+{"t":"Keep the current ID, since pinned IDs are guaranteed to persist","ok":false,"why":"Pinning fixes the version for the life of the ID, but each ID has its own retirement schedule."}
+],
+"takeaway":"Deprecation is your window to test; do not wait for retirement.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"5.2","angle":"Infrastructure changes can shift behavior on same ID","difficulty":"medium",
+"stem":"A law firm's intake bot shows slightly different phrasing and a few different routing choices this week. The model ID, prompts and code are unchanged, and the diff history confirms it. A partner insists the model was retrained. What should the developer do?",
+"options":[
+{"t":"Re-run the eval set and compare with the last recorded results","ok":true,"why":"Weights are fixed for an ID, but surrounding serving infrastructure can change. Evals show whether the difference matters."},
+{"t":"Agree it was retrained and move to another model ID right away","ok":false,"why":"A model ID's weights are not updated, and switching would add a much larger change."},
+{"t":"Deny any change is possible, because the ID is a pinned version","ok":false,"why":"Infrastructure updates can cause minor differences, so the observation deserves measurement, even though the ID and prompts are unchanged."},
+{"t":"Add rules to the prompt for each routing choice that looks different","ok":false,"why":"Patching before measuring may fix noise and introduce new errors, especially when nobody knows whether quality actually moved."}
+],
+"takeaway":"Pinned weights do not rule out small changes; verify with evals.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"5.2","angle":"Staged rollout with rollback after evals pass","difficulty":"hard",
+"stem":"A new model passes a ride-share company's 500-case eval. Real messages, though, include dialects and attachments the set covers thinly. The old model stays available, traffic is high, and replies affect refunds but can be corrected within a day. How should the developer release it?",
+"options":[
+{"t":"Send a small share of traffic first, watch outcomes, and keep rollback","ok":true,"why":"Known coverage gaps mean passing evals is not the whole picture. A small slice finds surprises while harm stays limited."},
+{"t":"Switch all traffic at once, as the eval set passed with its full 500 cases","ok":false,"why":"The stem says dialects and attachments are thinly covered, so passing does not settle them."},
+{"t":"Hold the release until the eval set covers each dialect and attachment","ok":false,"why":"Coverage is never complete, and live observation with limited exposure is available and recoverable."},
+{"t":"Run the new model silently on all traffic for a year before using it","ok":false,"why":"Errors are correctable within a day, so such a long, costly shadow period is out of proportion."}
+],
+"takeaway":"After offline evals, expose a new model gradually with a way back.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"New model has lower default effort than old","difficulty":"hard",
+"stem":"A team moves from an older Opus model to Claude Opus 5.6 and changes only the model ID. Requests omit effort. Latency and cost drop, but several multi-step audit cases that passed before now fail. What should they do first?",
+"exhibit":{"title":"Release diff","lang":"diff","code":"-  model: claude-opus-4-8\n+  model: claude-opus-5-6\n   max_tokens: 16000\n   # output_config not set"},
+"options":[
+{"t":"Set effort explicitly and re-run evals at several levels","ok":true,"why":"The new model defaults to medium where the older one defaulted to high, so the omitted setting now means less work."},
+{"t":"Return to the old model permanently, since quality regressed","ok":false,"why":"The comparison was not like for like, so the new model has not been fairly tested."},
+{"t":"Add detailed step lists to the prompt for each failing audit","ok":false,"why":"It patches cases while the likely cause is a setting that changed implicitly."},
+{"t":"Raise max_tokens so the longer audits have space to finish","ok":false,"why":"Latency and cost fell and nothing indicates truncation, so the limit is not binding."}
+],
+"takeaway":"Defaults differ between models; set effort explicitly and re-sweep on upgrade.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.2","angle":"Replacing assistant prefill removed in newer models","difficulty":"medium",
+"stem":"A seed supplier's extraction service starts each assistant turn with a \"{\" to force JSON. The service feeds a database that rejects unexpected fields. After upgrading, every request returns a 400 error. The team needs output that conforms to a fixed schema. What should replace the prefill?",
+"options":[
+{"t":"Use structured outputs with the schema in output_config.format","ok":true,"why":"Prefill is rejected on current models, and structured outputs is built to make replies follow a schema."},
+{"t":"Keep the prefill and retry each failed request a few more times","ok":false,"why":"The 400 is deterministic for this request shape, so retries fail the same way."},
+{"t":"Move the \"{\" to the end of the user message to start the reply","ok":false,"why":"Text in the user turn does not begin the assistant's reply or enforce a schema."},
+{"t":"Add a stop sequence of \"}\" so that output ends with the object","ok":false,"why":"It controls where output ends, breaks nested objects and does not enforce the schema."}
+],
+"takeaway":"Prefill is gone on new models; use structured outputs for shape.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"5.2","angle":"Audit old emphatic instructions against new model","difficulty":"medium",
+"stem":"A prompt written for an older model says \"CRITICAL: you MUST search the knowledge base!\" On the newer model, the bot now searches even for greetings, adding latency. Evals confirm the extra searches add nothing. What is the best change?",
+"options":[
+{"t":"State calmly when searching is needed, then re-run the evals","ok":true,"why":"Newer models follow instructions closely, so emphasis added to push an older one now over-triggers."},
+{"t":"Add a second line in capitals saying never to search for greetings","ok":false,"why":"Stacking emphatic rules covers one case and leaves the over-strong instruction in place."},
+{"t":"Remove the search tool on turns that code guesses are small talk","ok":false,"why":"It adds fragile routing to work around wording that can be fixed directly."},
+{"t":"Lower effort to the minimum so the model makes fewer tool calls","ok":false,"why":"It also reduces work on real questions, when the problem is one instruction."}
+],
+"takeaway":"Re-audit prompts when you change models; old emphasis can overshoot.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"5.2","angle":"Establish baseline and noise before judging change","difficulty":"hard",
+"stem":"A developer compares a new model with the current one on 40 eval cases and gets the log shown. A manager wants a yes or no on switching by the end of the day. What should the developer do before deciding?",
+"exhibit":{"title": "Eval log (passes out of 40)", "lang": "text", "code": "current model, run 1: 33\ncurrent model, run 2: 36\ncurrent model, run 3: 32\nnew model,     run 1: 35"},
+"options":[
+{"t":"Run both models several times and compare the spread of results","ok":true,"why":"A 2-case gap is inside the known run-to-run variation, so single runs cannot distinguish the models."},
+{"t":"Adopt the new model, since it passed more cases than the old one","ok":false,"why":"The difference is smaller than the noise the team has already seen."},
+{"t":"Reject the new model, since the gain is too small to matter","ok":false,"why":"The single comparison cannot show the gain is small either; it may be larger or negative."},
+{"t":"Remove the unstable cases so both models give steady numbers","ok":false,"why":"It hides real variability and may delete the cases that matter, and the noise would still affect the comparison."}
+],
+"takeaway":"Know your eval's noise before reading a small difference.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"5.2","angle":"Use code grading for exact-label tasks","difficulty":"easy",
+"stem":"A shipping firm's model assigns one of 12 fixed harmonized codes to each item description. A wrong code can delay a shipment at customs. The team has correct codes for 1,000 items and wants a regression check to run on every release. Which grading method fits best?",
+"options":[
+{"t":"Compare the returned code with the correct one in program code","ok":true,"why":"The answer is one of a fixed set, so exact matching is fast, reliable and free of judgment."},
+{"t":"Ask a stronger model to judge whether each code seems reasonable","ok":false,"why":"A judge adds cost and variance where a known correct answer exists."},
+{"t":"Have domain experts review all 1,000 outputs at each release","ok":false,"why":"Human review is slow and expensive and unnecessary with labeled answers, especially when it must run on every release."},
+{"t":"Ask the same model to rate its confidence and count high scores","ok":false,"why":"Self-reported confidence does not measure whether the code is right, and the team already holds the correct codes."}
+],
+"takeaway":"When there is a right answer, grade it with code.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.2","angle":"Validate LLM grader against human judgments first","difficulty":"medium",
+"stem":"A hotel group wants to gate model upgrades on a model-graded score for \"warm, on-brand tone\". Marketing cares a great deal about how replies sound to guests. The grader has never been checked. Before the score blocks a release, what should the developer do?",
+"options":[
+{"t":"Compare its verdicts with human labels on a sample and refine the rubric","ok":true,"why":"An LLM grader should be shown reliable before it is scaled or used as a gate."},
+{"t":"Use the same model as grader and candidate so their tastes agree","ok":false,"why":"Agreement between a model and itself does not show the verdicts match the brand's standard."},
+{"t":"Replace the grader with a count of friendly words in each reply","ok":false,"why":"Word counts are easy to game and miss tone, so the gate would not reflect the brand's voice."},
+{"t":"Set the gate at a high score so that only strong releases pass","ok":false,"why":"A strict threshold on an unvalidated measure may block good releases or pass bad ones."}
+],
+"takeaway":"Test the judge before you trust the judge.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.2","angle":"Change one variable when diagnosing upgrade differences","difficulty":"medium",
+"stem":"A developer upgraded the model, rewrote the system prompt and added two examples in one release. Eval scores fell 6 points and nobody can say why. The old version is still in source control. What should the developer do next?",
+"options":[
+{"t":"Re-run with the new model and old prompt, then add changes one at a time","ok":true,"why":"Separating the variables shows which change caused the drop, using versions already at hand."},
+{"t":"Keep the new release and add instructions aimed at the failed cases","ok":false,"why":"It piles another change on an unexplained regression, making the six-point drop even harder to explain."},
+{"t":"Revert everything and conclude the newer model is worse for this task","ok":false,"why":"The model was never tested on its own, so that conclusion is unsupported."},
+{"t":"Raise effort to max and see whether the lost points come back","ok":false,"why":"It introduces a fourth variable and leaves the cause unknown, when the old version makes a clean comparison possible."}
+],
+"takeaway":"Isolate changes so a score movement can be explained.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.2","angle":"Refresh stale eval set from current production","difficulty":"medium",
+"stem":"A utility's model upgrade passed every eval, yet complaints rose after release. The eval set was written two years ago; since then the company added solar billing and a chat channel with much shorter messages. Which TWO actions best repair the eval set? (Select TWO.)",
+"options":[
+{"t":"Add labeled examples from the complaints received after release","ok":true,"why":"These are real failures the old set missed, so they guard against repeating them."},
+{"t":"Add a current sample of traffic covering solar billing and short chats","ok":true,"why":"The set no longer reflects what users send, and these are the named gaps."},
+{"t":"Duplicate the older cases so the total number of tests doubles","ok":false,"why":"More copies of outdated cases add no new coverage, so solar billing and short chats stay untested."},
+{"t":"Raise the pass threshold on the existing cases to 100 percent","ok":false,"why":"Stricter scoring of the wrong inputs still misses the new behavior, which the old cases never included."},
+{"t":"Grade the existing cases with a larger model for more rigor","ok":false,"why":"The problem is which cases are tested, not how they are graded."}
+],
+"takeaway":"An eval set must track the traffic it protects.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.2","angle":"Define success criteria before comparing models","difficulty":"medium",
+"stem":"Two engineers argue over which model writes \"better\" product descriptions for an online furniture store, each citing favorite examples. Both engineers work from the same set of product specification sheets. The release is stalled. What should the developer do first?",
+"options":[
+{"t":"Agree on measurable criteria, such as accurate specs and length limits","ok":true,"why":"Without defined criteria, no test can settle which is better; the store's needs must be written down."},
+{"t":"Collect more example outputs from both models until one engineer concedes","ok":false,"why":"More anecdotes without a standard prolong the disagreement, because each engineer can keep finding favorites."},
+{"t":"Choose the more capable model, which is more likely to write well","ok":false,"why":"It skips the question of what good means and may cost more for no benefit."},
+{"t":"Ask a third model which of the two descriptions it prefers overall","ok":false,"why":"An undirected preference reflects the judge, not the store's requirements, so the dispute would simply move to the judge."}
+],
+"takeaway":"Decide what success means before measuring it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.2","angle":"Deferring an upgrade with no present benefit","difficulty":"hard",
+"stem":"A new model is released during a retailer's holiday code freeze. The current model meets every accuracy, latency and cost target, is not deprecated, and no one has asked for a new capability. A developer wants to switch now to \"stay current\". What is the best decision?",
+"options":[
+{"t":"Stay put for now and evaluate the new model after the freeze","ok":true,"why":"There is no present problem or deadline, and the freeze raises the cost of any surprise."},
+{"t":"Switch now with a rollback plan, since newer models are usually better","ok":false,"why":"A rollback plan limits damage but the change still carries risk during a freeze for no identified gain."},
+{"t":"Switch a tenth of holiday traffic to gather live comparison data","ok":false,"why":"Sensible outside a freeze, but the stem puts this in a period where changes are restricted."},
+{"t":"Decide never to upgrade while the current targets are still met","ok":false,"why":"Models are eventually retired, and new ones may later cut cost, so evaluation should still happen."}
+],
+"takeaway":"Upgrading has a cost; time it when there is reason and room.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Rollback disappears when old model retires","difficulty":"hard",
+"stem":"A migration plan for a tax service says \"if the new model misbehaves in April, switch back\". The old model retires in March, a month before peak season. Early evals on the new model show a few failures in tax-form questions. What should the plan do?",
+"options":[
+{"t":"Fix and verify the failures before March, with a fallback that will still exist","ok":true,"why":"After retirement the old ID cannot serve requests, so problems must be resolved before then, not rolled back."},
+{"t":"Keep the rollback step, since the pinned old ID will remain callable","ok":false,"why":"Pinning holds a version only for the ID's lifetime, which ends at retirement."},
+{"t":"Delay the migration until after April so peak season uses the old model","ok":false,"why":"The old model is gone in March, so this cannot happen, and no April request could reach it."},
+{"t":"Cache the old model's answers in February and serve them during April","ok":false,"why":"Users will ask new questions that no stored set covers, and tax answers change."}
+],
+"takeaway":"A rollback to a retired model is not a rollback.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"5.2","angle":"Keep model ID in one configuration setting","difficulty":"easy",
+"stem":"An upgrade at a logistics firm took two days because the model ID was typed into 34 files, and one was missed, leaving a service on the old model. The next upgrade is expected within a few months. What change would best prevent this next time?",
+"options":[
+{"t":"Read the model ID from one configuration value that all services use","ok":true,"why":"A single setting makes the switch, rollback and audit of which model is in use simple."},
+{"t":"Write a checklist of the 34 files and tick each one at upgrade time","ok":false,"why":"It relies on people and goes stale as new files are added."},
+{"t":"Use an ID that always points to the newest model, so no edits are needed","ok":false,"why":"Current IDs are pinned, and automatic changes would skip the testing an upgrade needs."},
+{"t":"Upgrade only once a year so that the edits are done less often","ok":false,"why":"It does not reduce the chance of missing a file, only how often the team is exposed to it."}
+],
+"takeaway":"Configure the model ID in one place.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"5.2","angle":"Run evals automatically on prompt or model changes","difficulty":"medium",
+"stem":"At a recruiting firm, prompt tweaks by different people have twice broken candidate screening without anyone noticing for weeks. Several people edit the prompt each week. A 120-case eval set exists and someone runs it by hand now and then. What is the most effective change?",
+"options":[
+{"t":"Run the eval in CI whenever a prompt or model setting changes, and block failures","ok":true,"why":"The breakage came from unnoticed changes; an automatic gate tests each one at the moment it is made."},
+{"t":"Ask every editor to run the eval manually before merging a change","ok":false,"why":"A voluntary manual step is what already gets skipped, as the two earlier breakages show."},
+{"t":"Run the eval once a month and review the trend with the team","ok":false,"why":"Problems would still go unnoticed for weeks, which is the failure the team wants to end."},
+{"t":"Freeze the prompt so that only one senior developer may edit it","ok":false,"why":"It slows work and still releases untested edits, because one expert can break screening too."}
+],
+"takeaway":"Make regression evals part of the change process.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.2","angle":"Report latency and cost alongside quality","difficulty":"medium",
+"stem":"A developer presents a model upgrade with the summary shown. The operations lead says the service has a p95 latency limit and a monthly budget. Which TWO measurements from the same eval run should be added before deciding? (Select TWO.)",
+"exhibit":{"title": "Upgrade summary", "lang": "text", "code": "eval cases:  400\nold model:   accuracy 90%\nnew model:   accuracy 93%\nrecommend:   upgrade"},
+"options":[
+{"t":"The latency distribution for each model on the eval cases","ok":true,"why":"The p95 limit is binding, and a more accurate model could still break it."},
+{"t":"The token usage and resulting cost per task for each model","ok":true,"why":"Budget is binding, and usage can change between models even at the same list price."},
+{"t":"The publisher's benchmark scores for both models","ok":false,"why":"They say nothing about this service's latency or spend, which the operations lead is asking about."},
+{"t":"The size of each model's context window in tokens","ok":false,"why":"Nothing indicates this workload is near a window limit, so it does not test either stated constraint."},
+{"t":"The number of days since each model was released","ok":false,"why":"Age does not bear on the stated constraints, the p95 latency limit or the monthly budget."}
+],
+"takeaway":"Judge upgrades against every binding constraint, not accuracy alone.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"}
+]

@@ -1,0 +1,114 @@
+[
+{"objective":"6.4","angle":"give an explicit fallback when the documents lack answers","difficulty":"easy",
+"stem":"A benefits assistant receives the full employee handbook in every request. When staff ask about topics the handbook does not cover, such as pet insurance, it replies with confident, typical-sounding policy. The team's code must detect these cases and open an HR ticket. What should they change first?",
+"options":[
+{"t":"Tell Claude to answer from the handbook, and to reply NOT_FOUND if it is not covered","ok":true,"why":"Claude gets explicit permission to say the answer is missing, and a fixed marker gives the code something reliable to branch on."},
+{"t":"Tell Claude to be accurate and careful, and to avoid guessing about any HR policy","ok":false,"why":"This gives no defined way to decline and no marker for the ticketing code, so gaps still produce plausible prose."},
+{"t":"Split the handbook into chunks and retrieve the closest passages for each question","ok":false,"why":"The whole handbook already reaches the model. Retrieval would not create a pet insurance policy or tell Claude what to do without one."},
+{"t":"Lower the max_tokens value so that replies on uncovered topics stay short and vague","ok":false,"why":"A tighter limit truncates supported answers too. Short invented policy is still invented, and the code still cannot detect it."}
+],
+"takeaway":"Give Claude a defined way to say the documents do not contain the answer.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"6.4","angle":"use the citations feature for verifiable source pointers","difficulty":"medium",
+"stem":"A legal research tool asks Claude, in the prompt, to quote its source sentence for every claim. The UI links each quote to its place in the contract. About 6% of quotes are slightly reworded, so the link fails. Reviewers need pointers that are guaranteed to land in the supplied text. What should the developer do?",
+"options":[
+{"t":"Enable citations on the document blocks and build links from the returned locations","ok":true,"why":"The API extracts cited_text from the document itself and returns character or page locations, so pointers are valid by construction."},
+{"t":"Add a system prompt rule that quotes must be copied word for word from the contract","ok":false,"why":"This may lower the error rate, but it stays a request the model can miss. The reviewers asked for a guarantee."},
+{"t":"Return quotes through a strict tool schema with a required source_sentence string field","ok":false,"why":"The schema guarantees the field exists and is a string. It cannot guarantee that the string appears anywhere in the contract."},
+{"t":"Match each returned quote to the closest sentence in the contract with a fuzzy search","ok":false,"why":"Fuzzy matching hides the rewording and can attach a claim to the wrong sentence, which is worse than a broken link."}
+],
+"takeaway":"Use the citations feature when source pointers must be valid, not merely requested.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"citations cannot be combined with structured output format","difficulty":"medium",
+"stem":"A claims app already returns JSON through output_config.format. A developer then turns on citations for the policy document, and every request now fails. Auditors require API-verified source locations for each extracted value, and a JSON response body is not required by them. Which fix fits?",
+"exhibit":{"title":"Request excerpt","lang":"json","code":"{\n  \"output_config\": {\"format\": {\"type\": \"json_schema\", \"schema\": {}}},\n  \"messages\": [{\"role\": \"user\", \"content\": [\n    {\"type\": \"document\",\n     \"source\": {\"type\": \"text\", \"media_type\": \"text/plain\", \"data\": \"...\"},\n     \"citations\": {\"enabled\": true}},\n    {\"type\": \"text\", \"text\": \"Extract the claim fields.\"}\n  ]}]\n}"},
+"options":[
+{"t":"Remove the format setting, ask for one cited line per field, and parse the lines","ok":true,"why":"Citations and output_config.format together return a 400. One line per field keeps verified citations and remains easy to parse."},
+{"t":"Move the schema into a system prompt that asks for a JSON object and no other text","ok":false,"why":"The request would succeed, but a JSON-only instruction can leave few or no citations, which the auditors require."},
+{"t":"Keep the schema, turn citations off, and add a required quote field for each value","ok":false,"why":"The request works, but quotes generated into a field are not verified by the API, so they fail the audit requirement."},
+{"t":"Send the policy as a custom content document so that each clause is its own block","ok":false,"why":"This changes citation granularity. The request still pairs citations with a format schema, so it keeps failing."}
+],
+"takeaway":"Choose between a format schema and citations per request; the API rejects both together.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"small stable corpus fits in context with caching","difficulty":"medium",
+"stem":"A clinic is building a staff assistant over its procedure manual: about 60,000 tokens, revised twice a year. Questions often combine rules from different chapters, and several hundred arrive during working hours. The team has one developer. How should the manual reach the model?",
+"options":[
+{"t":"Send the whole manual in each request and cache it as a stable prompt prefix","ok":true,"why":"It fits easily, rarely changes, and questions span chapters. Frequent requests reuse the cache, and no retrieval system needs building."},
+{"t":"Index the manual in chunks and retrieve the five closest passages per question","ok":false,"why":"Retrieval suits large or fast-changing collections. Here it adds a system to maintain and can miss one of the chapters a question combines."},
+{"t":"Summarize the manual once to 8,000 tokens and send that summary with each question","ok":false,"why":"A summary drops exact conditions and exceptions, which staff need for procedures. The full text is small enough to send as it is."},
+{"t":"Give Claude a read_chapter tool and let it load the chapters each question needs","ok":false,"why":"This adds tool round trips and relies on choosing the right chapters. It saves little when the full manual is already affordable."}
+],
+"takeaway":"A small, stable corpus usually belongs in context, cached, before any retrieval system.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.4","angle":"large fast-changing corpus calls for retrieval","difficulty":"medium",
+"stem":"A software company wants cited answers over 200,000 support articles. Writers publish or edit several hundred articles each day, and answers must reflect edits within an hour. A typical question is settled by two or three articles. Which design should the developer choose?",
+"options":[
+{"t":"Keep a search index updated on publish and pass the top matching articles per question","ok":true,"why":"The corpus is far too large to send, changes constantly, and each question needs little of it, which is the case retrieval fits."},
+{"t":"Load the full article set into a long context window and cache it for one hour","ok":false,"why":"200,000 articles exceed any context window, and frequent edits would keep invalidating the cached prefix."},
+{"t":"Fine-tune a model on the articles each night so that it answers from what it learned","ok":false,"why":"Nightly training misses the one-hour freshness target and gives no reliable way to cite the article behind an answer."},
+{"t":"Upload every article with the Files API and attach all the file IDs to each request","ok":false,"why":"A file reference avoids re-uploading, but the content still counts as input. Attaching every article cannot fit in context."}
+],
+"takeaway":"Retrieve when the corpus is large, changes often, and each question needs only a little.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"place long documents first and the question last","difficulty":"easy",
+"stem":"A request holds an instruction line, the user's question, and then three long reports totalling about 80,000 tokens. Answers often miss details or drift from what was asked. All the needed facts are in the reports, and the model and token budget must stay the same. Which restructure should the developer try first?",
+"options":[
+{"t":"Put the reports at the top, each in its own tagged block, with the question after them","ok":true,"why":"Long material near the top with the query at the end improves performance, and tags keep the three sources distinct."},
+{"t":"Repeat the question before each report so that it is fresh while each one is read","ok":false,"why":"Repetition adds noise between sources. Placing one clear question after all the material is the documented approach."},
+{"t":"Move all three reports into the system prompt and leave only the question as the user turn","ok":false,"why":"This relocates the text without labeling the sources or following a documented structure. Document placement and tagging are the direct fix."},
+{"t":"Split the reports into three separate requests and then join the three partial answers","ok":false,"why":"This breaks cross-report reasoning, triples the calls, and is heavier than reordering a prompt that already fits."}
+],
+"takeaway":"For long inputs, put documents first, label them, and ask the question at the end.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.4","angle":"cited but outdated answer traces to retrieval index","difficulty":"hard",
+"stem":"A travel desk assistant told an employee the hotel cap is $180, with a citation. Finance says the cap rose to $220 last month and the new policy was published. The developer pulls the trace below. What should be fixed?",
+"exhibit":{"title":"Retrieval trace","lang":"text","code":"query: \"hotel nightly cap\"\nresult 1  travel-policy  v7  effective 2025-01  \"cap is $180\"\nresult 2  expense-faq        effective 2024-06  \"keep receipts\"\nresult 3  travel-booking     effective 2024-03  \"book via portal\"\nindex last rebuilt: 4 months ago\nanswer: \"$180 per night\" (cites result 1)"},
+"options":[
+{"t":"Refresh the index on publish and retire superseded versions from search results","ok":true,"why":"The model quoted what it was given accurately. The new version never reached it because the index is four months old."},
+{"t":"Add a system prompt rule telling Claude to prefer the most recent effective date","ok":false,"why":"That helps when both versions are retrieved. Here only v7 is in the results, so there is no newer one to prefer."},
+{"t":"Require Claude to reply that nothing was found unless a source is under a month old","ok":false,"why":"Many valid policies are old. This would hide correct answers and still not supply the new cap."},
+{"t":"Raise the number of retrieved results from three to ten for every policy question","ok":false,"why":"The new policy is not in an index built before it was published, so no result count can return it."}
+],
+"takeaway":"A correct citation to a stale source is a freshness problem in retrieval, not a generation problem.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"restrict answers to supplied documents, not general knowledge","difficulty":"medium",
+"stem":"An appliance maker's support bot receives the product manual for the customer's model. When the manual is silent on a repair, Claude sometimes adds steps that are true for appliances in general, mixed in with manual content. Legal says customers must receive only manufacturer-approved steps. What is the best prompt change?",
+"options":[
+{"t":"Require every step to come from the manual, and say when the manual does not cover it","ok":true,"why":"The problem is outside knowledge filling gaps. An explicit restriction plus a stated path for gaps matches the legal requirement."},
+{"t":"Ask Claude to mark which steps come from the manual and which from general knowledge","ok":false,"why":"Labeling suits tools where extra knowledge is welcome. Legal allows approved steps only, so unapproved ones must not appear."},
+{"t":"Assign Claude the role of a certified appliance technician who knows this product line","ok":false,"why":"An expert role invites more use of general expertise, which is exactly the content that must stay out."},
+{"t":"Ask Claude to think carefully and confirm each repair step is safe before replying","ok":false,"why":"A step can be safe in general and still not approved by the manufacturer. The check needed is against the manual."}
+],
+"takeaway":"When only the documents are authoritative, say so and define what happens at the gaps.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"6.4","angle":"custom content blocks control citation granularity","difficulty":"hard",
+"stem":"A call review app sends each transcript as one plain text document with citations enabled. Transcripts have short, unpunctuated speaker turns, so citations often span several turns and merge both speakers. Supervisors want each citation to point to whole, individual turns. What should the developer do?",
+"options":[
+{"t":"Send each transcript as a custom content document with one block per speaker turn","ok":true,"why":"Custom content is not chunked further, so each turn becomes the unit that citations refer to, with block indices."},
+{"t":"Keep plain text, and add a period to the end of each turn before sending the transcript","ok":false,"why":"Sentence chunking would then split long turns into pieces. Supervisors want whole turns, and edited text also shifts character positions."},
+{"t":"Send each transcript as a PDF with one turn per page so citations return page numbers","ok":false,"why":"PDF text is still chunked into sentences, and building one page per turn is a fragile workaround for block control."},
+{"t":"Tell Claude in the system prompt to cite exactly one speaker turn for each claim","ok":false,"why":"A prompt cannot redraw the chunks that the API creates from plain text, which are what citations point to."}
+],
+"takeaway":"Use custom content documents when you need to define the citable units yourself.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"scanned PDFs without extractable text cannot be cited","difficulty":"medium",
+"stem":"A records team enables citations on uploaded PDFs. Answers about born-digital reports carry page citations. Answers about older reports, which are scanned page images with no text layer, carry none, although Claude reads them reasonably well. Auditors need citations for both. (Select TWO.)",
+"options":[
+{"t":"Run OCR on the scans and supply the extracted text as citable documents","ok":true,"why":"Citations need extractable text. OCR produces it, and one document or block per page keeps page references possible."},
+{"t":"Add a check that flags any scan-based answer arriving without a citation","ok":true,"why":"The API does not promise a citation on every claim, and OCR can fail on poor scans, so uncited answers need catching."},
+{"t":"Set the context field on each scan to say that page citations are required","ok":false,"why":"The context field is passed to the model but is not citable, and it does not give the scan any text to cite."},
+{"t":"Upload the scans through the Files API and reference each one by file_id","ok":false,"why":"A file reference changes how the PDF is delivered, not its contents. There is still no text layer."},
+{"t":"Ask Claude to write the page number after each claim made about a scan","ok":false,"why":"Model-written page numbers are not verified locations, so auditors could not rely on them as citations."}
+],
+"takeaway":"Citations require extractable text, and code should still check that a citation actually arrived.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"}
+]

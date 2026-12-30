@@ -1,0 +1,602 @@
+[
+ {
+  "objective": "3.5",
+  "angle": "one document per session belongs directly in context",
+  "difficulty": "easy",
+  "stem": "In a lease-review tool, a user uploads one 60-page lease and then asks 10 to 20 questions about it over half an hour. Questions often depend on clauses that reference each other. Each lease is discarded after the session. Which approach should the design use?",
+  "options": [
+   {
+    "t": "Keep the full lease in context for the session and cache it between questions",
+    "ok": true,
+    "why": "One document fits easily, cross-references stay visible, and caching makes the repeated questions cheap without building anything per upload."
+   },
+   {
+    "t": "Index each lease on upload and retrieve the closest clauses for each question",
+    "ok": false,
+    "why": "This adds ingestion work for a short-lived document and can miss the referenced clause that changes the answer."
+   },
+   {
+    "t": "Summarize each lease on upload and answer every question from the summary",
+    "ok": false,
+    "why": "A summary loses exact wording and conditions, which are usually what a lease question turns on."
+   },
+   {
+    "t": "Split the lease into sections and give the model a tool to open one at a time",
+    "ok": false,
+    "why": "This works but adds tool round trips and risks skipping a cross-referenced section, for a document that fits whole."
+   }
+  ],
+  "takeaway": "A single document that fits is usually best kept in context and cached.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "3.5",
+  "angle": "sparse per-tenant corpora rarely justify separate indexes",
+  "difficulty": "medium",
+  "stem": "A study app has 300,000 users. Each uploads their own notes, usually under 30 pages, and typically asks two or three questions in a sitting a few times a month. Current design creates and maintains a vector index for every user. Operations cost and ingestion failures are the main complaints. Which change is best?",
+  "options": [
+   {
+    "t": "Merge all users into one shared index and filter the results by user identifier",
+    "ok": false,
+    "why": "This reduces index count but keeps ingestion and freshness failures, and a filtering mistake would expose one user's notes to another."
+   },
+   {
+    "t": "Load the asking user's own notes into context at question time, and drop the indexes",
+    "ok": true,
+    "why": "Each corpus is tiny and rarely queried, so reading it directly costs little and removes the ingestion and index operations being complained about."
+   },
+   {
+    "t": "Keep per-user indexes but build each one lazily at the time of the first question",
+    "ok": false,
+    "why": "Lazy building saves some storage but keeps the same ingestion machinery and adds delay to the first question."
+   },
+   {
+    "t": "Keep per-user indexes and add monitoring with automatic retries for ingestion",
+    "ok": false,
+    "why": "This treats the symptom. The indexes themselves serve corpora small enough not to need them."
+   }
+  ],
+  "takeaway": "Do not build retrieval infrastructure for a corpus small enough to read whole.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "minute-level freshness requires querying the source at runtime",
+  "difficulty": "easy",
+  "stem": "A travel assistant retrieves fares from a document index refreshed every four hours. Fares change minute to minute, and customers are being quoted prices that no longer exist. Destination guides in the same index change rarely and work well. Which change fixes the problem with the least disruption?",
+  "options": [
+   {
+    "t": "Refresh the whole index every five minutes so that fares stay reasonably current",
+    "ok": false,
+    "why": "This multiplies indexing work, including unchanged guides, and still quotes fares that can be minutes out of date."
+   },
+   {
+    "t": "Add each fare's timestamp and ask the model to warn customers it may be outdated",
+    "ok": false,
+    "why": "A warning is honest but the quoted price is still wrong, which is the actual failure."
+   },
+   {
+    "t": "Fetch fares through a live pricing tool and keep the guides in the index",
+    "ok": true,
+    "why": "Only the volatile data needs runtime access. The stable guides stay where they already work well."
+   },
+   {
+    "t": "Drop the index and let an agent browse fares and guides live for every question",
+    "ok": false,
+    "why": "This fixes freshness but replaces working guide retrieval with slower, costlier browsing."
+   }
+  ],
+  "takeaway": "Fetch volatile facts live and index the content that changes slowly.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "chunk boundaries splitting procedures call for structure-aware chunking",
+  "difficulty": "medium",
+  "stem": "A field-service assistant sometimes gives technicians only the first half of a repair procedure. Logs show the correct manual is found, and the returned chunk ends mid-list at step 6 of 11. Chunks are cut every 500 characters. The full manuals are too large to load. What should you change?",
+  "options": [
+   {
+    "t": "Split documents along headings and keep each procedure and table together",
+    "ok": true,
+    "why": "The fault is where chunks are cut. Boundaries that follow document structure return a complete procedure as one unit."
+   },
+   {
+    "t": "Add generated context to each chunk describing which manual it came from",
+    "ok": false,
+    "why": "The right manual is already found. Extra identity does not return the missing steps 7 to 11."
+   },
+   {
+    "t": "Add a reranking step so that the most relevant chunk is placed first",
+    "ok": false,
+    "why": "The top chunk is already relevant but incomplete, and reordering cannot lengthen it."
+   },
+   {
+    "t": "Instruct the model to say when a procedure it receives appears to be cut off",
+    "ok": false,
+    "why": "A warning is safer than silence, but the technician still lacks the steps needed to finish the repair."
+   }
+  ],
+  "takeaway": "Cut chunks on document structure so that units of meaning stay whole.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "prompt caching makes chunk contextualization affordable at indexing",
+  "difficulty": "hard",
+  "stem": "A team wants to use contextual retrieval: a model call writes a short context line for every chunk, using the whole source document. Reports average 80,000 tokens and 150 chunks each. The finance lead objects that resending the report 150 times is unaffordable. What should the design do?",
+  "options": [
+   {
+    "t": "Write one context line per document and copy it onto each of its chunks",
+    "ok": false,
+    "why": "A document-level line is cheap but does not say what each chunk is about, which loses much of the retrieval benefit."
+   },
+   {
+    "t": "Cache the report as a shared prefix and process its chunks while the entry is warm",
+    "ok": true,
+    "why": "Each call then reads the report from cache at a small fraction of input price, and only the chunk and short output are new."
+   },
+   {
+    "t": "Generate the context at query time, and only for the chunks that are retrieved",
+    "ok": false,
+    "why": "The context must be in the index to affect which chunks match. Adding it afterward also adds latency to every query."
+   },
+   {
+    "t": "Give the model only the chunk and its neighbors when writing each context line",
+    "ok": false,
+    "why": "This cuts cost but often omits the entity and period stated near the start of the report, which the line most needs."
+   }
+  ],
+  "takeaway": "Contextualize chunks once at indexing and cache the source document to control cost.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "retrieval configuration when accuracy matters and latency has room",
+  "difficulty": "medium",
+  "stem": "A pharmaceutical search assistant over 2 million passages uses embedding search only. Users report misses on compound codes, and relevant passages often rank around position 40 while 10 are sent to the model. Accuracy is the priority and there is a two-second margin in the latency budget. Which changes should you make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Add keyword search alongside embedding search and merge the two result lists",
+    "ok": true,
+    "why": "Compound codes are exact strings that embeddings often blur, while lexical matching finds them directly."
+   },
+   {
+    "t": "Retrieve a wide candidate set and rerank it before choosing the passages to send",
+    "ok": true,
+    "why": "Relevant passages already appear near position 40, so a reranker can promote them, and the latency margin covers it."
+   },
+   {
+    "t": "Raise the answering model's effort so it reasons harder over the 10 passages",
+    "ok": false,
+    "why": "Reasoning cannot use a passage that was never sent, and the reported failure is in retrieval."
+   },
+   {
+    "t": "Shorten every chunk so that each embedding represents a narrower idea",
+    "ok": false,
+    "why": "This can help some corpora but fragments context and does not reliably solve exact-code matching."
+   },
+   {
+    "t": "Load all 2 million passages into a cached prefix to remove ranking altogether",
+    "ok": false,
+    "why": "A corpus of this size cannot fit in a context window, so this is not an available design."
+   }
+  ],
+  "takeaway": "Combine lexical and semantic candidates, then rerank when latency allows.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "tight latency budget keeps index-time gains, drops reranking",
+  "difficulty": "hard",
+  "stem": "A voice assistant allows 400 ms for retrieval. The team measured the options below against its current hybrid search. Users hang up if the assistant pauses noticeably, so the retrieval limit is firm and cannot be negotiated. Which configuration should you deploy?",
+  "exhibit": {
+   "title": "Retrieval experiments",
+   "lang": "text",
+   "code": "change                         recall gain  query latency\nhybrid search (baseline)            -         250 ms\n+ reranker                       +4 points    550 ms\n+ chunk context at indexing      +4 points    250 ms"
+  },
+  "options": [
+   {
+    "t": "Hybrid search with both chunk contextualization and reranking for the best recall",
+    "ok": false,
+    "why": "The reranker takes retrieval to about 550 ms, which breaks the stated 400 ms limit."
+   },
+   {
+    "t": "Hybrid search with reranking, and skip the extra work of contextualizing chunks",
+    "ok": false,
+    "why": "This picks the gain that costs query time and rejects the one that costs none, and it misses the budget."
+   },
+   {
+    "t": "Embedding search alone with reranking, dropping keyword search to save time",
+    "ok": false,
+    "why": "It removes the lexical matching to make room, with no evidence that the total then fits or recall improves."
+   },
+   {
+    "t": "Hybrid search over contextualized chunks, without a reranker at query time",
+    "ok": true,
+    "why": "Contextualization is paid at indexing, so it improves recall while query latency stays near 250 ms and inside the limit."
+   }
+  ],
+  "takeaway": "Prefer retrieval improvements paid at indexing time when query latency is tight.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "agentic search latency unsuited to inline autocomplete",
+  "difficulty": "medium",
+  "stem": "An agentic documentation search works well in a research tool, taking 20 to 60 seconds and several searches. A product manager wants to reuse it for suggestions that appear while a user types a support reply, with a 1.5-second limit. Suggestions need one relevant article. What should you recommend for the new feature?",
+  "options": [
+   {
+    "t": "A single indexed retrieval followed by one short generation on a fast tier",
+    "ok": true,
+    "why": "One lookup and one call fit the limit, and a single article is exactly what one-shot retrieval does well."
+   },
+   {
+    "t": "The existing agent with its turn limit set to two searches per suggestion",
+    "ok": false,
+    "why": "Each search still needs a model turn before and after, so two searches are unlikely to fit reliably in 1.5 seconds."
+   },
+   {
+    "t": "The existing agent on a faster tier with lower effort to shorten each turn",
+    "ok": false,
+    "why": "This shortens turns but keeps a multi-turn loop with variable length, which a hard typing-time limit cannot absorb."
+   },
+   {
+    "t": "The existing agent run in the background on each keystroke, showing late results",
+    "ok": false,
+    "why": "Results arriving after 20 seconds miss the moment of typing, and a run per keystroke wastes heavily."
+   }
+  ],
+  "takeaway": "Choose retrieval architecture per feature; a good agent can be wrong for a tight budget.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "objective": "3.5",
+  "angle": "route only complex queries to costly agentic search",
+  "difficulty": "medium",
+  "stem": "An internal research assistant uses agentic search for every question. The logs below show where spend goes. Lookup answers are already correct with one search in an offline replay, while synthesis questions need the iteration. Leadership wants cost down without losing synthesis quality. What should you do?",
+  "exhibit": {
+   "title": "Weekly usage by question type",
+   "lang": "text",
+   "code": "type        share  avg_searches  cost_share\nlookup       78%        6.1         64%\nsynthesis    22%        9.4         36%"
+  },
+  "options": [
+   {
+    "t": "Cap the agent at three searches for every question, whatever its type",
+    "ok": false,
+    "why": "This also truncates synthesis questions, which average more than nine searches and need them."
+   },
+   {
+    "t": "Move the whole agent to a smaller tier so that each search turn costs less",
+    "ok": false,
+    "why": "This may lower synthesis quality, the thing to protect, and leaves lookups doing six unnecessary searches."
+   },
+   {
+    "t": "Route lookup questions to single-shot retrieval and keep the agent for synthesis",
+    "ok": true,
+    "why": "Lookups drive most of the cost and need one search, so routing them removes waste while synthesis is unchanged."
+   },
+   {
+    "t": "Replace agentic search with single-shot retrieval using a much larger top-k",
+    "ok": false,
+    "why": "A larger top-k cannot follow one finding to the next, which synthesis questions require."
+   }
+  ],
+  "takeaway": "Match retrieval depth to query type when most traffic is simple.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "3.5",
+  "angle": "known corpus growth changes today's full-context choice",
+  "difficulty": "hard",
+  "stem": "A new product's knowledge base is 90,000 tokens and would fit in a cached prompt today. A signed content partnership will add about 4 million tokens of reference material at launch in two months. The team has capacity to build one retrieval design before launch. Which should it build?",
+  "options": [
+   {
+    "t": "Cached full-context loading now, and revisit the design once quality drops",
+    "ok": false,
+    "why": "It would suit the current size, but the signed material will not fit at launch, and the team has only one build."
+   },
+   {
+    "t": "Cached full-context loading with the new material summarized to make it fit",
+    "ok": false,
+    "why": "Compressing 4 million tokens of reference into a window discards the detail that reference material exists to provide."
+   },
+   {
+    "t": "Indexed retrieval sized for the launch corpus, evaluated on today's content first",
+    "ok": true,
+    "why": "The known launch size rules out loading everything, and testing on current content lets quality be checked before the rest arrives."
+   },
+   {
+    "t": "Several cached prefixes, each holding one slice, with every question sent to all",
+    "ok": false,
+    "why": "Fanning each question across many large prefixes multiplies cost and needs extra merging logic."
+   }
+  ],
+  "takeaway": "Design retrieval for the corpus you are committed to, not only the one you have.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "return search result blocks to get citable sources",
+  "difficulty": "medium",
+  "stem": "A policy assistant's custom search tool returns passages as one plain text string. Auditors now require each claim in an answer to point to the specific source document and passage. Developers currently ask the model to type document names in brackets, and some are wrong. What should you change?",
+  "options": [
+   {
+    "t": "Return passages as search result blocks with sources and citations enabled",
+    "ok": true,
+    "why": "The API then attaches citations tied to the supplied source, title and text, so attribution does not depend on typed names."
+   },
+   {
+    "t": "Return each passage with its document name in XML tags and restate the rule",
+    "ok": false,
+    "why": "Clear tags help, but the model still writes the names as free text and can still get them wrong."
+   },
+   {
+    "t": "Add a second model call that checks each bracketed name against the passages",
+    "ok": false,
+    "why": "This adds cost and latency and is itself fallible, when the API can provide the references directly."
+   },
+   {
+    "t": "Require a JSON answer whose schema holds a list of document names per claim",
+    "ok": false,
+    "why": "A schema fixes the shape, not the truth of the names, which the model would still be generating."
+   }
+  ],
+  "takeaway": "Supply retrieved content as search results to get grounded citations.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "objective": "3.5",
+  "angle": "metadata filtering stops mixed product versions in results",
+  "difficulty": "medium",
+  "stem": "A software vendor's assistant mixes instructions from different releases in one answer. Every article is tagged with a version, and the application knows each customer's installed version. Customers run five supported releases whose articles are nearly identical in wording. What is the most reliable fix?",
+  "exhibit": {
+   "title": "Top results for a v4 customer",
+   "lang": "text",
+   "code": "1  Configure SSO   version: 6   score 0.91\n2  Configure SSO   version: 4   score 0.90\n3  Configure SSO   version: 5   score 0.90"
+  },
+  "options": [
+   {
+    "t": "Tell the model the customer's installed version and ask it to ignore other releases",
+    "ok": false,
+    "why": "This often works but relies on the model sorting near-identical text, and other releases still crowd out useful results."
+   },
+   {
+    "t": "Add the version number into each chunk's text so that search can match on it",
+    "ok": false,
+    "why": "It may shift rankings slightly, but similarity scoring does not guarantee that other versions are excluded."
+   },
+   {
+    "t": "Filter the search by the customer's version before results reach the model",
+    "ok": true,
+    "why": "The version is known and tagged, so a hard filter removes wrong releases deterministically and frees slots for relevant passages."
+   },
+   {
+    "t": "Rerank the merged results so that passages from newer releases come first",
+    "ok": false,
+    "why": "Newest is wrong for this customer, who runs release 4, and other versions would still be included."
+   }
+  ],
+  "takeaway": "When a known attribute decides relevance, filter on it rather than hoping ranking handles it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "objective": "3.5",
+  "angle": "explicit empty result and handoff when retrieval finds nothing",
+  "difficulty": "easy",
+  "stem": "When a bank's assistant finds no passage above its relevance threshold, the pipeline sends the question to the model with an empty context block. The model then answers from general knowledge, sometimes stating fee rules that are not the bank's. Which fallback should you specify?",
+  "options": [
+   {
+    "t": "Lower the relevance threshold until every question gets some passages",
+    "ok": false,
+    "why": "Weak passages give the model misleading material and can make a wrong answer look grounded."
+   },
+   {
+    "t": "Keep the flow and append a disclaimer that answers may not reflect bank policy",
+    "ok": false,
+    "why": "A disclaimer does not stop invented fee rules from reaching bank customers who will act on them."
+   },
+   {
+    "t": "Pass an explicit no-results signal with instructions to say so and offer a handoff",
+    "ok": true,
+    "why": "The model is told that nothing was found and what to do, so it does not fill the gap with generic rules."
+   },
+   {
+    "t": "Retry the same search several times before sending the empty block to the model",
+    "ok": false,
+    "why": "The same query against the same index returns nothing again, so the model still receives an empty context."
+   }
+  ],
+  "takeaway": "Define what happens when retrieval finds nothing; do not leave the model to fill the gap.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "3.5",
+  "angle": "degraded retrieval path when the semantic index fails",
+  "difficulty": "medium",
+  "stem": "A clinic's scheduling-policy assistant depends on a hosted vector database that had two hour-long outages last quarter. During them every question failed. The same documents are also held in the clinic's existing full-text search engine. Staff say a somewhat weaker answer is far better than none. What should you add?",
+  "options": [
+   {
+    "t": "A second vector database from another vendor, kept in sync with the first",
+    "ok": false,
+    "why": "This preserves quality but doubles cost and sync work, which is heavy when an existing search engine already holds the documents."
+   },
+   {
+    "t": "A longer client timeout with more retries against the hosted vector database",
+    "ok": false,
+    "why": "Retries cannot ride out an hour-long outage and leave staff waiting before they get an error anyway."
+   },
+   {
+    "t": "A cache of yesterday's answers that is served whenever retrieval is down",
+    "ok": false,
+    "why": "It covers only repeated questions and can return an answer that does not fit the current one."
+   },
+   {
+    "t": "A fallback to the full-text engine that marks its answers as degraded",
+    "ok": true,
+    "why": "It uses an existing, independent path to the same documents, and the label tells staff to check answers more carefully."
+   }
+  ],
+  "takeaway": "Give retrieval a simpler independent fallback and make degraded mode visible.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "add fetch tool to follow cross-references from chunks",
+  "difficulty": "hard",
+  "stem": "A building-code assistant uses one-shot retrieval that works for most questions. Failures share a pattern: the retrieved clause says \"subject to the conditions in section 12.4\", and section 12.4 does not resemble the question, so it is never retrieved. Section numbers are stable and unique. What is the best change?",
+  "options": [
+   {
+    "t": "Let the model call a fetch-section tool when a retrieved clause cites another",
+    "ok": true,
+    "why": "Following an explicit reference is an exact lookup that similarity search cannot do, and only affected questions pay an extra step."
+   },
+   {
+    "t": "Raise top-k so that referenced sections are more likely to be among the results",
+    "ok": false,
+    "why": "Section 12.4 is not similar to the question, so it can rank very low however many more results are taken."
+   },
+   {
+    "t": "Add a reranker so that referenced sections move higher in the result list",
+    "ok": false,
+    "why": "A reranker scores candidates against the question, and the referenced section still does not resemble it."
+   },
+   {
+    "t": "Load the entire building code into every request to keep all references visible",
+    "ok": false,
+    "why": "This would resolve references but pays for the whole code on every question when most already work well."
+   }
+  ],
+  "takeaway": "Where documents cite each other explicitly, give the model a way to follow the citation.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "well-organized small wiki suits file search without pipeline",
+  "difficulty": "hard",
+  "stem": "An engineering team wants Claude to answer questions from its 800 markdown runbooks. Files have descriptive names and an index page, and they are edited many times a day. Usage is about 30 questions a day, answers within a minute are fine, and nobody can maintain a new service. What should you propose?",
+  "options": [
+   {
+    "t": "A vector index rebuilt on each commit, queried once before each answer",
+    "ok": false,
+    "why": "It would answer quickly, but someone must run the indexing service, which the team has said nobody can do."
+   },
+   {
+    "t": "Agentic search over the repository files, starting from the index page",
+    "ok": true,
+    "why": "It needs no new service, always sees current files, and the naming and index give the agent good navigation at low volume."
+   },
+   {
+    "t": "All 800 runbooks concatenated into a cached prefix for every question",
+    "ok": false,
+    "why": "At 30 questions a day the cache rarely stays warm, edits keep changing the prefix, and the set may not fit."
+   },
+   {
+    "t": "A nightly job that condenses the runbooks into one summary loaded up front",
+    "ok": false,
+    "why": "The summary lags same-day edits and drops the exact commands a runbook is consulted for."
+   }
+  ],
+  "takeaway": "Low volume, well-organized and fast-changing files favor agentic search over a pipeline.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "near-duplicate chunks crowding out the needed evidence",
+  "difficulty": "medium",
+  "stem": "An insurance assistant misses state-specific exclusions. The policy library holds a separate near-identical copy of each form for every office. The log shows a typical result set. Evaluation shows the needed exclusion usually ranks just below the cutoff. What should you fix first?",
+  "exhibit": {
+   "title": "Retrieved chunks",
+   "lang": "text",
+   "code": "1 form-H3 (office 012) \"General conditions...\"\n2 form-H3 (office 044) \"General conditions...\"\n3 form-H3 (office 107) \"General conditions...\"\n4 form-H3 (office 231) \"General conditions...\"\n5 form-H3 (office 388) \"General conditions...\""
+  },
+  "options": [
+   {
+    "t": "Deduplicate identical passages so that result slots hold different content",
+    "ok": true,
+    "why": "Five slots carry one passage. Collapsing copies lets the next distinct passages, including the exclusion, reach the model."
+   },
+   {
+    "t": "Instruct the model to compare the copies and look for differences between them",
+    "ok": false,
+    "why": "The copies say the same thing, and the missing exclusion is not among them for the model to find."
+   },
+   {
+    "t": "Raise top-k tenfold so the exclusion appears after all the repeated copies",
+    "ok": false,
+    "why": "This may surface it but pays for many redundant passages, and the number of office copies keeps growing."
+   },
+   {
+    "t": "Switch to a larger embedding model so that similar passages are told apart",
+    "ok": false,
+    "why": "The passages are truly the same, so a better model would still score them alike."
+   }
+  ],
+  "takeaway": "Remove duplicates from the index or results so that top-k carries distinct evidence.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "paraphrased user wording needs semantic search added",
+  "difficulty": "easy",
+  "stem": "A government services assistant uses keyword search only. Citizens ask \"Can I get money back if I lost my job?\" while the pages say \"unemployment insurance benefit eligibility\", and nothing is returned. Form numbers and exact program names are found reliably and must stay that way. What should you do?",
+  "options": [
+   {
+    "t": "Replace keyword search with embedding search to match meaning instead of words",
+    "ok": false,
+    "why": "It helps paraphrases but risks the reliable exact matching on form numbers that the stem says must stay."
+   },
+   {
+    "t": "Add embedding search alongside the keyword search and merge the two result sets",
+    "ok": true,
+    "why": "Semantic matching covers everyday wording while keyword matching keeps exact identifiers working."
+   },
+   {
+    "t": "Keep keyword search and maintain a hand-written list of synonyms for each page",
+    "ok": false,
+    "why": "A synonym list catches known phrasings only and becomes a growing maintenance burden."
+   },
+   {
+    "t": "Ask citizens to rephrase using the official program terms shown in a glossary",
+    "ok": false,
+    "why": "This moves the retrieval problem onto users who do not know the official vocabulary."
+   }
+  ],
+  "takeaway": "Use semantic search for paraphrase and keep lexical search for exact terms.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "facts that favor loading the full corpus",
+  "difficulty": "medium",
+  "stem": "A team is deciding between loading a whole document set with caching and building a retrieval pipeline. It has collected facts about its documents, its users and the kinds of questions they ask. Which TWO facts most favor loading the whole set? (Select TWO.)",
+  "options": [
+   {
+    "t": "The set is a few hundred pages and is not expected to grow much",
+    "ok": true,
+    "why": "A small, stable set fits in the window, and its cost per request stays bounded."
+   },
+   {
+    "t": "Typical questions require comparing statements spread across many of the documents",
+    "ok": true,
+    "why": "Cross-document synthesis benefits from seeing everything, where top-k retrieval may leave out a needed piece."
+   },
+   {
+    "t": "Each user is permitted to see a different subset of the documents",
+    "ok": false,
+    "why": "Per-user access argues for selecting what each request receives, and it splits the cached prefix."
+   },
+   {
+    "t": "Documents are revised many times an hour by several editing teams",
+    "ok": false,
+    "why": "Frequent edits keep changing the prefix, so cache writes repeat and the savings disappear."
+   },
+   {
+    "t": "Most questions are answered by one short passage that names a part number",
+    "ok": false,
+    "why": "Exact single-passage lookups by part number are where retrieval is cheap and reliable, so this favors a pipeline."
+   }
+  ],
+  "takeaway": "Full-context loading fits small, stable, shared corpora with cross-document questions.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ }
+]

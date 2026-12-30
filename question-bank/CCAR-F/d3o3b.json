@@ -1,0 +1,878 @@
+[
+{
+ "objective": "3.3",
+ "scenario": 1,
+ "angle": "conflicting user and project rules have no winner",
+ "difficulty": "medium",
+ "stem": "On one developer's machine, Claude sometimes logs customer emails from tool handlers; teammates never see this. The two rule files below are both present on her machine. Both contain guidance about logging. The project rule is committed and shared by the whole team. What is the right fix?",
+ "options": [
+  {
+   "t": "Remove or narrow her personal instruction so that the two no longer contradict",
+   "ok": true,
+   "why": "Neither user nor project rules override the other, so Claude may follow either. Removing the conflict is what makes behavior consistent."
+  },
+  {
+   "t": "Do nothing, since the project rule overrides the user rule once the handler is opened",
+   "ok": false,
+   "why": "Project rules appear later in context but do not override. Her logs show the personal instruction being followed."
+  },
+  {
+   "t": "Add `paths` frontmatter to her personal rule so that it matches handler files",
+   "ok": false,
+   "why": "That makes the contradicting instruction load for exactly the files where it does harm; it resolves nothing."
+  },
+  {
+   "t": "Move the project rule into the root `CLAUDE.md` so that it has a higher rank",
+   "ok": false,
+   "why": "Instruction files are combined as context, not ranked strictly, so the contradiction would remain."
+  }
+ ],
+ "takeaway": "User and project rules are combined, not overridden, so conflicts must be removed.",
+ "source": "https://code.claude.com/docs/en/memory",
+ "exhibit": {
+  "title": "Instruction files on her machine",
+  "lang": "markdown",
+  "code": "# ~/.claude/rules/style.md\n- In tool handlers, log every argument\n\n# <repo>/.claude/rules/tools.md\n---\npaths: [\"src/tools/**\"]\n---\n- Never log customer fields"
+ }
+},
+
+{
+ "objective": "3.3",
+ "scenario": 1,
+ "angle": "personal file-scoped preference across repositories uses user rules",
+ "difficulty": "medium",
+ "stem": "One developer on the support team wants Claude to add verbose docstrings whenever it edits Python, in every repository she works on. Teammates do not want this, and she does not want it loaded while working on TypeScript or Markdown. Where should the instruction go?",
+ "options": [
+  {
+   "t": "In a file under `~/.claude/rules/` that has its `paths` set to `**/*.py`",
+   "ok": true,
+   "why": "User-level rules apply to all her projects, stay private to her, and the glob limits loading to Python work."
+  },
+  {
+   "t": "In a `CLAUDE.local.md` file at the root of the support agent's repository",
+   "ok": false,
+   "why": "It is private, but covers one repository and loads for every file type, which misses two of her needs."
+  },
+  {
+   "t": "In a file under the repository's `.claude/rules/` with `paths` set to `**/*.py`",
+   "ok": false,
+   "why": "The scoping works, but a committed project rule would apply the preference to all her teammates."
+  },
+  {
+   "t": "In `~/.claude/CLAUDE.md` with a sentence saying it applies to Python files",
+   "ok": false,
+   "why": "It is personal and global, but it loads during TypeScript and Markdown work and relies on Claude applying the condition."
+  }
+ ],
+ "takeaway": "Personal preferences for a file type across projects belong in path-scoped user rules.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 1,
+ "angle": "path rule behavior after compaction",
+ "difficulty": "medium",
+ "stem": "During a long session on refund handlers, Claude followed a rule scoped to `src/tools/**`. The session then compacted, and the next request asks for a brand-new plan discussion before any file is opened. A developer asks whether the handler rule is still guaranteed to be in context. What is accurate?",
+ "options": [
+  {
+   "t": "Not guaranteed; it loads again the next time Claude reads or edits a matching handler file",
+   "ok": true,
+   "why": "Path-scoped rules enter history on demand, so compaction can summarize them away. They return on the next matching file access."
+  },
+  {
+   "t": "Guaranteed; every file under `.claude/rules/` is re-read from disk immediately after compaction",
+   "ok": false,
+   "why": "That happens for the root CLAUDE.md and unscoped rules. Rules with `paths` wait for a matching file."
+  },
+  {
+   "t": "Gone for the rest of the session; a path rule loads a single time and is not loaded again",
+   "ok": false,
+   "why": "On-demand rules can load again after compaction when Claude works with a matching file."
+  },
+  {
+   "t": "Guaranteed; compaction preserves all instruction text word for word and summarizes only tool output",
+   "ok": false,
+   "why": "Compaction summarizes conversation history, and on-demand instructions in that history are summarized with it."
+  }
+ ],
+ "takeaway": "After compaction, path-scoped rules come back only when a matching file is touched again.",
+ "source": "https://code.claude.com/docs/en/context-window"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 2,
+ "angle": "unparseable rule frontmatter loads rule without scope",
+ "difficulty": "medium",
+ "stem": "After a teammate edited `.claude/rules/graphql.md`, its GraphQL guidance began appearing in sessions that only touch CSS. The file still has a `paths` key between `---` markers, but the teammate added an unbalanced quote on one pattern line. What is happening, and how can it be confirmed?",
+ "options": [
+  {
+   "t": "The YAML no longer parses, so the rule loads as if it had no `paths`; `claude --debug` shows the error",
+   "ok": true,
+   "why": "Invalid frontmatter is ignored, not rejected, which makes the rule unconditional. Debug output reports the parse error."
+  },
+  {
+   "t": "The bad pattern is skipped and the others still apply; `/memory` lists the pattern that was dropped",
+   "ok": false,
+   "why": "A YAML syntax error breaks the whole frontmatter block, not one entry, and `/memory` is not a YAML diagnostic."
+  },
+  {
+   "t": "Claude Code disables the whole rules directory on any error; `/context` shows that it is empty",
+   "ok": false,
+   "why": "The broken rule is still loading, which shows the directory has not been disabled."
+  },
+  {
+   "t": "The quote turns the pattern into `**/*`; the fix can be confirmed only by asking Claude what it sees",
+   "ok": false,
+   "why": "No such conversion happens. There is a direct diagnostic, so the model's account is not the only evidence."
+  }
+ ],
+ "takeaway": "Broken rule frontmatter fails open: the rule loads everywhere.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 2,
+ "angle": "leading slash pattern limits markdown rule to root",
+ "difficulty": "medium",
+ "stem": "A documentation rule should apply to the top-level Markdown files such as `README.md` and `CONTRIBUTING.md`, but not to the many Markdown files under `docs/` or inside packages, which follow a different generator's format. The team wants the rule's scope to be exact. Which `paths` value does this?",
+ "options": [
+  {
+   "t": "`\"/*.md\"`",
+   "ok": true,
+   "why": "A leading slash anchors the pattern to the base directory, so only Markdown files directly at the root match."
+  },
+  {
+   "t": "`\"*.md\"`",
+   "ok": false,
+   "why": "Without the leading slash, this matches Markdown files anywhere under the base directory, including `docs/`."
+  },
+  {
+   "t": "`\"**/*.md\"`",
+   "ok": false,
+   "why": "This explicitly matches Markdown files at any depth, which pulls in the generator-formatted files."
+  },
+  {
+   "t": "`\"docs/*.md\"`",
+   "ok": false,
+   "why": "This targets files directly inside `docs/`, which is the set the team wants to leave out."
+  }
+ ],
+ "takeaway": "`/*.md` matches only the base directory; `*.md` matches at any depth.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 2,
+ "angle": "two mechanisms that load by the files in use",
+ "difficulty": "easy",
+ "stem": "A monorepo's `CLAUDE.md` holds backend guidance for the `server/` folder and test guidance for `*.spec.ts` files spread everywhere. The team wants each to load only when related files are in use. Today the whole file loads in every session, including unrelated ones. Which TWO changes achieve that? (Select TWO.)",
+ "options": [
+  {
+   "t": "Move the backend guidance into a `CLAUDE.md` inside `server/`",
+   "ok": true,
+   "why": "A subdirectory file loads when Claude works with files there, and the backend code is confined to that folder."
+  },
+  {
+   "t": "Move the test guidance into a rule with `paths: [\"**/*.spec.ts\"]`",
+   "ok": true,
+   "why": "Spec files are scattered, so a glob rule loads the guidance wherever one of them is used."
+  },
+  {
+   "t": "Keep both in files that the root `CLAUDE.md` pulls in with `@path`",
+   "ok": false,
+   "why": "Imported files load together with the importing file, so nothing becomes conditional."
+  },
+  {
+   "t": "Move both into separate `.claude/rules/` files without frontmatter",
+   "ok": false,
+   "why": "Rules without `paths` load at launch, the same as the current single file."
+  },
+  {
+   "t": "Put each under a heading that states which files it applies to",
+   "ok": false,
+   "why": "The whole file is still loaded, and Claude is left to apply the condition itself."
+  }
+ ],
+ "takeaway": "`@path` imports help organization; path-scoped rules make loading conditional.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 2,
+ "angle": "what happens before any matching file is read",
+ "difficulty": "easy",
+ "stem": "A project has a rule scoped to `src/api/**/*.ts`. A developer starts a new session and asks, \"How should a new endpoint report validation errors here?\" Claude answers from general practice without opening any file. The rule requires a specific error envelope that the answer omits. What explains the answer?",
+ "options": [
+  {
+   "t": "The API rule was not yet loaded, because Claude had not worked with a matching file",
+   "ok": true,
+   "why": "A path-scoped rule is triggered by file access. A question answered without opening API files never brings it in."
+  },
+  {
+   "t": "The API rule was loaded at launch, but Claude ranks general practice above project text",
+   "ok": false,
+   "why": "A rule with `paths` does not load at launch, so there was nothing for Claude to rank."
+  },
+  {
+   "t": "The API rule applies only while files are being edited and never informs any answer",
+   "ok": false,
+   "why": "Once loaded by a read, the rule is in context and can shape answers as well as edits."
+  },
+  {
+   "t": "The API rule loads only if the developer names its file name somewhere in the question",
+   "ok": false,
+   "why": "Rules are matched against the paths of files Claude uses, not against words in the prompt."
+  }
+ ],
+ "takeaway": "A path rule is absent until Claude touches a matching file.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 2,
+ "angle": "planning-time constraint should not wait for file access",
+ "difficulty": "hard",
+ "stem": "All outbound HTTP calls must go through `packages/gateway`. The guidance is three lines and sits in a rule scoped to `**/*.ts`. In reviews, Claude's proposed designs often include a direct HTTP client, drafted in conversation before any file was opened. Code it writes after reading files is compliant. What should change?",
+ "options": [
+  {
+   "t": "Remove `paths` from that rule, so those three lines load at the start of each session",
+   "ok": true,
+   "why": "The constraint matters during design, before any file match. It is short, so loading it always costs little."
+  },
+  {
+   "t": "Widen the rule's pattern to `**/*` so that any file in the repository will trigger it",
+   "ok": false,
+   "why": "The designs are drafted before any file is opened, so no pattern can trigger the rule early enough."
+  },
+  {
+   "t": "Add a PreToolUse hook that rejects writes containing a direct HTTP client import",
+   "ok": false,
+   "why": "Written code is already compliant. A write hook does nothing for designs proposed in conversation."
+  },
+  {
+   "t": "Add more TypeScript examples of the gateway to the rule so that it is applied strongly",
+   "ok": false,
+   "why": "The rule is followed once loaded; the problem is that it is not in context during design."
+  }
+ ],
+ "takeaway": "Guidance needed before files are touched should not be path-scoped.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 3,
+ "angle": "glob for prompt folders scattered across agent packages",
+ "difficulty": "easy",
+ "stem": "Each agent package in the repository has its own `prompts/` folder, for example `agents/search/prompts/` and `agents/report/prompts/`. The team wants one set of prompt-writing conventions to load for Markdown files in any of them, but not for package READMEs. Which `paths` value fits?",
+ "options": [
+  {
+   "t": "`\"**/prompts/**/*.md\"`",
+   "ok": true,
+   "why": "It matches Markdown inside any `prompts` folder at any depth, including future agents, and skips READMEs outside those folders."
+  },
+  {
+   "t": "`\"agents/**/*.md\"`",
+   "ok": false,
+   "why": "This covers the prompts but also every README and other Markdown file in the agent packages."
+  },
+  {
+   "t": "`\"prompts/**/*.md\"`",
+   "ok": false,
+   "why": "It is relative to the base directory, so it matches a top-level `prompts` folder and misses those under `agents/`."
+  },
+  {
+   "t": "`\"agents/search/prompts/*.md\"`",
+   "ok": false,
+   "why": "This covers one agent's folder, leaving the report agent and any new agent without the conventions."
+  }
+ ],
+ "takeaway": "Start a pattern with `**/` to match a folder name wherever it appears.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 3,
+ "angle": "patterns resolve relative to directory holding .claude",
+ "difficulty": "medium",
+ "stem": "The repository root holds `.claude/rules/`. Agent code moved from `agents/` to `services/agents/`. Since the move, the rule below has not loaded in any session, although Claude edits those files often. No other instruction files changed. What is the best fix?",
+ "exhibit": {
+  "title": ".claude/rules/agents.md",
+  "lang": "markdown",
+  "code": "---\npaths:\n  - \"agents/**/*.py\"\n---\n- Every tool call records its source URL\n- Return structured errors, not strings"
+ },
+ "options": [
+  {
+   "t": "Update the pattern to `services/agents/**/*.py` so it matches the new location",
+   "ok": true,
+   "why": "Project rule patterns are relative to the directory containing `.claude`, so the old prefix no longer matches anything."
+  },
+  {
+   "t": "Move the rule file into `.claude/rules/services/` to mirror the new layout",
+   "ok": false,
+   "why": "A rule file's subfolder under `rules/` does not change what its patterns are relative to."
+  },
+  {
+   "t": "Restart the session so that Claude Code rebuilds its index of the moved files",
+   "ok": false,
+   "why": "A new session evaluates the same pattern against the same new paths, and it still would not match."
+  },
+  {
+   "t": "Add a sentence to the rule body saying it also covers the `services` folder",
+   "ok": false,
+   "why": "The body is read only after the rule loads, and loading is decided by the `paths` pattern."
+  }
+ ],
+ "takeaway": "When code moves, update rule globs, which are anchored at the project's base directory.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 3,
+ "angle": "externally symlinked path-scoped rules do not load",
+ "difficulty": "hard",
+ "stem": "Three research repositories must share path-scoped citation rules. A developer symlinks `.claude/rules/shared` to a sibling checkout outside each project and approves the external imports prompt. The unscoped shared rules load, but those with `paths` never do. The team wants each project to receive the scoped rules. What should they do?",
+ "options": [
+  {
+   "t": "Commit synced real copies of the scoped rule files into each of the three repositories",
+   "ok": true,
+   "why": "After approval, externally linked rules load only if they have no `paths`. Copies inside each project keep their scoping."
+  },
+  {
+   "t": "Remove the `paths` field from the shared rules so that the existing symlink can load them",
+   "ok": false,
+   "why": "They would load, but in every session for every file, which gives up the scoping the team needs."
+  },
+  {
+   "t": "Rewrite each pattern as an absolute path into the sibling checkout and keep the symlink",
+   "ok": false,
+   "why": "Patterns match the project's own files, and pointing them at the sibling folder would match the wrong files."
+  },
+  {
+   "t": "Import the shared files from each project's `CLAUDE.md` with `@../shared-rules/` lines",
+   "ok": false,
+   "why": "Imports load along with CLAUDE.md, so the text would enter every session without path conditions."
+  }
+ ],
+ "takeaway": "Rules linked from outside the project lose out if they are path-scoped; keep scoped rules inside the repository.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 4,
+ "angle": "nested rules directory loads on demand",
+ "difficulty": "medium",
+ "stem": "A platform team added `services/payments/.claude/rules/idempotency.md` with no `paths` field. An engineer starting Claude Code at the repository root does not see it in `/context` and reports it as broken. The file has been committed and is present in their checkout. What should you tell them?",
+ "options": [
+  {
+   "t": "This is expected: it loads once Claude works with files under `services/payments/`",
+   "ok": true,
+   "why": "A subdirectory's rules load on demand, like its CLAUDE.md, so they are absent at launch from the root."
+  },
+  {
+   "t": "Broken: rules are read from the repository root's `.claude/` directory and nowhere else",
+   "ok": false,
+   "why": "Nested `.claude/rules/` directories are supported and load when work reaches that subtree."
+  },
+  {
+   "t": "Broken: a rule without `paths` must load at launch wherever it is stored in the tree",
+   "ok": false,
+   "why": "Launch loading applies to rules for the starting directory and above, not to nested subdirectories."
+  },
+  {
+   "t": "Expected: it loads after the engineer selects it once from the `/memory` list",
+   "ok": false,
+   "why": "`/memory` is for viewing and editing files; on-demand loading is triggered by file access."
+  }
+ ],
+ "takeaway": "Rules in a subdirectory's `.claude/rules/` load when Claude works in that subtree.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 4,
+ "angle": "subfolder names under rules do not scope loading",
+ "difficulty": "easy",
+ "stem": "Engineers notice that database query guidance influences React work. The repository's rules are laid out as shown, with one file for each area. No other instruction file mentions database queries, and engineers have no personal instruction files of their own. What is the reason?",
+ "options": [
+  {
+   "t": "Folder names do not scope rules; without `paths`, both files load in every session",
+   "ok": true,
+   "why": "All Markdown files under `rules/` are discovered recursively, and only `paths` frontmatter makes one conditional."
+  },
+  {
+   "t": "Folder names match source folders loosely, and `backend` also covers React hooks",
+   "ok": false,
+   "why": "Rule subfolders are never matched against source folders; they exist for organization."
+  },
+  {
+   "t": "Claude Code loads rules in alphabetical order and stops scoping after the first one",
+   "ok": false,
+   "why": "Ordering does not affect scope. Each file's own frontmatter decides whether it is conditional."
+  },
+  {
+   "t": "Nested rule files are merged into one document that inherits the first file's scope",
+   "ok": false,
+   "why": "Files are not merged in this way, and neither file has a scope to inherit."
+  }
+ ],
+ "takeaway": "Only `paths` frontmatter scopes a project rule; folder names are for humans.",
+ "source": "https://code.claude.com/docs/en/memory",
+ "exhibit": {
+  "title": ".claude/ layout",
+  "lang": "text",
+  "code": ".claude/rules/\n  frontend/\n    forms.md      # no frontmatter\n  backend/\n    queries.md    # no frontmatter"
+ }
+},
+
+{
+ "objective": "3.3",
+ "scenario": 4,
+ "angle": "read-time rule helps interpret legacy code",
+ "difficulty": "medium",
+ "stem": "In a legacy module under `vendor_erp/`, the function suffix `_X` means \"executes inside an open transaction\", which the code never states. An agent exploring it keeps misreading call flows. The note matters only when those files are examined, and nobody plans to edit them. What is a good fit?",
+ "options": [
+  {
+   "t": "A rule with `paths: [\"vendor_erp/**\"]`, because reading a matching file is enough to load it",
+   "ok": true,
+   "why": "Path rules load on Read as well as on edits, so the convention arrives exactly when the agent examines the module."
+  },
+  {
+   "t": "No rule, since path-scoped rules take effect only when Claude modifies a matching file",
+   "ok": false,
+   "why": "Reading a matching file also triggers them, so a rule would help this read-only exploration."
+  },
+  {
+   "t": "A comment at the top of one heavily used file in the module that explains the suffix",
+   "ok": false,
+   "why": "It is seen only if that file is opened, and it requires editing code that the team does not plan to touch."
+  },
+  {
+   "t": "A line in the root `CLAUDE.md`, since exploration happens before any rule can load",
+   "ok": false,
+   "why": "It would work, but loads in every session, though the note matters only when these files are examined."
+  }
+ ],
+ "takeaway": "Path-scoped rules also load on reads, so they can explain unfamiliar code during exploration.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 4,
+ "angle": "exclude other teams' rules without deleting them",
+ "difficulty": "medium",
+ "stem": "In a shared monorepo, an engineer's sessions load path rules from `/work/mono/.claude/rules/mobile/`, which match her shared TypeScript files but describe the mobile team's conventions. The mobile team needs them. She wants them out of her own sessions only. What should she do?",
+ "options": [
+  {
+   "t": "List that rules folder under `claudeMdExcludes` in `.claude/settings.local.json`",
+   "ok": true,
+   "why": "The setting skips matching instruction files by glob, and the local settings file affects only her checkout."
+  },
+  {
+   "t": "List that rules folder under `claudeMdExcludes` in the committed `.claude/settings.json`",
+   "ok": false,
+   "why": "The setting is right, but the committed file would remove the rules for the mobile team too."
+  },
+  {
+   "t": "Delete the mobile rules folder in her working copy and avoid staging the deletion",
+   "ok": false,
+   "why": "This is fragile: a routine commit could remove the files, and a pull can bring changes into conflict."
+  },
+  {
+   "t": "Add a personal rule in `~/.claude/rules/` telling Claude to ignore mobile conventions",
+   "ok": false,
+   "why": "Both instructions would sit in context and conflict, and Claude may follow either one."
+  }
+ ],
+ "takeaway": "Use `claudeMdExcludes` in local settings to skip other teams' instruction files for yourself.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 4,
+ "angle": "task procedure fits a skill better than path rule",
+ "difficulty": "hard",
+ "stem": "A team wrote an 80-line checklist for registering a new MCP integration: request access, add config, write a smoke test, update the catalog. The steps touch files all over the repository, and most edits to those files are unrelated to registration. Where should the checklist live?",
+ "options": [
+  {
+   "t": "In a skill whose description says it is for registering a new integration",
+   "ok": true,
+   "why": "The trigger is a task, not a file. A skill loads when that task is requested and stays out of unrelated edits."
+  },
+  {
+   "t": "In a rule whose `paths` lists the config, test and catalog files involved",
+   "ok": false,
+   "why": "Most edits to those files are unrelated, so the 80 lines would load constantly and at the wrong times."
+  },
+  {
+   "t": "In an unscoped rule file, so the steps are present whenever a registration comes up",
+   "ok": false,
+   "why": "It would load in every session, although registration is an occasional task."
+  },
+  {
+   "t": "In a subdirectory `CLAUDE.md` inside the folder that holds the integration configs",
+   "ok": false,
+   "why": "It loads only when that folder is touched, which may be after the first steps, and during unrelated config edits."
+  }
+ ],
+ "takeaway": "Use path rules for file conventions and skills for task procedures.",
+ "source": "https://code.claude.com/docs/en/skills"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 4,
+ "angle": "leave small well-followed memory file alone",
+ "difficulty": "hard",
+ "stem": "A new team lead proposes splitting the repository's instructions into eight path-scoped rules. The only file is a 55-line `CLAUDE.md` whose guidance applies to nearly every change. `/context` shows it uses a tiny share of the window, and reviews show Claude follows it. What is the best response?",
+ "options": [
+  {
+   "t": "Keep the single file for now, and add a scoped rule when some guidance becomes area-specific",
+   "ok": true,
+   "why": "There is no context or adherence problem, and the content applies broadly, so splitting adds maintenance without benefit."
+  },
+  {
+   "t": "Split it now into eight rules, so that the structure is ready before the file grows large",
+   "ok": false,
+   "why": "It solves a problem the team does not have, and guidance that applies everywhere would need broad or duplicate globs."
+  },
+  {
+   "t": "Split it now, but give the eight rules no `paths` field so that nothing changes at runtime",
+   "ok": false,
+   "why": "Behavior would be the same while eight files must be maintained, with no measured need for it."
+  },
+  {
+   "t": "Move all 55 lines into one skill, so that nothing loads until Claude decides it is relevant",
+   "ok": false,
+   "why": "Guidance that applies to nearly every change should be present always, not depend on skill selection."
+  }
+ ],
+ "takeaway": "Do not add conditional loading when short, universal guidance is already working.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 5,
+ "angle": "piped diff review never reads matching files",
+ "difficulty": "hard",
+ "stem": "Review criteria for SQL live in a rule scoped to `**/*.sql`. They are applied in interactive sessions, but CI comments on SQL changes ignore them. Given the pipeline step shown, what is the best fix that keeps the criteria scoped?",
+ "options": [
+  {
+   "t": "Allow the Read tool and tell the review to open each file that the diff changes",
+   "ok": true,
+   "why": "Diff text on stdin is not a file access. Reading the changed SQL files triggers the path rule."
+  },
+  {
+   "t": "Change the pattern to `**/*` so that the SQL criteria match the piped diff input",
+   "ok": false,
+   "why": "Piped input is not a file that Claude reads, so no pattern is matched against it."
+  },
+  {
+   "t": "Delete the `paths` field so the SQL criteria are in context for every pipeline run",
+   "ok": false,
+   "why": "This would work, but abandons scoping, which the team wants to keep."
+  },
+  {
+   "t": "Add `--output-format json` so that the rule files are attached to the structured request",
+   "ok": false,
+   "why": "The flag changes how output is returned and has no effect on which instructions load."
+  }
+ ],
+ "takeaway": "Path rules fire on file access, not on diff text passed to the prompt.",
+ "source": "https://code.claude.com/docs/en/memory",
+ "exhibit": {
+  "title": "Pipeline step",
+  "lang": "bash",
+  "code": "git diff origin/main \\\n  | claude -p \"Review this diff\" \\\n      --tools \"\" \\\n      --output-format text"
+ }
+},
+
+{
+ "objective": "3.3",
+ "scenario": 5,
+ "angle": "test rule arrives too late for new test files",
+ "difficulty": "hard",
+ "stem": "A test-generation job reads source files, then creates test files with Write. First drafts ignore the fixtures named in a testing rule scoped to `**/*.test.ts`. The run log is shown. The guidance must stay scoped. Each new test file is written once, without a later review pass. What should change?",
+ "options": [
+  {
+   "t": "Add the source globs to the rule's `paths`, so that reading the code under test loads it",
+   "ok": true,
+   "why": "The job reads source before drafting, so matching those files brings the conventions in before the first Write."
+  },
+  {
+   "t": "Raise the job's turn limit so Claude has time to revise every test file after writing it",
+   "ok": false,
+   "why": "Revision may repair some drafts at extra cost, but the conventions still arrive late."
+  },
+  {
+   "t": "Add a PostToolUse hook that rejects each new test file that omits the named fixtures",
+   "ok": false,
+   "why": "It reacts after writing and catches one symptom, while the conventions are still missing during drafting."
+  },
+  {
+   "t": "Rename the rule so it sorts first among the files under the project's rules directory",
+   "ok": false,
+   "why": "File names affect nothing about when a path-scoped rule is triggered. The problem is which files match, not the order."
+  }
+ ],
+ "takeaway": "Scope a rule to the files Claude reads before it needs the guidance, not only the files it will create.",
+ "source": "https://code.claude.com/docs/en/memory",
+ "exhibit": {
+  "title": "Run log (abridged)",
+  "lang": "text",
+  "code": "09:14:02  Read   src/cart/total.ts\n09:14:05  Read   src/cart/tax.ts\n09:14:31  Write  src/cart/total.test.ts\n09:14:31  InstructionsLoaded .claude/rules/testing.md\n          load_reason=path_glob_match"
+ }
+},
+
+{
+ "objective": "3.3",
+ "scenario": 5,
+ "angle": "brace expansion covers several folders and extensions",
+ "difficulty": "easy",
+ "stem": "A CI review rule must load for TypeScript and TSX files under both `src/` and `lib/`, at any depth. It must not load for test fixtures elsewhere in the repository or for JavaScript build output. Which `paths` value expresses this most precisely?",
+ "options": [
+  {
+   "t": "`\"{src,lib}/**/*.{ts,tsx}\"`",
+   "ok": true,
+   "why": "The two brace groups expand to both folders and both extensions, and `**` covers every depth below them."
+  },
+  {
+   "t": "`\"**/*.{ts,tsx}\"`",
+   "ok": false,
+   "why": "It covers the right extensions but matches them anywhere, including the fixtures that should be left out."
+  },
+  {
+   "t": "`\"{src,lib}/*.{ts,tsx}\"`",
+   "ok": false,
+   "why": "A single `*` stays within one directory, so files in nested folders under both roots would be missed."
+  },
+  {
+   "t": "`\"{src,lib}/**/*\"`",
+   "ok": false,
+   "why": "This matches every file type under the two folders, which includes JavaScript and other files the rule should skip."
+  }
+ ],
+ "takeaway": "Brace expansion lets one pattern name several folders and extensions.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 5,
+ "angle": "setting sources excluding project skips project rules",
+ "difficulty": "medium",
+ "stem": "A pipeline step stopped applying the repository's rules after someone changed its command. Developers running Claude Code interactively still see them apply. The runner's home directory contains no Claude configuration. Nothing else in the repository changed. Based on the command, what is the cause?",
+ "exhibit": {
+  "title": ".ci/review.sh",
+  "lang": "bash",
+  "code": "claude -p \"Review the changed files for defects\" \\\n  --setting-sources user \\\n  --allowedTools \"Read,Grep,Glob\" \\\n  --output-format json"
+ },
+ "options": [
+  {
+   "t": "`--setting-sources user` leaves out the `project` source, so project rules are skipped",
+   "ok": true,
+   "why": "Excluding `project` from setting sources skips the repository's rules, and the CI user has none of its own."
+  },
+  {
+   "t": "`-p` mode never reads rule files, so they apply only to interactive terminal sessions",
+   "ok": false,
+   "why": "Print mode discovers instruction files much as an interactive session does, unless told otherwise."
+  },
+  {
+   "t": "`--allowedTools` without Edit prevents rules loading, since they trigger on edits",
+   "ok": false,
+   "why": "Rules also load on Read, which is allowed here, so the tool list is not the cause."
+  },
+  {
+   "t": "`--output-format json` removes instruction files from context to keep output clean",
+   "ok": false,
+   "why": "The output format only changes how results are returned, not what is loaded."
+  }
+ ],
+ "takeaway": "Excluding the project setting source also drops the project's rules.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 5,
+ "angle": "two valid reasons to prefer glob rules",
+ "difficulty": "medium",
+ "stem": "A team is deciding between subdirectory `CLAUDE.md` files and path-scoped rules for CI review criteria. They want one maintainable place for each convention. The repository mixes several languages and layouts. Which TWO facts about their repository favor path-scoped rules? (Select TWO.)",
+ "options": [
+  {
+   "t": "Test files sit beside source files in dozens of folders and share one testing standard",
+   "ok": true,
+   "why": "A glob can match a file type across many directories, which directory-bound files would require copying."
+  },
+  {
+   "t": "API handler criteria apply to `*.handler.ts` files, which are mixed with other code",
+   "ok": true,
+   "why": "Rules can select by file name pattern, while a directory file applies to everything in that folder."
+  },
+  {
+   "t": "One team owns a single folder whose conventions stop at its boundary",
+   "ok": false,
+   "why": "A subdirectory CLAUDE.md fits this well, since the scope is exactly one directory."
+  },
+  {
+   "t": "The criteria must be impossible for Claude to disregard during a review",
+   "ok": false,
+   "why": "Neither option enforces anything; both supply context that the model weighs. So it cannot separate the two designs."
+  },
+  {
+   "t": "Every rule in the set applies to every file the pipeline might review",
+   "ok": false,
+   "why": "Universal guidance belongs in the root CLAUDE.md, where no path condition is needed."
+  }
+ ],
+ "takeaway": "Choose glob rules when scope follows file patterns rather than directory boundaries.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 5,
+ "angle": "duplicated unconditional criteria crowd context and attention",
+ "difficulty": "medium",
+ "stem": "A review job loads four rule files covering Terraform, Python, SQL and React, none with frontmatter. Most pull requests touch one language. Reviewers complain that important findings are buried among comments applying the wrong language's standards. Which change addresses the cause?",
+ "options": [
+  {
+   "t": "Give each rule a `paths` glob for its language so that only relevant criteria load",
+   "ok": true,
+   "why": "Irrelevant criteria stop entering context, which removes the source of cross-language comments."
+  },
+  {
+   "t": "Ask the reviewer to rank every finding by severity and post only the top five",
+   "ok": false,
+   "why": "This trims output but keeps the wrong standards in context, and could drop real findings."
+  },
+  {
+   "t": "Merge the four files into one with a table of contents listing the languages",
+   "ok": false,
+   "why": "All the text still loads for each review, so the irrelevant standards remain in play."
+  },
+  {
+   "t": "Run four separate review jobs for every pull request, one per language",
+   "ok": false,
+   "why": "Each job would still load all four rules unless scoped, and unneeded jobs multiply cost."
+  }
+ ],
+ "takeaway": "Fix irrelevant review comments by keeping irrelevant standards out of context.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 6,
+ "angle": "separate scoped rules per document-type schema folder",
+ "difficulty": "easy",
+ "stem": "An extraction codebase keeps invoice logic in `extractors/invoices/` and contract logic in `extractors/contracts/`. Invoices use null for missing amounts; contracts use the string `not_stated` for missing clauses. Claude mixes the two when editing. Both folders sit in the same repository and are edited often. What should the team set up?",
+ "options": [
+  {
+   "t": "Two rules, each scoped by `paths` to its own extractor folder",
+   "ok": true,
+   "why": "Each convention loads only for its own folder, so the other document type's missing-value habit is not in view."
+  },
+  {
+   "t": "One rule scoped to `extractors/**` that describes both conventions",
+   "ok": false,
+   "why": "Both conventions load together for any extractor, which keeps the chance of mixing them."
+  },
+  {
+   "t": "One root `CLAUDE.md` section with a table of both conventions",
+   "ok": false,
+   "why": "This also places both in context in every session and leaves the choice to inference."
+  },
+  {
+   "t": "One skill that Claude can invoke to look up the missing-value convention",
+   "ok": false,
+   "why": "The lookup depends on Claude deciding to call it, although the folder already determines the answer."
+  }
+ ],
+ "takeaway": "Separate conflicting conventions into separate path-scoped rules.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 6,
+ "angle": "two independent fixes for truncated on-demand rule",
+ "difficulty": "hard",
+ "stem": "A path-scoped rule listing field conventions has grown to 70,000 characters on a 200K context window. It loads when schemas are edited, but Claude repeatedly misses the conventions near the end. Which TWO changes would each, on their own, address the cause while keeping the loading conditional? (Select TWO.)",
+ "options": [
+  {
+   "t": "Split it into several scoped rule files that are each under the size limit",
+   "ok": true,
+   "why": "The limit applies per file, so each smaller on-demand rule arrives in full."
+  },
+  {
+   "t": "Cut details already visible in the schemas until the file fits the limit",
+   "ok": true,
+   "why": "Removing derivable material brings the file under the limit, so nothing is cut off."
+  },
+  {
+   "t": "Reorder the file so that the conventions now being missed appear at the top",
+   "ok": false,
+   "why": "Truncation still happens; a different set of conventions is now the one left out."
+  },
+  {
+   "t": "Add a second glob to `paths` so the rule is triggered by more schema files",
+   "ok": false,
+   "why": "Loading more often does not change how much of the file is delivered."
+  },
+  {
+   "t": "Add a heading at the end asking Claude to treat later conventions as required",
+   "ok": false,
+   "why": "Text past the cut is not in context, so an instruction placed there cannot be seen."
+  }
+ ],
+ "takeaway": "Keep each scoped rule small; oversized on-demand files arrive truncated.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "3.3",
+ "scenario": 6,
+ "angle": "Claude Code rules do not affect production API calls",
+ "difficulty": "medium",
+ "stem": "A developer adds a rule scoped to `prompts/extraction/**` saying dates must be returned in ISO format, then redeploys the service, which calls the Messages API with the prompt files. Production output is unchanged. Claude Code sessions in the repository do follow it. What is the explanation?",
+ "options": [
+  {
+   "t": "Rules guide Claude Code sessions; the service sends only what its code puts in the request",
+   "ok": true,
+   "why": "`.claude/rules/` is read by Claude Code. The deployed service does not include it, so the instruction belongs in the prompt."
+  },
+  {
+   "t": "Rules reach the API only after the files they are scoped to are edited once more",
+   "ok": false,
+   "why": "Editing a file in Claude Code loads the rule into that session, never into the service's API calls."
+  },
+  {
+   "t": "Rules need an unscoped form before the Messages API will apply them to requests",
+   "ok": false,
+   "why": "Scope is irrelevant here, since the API does not read rule files at all."
+  },
+  {
+   "t": "Rules take effect in the API only after the deployment's prompt cache has expired",
+   "ok": false,
+   "why": "Caching concerns repeated request content, and the rule text was never part of any request."
+  }
+ ],
+ "takeaway": "Instructions for a deployed application go in its prompts, not in Claude Code rule files.",
+ "source": "https://code.claude.com/docs/en/memory"
+}
+]

@@ -1,0 +1,169 @@
+[
+{"objective":"2.5","scenario":1,"angle":"replace_all for intended change to every occurrence","difficulty":"easy",
+"stem":"The support agent maintains a reply-template file. The returns window changed, and the exact phrase \"within 14 days\" appears nine times. Every one of them refers to returns and must now read \"within 30 days\". The agent's first Edit call failed because the text is not unique. What should it do?",
+"options":[
+{"t":"Call Edit once with replace_all set to true for that exact phrase","ok":true,"why":"All nine matches are meant to change, so replacing every occurrence in one call is correct and complete."},
+{"t":"Call Edit nine times, adding surrounding lines to each to make it unique","ok":false,"why":"This works but costs many calls and risks missing one. The careful anchoring is needed only when some matches must stay."},
+{"t":"Read the file, retype it with the new phrase, and Write it all back","ok":false,"why":"Regenerating a whole file to change one repeated phrase risks altering other text along the way."},
+{"t":"Call Edit with a shorter old_string, such as just the number 14","ok":false,"why":"A shorter string matches even more places, including unrelated numbers, and still is not unique."}
+],
+"takeaway":"When every occurrence should change, use Edit with replace_all.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":1,"angle":"environment variables do not persist between Bash calls","difficulty":"medium",
+"stem":"While diagnosing a billing dispute, the agent runs export LEDGER_ENV=sandbox in one Bash call, then runs the ledger query script in the next. The script connects to production, its default. What is the cause and the right fix?",
+"options":[
+{"t":"Bash output is cached between calls, so the agent should add a no-cache option to the script","ok":false,"why":"Nothing is cached here. The script ran again and simply did not see the variable."},
+{"t":"The script reads variables once at install time, so the agent should reinstall it first","ok":false,"why":"Environment variables are read when a program runs, not at install. Reinstalling would not carry the value over."},
+{"t":"Exports do not carry between calls, so set the variable in the same command as the script","ok":true,"why":"Each command runs in its own shell process. Writing LEDGER_ENV=sandbox on the same line makes the script see it."},
+{"t":"The working directory was reset between calls, so the agent should use an absolute path","ok":false,"why":"The script was found and ran, so the path is fine. What was lost is the variable."}
+],
+"takeaway":"Set needed environment variables in the same Bash command that uses them.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":1,"angle":"Grep skips gitignored files unless path is given","difficulty":"medium",
+"stem":"The agent is asked to find a customer's order number in today's export. Grep over the repository returns no matches, yet a teammate can see the number in exports/orders-today.csv. The exports folder is listed in .gitignore. What should the agent do next?",
+"options":[
+{"t":"Report that the order is not in the export, because the search of the repository was empty","ok":false,"why":"The empty result came from the file being skipped, so this conclusion would give the customer wrong information."},
+{"t":"Run Grep again on that file's own path, since a directory search skips gitignored files","ok":true,"why":"Grep respects .gitignore during a search, but searches an ignored file when its path is given directly."},
+{"t":"Run Grep again with a case-insensitive regular expression across the whole repository","ok":false,"why":"Case is not the problem with a numeric order number. A directory search would still skip the ignored file."},
+{"t":"Remove the exports entry from .gitignore and repeat the same search across the repository","ok":false,"why":"This changes a tracked project file and risks committing customer data, just to run one search."}
+],
+"takeaway":"To search a gitignored file with Grep, point it at that path.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":1,"angle":"escape regex metacharacters when searching literal text","difficulty":"medium",
+"stem":"The agent needs every log line containing the literal text refund.apply(. Its Grep call fails with an error from the search engine, as shown. What is the right correction?",
+"exhibit":{"title":"Tool call","lang":"text","code":"Grep(pattern=\"refund.apply(\", path=\"logs/\")\n\nregex parse error:\n    refund.apply(\n                ^\nerror: unclosed group"},
+"options":[
+{"t":"Switch to Glob with the same text, which matches literal characters without any regex parsing","ok":false,"why":"Glob matches file names and paths, not file contents, so it cannot find log lines."},
+{"t":"Add a closing parenthesis so the pattern reads refund.apply() and the group is complete","ok":false,"why":"This forms an empty group, which matches nothing extra and no longer requires a parenthesis in the line."},
+{"t":"Read every file in the logs folder and look through the text for the call by eye","ok":false,"why":"Loading all the logs wastes context when a corrected pattern finds the lines directly."},
+{"t":"Escape the special characters, so the pattern is written as refund\\.apply\\(","ok":true,"why":"Grep takes regular expressions, so a literal parenthesis and dot need escaping to be matched as text."}
+],
+"takeaway":"Grep patterns are regular expressions; escape punctuation that should match literally.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":2,"angle":"find importers by content search rather than file names","difficulty":"easy",
+"stem":"Before deleting a deprecated module called legacy-dates, you want Claude to list every source file that imports it. Files that use it have no common naming pattern and sit in many folders. Which approach fits?",
+"options":[
+{"t":"Glob for **/*legacy-dates* and treat the matching files as the list of importers","ok":false,"why":"Glob matches file names. This finds the module itself and its tests, not the files whose contents import it."},
+{"t":"Grep the source tree for import and require statements that name legacy-dates","ok":true,"why":"The evidence is inside the files, so a content search for the import forms returns the files that depend on it."},
+{"t":"Read the module's own file and follow the list of functions that it exports","ok":false,"why":"A module's file shows what it offers, not who uses it. Callers have to be searched for elsewhere."},
+{"t":"Glob for **/*.ts and then Read each file to check its import lines one by one","ok":false,"why":"This is complete but loads the whole codebase into context when a single content search does it."}
+],
+"takeaway":"Use Grep to find files by what they contain and Glob to find them by name.",
+"source":"Exam guide"},
+
+{"objective":"2.5","scenario":3,"angle":"verify no leftover references including config and docs","difficulty":"medium",
+"stem":"A subagent renamed the source type code webdoc to web_page using Edit in the three Python files it knew about. The code is also a string that may appear in prompt templates, JSON config and notes. Before reporting success, what should it do?",
+"options":[
+{"t":"Grep the whole repository for webdoc and review every match that remains","ok":true,"why":"A string value can live outside the known files. A repository-wide content search shows exactly what was missed."},
+{"t":"Run the Python test suite and report success if each of the tests passes","ok":false,"why":"Tests may not exercise prompt templates or config, so a stale value there would pass unnoticed."},
+{"t":"Read the three edited files again and confirm the new value is spelled right","ok":false,"why":"This checks the edits that were made but says nothing about files that were never touched."},
+{"t":"Glob for files with webdoc in their names and rename any that turn up","ok":false,"why":"The concern is the string inside files. File names would not reveal a stale value in a template."}
+],
+"takeaway":"After a rename, search the whole repository for the old string before declaring it done.",
+"source":"Exam guide"},
+
+{"objective":"2.5","scenario":3,"angle":"issue independent reads together in one turn","difficulty":"medium",
+"stem":"A document analysis subagent must read six unrelated report files, all of whose paths it already has. Traces show one Read per model turn, so most of the elapsed time is spent waiting between turns. No file's content affects which others are read. What should change?",
+"options":[
+{"t":"Spawn a separate subagent for each file so that the six reads happen in isolation","ok":false,"why":"Six subagents add startup cost and summaries that lose detail, when one agent can simply request all the files."},
+{"t":"Concatenate the six files with a Bash command and then read the combined output","ok":false,"why":"This blurs which text came from which report, which matters for citation, and large output may be cut off."},
+{"t":"Prompt the subagent to request all six Read calls together in a single response","ok":true,"why":"The reads do not depend on each other, so they can be requested at once and returned in one turn."},
+{"t":"Grep all six files for the topic word and analyze the matching lines without reading","ok":false,"why":"Matching lines lose the surrounding argument, so this trades analysis quality for speed."}
+],
+"takeaway":"Request independent tool calls in the same turn.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+
+{"objective":"2.5","scenario":4,"angle":"trace usage through re-exported names in wrapper module","difficulty":"hard",
+"stem":"An engineer asks the agent for every place that sends email. Grep for sendRaw, the low-level function, finds only one file: a wrapper that re-exports it under other names and adds two helpers. What should the agent do next?",
+"exhibit":{"title":"mail/index.ts","lang":"ts","code":"import { sendRaw } from \"./smtp\";\n\nexport { sendRaw as deliver };\nexport const sendReceipt = (o) =>\n  sendRaw(receipt(o));\nexport const sendAlert = (m) =>\n  sendRaw(alert(m));"},
+"options":[
+{"t":"Report the wrapper as the single caller, since no other file mentions the sendRaw function","ok":false,"why":"Other files use the new names, so this misses every real sender behind the wrapper."},
+{"t":"Search for each exported name, deliver, sendReceipt and sendAlert, across the code","ok":true,"why":"Callers refer to the wrapper's names, so each exported name has to be searched to find them."},
+{"t":"Grep for the word send across the codebase and list every file that has a match","ok":false,"why":"This misses calls to deliver and pulls in unrelated uses of the word send."},
+{"t":"Read the smtp module to see which other modules it imports and which it exports","ok":false,"why":"That shows the low-level implementation, not who calls the wrapper's functions."}
+],
+"takeaway":"To trace usage through a wrapper, list its exported names and search for each.",
+"source":"Exam guide"},
+
+{"objective":"2.5","scenario":4,"angle":"Edit old_string must match exact text without line prefixes","difficulty":"medium",
+"stem":"After reading a legacy file, the agent calls Edit with an old_string it assembled from the Read output. The call fails with \"string not found\", although the line is visibly present. The file is indented with tabs, and the old_string begins with a line number followed by four spaces. What is the fix?",
+"options":[
+{"t":"Use Write to replace the whole file with the version that the agent has in mind","ok":false,"why":"A full rewrite of a legacy file is risky when the problem is just a malformed search string."},
+{"t":"Set replace_all to true so that Edit can apply the change wherever the text occurs","ok":false,"why":"replace_all handles several matches. Here there are none, because the string does not match the file."},
+{"t":"Copy the text exactly as in the file, with its tabs and without the line number","ok":true,"why":"Edit does exact replacement. The line number is display output, and spaces do not match the file's tabs."},
+{"t":"Convert the file's tabs to spaces with a Bash command and then retry the Edit","ok":false,"why":"This rewrites indentation across a legacy file, creating a large unrelated diff to fix one call."}
+],
+"takeaway":"Edit needs an exact copy of the file text, including whitespace and excluding line numbers.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":4,"angle":"list matching files first when a pattern is very broad","difficulty":"medium",
+"stem":"The agent is exploring an unfamiliar 2-million-line system and needs to learn which areas deal with \"invoice\". The word is extremely common. Which first Grep call makes the best use of context?",
+"options":[
+{"t":"Content mode with several lines of context around every match of invoice","ok":false,"why":"With a very common word this floods the context with lines before the agent knows where to look."},
+{"t":"Content mode for invoice, limited to the first folder in alphabetical order","ok":false,"why":"Alphabetical order says nothing about relevance, so whole areas of the system would be missed."},
+{"t":"Glob for **/*invoice* and take the matching paths as the complete set","ok":false,"why":"This is cheap but misses code that handles invoices in files named for something else."},
+{"t":"Files-with-matches mode, then content searches inside the promising folders","ok":true,"why":"A list of paths shows the spread cheaply, and detail is loaded only for the areas that matter."}
+],
+"takeaway":"Start broad searches by listing files, then pull matching lines where it matters.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":4,"angle":"run a long-lived server as a background command","difficulty":"medium",
+"stem":"To check generated boilerplate, the agent must start a local development server and then call two endpoints against it. Its first attempt ran the server as a normal Bash command, which did not return until it timed out. What should it do?",
+"options":[
+{"t":"Start the server with run_in_background, then call the endpoints from later commands","ok":true,"why":"The server keeps running while the agent goes on working, so the endpoint calls can be made against it."},
+{"t":"Raise the command timeout to the maximum so that the server has longer to stay up","ok":false,"why":"A server does not exit by itself. A longer timeout just blocks the agent for longer."},
+{"t":"Call the endpoints first and start the server afterwards in the same Bash session","ok":false,"why":"Nothing is listening before the server starts, so the calls would fail."},
+{"t":"Read the route handlers and infer what the two endpoints would have returned","ok":false,"why":"Reading code does not verify behavior. The task is to check the running endpoints."}
+],
+"takeaway":"Run long-lived processes in the background so the agent can keep working.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":5,"angle":"long test run exceeds default Bash timeout","difficulty":"medium",
+"stem":"In a CI job, the review agent runs the integration tests to confirm a suspected bug. The suite takes about six minutes and the call is cut off after two. The agent needs the result before it writes its comment. What should it do?",
+"options":[
+{"t":"Pass a longer timeout on that Bash call so the suite can finish in the foreground","ok":true,"why":"The default is two minutes and the call can request more, up to the configured ceiling, which covers six minutes."},
+{"t":"Start the suite in the background and write the review comment while it is running","ok":false,"why":"The comment depends on the result, so writing it before the suite finishes risks a wrong claim."},
+{"t":"Run the same command again, since test runs are faster once files are warmed up","ok":false,"why":"A warm cache will not turn six minutes into two, so the call would be cut off again."},
+{"t":"Report that the bug is confirmed, as a timeout indicates that the code is hanging","ok":false,"why":"The suite is known to take six minutes, so the cutoff is no evidence of a bug."}
+],
+"takeaway":"For a slow command whose result you need, raise that call's timeout.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":5,"angle":"multiline Grep for calls split across lines","difficulty":"hard",
+"stem":"A review agent must flag any query(...) call whose argument list includes skipAuth. It greps for query\\(.*skipAuth and finds nothing. The diff shows a call formatted with each argument on its own line, including skipAuth: true. What should the agent change?",
+"options":[
+{"t":"Search for skipAuth alone and flag every line in the repository that contains it","ok":false,"why":"This also flags definitions, comments and calls to other functions, which raises false positives in review."},
+{"t":"Enable multiline matching and let the pattern span the lines inside the call","ok":true,"why":"Patterns match within one line by default. Multiline mode lets query( and skipAuth be found on different lines."},
+{"t":"Escape the dot and star so that the pattern is treated as literal punctuation","ok":false,"why":"Escaping would search for a literal dot and star, which the code does not contain."},
+{"t":"Restrict the search to the changed files with a glob filter and repeat the pattern","ok":false,"why":"Scoping reduces noise, but the pattern still cannot cross line breaks, so the call stays unmatched."}
+],
+"takeaway":"Turn on multiline matching when the text you want can span several lines.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":6,"angle":"Read refuses binary spreadsheet so use a script","difficulty":"medium",
+"stem":"The extraction agent receives a supplier price list as an .xlsx file. Calling Read on it returns an error saying the file type is binary. The agent has Bash, and Python with a spreadsheet library is installed. What should it do?",
+"options":[
+{"t":"Call Read again with offset and limit so that the file is loaded in smaller pieces","ok":false,"why":"Paging helps large text files. The refusal here is about the file type, not its size."},
+{"t":"Grep the .xlsx file for product codes and extract whatever matching lines come back","ok":false,"why":"The format is compressed, so a text search will not reliably see the cell contents."},
+{"t":"Run a short script through Bash that loads the sheets and prints rows as text","ok":true,"why":"A library can parse the format and emit plain text, which the agent can then extract from."},
+{"t":"Copy the file to a name ending in .txt so that Read accepts it and returns the text","ok":false,"why":"Renaming does not convert the contents, which remain compressed binary data."}
+],
+"takeaway":"Convert formats Read cannot handle with a script run through Bash.",
+"source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":6,"angle":"targeted Edit for small change in large config file","difficulty":"hard",
+"stem":"The extraction agent must add one field to a 1,200-line JSON schema file that downstream systems rely on. The field belongs right after a property whose text block is unique in the file. Which TWO actions should it take? (Select TWO.)",
+"options":[
+{"t":"Use Edit with the unique property block as old_string and add the new field after it","ok":true,"why":"A targeted replacement changes only the intended spot, leaving the rest of the file byte for byte."},
+{"t":"Regenerate the whole schema with Write from the agent's understanding of the fields","ok":false,"why":"Rewriting 1,200 lines from understanding risks silently dropping or altering fields that consumers depend on."},
+{"t":"Run a parser on the file after the change to confirm that it is still valid JSON","ok":true,"why":"An inserted property can leave a missing comma or bracket, and a parse check catches that before consumers do."},
+{"t":"Append the new field at the end of the file with a Bash redirect to avoid matching","ok":false,"why":"Text after the closing brace makes invalid JSON and is not in the required position."},
+{"t":"Use Edit with replace_all on the closing brace text so the insert cannot be missed","ok":false,"why":"Closing braces occur throughout a schema, so this would insert the field in many wrong places."}
+],
+"takeaway":"Change large files with a targeted Edit and verify the result still parses.",
+"source":"https://code.claude.com/docs/en/tools-reference"}
+]

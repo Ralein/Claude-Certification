@@ -1,0 +1,702 @@
+[
+ {
+  "objective": "4.2",
+  "angle": "Missing result for one parallel tool call",
+  "difficulty": "medium",
+  "stem": "A travel app's tool loop works until Claude asks for flights and hotels in the same turn. The next request then fails with a 400 saying a tool_use id has no matching tool_result. The handler runs content.find() for a tool_use block and answers it. What is the fix?",
+  "options": [
+   {
+    "t": "Run every tool_use block and return all results in one user message",
+    "ok": true,
+    "why": "The handler answers only the first call. Each tool_use in the turn needs a matching result in the next user message."
+   },
+   {
+    "t": "Send each tool result in its own user message as the tool finishes",
+    "ok": false,
+    "why": "Results for one assistant turn belong together in the next message, so splitting them leaves calls unanswered."
+   },
+   {
+    "t": "Retry the failing request with backoff until the API accepts it",
+    "ok": false,
+    "why": "A 400 means the request is malformed, so resending it unchanged fails the same way."
+   },
+   {
+    "t": "Delete the unanswered tool_use block from the history before sending",
+    "ok": false,
+    "why": "This silently drops the hotel search Claude asked for and edits the model's own turn."
+   }
+  ],
+  "takeaway": "Answer every tool_use block of a turn in a single user message.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Text block placed before tool_result causes rejection",
+  "difficulty": "medium",
+  "stem": "A developer added a reminder to each turn that follows a tool call. Every such request now returns a 400 saying tool_use ids lack tool_result blocks immediately after. The message is shown. What should change?",
+  "exhibit": {
+   "title": "User message sent",
+   "lang": "json",
+   "code": "{\n  \"role\": \"user\",\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Reply in French.\"},\n    {\"type\": \"tool_result\",\n     \"tool_use_id\": \"toolu_7Qx\",\n     \"content\": \"Order shipped\"}\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Send the text and the tool_result as two separate user messages, text first",
+    "ok": false,
+    "why": "The result would then not directly follow the tool call, which produces the same rejection."
+   },
+   {
+    "t": "Put the tool_result first and move the standing reminder to the system prompt",
+    "ok": true,
+    "why": "Results must come first in the content array, and a standing instruction belongs in the system prompt rather than each turn."
+   },
+   {
+    "t": "Add is_error set to false so the API treats the result block as complete",
+    "ok": false,
+    "why": "is_error only reports tool failure. Its absence already means success and does not affect ordering."
+   },
+   {
+    "t": "Drop the tool_use block from the assistant turn and keep the text reminder",
+    "ok": false,
+    "why": "The history would then contain a result with no matching call, which is also invalid."
+   }
+  ],
+  "takeaway": "tool_result blocks come first in the user message that answers a call.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Appending text after results yields empty replies",
+  "difficulty": "hard",
+  "stem": "A procurement agent sometimes returns an empty response with stop_reason end_turn right after a tool call. Requests are accepted without error. The team's wrapper appends the text \"Here is the result\" after every tool_result block. Retrying the same request rarely helps. What should they change first?",
+  "options": [
+   {
+    "t": "Raise max_tokens so the model has more room to write after tools",
+    "ok": false,
+    "why": "The response ends by choice with end_turn, not at a limit, so more room changes nothing."
+   },
+   {
+    "t": "Retry empty responses a few more times before showing an error",
+    "ok": false,
+    "why": "The same history produces the same tendency, and the stem says retries rarely help."
+   },
+   {
+    "t": "Stop appending text and send only the tool_result blocks",
+    "ok": true,
+    "why": "Text after each result teaches the pattern that a user speaks after every tool, so Claude ends its turn."
+   },
+   {
+    "t": "Send \"Please continue\" whenever a response comes back empty",
+    "ok": false,
+    "why": "This is a last resort that treats the symptom while the wrapper keeps causing it."
+   }
+  ],
+  "takeaway": "Do not add text after tool results; it can end Claude's turn early.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "4.2",
+  "angle": "History saves only text and drops tool_use blocks",
+  "difficulty": "medium",
+  "stem": "A chat service keeps each assistant turn in its database. Tool calls work during the current request, but after a page reload, sending a pending tool result fails with a 400 about an unexpected tool_use_id. The rebuilt messages are shown. What is the root cause?",
+  "options": [
+   {
+    "t": "The stored turn lost its tool_use block, so the result matches no call",
+    "ok": true,
+    "why": "A tool_result must answer a tool_use in the preceding assistant turn, and only its text was saved."
+   },
+   {
+    "t": "The tool returned too much data for the next request to accept it",
+    "ok": false,
+    "why": "Size problems raise other errors. This message is about an id with no matching call."
+   },
+   {
+    "t": "The conversation needs a server-side session id to link the two turns",
+    "ok": false,
+    "why": "The Messages API is stateless. Continuity comes from the messages the application sends."
+   },
+   {
+    "t": "The model produced an invalid id that the API cannot later recognize",
+    "ok": false,
+    "why": "The id was fine when issued. It disappears because the application did not store the block."
+   }
+  ],
+  "takeaway": "Store and resend the assistant content blocks as they were returned.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+  "exhibit": {
+   "title": "Stored history and next request",
+   "lang": "json",
+   "code": "[{\"role\":\"user\",\"content\":\"Where is order 88?\"},\n {\"role\":\"assistant\",\n  \"content\":\"I'll look that up.\"},\n {\"role\":\"user\",\"content\":[\n   {\"type\":\"tool_result\",\n    \"tool_use_id\":\"toolu_4Kd\",\n    \"content\":\"Shipped\"}]}]"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "Code assumes the first content block is text",
+  "difficulty": "easy",
+  "stem": "After a team enabled adaptive thinking, some requests crash in their handler, which reads response.content[0].text. Other requests still work. The raw responses for the failing requests contain complete answers. What is the fix?",
+  "options": [
+   {
+    "t": "Select blocks by type and join the text of the text blocks",
+    "ok": true,
+    "why": "A thinking block can come first, so position is unreliable. Filtering by type works with or without thinking."
+   },
+   {
+    "t": "Read response.content[1].text, which follows the thinking",
+    "ok": false,
+    "why": "Claude decides per request whether to think, so the text is not always second."
+   },
+   {
+    "t": "Disable adaptive thinking so that text is always first",
+    "ok": false,
+    "why": "This removes a wanted capability to protect fragile parsing, and tool calls could still shift positions."
+   },
+   {
+    "t": "Retry the request until the first block returned is text",
+    "ok": false,
+    "why": "The responses are valid and complete. Retrying wastes calls on a parsing bug."
+   }
+  ],
+  "takeaway": "Pick content blocks by type, never by position.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Parsing partial tool input during streaming",
+  "difficulty": "medium",
+  "stem": "A form-filling app streams responses that call a save_record tool. It runs JSON.parse on each input_json_delta as it arrives and throws syntax errors, although non-streaming requests work. What should the handler do?",
+  "options": [
+   {
+    "t": "Buffer the fragments and parse once the content block has stopped",
+    "ok": true,
+    "why": "Each delta is a piece of the JSON string, so it becomes parseable only once the block is complete."
+   },
+   {
+    "t": "Wrap each parse in try/catch and skip fragments that fail to parse",
+    "ok": false,
+    "why": "Skipping fragments discards parts of the arguments, so the saved record would be wrong or empty."
+   },
+   {
+    "t": "Enable strict tool use so that every delta is valid JSON by itself",
+    "ok": false,
+    "why": "Strict mode constrains the complete input to the schema. Streaming still delivers it in pieces."
+   },
+   {
+    "t": "Turn off streaming for the whole app so that inputs arrive complete",
+    "ok": false,
+    "why": "This avoids the bug by giving up streaming, when buffering one block solves it."
+   }
+  ],
+  "takeaway": "Streamed tool input is fragments; assemble before parsing.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Error event mid-stream after HTTP 200",
+  "difficulty": "medium",
+  "stem": "A news app streams summaries. During busy hours some summaries end abruptly yet are saved as finished. The handler checks for HTTP 200 at the start, then appends every text delta until the connection closes. What is missing?",
+  "options": [
+   {
+    "t": "Handling error events and requiring message_stop before saving",
+    "ok": true,
+    "why": "Errors such as overload can arrive inside a stream after 200, so completion must be confirmed by the terminal event."
+   },
+   {
+    "t": "A larger max_tokens value so long summaries are not cut off",
+    "ok": false,
+    "why": "Cuts clustered in busy hours point to stream errors, and a limit stop would be reported in message_delta."
+   },
+   {
+    "t": "A check that the HTTP status is still 200 once the stream closes",
+    "ok": false,
+    "why": "The status was sent before the body, so it cannot change to reflect a later failure."
+   },
+   {
+    "t": "A minimum length rule that rejects summaries shorter than usual",
+    "ok": false,
+    "why": "Length is a guess. A long partial summary passes and a short complete one fails."
+   }
+  ],
+  "takeaway": "A 200 status does not mean a stream finished successfully.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Truncated tool call needs a higher max_tokens",
+  "difficulty": "medium",
+  "stem": "An agent writes reports through a write_file tool. For long reports the tool receives empty or partial arguments, and the response shows stop_reason max_tokens. Short reports work. What should the loop do?",
+  "options": [
+   {
+    "t": "Run the tool with the partial input and let Claude append the rest",
+    "ok": false,
+    "why": "A cut-off tool call is not a reliable input, and running it can write a corrupted file."
+   },
+   {
+    "t": "Return is_error and ask Claude to resend the same call in full",
+    "ok": false,
+    "why": "With an unchanged limit the same long call is cut off again, so the loop cannot progress."
+   },
+   {
+    "t": "Raise max_tokens and retry the request without running the cut call",
+    "ok": true,
+    "why": "The tool call did not fit in the output budget, so it needs more room before anything is executed."
+   },
+   {
+    "t": "Tell Claude in the system prompt to keep every report very short",
+    "ok": false,
+    "why": "This changes the product's output to fit an arbitrary limit that the application controls."
+   }
+  ],
+  "takeaway": "Never execute a tool call that was cut off by max_tokens.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Retrying a request that is itself invalid",
+  "difficulty": "easy",
+  "stem": "A batch script's logs show the same request failing 8 times in a row with the entry below, each after a longer backoff. The job is now far behind schedule. What should the retry logic do with this error?",
+  "exhibit": {
+   "title": "Job log",
+   "lang": "text",
+   "code": "attempt=8 status=400 type=invalid_request_error\nmessage=\"max_tokens: Field required\"\nnext_retry_in=256s"
+  },
+  "options": [
+   {
+    "t": "Keep retrying, but cap the backoff delay at thirty seconds",
+    "ok": false,
+    "why": "Shorter waits only make the certain failure happen more often. The request body is still wrong."
+   },
+   {
+    "t": "Add random jitter so that retries from workers spread out",
+    "ok": false,
+    "why": "Jitter helps with overload and rate limits. This request is rejected for its content."
+   },
+   {
+    "t": "Fail the request at once and surface it for a code fix",
+    "ok": true,
+    "why": "A 400 for a missing field will not succeed unchanged, so retries only delay the job."
+   },
+   {
+    "t": "Switch the request to a different model tier and try again",
+    "ok": false,
+    "why": "Another model validates the same required field, so the request would still be rejected."
+   }
+  ],
+  "takeaway": "Retry transient errors, not invalid requests.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Immediate retries ignore the retry-after header",
+  "difficulty": "medium",
+  "stem": "A custom HTTP client runs a nightly job with 200 parallel workers and hits 429 rate_limit_error. It retries instantly, up to 50 times, and many items end up failed. Responses carry a retry-after header. Which changes address the cause? (Select TWO.)",
+  "options": [
+   {
+    "t": "Wait the retry-after time, then back off with jitter if it repeats",
+    "ok": true,
+    "why": "The server states when capacity returns. Instant retries burn attempts and add load while the limit still applies."
+   },
+   {
+    "t": "Pace the workers so that the job's request and token rate fits the limit",
+    "ok": true,
+    "why": "Two hundred workers send more than the limit allows, so throttling at the source prevents most rejections."
+   },
+   {
+    "t": "Raise the retry count from 50 to 500 so that each item gets through",
+    "ok": false,
+    "why": "More instant attempts fail for the same reason and keep hammering a limit that is still in force."
+   },
+   {
+    "t": "Treat 429 like a 400 and drop the item without any further attempt",
+    "ok": false,
+    "why": "A rate limit is temporary, so discarding work loses items that would succeed shortly."
+   },
+   {
+    "t": "Lower max_tokens on each retry until the request is finally accepted",
+    "ok": false,
+    "why": "This risks truncating results and does not respect the wait the server asked for."
+   }
+  ],
+  "takeaway": "Honor retry-after and keep the request rate within limits.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Loop exits on any text block, skipping tools",
+  "difficulty": "hard",
+  "stem": "An inventory agent often replies \"Let me check the warehouse system\" and then nothing happens. Raw responses for these runs contain that sentence and a tool_use block, with stop_reason tool_use. The loop stops as soon as a response contains text. What is the fix?",
+  "options": [
+   {
+    "t": "Tell Claude in the system prompt to call tools without any preamble",
+    "ok": false,
+    "why": "This may hide the problem often, but the loop still breaks whenever text accompanies a call."
+   },
+   {
+    "t": "Continue the loop based on stop_reason tool_use, not on text",
+    "ok": true,
+    "why": "The model did ask for the tool. The loop wrongly treats the accompanying sentence as a final answer."
+   },
+   {
+    "t": "Set tool_choice to any so that each response starts with a call",
+    "ok": false,
+    "why": "Forcing tools on every turn prevents a normal final answer and leaves the exit condition wrong."
+   },
+   {
+    "t": "Add to the tool description that Claude must call it, not mention it",
+    "ok": false,
+    "why": "Claude already calls it. The trace shows the call being ignored by the application."
+   }
+  ],
+  "takeaway": "Drive the agent loop from stop_reason, not from the presence of text.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Tool results never appended, causing repeated calls",
+  "difficulty": "easy",
+  "stem": "A new agent loops until someone kills it, calling lookup_tenant with identical input. The application logs show the tool succeeding every time. Each logged request body contains only the original user question. Which changes should be made? (Select TWO.)",
+  "options": [
+   {
+    "t": "Add the assistant turn and tool result to messages before calling again",
+    "ok": true,
+    "why": "The API is stateless, so without the call and its result Claude sees a fresh question and calls again."
+   },
+   {
+    "t": "Cap the loop's iterations and report an error when the cap is reached",
+    "ok": true,
+    "why": "A bound stops any future fault from running and billing without limit, and makes it visible."
+   },
+   {
+    "t": "State in the tool description that the tool should run just one time",
+    "ok": false,
+    "why": "Claude cannot know it already ran when the history never shows it, whatever the description says."
+   },
+   {
+    "t": "Move to a larger model tier so it remembers what it has already done",
+    "ok": false,
+    "why": "No tier remembers earlier requests. State comes entirely from what the application sends."
+   },
+   {
+    "t": "Cache the tool's output so that repeated calls return the answer faster",
+    "ok": false,
+    "why": "Faster repeats are still repeats, and the result still never reaches the model."
+   }
+  ],
+  "takeaway": "Send results back each turn and bound every agent loop.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Integration truncates tool output before the model",
+  "difficulty": "hard",
+  "stem": "A finance assistant reports that a client had 20 transactions last month, but the ledger shows 63. The database tool returns all 63. The captured request shows the tool_result content ending mid-record after about 20 rows. Where is the fault?",
+  "options": [
+   {
+    "t": "In the model, which invented a total rather than counting carefully",
+    "ok": false,
+    "why": "The model received only about 20 rows, so its answer matches what it was actually shown."
+   },
+   {
+    "t": "In the database query, which filtered out most of the month's rows",
+    "ok": false,
+    "why": "The tool returns all 63 records, so the loss happens after the query."
+   },
+   {
+    "t": "In the code that builds the tool_result, which cuts the output off",
+    "ok": true,
+    "why": "The data is complete at the tool and partial in the request, which places the loss in the application."
+   },
+   {
+    "t": "In the prompt, which should ask Claude to verify counts before replying",
+    "ok": false,
+    "why": "Verification cannot recover rows that were never sent to the model."
+   }
+  ],
+  "takeaway": "Compare what the tool returned with what the model actually received.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Unsubstituted template placeholder looks like hallucination",
+  "difficulty": "easy",
+  "stem": "Since yesterday's deploy, an HR assistant states leave rules that match no company policy. The system prompt is assembled from a template. The captured request is shown. What should be fixed first?",
+  "exhibit": {
+   "title": "Captured system field",
+   "lang": "text",
+   "code": "You are our HR assistant. Answer strictly from\nthe policy below.\n<policy>\n{{policy_text}}\n</policy>"
+  },
+  "options": [
+   {
+    "t": "Add an instruction telling Claude to say when it is unsure",
+    "ok": false,
+    "why": "A useful safeguard, but the policy is still missing, so every question would remain unanswerable."
+   },
+   {
+    "t": "Lower the effort level so that Claude improvises less often",
+    "ok": false,
+    "why": "Effort controls depth of work. It cannot supply a document that was never sent."
+   },
+   {
+    "t": "Fill the placeholder and fail the request if any remain",
+    "ok": true,
+    "why": "The policy was never inserted, so Claude had nothing to ground on. A guard stops the same bug recurring."
+   },
+   {
+    "t": "Paste a few correct example answers into the system prompt",
+    "ok": false,
+    "why": "Examples cover a few questions and leave the broken substitution in place."
+   }
+  ],
+  "takeaway": "Check the prompt that was really sent before blaming the model.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Context window exhaustion shown as complete answer",
+  "difficulty": "medium",
+  "stem": "In very long audit sessions, some answers stop halfway through a list. max_tokens is set far higher than the answers need. The handler checks only for max_tokens and treats every other value as complete. Which explanation fits best?",
+  "options": [
+   {
+    "t": "The response stopped with model_context_window_exceeded",
+    "ok": true,
+    "why": "Long history leaves little window for output, and this stop value marks truncation that the handler ignores."
+   },
+   {
+    "t": "The API silently lowered max_tokens for long requests",
+    "ok": false,
+    "why": "A token-limit stop would be reported as max_tokens, which the handler does check."
+   },
+   {
+    "t": "The model chose to end its list once it lost interest",
+    "ok": false,
+    "why": "That guess ignores that the problem appears in very long sessions and an unchecked stop value exists."
+   },
+   {
+    "t": "The server tool loop paused and returned pause_turn",
+    "ok": false,
+    "why": "pause_turn arises from server tool iteration limits, and nothing here says server tools are in use."
+   }
+  ],
+  "takeaway": "Treat model_context_window_exceeded as a truncated response.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "4.2",
+  "angle": "History trimming removes early user constraints",
+  "difficulty": "medium",
+  "stem": "A meal-planning chat follows a user's nut allergy for a while, then suggests almond cake around turn 30. The user stated the allergy in the first message. The backend sends the system prompt plus the latest 20 messages. What is the best fix?",
+  "options": [
+   {
+    "t": "Keep lasting user facts in a profile that every request includes",
+    "ok": true,
+    "why": "The first message fell out of the window. Durable constraints must be stored apart from the rolling history."
+   },
+   {
+    "t": "Raise the window from 20 messages to 40 to delay the same problem",
+    "ok": false,
+    "why": "A longer chat drops the allergy again, and safety cannot depend on conversation length."
+   },
+   {
+    "t": "Add a system rule telling Claude to remember all allergies it hears",
+    "ok": false,
+    "why": "Claude cannot remember a message that is no longer sent, however firm the rule."
+   },
+   {
+    "t": "Move to a larger model tier that pays closer attention to details",
+    "ok": false,
+    "why": "The detail is absent from the request, so no model can attend to it."
+   }
+  ],
+  "takeaway": "Persist critical facts outside the trimmed history.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Post-processing strips formatting from correct output",
+  "difficulty": "medium",
+  "stem": "Users of a recipe site see ingredient amounts such as \"12 cup\" where half a cup is meant. The logged raw API response says \"1/2 cup\". A cleanup function runs on the text before display. What should the developer conclude?",
+  "options": [
+   {
+    "t": "The model is inconsistent with fractions and needs examples",
+    "ok": false,
+    "why": "The raw response is correct, so there is no model output problem to correct."
+   },
+   {
+    "t": "The cleanup function corrupts correct output and needs a fix",
+    "ok": true,
+    "why": "The text is right when it leaves the API and wrong on screen, which isolates the fault to post-processing."
+   },
+   {
+    "t": "The prompt should require amounts written out as words",
+    "ok": false,
+    "why": "This works around the bug for fractions while the function keeps damaging other text."
+   },
+   {
+    "t": "The response was truncated before the slash could be sent",
+    "ok": false,
+    "why": "The logged response contains the slash, so nothing was lost in transit."
+   }
+  ],
+  "takeaway": "Compare raw output with what users see to locate the fault.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Whole-turn retry repeats a non-idempotent action",
+  "difficulty": "hard",
+  "stem": "Some customers are charged twice. When any step of an agent turn times out, the app restarts the whole turn from the user's message. Traces show create_charge succeeding, a later step timing out, then create_charge succeeding again. What fixes the cause? (Select TWO.)",
+  "options": [
+   {
+    "t": "Pass an idempotency key so a repeated charge is not applied again",
+    "ok": true,
+    "why": "The payment system can then recognize the same intended charge, whatever causes it to be requested twice."
+   },
+   {
+    "t": "Resume from the saved history, keeping the completed tool results",
+    "ok": true,
+    "why": "Restarting from the user message forgets the successful charge. Resuming shows Claude it already happened."
+   },
+   {
+    "t": "Tell Claude in the system prompt to charge each customer just once",
+    "ok": false,
+    "why": "On restart Claude sees no record of the earlier charge, so the instruction cannot prevent it."
+   },
+   {
+    "t": "Raise the timeout so that later steps are less likely to fail",
+    "ok": false,
+    "why": "Timeouts become rarer but any failure still repeats the charge."
+   },
+   {
+    "t": "Lower the effort level so that each turn finishes more quickly",
+    "ok": false,
+    "why": "Speed may reduce timeouts somewhat and leaves the unsafe restart behavior unchanged."
+   }
+  ],
+  "takeaway": "Make side effects idempotent and do not replay completed actions.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Shared history object leaks one user into another",
+  "difficulty": "medium",
+  "stem": "A clinic's chatbot occasionally greets a patient with another patient's name. It happens only under concurrent load. The server keeps one messages list in a module-level variable and appends every incoming chat to it. What is the root cause?",
+  "options": [
+   {
+    "t": "The model confuses users because the API keeps them in one session",
+    "ok": false,
+    "why": "The API holds no session between requests. It sees only the messages this server sends."
+   },
+   {
+    "t": "The server mixes conversations by sharing one list across all users",
+    "ok": true,
+    "why": "Concurrent chats write into the same history, so one patient's details are sent with another's request."
+   },
+   {
+    "t": "Prompt caching returns one user's cached reply to a different user",
+    "ok": false,
+    "why": "Caching reuses processed input prefixes and does not replay another request's answer."
+   },
+   {
+    "t": "The system prompt lacks a rule that forbids using other patients' names",
+    "ok": false,
+    "why": "A rule cannot make mixed history safe. The other patient's data should never be sent."
+   }
+  ],
+  "takeaway": "Keep conversation state separate per user and per session.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Agent SDK turn limit mistaken for under-acting",
+  "difficulty": "medium",
+  "stem": "An Agent SDK job that migrates config files often finishes with only some files changed. The wrapper prints \"done\" for any result. The final ResultMessage is shown. What is the correct diagnosis and response?",
+  "exhibit": {
+   "title": "ResultMessage",
+   "lang": "json",
+   "code": "{\n  \"type\": \"result\",\n  \"subtype\": \"error_max_turns\",\n  \"num_turns\": 10,\n  \"is_error\": true\n}"
+  },
+  "options": [
+   {
+    "t": "The model is under-acting, so demand thoroughness in the prompt",
+    "ok": false,
+    "why": "The run was stopped by a limit while still working. More insistence does not add turns."
+   },
+   {
+    "t": "The run hit the turn limit, so check the subtype and resume or raise it",
+    "ok": true,
+    "why": "The subtype shows the loop was cut off, which the wrapper misreports as success."
+   },
+   {
+    "t": "The context window filled, so compaction is needed before every run",
+    "ok": false,
+    "why": "The result names a turn limit, not a context problem."
+   },
+   {
+    "t": "A tool failed silently, so log each tool call and rerun the same job",
+    "ok": false,
+    "why": "Logging helps in general, but the result already states why the run ended."
+   }
+  ],
+  "takeaway": "Check the result subtype before treating an agent run as complete.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Mismatched tool_use_id on returned results",
+  "difficulty": "easy",
+  "stem": "An agent works for its first tool call and fails with a 400 on the second. Logs show the second tool_result carrying the same tool_use_id as the first, because the id is read once and stored. What is the fix?",
+  "options": [
+   {
+    "t": "Copy the id from the tool_use block that each result answers",
+    "ok": true,
+    "why": "Every call gets its own id, and a result must carry the id of the specific call it answers."
+   },
+   {
+    "t": "Generate a fresh unique id in the application for every result",
+    "ok": false,
+    "why": "An invented id matches no tool_use block, so the API rejects it as well."
+   },
+   {
+    "t": "Leave the id out and rely on result order to pair them up",
+    "ok": false,
+    "why": "tool_use_id is the required link between a result and its call."
+   },
+   {
+    "t": "Limit the agent to one tool call for each whole conversation",
+    "ok": false,
+    "why": "This removes needed capability to hide a one-line bookkeeping bug."
+   }
+  ],
+  "takeaway": "Pair each tool_result with its own call's id.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Client timeout on long non-streaming generations",
+  "difficulty": "hard",
+  "stem": "A contract drafting service sends non-streaming requests for 40-page drafts. Short documents succeed, but long ones fail after several minutes with connection timeouts at the company's proxy, before any response arrives. The team must keep drafting whole documents interactively. What is the best change?",
+  "options": [
+   {
+    "t": "Retry each timed-out request with exponential backoff and jitter",
+    "ok": false,
+    "why": "The same long generation meets the same idle limit again, repeating cost without finishing."
+   },
+   {
+    "t": "Lower max_tokens until every request returns before the cutoff",
+    "ok": false,
+    "why": "Drafts would be truncated, and the requirement is to produce whole documents."
+   },
+   {
+    "t": "Stream the response so that data keeps flowing during generation",
+    "ok": true,
+    "why": "A silent long request is what idle timeouts kill. Streaming keeps the connection active and suits an interactive user."
+   },
+   {
+    "t": "Submit each draft to Message Batches and poll for the result",
+    "ok": false,
+    "why": "Batches avoid long connections but offer no latency guarantee, which does not suit interactive drafting."
+   }
+  ],
+  "takeaway": "Stream long generations to avoid idle connection timeouts.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ }
+]

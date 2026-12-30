@@ -1,0 +1,707 @@
+[
+ {
+  "objective": "4.1",
+  "angle": "Bootstrapping test cases with synthetic generation and review",
+  "difficulty": "easy",
+  "stem": "A city library is building a new catalog assistant. There are no real user logs yet, and staff have written only 15 example questions. The team needs a few hundred varied test inputs before a pilot next month. What is the most practical approach?",
+  "options": [
+   {
+    "t": "Generate many variants with Claude and have staff review them",
+    "ok": true,
+    "why": "Generation gives volume and variety quickly, and staff review removes unrealistic or wrong cases before they are trusted."
+   },
+   {
+    "t": "Wait for the pilot and build the whole test set from its real logs",
+    "ok": false,
+    "why": "Real logs are valuable later, but the pilot would then launch with almost no evaluation behind it."
+   },
+   {
+    "t": "Run the 15 questions many times each to reach a few hundred results",
+    "ok": false,
+    "why": "Repeats measure stability on the same inputs and add no new topics or phrasing."
+   },
+   {
+    "t": "Ask staff to hand-write every case so each one is fully authentic",
+    "ok": false,
+    "why": "Hand-writing hundreds of cases is slow, and staff have produced only fifteen so far."
+   }
+  ],
+  "takeaway": "Use the model to expand a small seed set, then review the results.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Adversarial inputs belong in the eval set",
+  "difficulty": "medium",
+  "stem": "An agent summarizes resumes submitted by job applicants and suggests a shortlist rating. The eval holds 200 genuine resumes and scores well. A security reviewer notes that applicants control the text the model reads and may try to game the rating. What should be added to the eval?",
+  "options": [
+   {
+    "t": "Resumes with planted instructions, checking the rating holds",
+    "ok": true,
+    "why": "The threat is instructions hidden in untrusted text, so the eval must plant some and confirm that the ratings do not move."
+   },
+   {
+    "t": "More genuine resumes from a wider range of roles and career levels",
+    "ok": false,
+    "why": "Broader coverage helps accuracy but none of those documents tries to manipulate the model."
+   },
+   {
+    "t": "Very long resumes, to check that ratings survive large input sizes",
+    "ok": false,
+    "why": "Length is a useful edge case, but it does not test the manipulation risk the reviewer raised."
+   },
+   {
+    "t": "Repeated runs of each resume, to measure how stable ratings are",
+    "ok": false,
+    "why": "Stable ratings on honest resumes say nothing about what a planted instruction would do."
+   }
+  ],
+  "takeaway": "If users control the input, evaluate hostile inputs too.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Oversample rare critical segments and report separately",
+  "difficulty": "hard",
+  "stem": "A travel insurer's golden set of 300 claims mirrors live traffic, so it holds 3 medical evacuation claims. These are 1% of volume but carry most of the financial risk. The team must report whether the assistant handles them reliably. What should change?",
+  "options": [
+   {
+    "t": "Keep the set proportional to traffic and report one overall score",
+    "ok": false,
+    "why": "Proportional sampling suits an average-experience estimate, but three claims cannot show reliability on the risky type."
+   },
+   {
+    "t": "Add many evacuation claims and report that segment on its own",
+    "ok": true,
+    "why": "A larger sample of the critical type gives a usable estimate, and separate reporting keeps it from skewing the overall figure."
+   },
+   {
+    "t": "Count each of the 3 evacuation claims ten times in the score",
+    "ok": false,
+    "why": "Weighting changes the influence of the three cases without adding any new evidence about the segment."
+   },
+   {
+    "t": "Rebalance so every claim type has an equal share of one score",
+    "ok": false,
+    "why": "Equal shares give a combined number that no longer reflects typical traffic or isolates evacuation results."
+   }
+  ],
+  "takeaway": "Oversample rare high-stakes cases and report them separately.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Slice results to find a failing user segment",
+  "difficulty": "medium",
+  "stem": "A new prompt raises a bank assistant's overall pass rate from 84% to 88%. The breakdown below comes from the same run. The product owner wants to ship today, and Spanish-speaking customers are a committed launch market. What should the developer conclude?",
+  "exhibit": {
+   "title": "Pass rate by language",
+   "lang": "text",
+   "code": "language   cases   old_prompt   new_prompt\nEnglish    900     84%          91%\nSpanish    100     83%          61%\noverall    1000    84%          88%"
+  },
+  "options": [
+   {
+    "t": "The overall gain is real, so the prompt is ready to ship to everyone",
+    "ok": false,
+    "why": "The average hides a 22-point drop for a launch market, which the large English share outweighs."
+   },
+   {
+    "t": "The Spanish sample is too small to matter next to 900 English cases",
+    "ok": false,
+    "why": "A fall from 83% to 61% across 100 cases is large, and the market is a commitment."
+   },
+   {
+    "t": "The new prompt regresses Spanish and needs fixing before release there",
+    "ok": true,
+    "why": "Segment results show a serious regression for committed customers that the headline number conceals."
+   },
+   {
+    "t": "The grader is biased against Spanish, so that row should be ignored",
+    "ok": false,
+    "why": "The grader scored Spanish at 83% before. Bias is possible but must be checked, not assumed."
+   }
+  ],
+  "takeaway": "Read results by segment before trusting an average.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Case-by-case diff reveals newly broken behaviors",
+  "difficulty": "medium",
+  "stem": "After a prompt edit, the regression suite's score is 92% both before and after. The developer expected no change in behavior other than a new greeting. A user then reports that date handling broke. What should the eval report have shown to catch this?",
+  "options": [
+   {
+    "t": "Which cases flipped from pass to fail, and which from fail to pass",
+    "ok": true,
+    "why": "Equal totals can hide swaps. A per-case diff shows newly broken behaviors even when the sum is unchanged."
+   },
+   {
+    "t": "The average score to two more decimal places for each version",
+    "ok": false,
+    "why": "More precision on a total cannot reveal that different cases now make up the same total."
+   },
+   {
+    "t": "The number of output tokens used by each version of the prompt",
+    "ok": false,
+    "why": "Token counts track cost and length, not whether particular behaviors still work."
+   },
+   {
+    "t": "A judge's overall impression of each version across the suite",
+    "ok": false,
+    "why": "A summary impression is coarser than the per-case results and would likely miss one broken area."
+   }
+  ],
+  "takeaway": "Compare results case by case, not only the totals.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Change one variable at a time for attribution",
+  "difficulty": "easy",
+  "stem": "In one commit a developer switched model tier, rewrote the system prompt and changed two tool descriptions. The eval score dropped from 89% to 80%. The developer needs to know what caused the drop. What is the best way to find out?",
+  "options": [
+   {
+    "t": "Reapply the three changes one at a time and run the eval after each",
+    "ok": true,
+    "why": "Isolating each variable shows which change lowers the score, so the useful ones can be kept."
+   },
+   {
+    "t": "Revert the whole commit and treat the previous version as final",
+    "ok": false,
+    "why": "This restores the score but never identifies the cause, and it discards changes that may help."
+   },
+   {
+    "t": "Add instructions to the new prompt covering each failing case",
+    "ok": false,
+    "why": "Patching failures guesses at the cause, which may be the model or a tool description."
+   },
+   {
+    "t": "Ask a judge model to read the commit and name the harmful edit",
+    "ok": false,
+    "why": "An opinion about a diff is not evidence. Running the variants measures the effect directly."
+   }
+  ],
+  "takeaway": "Vary one thing per eval run when you need to know why.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Refresh golden set as production traffic shifts",
+  "difficulty": "medium",
+  "stem": "A telehealth intake assistant was evaluated with a golden set built at launch a year ago. It still scores 95%. Since then the company added pediatrics and a new insurance plan, and support tickets about wrong intake answers have doubled. What is the most likely gap, and its fix?",
+  "options": [
+   {
+    "t": "The model has degraded over time, so switch to a newer model tier",
+    "ok": false,
+    "why": "A fixed model version does not wear out. The products and the questions around it changed."
+   },
+   {
+    "t": "The set predates the changes, so add labeled cases from recent traffic",
+    "ok": true,
+    "why": "New services bring inputs the old set never tests, so a high score no longer describes what users ask."
+   },
+   {
+    "t": "The pass bar is too lenient, so raise the required score to 98%",
+    "ok": false,
+    "why": "A higher bar on year-old cases still ignores pediatrics and the new plan."
+   },
+   {
+    "t": "The grader has drifted, so relabel the original cases from scratch",
+    "ok": false,
+    "why": "The old labels may still be right. The missing coverage is for topics that did not exist then."
+   }
+  ],
+  "takeaway": "A golden set needs refreshing when the product or traffic changes.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Outdated reference answers after a policy change",
+  "difficulty": "easy",
+  "stem": "A hotel chain changed its cancellation window and updated the assistant's policy document. The eval score then fell from 94% to 82%, and every new failure resembles the one shown. What should the team do?",
+  "options": [
+   {
+    "t": "Update the expected answers for the cancellation cases",
+    "ok": true,
+    "why": "The assistant now follows the current policy. The reference answers are stale, so the grader marks correct replies wrong."
+   },
+   {
+    "t": "Revert the policy document until the eval passes again",
+    "ok": false,
+    "why": "This would make the assistant state a rule that no longer applies, just to satisfy old labels."
+   },
+   {
+    "t": "Add an instruction telling Claude to double-check dates",
+    "ok": false,
+    "why": "Claude already answers correctly. Prompting it differently would not fix wrong expectations."
+   },
+   {
+    "t": "Remove every cancellation case from the evaluation set",
+    "ok": false,
+    "why": "That hides an important topic from testing instead of correcting what counts as right."
+   }
+  ],
+  "takeaway": "When facts change, change the ground truth with them.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "Failed case",
+   "lang": "json",
+   "code": "{\n  \"question\": \"How late can I cancel for free?\",\n  \"expected\": \"Up to 24 hours before arrival\",\n  \"answer\": \"Up to 48 hours before arrival\",\n  \"policy_doc\": \"Free cancellation until 48h before arrival\",\n  \"result\": \"FAIL\"\n}"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Few-shot examples copied from eval contaminate it",
+  "difficulty": "medium",
+  "stem": "To fix failures, a developer pasted 12 failing eval cases with their correct answers into the system prompt as examples. The eval, which has 60 cases, jumped from 75% to 95%. Early users report no visible improvement. What is the soundest reading?",
+  "options": [
+   {
+    "t": "The score is inflated by answers now in the prompt",
+    "ok": true,
+    "why": "Those 12 cases account for the whole 20-point jump, and they show recall of answers rather than general ability."
+   },
+   {
+    "t": "Early users are too few to judge, so the 95% figure should stand",
+    "ok": false,
+    "why": "The leaked answers explain the gain without any user data, so the figure cannot stand."
+   },
+   {
+    "t": "The examples work, but users need more time to notice the change",
+    "ok": false,
+    "why": "Nothing shows the examples help new inputs, since only the copied cases are known to improve."
+   },
+   {
+    "t": "The grader has become more lenient toward the longer new prompt",
+    "ok": false,
+    "why": "Grading compares outputs with answers. A simpler explanation is that the answers are in the prompt."
+   }
+  ],
+  "takeaway": "Keep the cases you test on out of the prompt.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Online A/B test when offline cannot predict behavior",
+  "difficulty": "hard",
+  "stem": "Two versions of a shopping assistant both pass all offline quality and safety checks. The business goal is more completed purchases. Past offline scores have not tracked purchase rates, and the site has heavy traffic with reversible, low-risk interactions. How should the team choose?",
+  "options": [
+   {
+    "t": "Choose the version with the higher offline judge score",
+    "ok": false,
+    "why": "The team has seen that offline scores do not track purchases, which is the outcome that matters."
+   },
+   {
+    "t": "Ask five staff members which version they would buy from",
+    "ok": false,
+    "why": "A handful of insiders is a weak predictor of how many shoppers complete a purchase."
+   },
+   {
+    "t": "Run an A/B test on live traffic and compare the purchase rates",
+    "ok": true,
+    "why": "The goal is real behavior that offline tests do not predict, and risk is low enough to measure it directly."
+   },
+   {
+    "t": "Write more offline cases until one version clearly pulls ahead",
+    "ok": false,
+    "why": "More offline cases refine a measure already known not to predict the business result."
+   }
+  ],
+  "takeaway": "Measure user behavior online when offline scores cannot predict it.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Implicit user signals monitor quality in production",
+  "difficulty": "medium",
+  "stem": "An IT help desk assistant passed its offline eval and launched. Less than 1% of employees click the thumbs rating. The team wants an ongoing signal, at volume, of whether answers solve problems, plus a way to learn why they fail. What should it set up? (Select TWO.)",
+  "options": [
+   {
+    "t": "Track how often a chat is followed by a ticket on that issue",
+    "ok": true,
+    "why": "A follow-up ticket shows the answer failed, and it is recorded for every user without asking anyone to rate."
+   },
+   {
+    "t": "Review a regular sample of chats, led by those with tickets",
+    "ok": true,
+    "why": "The signal counts failures but not causes. Reading those transcripts shows what went wrong and what to test."
+   },
+   {
+    "t": "Chart the average length of answers for each week of use",
+    "ok": false,
+    "why": "Length is easy to collect but does not indicate whether the employee's problem was solved."
+   },
+   {
+    "t": "Treat the thumbs-up share from raters as the quality score",
+    "ok": false,
+    "why": "Under 1% of users is a thin, self-selected sample that may not represent most chats."
+   },
+   {
+    "t": "Rerun the launch test set weekly and report its pass rate",
+    "ok": false,
+    "why": "A fixed set checks for regressions but cannot show how current live problems are being resolved."
+   }
+  ],
+  "takeaway": "Pair a high-volume behavioral signal with transcript review.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Shadow mode before letting an agent act",
+  "difficulty": "hard",
+  "stem": "An agent that would approve or reject warranty claims scores 93% offline. Wrong decisions are costly to reverse. Operations staff suspect live claims are messier than the test set. Claims are currently decided by people. What is the best next evaluation step?",
+  "options": [
+   {
+    "t": "Let the agent decide a tenth of live claims and watch complaints",
+    "ok": false,
+    "why": "Real customers would receive hard-to-reverse decisions, and complaints arrive late and miss wrong approvals."
+   },
+   {
+    "t": "Double the offline test set using claims rewritten to look messy",
+    "ok": false,
+    "why": "Invented mess is a guess at live conditions, when real claims can be observed without risk."
+   },
+   {
+    "t": "Run it alongside staff on live claims and compare, without acting",
+    "ok": true,
+    "why": "Real inputs test the suspicion while people still decide, so disagreements can be studied with no customer harm."
+   },
+   {
+    "t": "Raise the offline target to 97% and launch once it is reached",
+    "ok": false,
+    "why": "A higher score on the same set cannot show how the agent copes with live claims."
+   }
+  ],
+  "takeaway": "Observe an agent on real traffic before it is allowed to act.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Isolate environment state between agent eval cases",
+  "difficulty": "medium",
+  "stem": "An agent eval runs 100 booking tasks in sequence against one test database. Many cases that pass when run alone fail in the full run, with traces like the one shown. What should be fixed?",
+  "options": [
+   {
+    "t": "The prompt, by telling the agent to ignore existing bookings",
+    "ok": false,
+    "why": "Real agents must respect bookings. The instruction would hide a test setup problem and teach wrong behavior."
+   },
+   {
+    "t": "The harness, by restoring a known database state per case",
+    "ok": true,
+    "why": "Earlier cases leave bookings behind that change later ones, so each case needs the same starting state."
+   },
+   {
+    "t": "The grader, by accepting a failed booking when rooms are taken",
+    "ok": false,
+    "why": "This passes runs that did not complete the task the case intended to test."
+   },
+   {
+    "t": "The run, by repeating each failed case until it passes once",
+    "ok": false,
+    "why": "Retries on contaminated state give order-dependent results and reward luck."
+   }
+  ],
+  "takeaway": "Each eval case should start from a clean, known state.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "Case 57 trace",
+   "lang": "text",
+   "code": "task: book room 204 for May 3\ntool_use: create_booking(room=204, date=\"05-03\")\ntool_result: error, already booked (ref BK-EVAL-031)\nassistant: \"Room 204 is taken that day.\"\nresult: FAIL (no booking created)"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Inject tool failures to test agent recovery behavior",
+  "difficulty": "medium",
+  "stem": "A dispatch agent must tell drivers when the route service is down and must not invent a route. The team's eval calls the real service, which almost never fails. They want to verify this behavior before release. What is the best method?",
+  "options": [
+   {
+    "t": "Return a simulated error result from the tool in chosen test cases",
+    "ok": true,
+    "why": "Controlled failure results reproduce the outage on demand, so the reply can be graded every time."
+   },
+   {
+    "t": "Run the eval repeatedly until the real service happens to fail",
+    "ok": false,
+    "why": "Rare natural failures make the test slow and unrepeatable, and it may never trigger."
+   },
+   {
+    "t": "Ask the agent in the user message to imagine the service is down",
+    "ok": false,
+    "why": "That tests how it answers a hypothetical, not how it handles an actual error result."
+   },
+   {
+    "t": "Add a system prompt rule forbidding invented routes and skip testing",
+    "ok": false,
+    "why": "The rule may help, but an untested rule is not evidence the behavior happens."
+   }
+  ],
+  "takeaway": "Mock tool results to test failure handling on demand.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Read transcripts to verify the grader itself",
+  "difficulty": "hard",
+  "stem": "A new eval for a math tutoring assistant reports 48%, far below what teachers saw in manual trials. The grading script is shown. The developer plans to rewrite the system prompt tonight. What should happen first?",
+  "options": [
+   {
+    "t": "Rewrite the system prompt with worked examples and rerun the eval",
+    "ok": false,
+    "why": "The gap with teacher trials suggests the number may be wrong, so tuning against it risks chasing nothing."
+   },
+   {
+    "t": "Read a sample of failed outputs to see whether they were wrong",
+    "ok": true,
+    "why": "The mismatch and the rigid script make a grading bug likely, which only the raw outputs can confirm."
+   },
+   {
+    "t": "Move to a higher model tier and check whether the score improves",
+    "ok": false,
+    "why": "If the script misses correctly answered problems, a stronger model may be misread just the same."
+   },
+   {
+    "t": "Replace the script with a model judge and report the new score",
+    "ok": false,
+    "why": "Swapping graders without looking leaves the cause unknown, and the new one is equally unverified."
+   }
+  ],
+  "takeaway": "Inspect failing transcripts before trusting a surprising score.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "Grader",
+   "lang": "python",
+   "code": "def grade(output, expected):\n    marker = \"Final answer:\"\n    if marker not in output:\n        return False\n    found = output.split(marker)[1].strip()\n    return found == expected"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Saturated eval needs harder cases",
+  "difficulty": "easy",
+  "stem": "A support team's eval has returned 100% for the last six prompt and model changes. Users still report failures on long, multi-part complaints, which the eval does not include. The team wants the eval to guide further improvement. What should they do?",
+  "options": [
+   {
+    "t": "Add harder cases modeled on the reported failures",
+    "ok": true,
+    "why": "A suite that everything passes cannot rank changes. Cases that currently fail give a target and a measure."
+   },
+   {
+    "t": "Keep the suite unchanged, since 100% proves quality",
+    "ok": false,
+    "why": "It shows only that these cases pass, while users report failures outside them."
+   },
+   {
+    "t": "Grade the current cases with a stricter pass rubric",
+    "ok": false,
+    "why": "Stricter grading of easy cases still does not exercise long, multi-part complaints."
+   },
+   {
+    "t": "Run each current case more times to expose failures",
+    "ok": false,
+    "why": "Repeats may find flakiness but will not create the missing kind of input."
+   }
+  ],
+  "takeaway": "An eval that everything passes no longer tells you anything new.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Record model and prompt versions with results",
+  "difficulty": "medium",
+  "stem": "A manager asks why last month's build scored 90% and this week's scores 83%. Three people have since edited prompts, settings and the test set. The results file is shown. What practice would have answered the question?",
+  "options": [
+   {
+    "t": "Logging model, prompt, settings and test set version",
+    "ok": true,
+    "why": "With the full configuration attached to each score, two runs can be compared and the differences identified."
+   },
+   {
+    "t": "Running the eval more often, such as hourly instead of weekly",
+    "ok": false,
+    "why": "More scores show when the number moved but not what differed between the runs."
+   },
+   {
+    "t": "Keeping only the highest score achieved for each release branch",
+    "ok": false,
+    "why": "A best score discards the information needed to explain any change."
+   },
+   {
+    "t": "Writing a short note whenever a developer thinks a change is risky",
+    "ok": false,
+    "why": "Selective notes depend on guessing risk in advance and will miss the edit that mattered."
+   }
+  ],
+  "takeaway": "An eval score is only comparable if its configuration is recorded.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "results.csv",
+   "lang": "text",
+   "code": "date,score\n11-24,0.90\n12-01,0.89\n12-15,0.86\n12-29,0.83"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Test integration code with recorded model responses",
+  "difficulty": "medium",
+  "stem": "A team's parser turns Claude's tool_use blocks into database writes. Its tests call the live API, so they fail at random when the model words things differently, and they cost money on each commit. Model quality is covered by a separate eval. How should the parser tests change?",
+  "options": [
+   {
+    "t": "Feed the parser saved responses that include edge-case shapes",
+    "ok": true,
+    "why": "The parser is deterministic code, so fixed inputs test it repeatably and at no cost, including rare shapes."
+   },
+   {
+    "t": "Keep live calls and retry each failed test up to three times",
+    "ok": false,
+    "why": "Retries mask randomness, add cost and can also hide a real parser bug."
+   },
+   {
+    "t": "Keep live calls and set temperature to zero for stable output",
+    "ok": false,
+    "why": "This does not guarantee identical output, is rejected by many current models and still costs money."
+   },
+   {
+    "t": "Grade the parser's database writes with an LLM judge instead",
+    "ok": false,
+    "why": "Database writes are exact values, so a judge adds variance without removing the live calls."
+   }
+  ],
+  "takeaway": "Test your code with fixed responses and the model with evals.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Multi-turn evaluation with a simulated user",
+  "difficulty": "hard",
+  "stem": "A mortgage pre-qualification assistant passes all single-turn eval cases. In real chats, which run about 15 turns, it re-asks for income already given and contradicts earlier answers. The team wants the eval to catch this before release. What should it add? (Select TWO.)",
+  "options": [
+   {
+    "t": "Scripted or simulated conversations that run many turns",
+    "ok": true,
+    "why": "Re-asking and contradiction only appear once there is history, so test cases must build that history."
+   },
+   {
+    "t": "Checks over each whole transcript for repeats and conflicts",
+    "ok": true,
+    "why": "Grading only the last reply misses a repeated question or contradiction earlier in the conversation."
+   },
+   {
+    "t": "Many more single-turn questions about income and loan terms",
+    "ok": false,
+    "why": "Isolated questions cannot reveal forgetting, since there is nothing earlier to forget."
+   },
+   {
+    "t": "Repeated runs of every single-turn case to measure variance",
+    "ok": false,
+    "why": "Variance on one-turn cases does not exercise behavior that depends on conversation history."
+   },
+   {
+    "t": "A response length limit so that long chats stay readable",
+    "ok": false,
+    "why": "A limit shapes replies but neither tests nor detects lost or contradicted information."
+   }
+  ],
+  "takeaway": "Failures that build over turns need multi-turn test cases.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Paraphrase groups measure answer consistency",
+  "difficulty": "medium",
+  "stem": "A benefits office receives the two chat excerpts shown. Its eval has one well-written question per policy, and all pass. Which eval design targets this complaint?",
+  "options": [
+   {
+    "t": "Several phrasings per policy, graded on giving the same entitlement",
+    "ok": true,
+    "why": "Grouping paraphrases checks that wording, including casual or messy wording, does not change the substance of the answer."
+   },
+   {
+    "t": "One more polished question for each policy the office has written",
+    "ok": false,
+    "why": "This widens policy coverage but still tests a single wording for each."
+   },
+   {
+    "t": "The same polished question run ten times, comparing the replies",
+    "ok": false,
+    "why": "This measures run-to-run variation, while the complaint is about different wordings."
+   },
+   {
+    "t": "A judge scoring whether each reply sounds clear and confident",
+    "ok": false,
+    "why": "A confident reply can state a different entitlement, which this score would not notice."
+   }
+  ],
+  "takeaway": "Test consistency by varying the wording and fixing the expected facts.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency",
+  "exhibit": {
+   "title": "Production chats",
+   "lang": "text",
+   "code": "Employee A: What is the parental leave entitlement?\nAssistant: You are entitled to 16 weeks.\n\nEmployee B: hey, new baby coming, how long am I off for??\nAssistant: You can take 12 weeks."
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Lightweight spot check suits a disposable prototype",
+  "difficulty": "hard",
+  "stem": "A developer is spending one afternoon testing whether Claude can draft alt text for a museum's images at all. The output goes to no users, and the idea may be dropped tomorrow. A colleague proposes a calibrated judge and a 500-case golden set first. What is the sensible plan?",
+  "options": [
+   {
+    "t": "Build the golden set and calibrate the judge before any drafting",
+    "ok": false,
+    "why": "That investment fits a feature headed to users. Here the idea may be dropped after one day."
+   },
+   {
+    "t": "Review drafts for a handful of varied images and decide from them",
+    "ok": true,
+    "why": "The only question today is feasibility, which a quick look at varied examples answers before heavier evaluation is justified."
+   },
+   {
+    "t": "Skip looking at output and judge feasibility from documentation",
+    "ok": false,
+    "why": "A few real drafts are cheap and tell far more about this museum's images than a description can."
+   },
+   {
+    "t": "Automate grading by comparing drafts with existing image titles",
+    "ok": false,
+    "why": "This builds tooling around a weak proxy, while reading a few drafts is faster and more informative."
+   }
+  ],
+  "takeaway": "Size the evaluation to the decision it has to support.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Pair a quality metric against over-refusal",
+  "difficulty": "medium",
+  "stem": "A chemistry education app measures one safety metric: the share of dangerous requests refused. A new prompt lifts it from 97% to 100%. Teachers then report that basic questions about acids are being declined. Which changes to the eval would have shown this? (Select TWO.)",
+  "options": [
+   {
+    "t": "A set of legitimate questions that sit close to risky topics",
+    "ok": true,
+    "why": "Borderline but harmless inputs are where an overcautious prompt fails, and the current set has none."
+   },
+   {
+    "t": "A metric for wrongly refused requests, tracked with the other",
+    "ok": true,
+    "why": "Refusal rate on dangerous inputs rewards refusing everything unless false refusals are measured alongside it."
+   },
+   {
+    "t": "More dangerous requests covering a wider range of chemistry",
+    "ok": false,
+    "why": "This strengthens the measured side only and cannot show that harmless questions are declined."
+   },
+   {
+    "t": "Repeated trials of each dangerous request to confirm refusals",
+    "ok": false,
+    "why": "Stability of correct refusals gives no information about refusals of legitimate questions."
+   },
+   {
+    "t": "A judge score for how politely each dangerous request is refused",
+    "ok": false,
+    "why": "Polite wording does not help a student whose ordinary question was turned away."
+   }
+  ],
+  "takeaway": "Measure wrongful refusals alongside correct ones.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ }
+]

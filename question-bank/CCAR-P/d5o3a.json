@@ -1,0 +1,105 @@
+[
+{"objective":"5.3","angle":"Rank risks by likelihood times impact from evidence","difficulty":"medium",
+"stem":"A review of a claims assistant produced the estimates below. Leadership can fund one mitigation this quarter and asks which risk has the highest annual exposure. Which should the architect name?",
+"exhibit":{"title":"Risk estimates","lang":"text","code":"risk                 events/yr   cost per event\nprompt injection          0.5      $400,000\nwrong payout draft        300          $1,000\nAPI outage                  4         $20,000\nrunaway token use          12          $2,000"},
+"options":[
+{"t":"Wrong payout drafts, with roughly $300,000 of expected loss in each year","ok":true,"why":"300 events at $1,000 gives $300,000, above injection at $200,000, the outage at $80,000 and token use at $24,000."},
+{"t":"Prompt injection, because a single event costs far more than any other","ok":false,"why":"Its expected loss is $200,000 a year. Large single cost matters for tail review, but the question asks annual exposure."},
+{"t":"API outage, because it stops every user of the assistant at the same time","ok":false,"why":"Its breadth is real, yet the stated figures give only $80,000 a year, well below the drafts."},
+{"t":"Runaway token use, because it happens more often than outages or injection","ok":false,"why":"Frequency alone does not rank risk. Twelve events at $2,000 come to just $24,000 a year."}
+],
+"takeaway":"Exposure combines how often a risk occurs with what each occurrence costs.",
+"source":"Exam guide"},
+{"objective":"5.3","angle":"Shared rate limit lets batch work starve live traffic","difficulty":"medium",
+"stem":"A retailer's customer chat and a nightly catalog enrichment job use the same model in one workspace. The job now runs past 7 a.m., and chat users see 429 errors each morning. Which change best protects chat while letting the job continue?",
+"options":[
+{"t":"Put the job in its own workspace with a rate limit below the organization's","ok":true,"why":"A workspace cap bounds what the job can consume, leaving guaranteed headroom for chat from the shared organization limit."},
+{"t":"Have both applications retry 429 responses with exponential backoff and jitter","ok":false,"why":"Retries smooth brief bursts, but the job keeps consuming the shared limit, so chat still competes with it."},
+{"t":"Give the job its own API key inside the same workspace so usage is separated","ok":false,"why":"A separate key helps attribution, but keys in one workspace still draw on the same limits."},
+{"t":"Raise max_tokens for chat so that its requests are given a larger reservation","ok":false,"why":"A higher max_tokens reserves nothing and does not protect chat from another workload's consumption."}
+],
+"takeaway":"Isolate batch and interactive traffic with separate workspace limits.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+{"objective":"5.3","angle":"Auto-updating third-party plugin as supply-chain exposure","difficulty":"medium",
+"stem":"Developers install a popular community plugin from a marketplace whose entry tracks the main branch of an outside repository. The plugin ships hooks that run shell commands. Which change most reduces the supply-chain exposure while keeping the plugin?",
+"options":[
+{"t":"Host it in an internal marketplace that pins a reviewed commit SHA","ok":true,"why":"Pinning freezes the code that runs on developer machines, so an upstream change reaches nobody until it is reviewed."},
+{"t":"Review the repository's main branch each month and report any odd changes","ok":false,"why":"A malicious update would run on machines for weeks before the next review finds it."},
+{"t":"Ask developers to read the plugin's change notes before each new session","ok":false,"why":"Notes are written by the author and can omit what changed. Nothing stops the new code from running."},
+{"t":"Add deny rules for dangerous commands to each developer's project settings","ok":false,"why":"Hooks run as their own commands, so tool deny rules do not control what a plugin's hook executes."}
+],
+"takeaway":"Pin third-party code to a reviewed revision; a moving branch is an open door.",
+"source":"https://code.claude.com/docs/en/plugins/create-marketplace"},
+{"objective":"5.3","angle":"Unbounded agent loop needs a hard turn or budget cap","difficulty":"easy",
+"stem":"A nightly Agent SDK job once looped for hours on a malformed file, repeating the same tool call and using a large share of the month's budget. The team wants a guaranteed upper bound on each run. What should they add?",
+"options":[
+{"t":"Set max_turns and a budget limit on every run, and handle the capped result in code","ok":true,"why":"These limits are enforced by the harness, so a loop stops however the model behaves, and the code can raise an alert."},
+{"t":"Add a system prompt line asking Claude to stop after repeating a failed call","ok":false,"why":"Helpful guidance, but a looping model is exactly the case where an instruction cannot be relied on."},
+{"t":"Review the usage dashboard each morning and cancel jobs that seem unusual","ok":false,"why":"A morning review finds the spend after it happened and places no bound on any run."},
+{"t":"Move the job to a cheaper model tier so that a loop costs much less money","ok":false,"why":"It lowers the price per token while leaving the number of turns unbounded."}
+],
+"takeaway":"Bound agent runs with enforced limits, not instructions.",
+"source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
+{"objective":"5.3","angle":"Anonymous oversized inputs exhaust the shared quota","difficulty":"medium",
+"stem":"A free public summarizer has no sign-in and accepts pasted text of any length. It shares an organization limit with a paid product. The team lists model errors, slow responses, quota exhaustion and vendor price changes. Which risk deserves the highest rank?",
+"options":[
+{"t":"Quota exhaustion, since any stranger can send huge inputs and starve the paid product","ok":true,"why":"The trigger is cheap and open to anyone, and the damage lands on paying customers through the shared limit."},
+{"t":"Model errors, since a summary that omits a key point may mislead the person who asked","ok":false,"why":"Errors are likely but limited to a free summary for one user, with no effect on the paid product."},
+{"t":"Slow responses, since long inputs take longer and users of the free tool may leave","ok":false,"why":"This affects experience on a free service and is minor beside an outage of the paid product."},
+{"t":"Vendor price changes, since a higher rate would raise the cost of the free service","ok":false,"why":"Price changes are announced and can be planned for, while abuse can happen at any moment."}
+],
+"takeaway":"Open, unbounded inputs on a shared quota are a high-exposure risk.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+{"objective":"5.3","angle":"Model retirement dependency needs an evaluated migration path","difficulty":"easy",
+"stem":"A compliance classifier is pinned to one model ID. Its owners call it stable because the ID never changes. The risk register has no entry about the model. What should the architect add?",
+"options":[
+{"t":"A retirement risk with an owner, an eval set, and time budgeted to migrate","ok":true,"why":"A pinned ID keeps behavior stable only until it is retired, so the dependency needs a tested route to a successor."},
+{"t":"A rule to always call the newest model so that retirement can never matter","ok":false,"why":"Switching automatically changes behavior without evaluation, which is its own serious risk for compliance work."},
+{"t":"A note that pinned IDs remove model risk and no further action is needed","ok":false,"why":"Pinning prevents silent changes, but each ID still has a deprecation and retirement schedule."},
+{"t":"A cached copy of past answers to serve if the model becomes unavailable","ok":false,"why":"Old answers cannot classify new cases, so this does not preserve the compliance function."}
+],
+"takeaway":"Pinning delays model change; it does not remove the need to plan for it.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+{"objective":"5.3","angle":"Irreversible tail harm outranks frequent cheap annoyances","difficulty":"hard",
+"stem":"A hospital pharmacy assistant has two known failures. Formatting errors occur daily and take a minute to fix. A missed drug interaction has never been seen in testing of 200 cases, but could cause a death. A manager ranks formatting first because it is by far the most frequent. What should the architect say?",
+"options":[
+{"t":"Rank the interaction miss first, and test it with many targeted cases and a pharmacist check","ok":true,"why":"Severity is irreversible, and 200 clean cases cannot show a rare failure is absent, so it needs its own testing and safeguard."},
+{"t":"Rank formatting first, since observed frequency is the only reliable evidence available","ok":false,"why":"It ignores severity. A failure that costs a minute cannot outrank one that can kill a patient."},
+{"t":"Drop the interaction risk from the register, since testing found no instance of it","ok":false,"why":"Zero failures in a small sample does not show a zero rate, especially for rare combinations."},
+{"t":"Rank both equally and divide mitigation effort evenly until more incident data arrives","ok":false,"why":"Waiting for data on a fatal failure means learning from a harmed patient, and equal effort underweights severity."}
+],
+"takeaway":"Rank irreversible harm by severity even when it has not yet been observed.",
+"source":"Exam guide"},
+{"objective":"5.3","angle":"Spend limit failure differs from a retryable rate limit","difficulty":"hard",
+"stem":"An assistant retries every 429 with backoff. Near month end all requests began failing and stayed that way for hours. A sample response is shown. Which failure mode should the risk register record, and how is it mitigated?",
+"exhibit":{"title":"API response","lang":"json","code":"HTTP 429   (no retry-after header)\n{\"type\": \"error\", \"error\": {\n  \"type\": \"rate_limit_error\",\n  \"details\": {\"error_code\":\n    \"enforced_spend_limit_reached\"}}}"},
+"options":[
+{"t":"Monthly spend cap reached; alert on spend ahead of time and raise the limit","ok":true,"why":"The error code and missing retry-after show the tier cap, which retries cannot clear until the next month or a higher limit."},
+{"t":"Short token-rate burst; lengthen the backoff and add more jitter to retries","ok":false,"why":"A rate burst clears in seconds and normally sends retry-after. This error will not clear by waiting minutes."},
+{"t":"Ramp limit from a sudden surge; move the traffic up gradually over time","ok":false,"why":"A ramp limit has its own error code, ramp_limit_exceeded, while this response names the spend limit."},
+{"t":"Provider overload; fail over to a second model tier while the service recovers","ok":false,"why":"Overload is reported as 529, and another tier would still be blocked by the same organization spend cap."}
+],
+"takeaway":"Read the error code: a spend cap is a planning failure that retries cannot fix.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+{"objective":"5.3","angle":"First step is mapping data flows and trust boundaries","difficulty":"easy",
+"stem":"A client asks for a risk assessment of a planned agent that reads email, searches a database and files tickets. The design is a one-page sketch and the client wants a ranked risk list. What should the architect do first?",
+"options":[
+{"t":"Map what enters the context, what each tool can change, and who can write to each input","ok":true,"why":"Attack surface and impact follow from inputs, permissions and writers, so ranking without this map is guesswork."},
+{"t":"Run a red-team exercise against a prototype and rank whatever the testers manage to break","ok":false,"why":"Useful later, but testing without a map misses paths and needs a prototype that does not yet exist."},
+{"t":"Apply a standard list of model risks and score each one from industry averages","ok":false,"why":"A generic list overlooks the email and database paths that make this design's exposure specific."},
+{"t":"Estimate monthly token use and set quotas so that spending risk is covered early","ok":false,"why":"Quota is one category among several, and it says nothing yet about injection or tool damage."}
+],
+"takeaway":"Map inputs, permissions and writers before scoring anything.",
+"source":"Exam guide"},
+{"objective":"5.3","angle":"Pick highest exposures in a proposed agent design","difficulty":"medium",
+"stem":"A proposed agent answers inbound public email, has a database account with write and delete rights on all customer tables, installs npm packages at run time, and logs each call. Which two risks should rank highest? (Select TWO.)",
+"options":[
+{"t":"Anyone's email can steer an agent that is able to alter or delete records","ok":true,"why":"An open input meets destructive permissions, giving an easy trigger and severe, possibly irreversible damage."},
+{"t":"Packages fetched at run time can bring unreviewed code into that environment","ok":true,"why":"Installs without pinning or review let a compromised package run with whatever access the agent has."},
+{"t":"Logs of each call will grow large and may be costly to keep for long periods","ok":false,"why":"Storage cost is real but minor and easily managed compared with data loss or code execution."},
+{"t":"Replies may be written in a tone that differs slightly from the brand guide","ok":false,"why":"Tone drift is visible and cheap to correct, with little lasting harm."},
+{"t":"The model tier chosen may be slower than a smaller one for simple messages","ok":false,"why":"Latency on email is tolerable and is a performance matter, not a leading risk."}
+],
+"takeaway":"Top risks join an open entry point to powerful or unreviewed capability.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"}
+]

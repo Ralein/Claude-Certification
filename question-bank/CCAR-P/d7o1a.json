@@ -1,0 +1,145 @@
+[
+{
+"objective":"7.1",
+"angle":"Choosing a plugin over copying a .claude folder",
+"difficulty":"easy",
+"stem":"A payments team built a release workflow from two skills, a review subagent, a PreToolUse hook and an MCP server definition. Forty other repositories want it. The team fixes bugs in it about weekly and wants each fix to reach every adopter without forty pull requests. How should they distribute it?",
+"options":[
+{"t":"Publish it as one plugin in an internal marketplace that each repository installs from","ok":true,"why":"A plugin carries every listed component as one versioned unit, and marketplace updates deliver weekly fixes without editing forty repositories."},
+{"t":"Keep a template repository and have each team copy its .claude folder into their own project","ok":false,"why":"Copying works for a one-time handover, but every weekly fix would then need forty manual updates and the copies would drift."},
+{"t":"Document the workflow in an organization-wide managed CLAUDE.md file that every session loads","ok":false,"why":"CLAUDE.md is context that guides behavior. It cannot ship the subagent, the hook or the MCP server definition."},
+{"t":"Add the two skills to each developer's user-level skills folder through a setup script","ok":false,"why":"This spreads only the skills, leaves out the hook, subagent and server, and gives no update path for later fixes."}
+],
+"takeaway":"Use a marketplace plugin when several components must travel together and keep receiving updates.",
+"source":"https://code.claude.com/docs/en/plugins/overview"
+},
+{
+"objective":"7.1",
+"angle":"Force-enabling a security plugin across the whole fleet",
+"difficulty":"medium",
+"stem":"Security requires that a secret-scanning plugin runs for every developer in the company, in every repository, including repositories created next month. Developers must not be able to switch it off. The plugin already sits in the company marketplace on an internal Git host that all developers can read. What is the best rollout?",
+"options":[
+{"t":"Commit the marketplace and plugin entries to the .claude/settings.json of each existing repository","ok":false,"why":"Repository settings cover only repositories that carry the file, miss next month's new ones, and need each contributor to install the plugin."},
+{"t":"Set the marketplace in extraKnownMarketplaces and the plugin in enabledPlugins in managed settings","ok":true,"why":"Managed settings reach every machine and repository, install the plugin at session start, and override any user attempt to disable it."},
+{"t":"List the marketplace in strictKnownMarketplaces in managed settings so that only it can be used","ok":false,"why":"An allowlist restricts where plugins may come from. It neither registers the marketplace nor enables any plugin on a machine."},
+{"t":"Add the install command to the onboarding script that every new developer runs once on setup","ok":false,"why":"A one-time user-scope install can be disabled or removed afterwards, and it skips people who were already onboarded."}
+],
+"takeaway":"To require a plugin everywhere, declare the marketplace and enable the plugin in managed settings.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Project settings scope a plugin to one repository",
+"difficulty":"medium",
+"stem":"A data team's plugin adds skills and a hook that assume their repository's dbt layout. Only contributors to that one repository should be offered it. It would cause errors elsewhere, and the platform team does not want to maintain a company-wide policy entry for it. Where should the marketplace and plugin be declared?",
+"options":[
+{"t":"In managed settings, so that every machine registers it and enables it at session start","ok":false,"why":"This suits a fleet-wide requirement, but it would load dbt-specific hooks in unrelated repositories and create the central entry nobody wants."},
+{"t":"In each contributor's ~/.claude/settings.json, so that every person opts in for themselves","ok":false,"why":"User scope applies in all of that person's projects, so the hook would fire elsewhere, and nothing is shared through the repository."},
+{"t":"In the repository's .claude/settings.json, so that it travels with the code and its contributors","ok":true,"why":"Project settings apply to trusted checkouts of this repository only, which matches the audience without any central policy."},
+{"t":"In each contributor's .claude/settings.local.json, so that it applies to this project alone","ok":false,"why":"This limits it to the project, but the file is personal and not shared, so each new contributor must recreate it by hand."}
+],
+"takeaway":"Scope a plugin to the audience that needs it; repository settings cover one repository's contributors.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Project enabledPlugins does not install the plugin",
+"difficulty":"medium",
+"stem":"A team committed extraKnownMarketplaces and enabledPlugins to its repository's .claude/settings.json. A new hire clones the repository, starts Claude Code and accepts the trust dialog. The marketplace appears, but the plugin's skills are missing and the Errors tab says the plugin isn't installed here. What should the new hire do?",
+"options":[
+{"t":"Ask a platform administrator to add the same plugin to managed settings for the whole company","ok":false,"why":"Managed settings would install it automatically, but that widens one repository's plugin to everyone to solve one missing install step."},
+{"t":"Copy the plugin's skill folders from the marketplace repository into the project's .claude folder","ok":false,"why":"A manual copy drops the plugin's versioning and updates, and leaves a second definition that the team must then maintain."},
+{"t":"Delete the plugins cache under the home directory and restart so that the trust step runs again","ok":false,"why":"Nothing is cached wrongly here. The plugin was never installed, so clearing the cache would leave it missing."},
+{"t":"Run the plugin install command for that plugin and marketplace at project scope","ok":true,"why":"Enabling a plugin in project settings does not install it. Each contributor installs it once after the marketplace is registered."}
+],
+"takeaway":"Repository settings register and enable a plugin, but each contributor still installs it.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Plugin hooks fire in every session, not on use",
+"difficulty":"medium",
+"stem":"A platform team packaged a database migration skill with a hook that runs a slow schema check. After rollout, frontend engineers who never use the skill report that every file edit now takes an extra twenty seconds. The hook configuration is shown. What explains this and what should the team change?",
+"exhibit":{"title":"hooks/hooks.json","lang":"json","code":"{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Write|Edit\",\n        \"hooks\": [\n          { \"type\": \"command\",\n            \"command\": \"\\\"${CLAUDE_PLUGIN_ROOT}/schema-check.sh\\\"\" }\n        ]\n      }\n    ]\n  }\n}"},
+"options":[
+{"t":"Plugin hooks fire whenever the plugin is enabled, so have the check exit early for unrelated files","ok":true,"why":"The hook is registered when the plugin loads and matches every Write or Edit. Filtering by path removes the cost for unrelated work."},
+{"t":"Plugin hooks run one after another with skill loading, so move the check into the skill's text","ok":false,"why":"Hooks do not wait for skill loading. Moving the check into skill text would also stop it from being run deterministically."},
+{"t":"The PostToolUse event blocks the edit until done, so switch the same check over to PreToolUse","ok":false,"why":"PreToolUse also runs before every matching edit, so the delay stays and the check would see the file before the change."},
+{"t":"The script path is resolved again on each edit, so replace the plugin root variable with a fixed path","ok":false,"why":"Variable substitution costs nothing noticeable, and a fixed path breaks because each plugin version installs to a different directory."}
+],
+"takeaway":"An enabled plugin's hooks fire on their events in every session, so scope them tightly.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"7.1",
+"angle":"Plugin agents ignore hooks and permissionMode frontmatter",
+"difficulty":"hard",
+"stem":"A team's local subagent carried a frontmatter hook that blocked destructive SQL. They moved the agent file into a plugin unchanged and published it. In testing from the plugin, the subagent ran a DROP TABLE statement that the local version would have refused. The file is shown. What fixes this?",
+"exhibit":{"title":"agents/db-fixer.md","lang":"yaml","code":"---\nname: db-fixer\ndescription: Repairs failed data loads.\ntools: Bash, Read\nhooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: command\n          command: \"./scripts/block-destructive-sql.sh\"\n---"},
+"options":[
+{"t":"Add permissionMode: dontAsk to the frontmatter so that unapproved statements are refused","ok":false,"why":"Plugin agents ignore permissionMode too, so this line would have no effect when the agent loads from the plugin."},
+{"t":"Define the guard in the plugin's hooks/hooks.json and reference the script through the plugin root","ok":true,"why":"Plugin agent files ignore a hooks field, so the guard must be a plugin-level hook, with a path that resolves where installed."},
+{"t":"Change the hook command to use the plugin root variable while leaving the hook in the frontmatter","ok":false,"why":"The path would need the variable, but the whole hooks field is ignored in a plugin agent, so nothing would run."},
+{"t":"Add a firm instruction to the agent's body that it must never run destructive SQL statements","ok":false,"why":"A prompt line lowers the risk but is not an enforced control, and the original design relied on a deterministic block."}
+],
+"takeaway":"Plugin subagents ignore hooks, mcpServers and permissionMode, so declare those controls at plugin level.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"7.1",
+"angle":"Bundled script paths must use the plugin root",
+"difficulty":"easy",
+"stem":"A hook worked while its author kept the script at /Users/dana/tools/lint.sh. After the workflow was packaged as a plugin with the script inside it, colleagues who install the plugin see the hook fail with a file-not-found error. How should the hook command refer to the script?",
+"options":[
+{"t":"With a path relative to the folder in which the user happens to start the session","ok":false,"why":"The working directory is the user's project, which does not contain the plugin's files, so the script would still not be found."},
+{"t":"With a path under each user's home directory, after copying the script there at first use","ok":false,"why":"This creates a second copy that plugin updates do not refresh, and adds setup logic for a problem a variable already solves."},
+{"t":"With a path built from the CLAUDE_PLUGIN_ROOT variable that points to the installed plugin","ok":true,"why":"The variable resolves to wherever that version of the plugin was installed, so the bundled script is found on every machine."},
+{"t":"With the full path of the plugin cache folder copied from the author's own installation","ok":false,"why":"The cache location differs by user and changes with each plugin version, so a copied absolute path breaks on the next update."}
+],
+"takeaway":"Refer to files bundled in a plugin through CLAUDE_PLUGIN_ROOT.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"7.1",
+"angle":"Per-user tokens through sensitive userConfig in plugins",
+"difficulty":"medium",
+"stem":"A plugin bundles an MCP server for the company's ticket system. Each engineer has a personal API token, and audit rules say tokens must not be shared or committed to Git. Adopters complain about hand-editing JSON files. How should the plugin obtain each token?",
+"options":[
+{"t":"Ship a read-only service token inside the plugin's .mcp.json so that nobody needs any setup","ok":false,"why":"This removes setup but commits a shared secret to the marketplace repository, which breaks both stated audit rules."},
+{"t":"Tell each engineer to add an environment variable to a shell profile before the first session","ok":false,"why":"Variable expansion keeps secrets out of Git, but it relies on manual file editing, which adopters are already complaining about."},
+{"t":"Include a setup skill that asks for the token in chat and writes it into the project settings file","ok":false,"why":"The secret would enter the conversation transcript and land in a shared file that is normally committed."},
+{"t":"Declare the token in the plugin's userConfig and mark that option as sensitive","ok":true,"why":"Claude Code prompts each user, masks the input and stores a sensitive value in its credential store, not in settings."}
+],
+"takeaway":"Collect per-user secrets through plugin userConfig with sensitive set to true.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"7.1",
+"angle":"Waiting for plugin installs before the first CI turn",
+"difficulty":"hard",
+"stem":"A nightly CI job runs claude -p with a plugin enabled through managed settings on a fresh runner. Some nights the first turn reports that the plugin's skill does not exist; a rerun usually works. The runner can reach the marketplace, and the job log shows the install completing late. What should the team change?",
+"options":[
+{"t":"Set CLAUDE_CODE_SYNC_PLUGIN_INSTALL so that the run waits for installs before its first query","ok":true,"why":"Non-interactive runs install plugins in the background, so a fast first turn can miss them. This setting makes the run wait."},
+{"t":"Add a second prompt turn that asks Claude to retry the skill if it reports that it is missing","ok":false,"why":"This hides a race with extra turns and tokens, and the plugin's hooks would still be absent from the first turn."},
+{"t":"Turn on auto-update for the marketplace so that each runner receives the newest plugin version","ok":false,"why":"Auto-update keeps an existing install current. A fresh runner still installs in the background and can start before it finishes."},
+{"t":"Raise the max-turns limit on the job so that the run has more room to finish its work","ok":false,"why":"The job is not running out of turns. The skill is absent at the start because the install has not completed."}
+],
+"takeaway":"In headless runs, make Claude wait for plugin installation before relying on plugin components.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Deciding which workflow controls are enforced centrally",
+"difficulty":"hard",
+"stem":"A platform lead is splitting a proven workflow into central policy and team choice. It runs unattended overnight with access to deployment scripts. Teams differ on commit message style, test commands and which reviewer subagent they like. A production deploy from an unattended run would breach a regulatory control. Which TWO items belong in managed settings? (Select TWO.)",
+"options":[
+{"t":"A deny rule covering the production deployment command in every session","ok":true,"why":"This is the regulatory, irreversible risk. A managed deny rule holds in every permission mode and teams cannot override it."},
+{"t":"A shared commit message format enforced by a hook that rejects any other style","ok":false,"why":"Commit style varies legitimately between teams and carries no safety risk, so forcing it centrally creates friction without protection."},
+{"t":"A lock that disables bypassPermissions mode across all developer machines and runners","ok":true,"why":"Unattended runs with deploy scripts should not be able to skip permission checks, and only a managed lock stops teams enabling it."},
+{"t":"A fixed test command that every repository must use before a change is accepted","ok":false,"why":"Test commands differ by stack, so a single central command would fail in many repositories. Teams should own it."},
+{"t":"A single mandatory reviewer subagent that replaces the reviewers teams prefer","ok":false,"why":"Reviewer choice is a quality preference. Replacing team reviewers does not address the deployment obligation."}
+],
+"takeaway":"Enforce centrally what protects against severe, non-negotiable harm; leave stack and style choices to teams.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+}
+]

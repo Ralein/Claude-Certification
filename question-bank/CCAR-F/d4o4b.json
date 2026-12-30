@@ -1,0 +1,878 @@
+[
+{
+"objective": "4.4",
+"scenario": 1,
+"angle": "bounded retries then hand off with the errors",
+"difficulty": "medium",
+"stem": "Your agent builds a structured case summary before calling escalate_to_human, and code validates it. For one customer the same field has failed validation six times in a row with the same message, and the customer is still waiting. The human team can work from an imperfect summary. What should the system do?",
+"options": [
+{
+"t": "Keep retrying with the validator message until the summary passes every rule",
+"ok": false,
+"why": "Six identical failures show retries are not converging, and the customer waits while nothing changes."
+},
+{
+"t": "Stop after a set number of attempts and escalate with the draft and errors",
+"ok": true,
+"why": "Bounded retries protect the customer, and the flagged draft still gives the human what is needed to proceed."
+},
+{
+"t": "Remove the failing rule from the validator so that summaries go through",
+"ok": false,
+"why": "It hides the defect for every future case, when only this one needs to move on now."
+},
+{
+"t": "Restart the conversation so the agent rebuilds the summary from the beginning",
+"ok": false,
+"why": "The customer would repeat everything, and nothing suggests the same field would pass afterwards."
+}
+],
+"takeaway": "Cap retries and escalate with the evidence instead of looping.",
+"source": "Exam guide",
+"exhibit": {
+"title": "Validation log",
+"lang": "text",
+"code": "attempt 4  FAIL order_date: not found in lookup result\nattempt 5  FAIL order_date: not found in lookup result\nattempt 6  FAIL order_date: not found in lookup result"
+}
+},
+
+{
+"objective": "4.4",
+"scenario": 1,
+"angle": "validation failure returned as error tool result",
+"difficulty": "easy",
+"stem": "Code validates each process_refund request before executing it. When a request fails a rule, the harness currently drops the call and sends the next customer message. The API then returns a 400 error. The team wants Claude to see what was wrong and correct the call. What should the harness send?",
+"options": [
+{
+"t": "A new system prompt that lists the rule which the last refund call had broken",
+"ok": false,
+"why": "The tool call still has no matching result, so the request stays invalid."
+},
+{
+"t": "A plain user text message saying the refund was rejected, with no tool result",
+"ok": false,
+"why": "Every tool_use block needs a tool_result, so this message alone does not satisfy the API."
+},
+{
+"t": "A tool_result for that call, with is_error true and the specific rule that failed",
+"ok": true,
+"why": "It answers the pending tool_use id and gives Claude concrete feedback to correct the next attempt."
+},
+{
+"t": "The same history with the rejected assistant turn deleted and no other change",
+"ok": false,
+"why": "Claude receives no feedback, so it is likely to make the same call again."
+}
+],
+"takeaway": "Return validation failures as error tool results tied to the call.",
+"source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+},
+
+{
+"objective": "4.4",
+"scenario": 1,
+"angle": "verify claimed order against lookup before refund",
+"difficulty": "hard",
+"stem": "A customer pastes an order number and asks for a refund. process_refund accepts any well-formed number. Last month several refunds went to orders belonging to other accounts, because a digit was mistyped and matched a real order. Refunds cannot be reversed. What check should run before process_refund?",
+"options": [
+{
+"t": "Confirm the order number matches the required length and checksum pattern",
+"ok": false,
+"why": "A mistyped number that matches a real order is well formed, so this check passes it."
+},
+{
+"t": "Ask the customer to type the order number a second time and compare the two",
+"ok": false,
+"why": "This reduces typos but a repeated mistake or copied wrong number still passes, with no link to the account."
+},
+{
+"t": "Have the agent reread the conversation and confirm the number before calling",
+"ok": false,
+"why": "The number in the conversation is the wrong one, so rereading confirms the same error."
+},
+{
+"t": "Look up the order with lookup_order and require it to belong to the verified customer's account",
+"ok": true,
+"why": "Only comparison against system records catches a real but wrong order, which matters for an irreversible action."
+}
+],
+"takeaway": "Validate references against the system of record, not only their format.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 1,
+"angle": "measure dismissals before editing escalation summary rules",
+"difficulty": "medium",
+"stem": "Two support agents complained that AI handoff summaries \"miss things\". A developer wants to add twelve required fields to the summary schema today. About 900 summaries were produced this week, and each shows whether the human had to reopen the history. What should happen first?",
+"options": [
+{
+"t": "Review reopened cases to see which information was missing, then adjust",
+"ok": true,
+"why": "The reopen flag already identifies failures, so changes can target real gaps instead of two anecdotes."
+},
+{
+"t": "Add the twelve fields as required, since more detail cannot harm the handoff",
+"ok": false,
+"why": "Longer required summaries slow reading and push the model to fill fields with guesses."
+},
+{
+"t": "Add a second model call that scores each summary and regenerates low scores",
+"ok": false,
+"why": "A grader without knowledge of what humans needed may reward the same omissions."
+},
+{
+"t": "Attach the full transcript to every summary so that nothing can be missing",
+"ok": false,
+"why": "This removes the value of a summary before anyone knows what was missing."
+}
+],
+"takeaway": "Let recorded failures, not anecdotes, decide what to add.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 2,
+"angle": "guard against weakened assertions during retries",
+"difficulty": "hard",
+"stem": "A loop asks Claude Code to fix failing code, runs the tests, and feeds failures back until everything passes. Reviewers find that some passing runs deleted assertions or added skip markers to tests. Other runs loop for hours on one test that the code cannot satisfy. The tests are correct and define the required behavior. Which two changes address these problems? (Select TWO.)",
+"options": [
+{
+"t": "Lower the retry limit so that the loop has fewer chances to edit the tests",
+"ok": false,
+"why": "A test can be weakened on the first attempt, so the limit does not protect them."
+},
+{
+"t": "Make the validator fail any run in which the test files were modified",
+"ok": true,
+"why": "The tests are the fixed specification, so the loop must check they were untouched, not merely that they pass."
+},
+{
+"t": "Cap the fix attempts, then stop and report the failing test and errors",
+"ok": true,
+"why": "A limit with the evidence attached ends hopeless loops and hands the problem to a developer."
+},
+{
+"t": "Ask in the retry prompt that the tests be left exactly as they were written",
+"ok": false,
+"why": "It helps, but the loop still counts a weakened suite as success when the request is ignored."
+},
+{
+"t": "Add more tests to each module so that weakening one has less effect",
+"ok": false,
+"why": "Extra tests can be weakened in the same way and do not check for edits."
+}
+],
+"takeaway": "A retry loop must validate that the validator itself was not changed.",
+"source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+"objective": "4.4",
+"scenario": 2,
+"angle": "rerun flaky test before feeding failure back",
+"difficulty": "medium",
+"stem": "In an automated fix loop, a test named test_retry_timing fails about one run in five even on the untouched main branch. Each time it fails, the loop feeds the failure to Claude, which then edits unrelated production code. What should the loop do?",
+"options": [
+{
+"t": "Feed the failure back with the full stack trace and ask for a careful root cause",
+"ok": false,
+"why": "The failure is not caused by the change, so more detail invites more edits to correct code."
+},
+{
+"t": "Raise the retry limit so that Claude has time to find a change that holds",
+"ok": false,
+"why": "No code change addresses a test that fails on the untouched branch."
+},
+{
+"t": "Confirm the failure is reproducible against the baseline before sending it",
+"ok": true,
+"why": "A check that distinguishes flakiness from real regressions stops the loop from treating noise as a defect."
+},
+{
+"t": "Delete the test from the suite so that the loop can finish without it",
+"ok": false,
+"why": "It discards coverage without deciding whether the test can be fixed or quarantined with a record."
+}
+],
+"takeaway": "Only feed back failures that the change can plausibly cause.",
+"source": "https://code.claude.com/docs/en/best-practices",
+"exhibit": {
+"title": "Test history",
+"lang": "text",
+"code": "run  branch     test_retry_timing\n1    main       pass\n2    main       FAIL\n3    main       pass\n4    fix-loop   FAIL"
+}
+},
+
+{
+"objective": "4.4",
+"scenario": 2,
+"angle": "deterministic formatter instead of model retry",
+"difficulty": "easy",
+"stem": "Generated code passes all tests but fails the lint step about once in three runs, only on import order and line wrapping. The loop currently sends each lint report back to Claude for another attempt. The project's formatter can fix these rules automatically. What is the best change?",
+"options": [
+{
+"t": "Run the formatter before linting and send back only what remains",
+"ok": true,
+"why": "A deterministic tool fixes these issues at no model cost, leaving retries for problems that need judgment."
+},
+{
+"t": "Put the lint configuration into the prompt so that the first attempt complies",
+"ok": false,
+"why": "This may reduce failures but spends context on rules a tool already applies perfectly."
+},
+{
+"t": "Disable the two rules, since import order and wrapping do not affect behavior",
+"ok": false,
+"why": "It changes team standards to avoid a fix that costs nothing."
+},
+{
+"t": "Send each lint report back with a stronger instruction to follow the style",
+"ok": false,
+"why": "Every retry still costs a model call for mechanical edits."
+}
+],
+"takeaway": "Fix mechanical errors in code and keep model retries for judgment.",
+"source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+"objective": "4.4",
+"scenario": 2,
+"angle": "compile check catches nonexistent API calls",
+"difficulty": "medium",
+"stem": "Claude generates client code against an internal SDK. It often reads correctly but calls methods that do not exist, and developers find out when they run it. The SDK ships type definitions, and a type check takes seconds. Which change gives the fastest reliable correction?",
+"options": [
+{
+"t": "Ask Claude to double check every method name before it finishes each file",
+"ok": false,
+"why": "Self-checking from memory can confirm the same wrong name, since nothing authoritative is consulted."
+},
+{
+"t": "Paste the complete SDK source into CLAUDE.md so every method is always known",
+"ok": false,
+"why": "It floods every session with context and still verifies nothing after writing."
+},
+{
+"t": "Run the type check after each edit and feed its specific errors back to Claude",
+"ok": true,
+"why": "The checker is an authoritative, fast signal that names the invalid call so Claude can fix it."
+},
+{
+"t": "Have a second Claude instance review the code for invented method names",
+"ok": false,
+"why": "A reviewer lacking the definitions can miss the same errors that a type check finds exactly."
+}
+],
+"takeaway": "Give the loop a cheap authoritative check and feed back its errors.",
+"source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+"objective": "4.4",
+"scenario": 3,
+"angle": "verify quoted evidence exists in the source",
+"difficulty": "medium",
+"stem": "Each research finding carries a quote and a source file. Some quotes turn out to be paraphrases presented as verbatim. The coordinator has the source files on disk and wants to reject bad findings before synthesis. What is the most reliable check?",
+"options": [
+{
+"t": "Have code search each source for the quote and return misses for correction",
+"ok": true,
+"why": "String matching tests the claim of verbatim text exactly, and the specific miss tells the subagent what to repair."
+},
+{
+"t": "Ask the subagent to state whether each quote is verbatim before returning it",
+"ok": false,
+"why": "The subagent that paraphrased is likely to vouch for its own text."
+},
+{
+"t": "Ask the synthesis agent to judge whether each quote sounds like the source",
+"ok": false,
+"why": "Plausibility is not evidence, and a good paraphrase sounds exactly like the source."
+},
+{
+"t": "Require quotes over forty words so that paraphrasing becomes harder to do",
+"ok": false,
+"why": "Length does not make text verbatim, and it adds noise to the findings."
+}
+],
+"takeaway": "Verify verbatim claims with code against the source.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 3,
+"angle": "retry only the failing subagent's finding",
+"difficulty": "medium",
+"stem": "A final validator rejects one finding out of forty because its publication date is missing. The other findings passed, the sources are still available, and a full research run takes twenty minutes. The analysis subagent produced the faulty one. What should the coordinator do?",
+"options": [
+{
+"t": "Restart the whole research run so that all findings are produced consistently",
+"ok": false,
+"why": "It discards thirty-nine valid results and twenty minutes to repair one field."
+},
+{
+"t": "Re-delegate that source to the analysis subagent with the validator's message",
+"ok": true,
+"why": "A targeted retry with the specific error fixes the defect cheaply, and a fresh subagent needs that context passed."
+},
+{
+"t": "Fill the missing date with the research run date and continue to synthesis",
+"ok": false,
+"why": "It invents provenance that readers will trust as the publication date."
+},
+{
+"t": "Tell the analysis subagent to fix the date, without sending the source or error",
+"ok": false,
+"why": "The subagent has no memory of the earlier run, so it cannot know what to fix."
+}
+],
+"takeaway": "Retry the failing unit only, with the context it needs.",
+"source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+
+{
+"objective": "4.4",
+"scenario": 3,
+"angle": "retry succeeds once referenced appendix is supplied",
+"difficulty": "hard",
+"stem": "Extraction of a study's sample size fails validation. The paper's text says \"see Appendix B for participant counts\". The appendix is a separate file in the research folder that was not included in the request. Three retries with the validator message all returned invented numbers. What should happen next?",
+"options": [
+{
+"t": "Make sample size nullable and record it as not reported in this study",
+"ok": false,
+"why": "This would be right if the value did not exist. Here it exists in a file the system holds."
+},
+{
+"t": "Retry with the Appendix B file added and allow null if still absent",
+"ok": true,
+"why": "The failure comes from missing input that is available, so supplying it gives the retry something to succeed with."
+},
+{
+"t": "Retry again with a more detailed error that states the number must come from the text",
+"ok": false,
+"why": "The supplied text does not contain the number, however precise the error is."
+},
+{
+"t": "Route the paper to a human reviewer as impossible for the system to extract",
+"ok": false,
+"why": "A person is unnecessary when the system can read the referenced file itself."
+}
+],
+"takeaway": "Before giving up or retrying, check whether the missing input can be supplied.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 4,
+"angle": "stop hook enforces validation before finishing",
+"difficulty": "medium",
+"stem": "An agent generates config files from templates. The team's validate_config script catches mistakes, and the system prompt says to run it before finishing. In about one run in eight the agent reports success without running it. Every run must be validated, and some templates have errors the agent cannot fix, so it must not loop forever. Which two measures do you need? (Select TWO.)",
+"options": [
+{
+"t": "A Stop hook that runs the script and blocks finishing with its errors",
+"ok": true,
+"why": "A hook runs regardless of the model's choice, and returning the errors lets the agent fix them before stopping."
+},
+{
+"t": "A more emphatic system prompt line that names the script as mandatory",
+"ok": false,
+"why": "Instructions are followed most of the time, which is what already happens here."
+},
+{
+"t": "Cap how often validation can block, then end the run as failed with errors",
+"ok": true,
+"why": "A limit stops an unfixable template from looping and reports the failure instead of claiming success."
+},
+{
+"t": "A skill describing when and how the validation script should be run",
+"ok": false,
+"why": "A skill is loaded at the model's discretion, so it cannot ensure every run validates."
+},
+{
+"t": "A final user message asking whether the validation script was actually run",
+"ok": false,
+"why": "It relies on the agent's self-report and needs someone to send it each time."
+}
+],
+"takeaway": "When a check must always run, enforce it in a hook.",
+"source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+},
+
+{
+"objective": "4.4",
+"scenario": 4,
+"angle": "report every validation error in one pass",
+"difficulty": "medium",
+"stem": "An agent writes service manifests and a validator checks them. The validator stops at the first error, so a manifest with five problems takes five generate and validate rounds, and runs often hit the turn limit. The validator is your own code. What is the best change?",
+"options": [
+{
+"t": "Raise the maximum number of turns so that all five rounds can fit",
+"ok": false,
+"why": "It accommodates the waste rather than removing it, and worse manifests need more."
+},
+{
+"t": "Ask the agent to fix every likely problem whenever one error is reported",
+"ok": false,
+"why": "Guessing at unreported errors may change correct fields and still miss real ones."
+},
+{
+"t": "Return all errors from one pass together, each naming its field and the reason",
+"ok": true,
+"why": "Complete, specific feedback lets one correction round address every known problem."
+},
+{
+"t": "Return only a pass or fail flag so the agent reviews the whole file itself",
+"ok": false,
+"why": "It removes information, so correction becomes less targeted."
+}
+],
+"takeaway": "Give a retry all the specific errors, not the first one.",
+"source": "Exam guide",
+"exhibit": {
+"title": "Validator output by round",
+"lang": "text",
+"code": "round 1: error: service.port missing\nround 2: error: service.name has spaces\nround 3: error: replicas must be >= 1"
+}
+},
+
+{
+"objective": "4.4",
+"scenario": 4,
+"angle": "fix checks the plausible but wrong values",
+"difficulty": "hard",
+"stem": "The agent extracts a table of endpoint timeouts from legacy config files into YAML. A schema validator passes every output, yet two values were later found to be in seconds where milliseconds were expected. Source files mix both units and label them in comments. What should be added?",
+"options": [
+{
+"t": "A retry whenever the YAML validator reports that the output is malformed",
+"ok": false,
+"why": "The output is well formed, so this retry never runs for unit mistakes."
+},
+{
+"t": "A semantic check of value ranges and source units, fed back on failure",
+"ok": true,
+"why": "Only a check of meaning catches valid-looking numbers in the wrong unit, and its message tells the agent what to fix."
+},
+{
+"t": "A stricter schema that declares each timeout as an integer and not a number",
+"ok": false,
+"why": "A value in seconds is also an integer, so the schema still accepts it."
+},
+{
+"t": "A second extraction run, keeping whichever output the schema accepts",
+"ok": false,
+"why": "Both runs can make the same unit mistake, and the schema cannot choose between them."
+}
+],
+"takeaway": "Passing a schema says nothing about units or meaning.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "validate finding line numbers against the diff",
+"difficulty": "medium",
+"stem": "A review posts inline comments from a schema-valid findings list. Sometimes the API that posts comments rejects one because the line number is not part of the diff. The pipeline has the parsed diff. Developers want the finding kept and placed correctly. What should the pipeline do?",
+"options": [
+{
+"t": "Drop any finding whose comment is rejected and post the others as normal",
+"ok": false,
+"why": "Real defects would vanish silently because of a location error."
+},
+{
+"t": "Check each line against the parsed diff and send any mismatch back to be corrected",
+"ok": true,
+"why": "The diff is ground truth for valid locations, and a specific error lets the finding be repaired."
+},
+{
+"t": "Move each rejected comment to the first changed line of the same file",
+"ok": false,
+"why": "The comment would sit on unrelated code and mislead the developer."
+},
+{
+"t": "Add a schema minimum of 1 on the line field so invalid values are refused",
+"ok": false,
+"why": "Numeric constraints are unsupported, and a positive number can still lie outside the diff."
+}
+],
+"takeaway": "Validate model-provided locations against the data they point into.",
+"source": "Exam guide",
+"exhibit": {
+"title": "Comment API response",
+"lang": "json",
+"code": "{\"status\": 422,\n \"message\": \"line 214 is not part of the diff\",\n \"path\": \"billing/invoice.py\"}"
+}
+},
+
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "sample dismissed findings before changing the prompt",
+"difficulty": "hard",
+"stem": "The dashboard shows developers dismiss 70% of \"missing null check\" findings. A lead wants to remove that check from the prompt today. The dismiss button records no reason, and two of last quarter's outages were null pointer errors. What should the team do first?",
+"exhibit": {
+"title": "Dismissals by pattern, 30 days",
+"lang": "text",
+"code": "pattern             raised  dismissed\nmissing_null_check     210        147\nunused_import           95          9\nsql_string_concat       40          4"
+},
+"options": [
+{
+"t": "Remove the null check from the prompt, since most of its findings are dismissed",
+"ok": false,
+"why": "This would follow if dismissals proved false positives on a harmless category. Outages show the check matters."
+},
+{
+"t": "Review a sample of the dismissed findings to see why they were dismissed",
+"ok": true,
+"why": "A dismissal can mean wrong, trivial or inconvenient, and the right prompt change depends on which."
+},
+{
+"t": "Add few-shot examples of correct null checks so the finding rate falls",
+"ok": false,
+"why": "Examples chosen without knowing why findings fail may suppress real defects."
+},
+{
+"t": "Block merging on null check findings so developers must respond to each",
+"ok": false,
+"why": "Forcing action on a possibly noisy category erodes trust before its accuracy is known."
+}
+],
+"takeaway": "Find out why findings are dismissed before tuning them away.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "capture dismissal reason to close feedback loop",
+"difficulty": "medium",
+"stem": "Findings carry a detected_pattern field and developers can dismiss them. A month of data shows which patterns are dismissed, but not whether the code was actually fine, the rule was irrelevant or the fix was deferred. The team wants the data to guide prompt changes. What should they add?",
+"options": [
+{
+"t": "A second model that labels each dismissal by guessing the developer's intent",
+"ok": false,
+"why": "A guess about intent is weaker than asking the person who made the decision."
+},
+{
+"t": "A short reason choice at dismissal, such as wrong, irrelevant or later",
+"ok": true,
+"why": "It separates accuracy problems from scope and priority ones, which call for different prompt changes."
+},
+{
+"t": "A confidence score on each finding so that dismissals can be weighted",
+"ok": false,
+"why": "The model's confidence does not reveal why a person rejected the finding."
+},
+{
+"t": "A longer retention period so that more dismissals accumulate over time",
+"ok": false,
+"why": "More of the same data still lacks the reason."
+}
+],
+"takeaway": "Collect why a finding was rejected, not just that it was.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "test proposed fix before posting suggestion",
+"difficulty": "medium",
+"stem": "The reviewer attaches a suggested fix to each bug. Developers who apply suggestions sometimes break the build, and trust is falling. The CI job can apply a suggestion in a throwaway checkout and run the affected tests in under a minute. What should it do?",
+"options": [
+{
+"t": "Add a note to every suggestion that says it was generated and is not verified",
+"ok": false,
+"why": "A warning shifts the risk to developers without making any suggestion correct."
+},
+{
+"t": "Apply each fix in isolation, test it, and retry or withhold failures",
+"ok": true,
+"why": "Execution is direct evidence the fix works, and failures give specific feedback for another attempt."
+},
+{
+"t": "Ask the reviewer to rate each fix and post only the highly rated ones",
+"ok": false,
+"why": "The model that wrote a broken fix may rate it highly without running it."
+},
+{
+"t": "Stop suggesting fixes and have the reviewer report only the problems",
+"ok": false,
+"why": "It removes value that a cheap automated check can protect."
+}
+],
+"takeaway": "Verify generated fixes by running them before showing them.",
+"source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "strict output instead of retrying malformed findings",
+"difficulty": "easy",
+"stem": "The review step asks for JSON in the prompt. A retry loop re-sends the request when parsing fails, which happens in about one run in ten and doubles review time for those pull requests. The findings content is otherwise good. What is the best change?",
+"options": [
+{
+"t": "Raise the retry limit so that fewer pull requests end without a result",
+"ok": false,
+"why": "It lowers outright failures but keeps the wasted time on every malformed reply."
+},
+{
+"t": "Send the parser error back on retry so the second reply is corrected",
+"ok": false,
+"why": "Better feedback helps the retry, but the fault can be prevented altogether."
+},
+{
+"t": "Use structured outputs with a findings schema so parsing cannot drift",
+"ok": true,
+"why": "Enforcing the shape at generation removes this class of error, so the retry is rarely needed."
+},
+{
+"t": "Accept plain text findings and post them as a single pull request comment",
+"ok": false,
+"why": "It gives up per-line comments to sidestep a solvable formatting problem."
+}
+],
+"takeaway": "Prevent structural errors with a schema rather than retrying them.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+},
+
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "separate first-pass and retry success metrics",
+"difficulty": "hard",
+"stem": "A review pipeline retries findings that fail validation, and leadership sees a 99% success rate. Costs have doubled in two months while pull request volume is flat. The logs record only the final outcome of each run. Before changing prompts or models, what should the team do?",
+"options": [
+{
+"t": "Log every attempt's validation errors by rule, then compare first-pass with retry results",
+"ok": true,
+"why": "A healthy final rate can hide rising retries, and per-attempt errors show which rule is driving cost."
+},
+{
+"t": "Lower the retry limit to one so that costs cannot keep rising in this way",
+"ok": false,
+"why": "It caps spend but hides the cause and may fail reviews that previously succeeded."
+},
+{
+"t": "Move to a smaller model tier so that each attempt is cheaper to run",
+"ok": false,
+"why": "A weaker tier may fail validation more often, and the cause of the rise is still unknown."
+},
+{
+"t": "Rewrite the prompt with more examples to improve the first attempt overall",
+"ok": false,
+"why": "Without knowing which rule fails, the rewrite may miss the problem and add tokens."
+}
+],
+"takeaway": "Track first-pass failures by rule, not only final success.",
+"source": "Exam guide",
+"exhibit": {
+"title": "Run log",
+"lang": "text",
+"code": "run 881  result=ok\nrun 882  result=ok\nrun 883  result=ok\nrun 884  result=failed"
+}
+},
+
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "normalize date formats in code, not retry",
+"difficulty": "medium",
+"stem": "The validator requires dates as YYYY-MM-DD. A quarter of extractions return correct dates written as \"3 May 2026\" or \"May 3, 2026\", and each triggers a model retry. All sources are English and give months by name, so parsing is unambiguous. What is the best change?",
+"options": [
+{
+"t": "Parse and reformat these dates in code before validating the record",
+"ok": true,
+"why": "The values are right and unambiguous, so a deterministic conversion beats paying for another model call."
+},
+{
+"t": "Keep the retry and add the required format to each validator error message",
+"ok": false,
+"why": "The retry would work but spends a model call on a trivial conversion."
+},
+{
+"t": "Relax the validator so that any string is accepted in the date fields",
+"ok": false,
+"why": "Downstream systems would receive mixed formats."
+},
+{
+"t": "Route these records to a reviewer to rewrite the dates into the standard form",
+"ok": false,
+"why": "Human time is wasted on a change that code performs reliably."
+}
+],
+"takeaway": "Use code for unambiguous format conversions.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "truncated extraction needs more room, not feedback",
+"difficulty": "easy",
+"stem": "Long purchase orders fail validation because the line item array is cut off. The retry appends the validator's message \"array incomplete\" and resends with the same settings, and it fails the same way each time. The usage record shows the reason. What should change?",
+"exhibit": {
+"title": "Response fields",
+"lang": "json",
+"code": "{\"stop_reason\": \"max_tokens\",\n \"usage\": {\"output_tokens\": 4096}}"
+},
+"options": [
+{
+"t": "Add a stronger instruction to include every line item from the document",
+"ok": false,
+"why": "The output limit ends generation however firmly completeness is requested."
+},
+{
+"t": "Include the previous partial output and ask for the whole array once more",
+"ok": false,
+"why": "A full rewrite under the same limit is cut off again at about the same point."
+},
+{
+"t": "Raise max_tokens, or split long documents so that each response fits within it",
+"ok": true,
+"why": "The stop reason shows a length limit, which only more output room or a smaller task resolves."
+},
+{
+"t": "Make the line item array optional so that partial records pass validation",
+"ok": false,
+"why": "Incomplete orders would flow downstream as if they were complete."
+}
+],
+"takeaway": "Read stop_reason before deciding what kind of retry can help.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+},
+
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "flag conflicting values instead of picking",
+"difficulty": "medium",
+"stem": "Some contracts state one termination notice period in the summary page and a different one in the clauses. The extractor silently returns one of them, and nothing downstream knows. Legal staff decide which governs, and they want only affected contracts in their queue. What should the extraction return?",
+"options": [
+{
+"t": "The value from the clauses, since detailed terms usually override summaries",
+"ok": false,
+"why": "That is a legal judgment the staff want to make, and the conflict would stay hidden."
+},
+{
+"t": "Both values with their locations and a conflict_detected flag",
+"ok": true,
+"why": "The flag routes only affected contracts, and the locations let staff compare quickly."
+},
+{
+"t": "A null notice period whenever the document is not fully consistent",
+"ok": false,
+"why": "Null looks the same as absent, so reviewers cannot tell a conflict from a missing term."
+},
+{
+"t": "A confidence score that is lowered when two different periods are found",
+"ok": false,
+"why": "A lower score does not say there is a conflict or what the two values are."
+}
+],
+"takeaway": "Surface contradictions as data rather than resolving them silently.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "required field pressure produces invented values",
+"difficulty": "hard",
+"stem": "A validator rejects records with an empty tax_id. The retry prompt says \"tax_id is required, provide it\". The retry success rate is 96%, yet audits show many of those IDs do not appear in the document. Many receipts have no tax ID at all. What should change?",
+"options": [
+{
+"t": "Verify each retried ID appears in the text and permit a null where none exists",
+"ok": true,
+"why": "The retry rewards invention. Allowing absence and checking presence removes the pressure and catches fabrications."
+},
+{
+"t": "Reword the retry to ask the model to look more carefully for the tax ID",
+"ok": false,
+"why": "For receipts without one, this adds pressure to produce something."
+},
+{
+"t": "Allow more retries so the model has further chances to find the correct ID",
+"ok": false,
+"why": "More attempts give more chances to invent a value that passes."
+},
+{
+"t": "Check that each retried ID has the right number of digits for the country",
+"ok": false,
+"why": "Invented IDs can have the correct length and still be absent from the document."
+}
+],
+"takeaway": "Do not retry a model into supplying information that may not exist.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "check extracted vendor against master data",
+"difficulty": "medium",
+"stem": "Extracted vendor names are spelled correctly as printed, but payments sometimes go to the wrong account because \"Acme Ltd\" and \"Acme Holdings Ltd\" are different vendors. A vendor master list with IDs and addresses is available to the pipeline. What validation helps most?",
+"options": [
+{
+"t": "Require the vendor name to be a non-empty string of at least five characters",
+"ok": false,
+"why": "Both similar names pass, so this cannot distinguish the two vendors."
+},
+{
+"t": "Ask the model to double check the spelling of each vendor name it extracts",
+"ok": false,
+"why": "Spelling is already correct. The difficulty is which master record the document refers to."
+},
+{
+"t": "Add an enum of all vendor names to the schema so only known ones are returned",
+"ok": false,
+"why": "It forces a choice among names, and can push a new or similar vendor onto the wrong one."
+},
+{
+"t": "Match name and address to the master list and flag weak matches",
+"ok": true,
+"why": "Comparing several attributes against authoritative records separates similar vendors and sends doubtful cases to review."
+}
+],
+"takeaway": "Validate extracted entities against authoritative records.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "one field failing first pass indicates prompt defect",
+"difficulty": "hard",
+"stem": "Retries eventually fix 95% of failures. The log shows the first pass fails on 41% of records, nearly all on currency, where the prompt never says how to treat symbols such as \"$\" used by several countries. Documents state the country. What is the best next step?",
+"options": [
+{
+"t": "Keep the current loop, since 95% of the failures are recovered by retrying",
+"ok": false,
+"why": "A predictable failure on 41% of records costs an extra call each time."
+},
+{
+"t": "Add a rule in the prompt for resolving currency from the stated country",
+"ok": true,
+"why": "One concentrated, explainable failure points to missing instructions, which fixes it on the first pass."
+},
+{
+"t": "Add a second retry round so that the remaining 5% are also recovered",
+"ok": false,
+"why": "It improves the tail while the large first-pass cost stays."
+},
+{
+"t": "Move the whole pipeline to a larger model tier to reduce validation errors",
+"ok": false,
+"why": "A stronger model still lacks the business rule, and the cost rises for every record."
+}
+],
+"takeaway": "Fix concentrated first-pass failures at their source.",
+"source": "Exam guide"
+}
+]

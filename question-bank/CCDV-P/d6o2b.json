@@ -1,0 +1,184 @@
+[
+{"objective":"6.2","angle":"Segment slow tail requests before choosing a fix","difficulty":"medium",
+"stem":"A support assistant has a median response time of 3 seconds but a p95 of 28 seconds. Logs record only the total duration per request. The team is debating streaming, a smaller model and more caching, and has one week. What should they do first?",
+"options":[
+{"t":"Add per-stage timings, retries and token counts, then compare slow requests with typical ones","ok":true,"why":"The median is fine, so the tail has a specific cause. Without a breakdown, any of the three fixes is a guess."},
+{"t":"Move all traffic to a smaller model tier, since faster generation will pull the tail down too","ok":false,"why":"This changes quality for every request to address a tail whose cause may be retries or a slow tool."},
+{"t":"Enable streaming everywhere, so that users see text early even on the slowest of requests","ok":false,"why":"It may help perception, but if the tail is queuing or tool time, nothing streams until that finishes."},
+{"t":"Set a 10-second client timeout with a retry, so that stuck requests are cut off and resent","ok":false,"why":"If slow requests are simply long ones, a retry repeats the work and makes the tail longer."}
+],
+"takeaway":"Break down tail latency before choosing a remedy.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Run independent model calls in a pipeline concurrently","difficulty":"easy",
+"stem":"A review service makes three Claude calls per document, one after another: a tone check, a legal risk check and a summary. None uses another's output, and rate limits have ample headroom. Each takes about 4 seconds. What change most reduces total time?",
+"options":[
+{"t":"Issue the three calls concurrently and assemble the report when the last one returns","ok":true,"why":"The calls are independent, so total time drops from about 12 seconds to roughly the slowest single call."},
+{"t":"Stream each of the three calls in sequence so that early results appear on screen sooner","ok":false,"why":"This shows the first result earlier but the finished report still takes the sum of the three."},
+{"t":"Lower effort on all three calls so that each finishes faster while keeping the same order","ok":false,"why":"This may trade quality for some speed while the calls still wait on one another."},
+{"t":"Cache the document as a shared prefix so that the second and third calls read it cheaply","ok":false,"why":"It helps cost and somewhat reduces processing, but the sequential waiting still dominates."}
+],
+"takeaway":"Independent calls should not wait for each other.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Merge a short dependent chain into one call","difficulty":"medium",
+"stem":"A ticket flow calls Claude to classify the issue, calls again to draft a reply for that class, and calls a third time to shorten the draft. Each call resends the ticket. The latency target is half of today's time, and each step is simple. What should the team try first?",
+"options":[
+{"t":"Run the classify, draft and shorten calls in parallel so that their durations overlap","ok":false,"why":"Each step needs the previous output, so they cannot run at the same time."},
+{"t":"Keep three calls and stream the last one so that the user sees the final reply sooner","ok":false,"why":"The user still waits for two full calls before the first token of the third."},
+{"t":"Use one call that classifies and writes a short reply, then verify quality on an eval set","ok":true,"why":"Simple dependent steps can share one request, removing two round trips and repeated input processing."},
+{"t":"Keep three calls and move each of them to a smaller model tier to halve the time taken","ok":false,"why":"This may cut time but keeps the overhead of three round trips and changes quality across the flow."}
+],
+"takeaway":"When simple steps depend on each other, fewer calls beat faster calls.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Prompt for parallel tool calls across independent lookups","difficulty":"medium",
+"stem":"A research agent has parallel tool use enabled, and the application already runs any calls in one turn concurrently. Traces show Claude reads five unrelated files with five separate turns, each a full model round trip. What change is most likely to help?",
+"exhibit":{"title":"Turn log","lang":"text","code":"turn 1  tool_use read_file(pricing.md)   model 2.4s\nturn 2  tool_use read_file(limits.md)    model 2.2s\nturn 3  tool_use read_file(sla.md)       model 2.5s\nturn 4  tool_use read_file(faq.md)       model 2.3s\nturn 5  tool_use read_file(terms.md)     model 2.6s"},
+"options":[
+{"t":"Add instructions to call all independent tools together in one turn, then confirm in traces","ok":true,"why":"The model is choosing sequential calls. Explicit guidance raises parallel calling, which removes model round trips."},
+{"t":"Run the file reads on faster storage so that each of the five turns completes much sooner","ok":false,"why":"The log shows about 2 seconds of model time per turn, so read speed is not the main delay."},
+{"t":"Set tool_choice to any so that Claude is required to call more than one tool on each turn","ok":false,"why":"That setting requires at least one tool call, not several, and can block a final text answer."},
+{"t":"Lower max_tokens for each turn so that the model produces its next tool call more quickly","ok":false,"why":"Tool call turns are already short, so a cap does not reduce the number of round trips."}
+],
+"takeaway":"If Claude serializes independent calls, ask for them in parallel.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+
+{"objective":"6.2","angle":"Programmatic tool calling for many lookups with filtering","difficulty":"medium",
+"stem":"An agent checks 60 branch ledgers for overdrawn accounts. It currently needs one model round trip per branch, and thousands of rows pass through its context, though only a few exceptions matter. The ledger tool is a custom client tool. What should the team consider?",
+"options":[
+{"t":"Let Claude write code that calls the tool in a loop and returns only the exceptions","ok":true,"why":"Programmatic tool calling avoids a model turn per branch and keeps raw rows out of the context, cutting latency and tokens."},
+{"t":"Prompt Claude to request all 60 branches in one turn and return every row to the model","ok":false,"why":"This saves round trips but still pushes all rows through the context for the model to scan."},
+{"t":"Cache the tool definition and earlier results so that each branch turn starts sooner","ok":false,"why":"Sixty turns and a growing context remain, so the gain is small."},
+{"t":"Split the branches among 60 subagents so that each one checks a single ledger alone","ok":false,"why":"This adds a model loop and coordination per branch for a task that is simple filtering."}
+],
+"takeaway":"Use programmatic tool calling when many calls feed a simple filter.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"},
+
+{"objective":"6.2","angle":"Slow tool dominates turn, so fix the tool","difficulty":"easy",
+"stem":"A sales assistant takes 11 seconds per question, and account managers have started to complain. In response, the team proposes a smaller model tier and lower effort. A trace of a typical request is shown. Which should the team address first?",
+"exhibit":{"title":"Trace","lang":"text","code":"model turn 1 (decide tool)    0.9s\ntool: crm_account_search      8.7s\nmodel turn 2 (answer)         1.4s\ntotal                        11.0s"},
+"options":[
+{"t":"The account search tool, by profiling its query and adding indexes or a cache","ok":true,"why":"The tool takes about 80% of the time, so model changes cannot bring the total down much."},
+{"t":"The model tier, since a faster model shortens both of the model turns in the loop","ok":false,"why":"Both turns total 2.3 seconds, so even large gains leave most of the 11 seconds."},
+{"t":"The effort setting, since less thinking before the tool call starts the search sooner","ok":false,"why":"The first turn is 0.9 seconds, leaving little to save."},
+{"t":"Streaming of the final turn, so the answer text appears while it is being written","ok":false,"why":"The answer only begins after about 9.6 seconds, so streaming barely changes the wait."}
+],
+"takeaway":"Read the trace and fix the largest span.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Leftover setting disabling parallel tool use","difficulty":"medium",
+"stem":"A dashboard agent was recently migrated from an older prototype. Each question now takes six model turns, one lookup per turn, although the lookups are independent of each other and the system prompt clearly asks for parallel calls. What explains this?",
+"exhibit":{"title":"Request options","lang":"json","code":"{\n  \"model\": \"claude-sonnet-5-6\",\n  \"max_tokens\": 4000,\n  \"tool_choice\": {\n    \"type\": \"auto\",\n    \"disable_parallel_tool_use\": true\n  }\n}"},
+"options":[
+{"t":"The auto tool choice lets Claude pick one tool per turn, so it should be changed to any","ok":false,"why":"The auto choice permits several calls. Changing to any would force a call and leave the disabling flag in place."},
+{"t":"The request disables parallel tool use, so at most one tool is called in each response","ok":true,"why":"With auto and that flag set, Claude calls at most one tool per response, whatever the prompt says."},
+{"t":"The max_tokens value is too small to hold several tool calls in one assistant turn","ok":false,"why":"Six tool call blocks are tiny compared with 4,000 tokens."},
+{"t":"The application returns results one by one, which teaches Claude to request one at a time","ok":false,"why":"Splitting results can discourage parallel calls, but the request setting here caps them outright."}
+],
+"takeaway":"Check for disable_parallel_tool_use when tool calls come one at a time.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+
+{"objective":"6.2","angle":"Fast mode when quality is fixed and output long","difficulty":"medium",
+"stem":"A drafting tool on a top Opus tier must deliver long documents sooner. Evals reject any smaller tier or lower effort, the text cannot be shortened, and users already see streaming. Leadership accepts a higher per-token price for speed. The model supports fast mode. What should the team do?",
+"options":[
+{"t":"Enable fast mode for drafting requests and measure completion time and cost on real documents","ok":true,"why":"Fast mode raises output tokens per second on the same model at premium price, which fits every stated constraint."},
+{"t":"Submit drafting requests through the Batches API so that they are processed with higher throughput","ok":false,"why":"Batches trade latency for price, and fast mode is not available there either."},
+{"t":"Cache the drafting instructions so that each long document begins generating much sooner","ok":false,"why":"This helps time to first token, while the complaint is the time to finish a long generation."},
+{"t":"Split each document into sections drafted by separate calls, run one after the other","ok":false,"why":"Sequential calls add overhead without increasing generation speed."}
+],
+"takeaway":"Fast mode buys output speed on the same model when quality cannot move.",
+"source":"https://platform.claude.com/docs/en/about-claude/pricing"},
+
+{"objective":"6.2","angle":"Toggling fast mode mid-conversation breaks cache","difficulty":"hard",
+"stem":"A coding assistant keeps a 150,000-token conversation cached. To save money, it uses standard speed normally and turns on fast mode only when the user seems to be in a hurry. Those fast turns start unexpectedly slowly and cost more than forecast. What is the cause?",
+"options":[
+{"t":"Fast mode cannot use prompt caching at all, so every fast turn pays for full uncached input","ok":false,"why":"Caching multipliers apply on top of fast mode prices, so caching does work with it."},
+{"t":"Changing speed misses the cache, so each switch reprocesses the long conversation","ok":true,"why":"Switching between fast and standard invalidates message caches, so the history is rewritten and processed again."},
+{"t":"Fast mode raises time to first token in exchange for faster output on each response","ok":false,"why":"Nothing indicates fast mode itself delays the first token. The extra delay follows from reprocessing."},
+{"t":"Fast turns go to a smaller model, which holds a separate cache from the standard one","ok":false,"why":"Fast mode runs the same model at higher output speed, at premium pricing."}
+],
+"takeaway":"Choose the speed setting for a whole conversation, not turn by turn.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.2","angle":"Per-request schemas causing repeated compilation delay","difficulty":"hard",
+"stem":"A form service uses structured outputs with a large schema. It embeds the current request ID and timestamp as enum values, so each request has a unique schema. Time to first token is high on every request, although inputs are small. What should the team change?",
+"options":[
+{"t":"Keep the schema identical across requests and pass the changing values in the message","ok":true,"why":"Schemas are compiled before generation and cached. A unique schema each time forces a new compile on every request."},
+{"t":"Cache the system prompt with a breakpoint so that the schema is read from cache too","ok":false,"why":"Prompt caching does not cache compiled grammars, and inputs are already small."},
+{"t":"Raise max_tokens so that the model has room to begin writing the structured answer","ok":false,"why":"The cap does not affect the delay before generation begins."},
+{"t":"Stream the response so that fields of the JSON arrive one at a time during generation","ok":false,"why":"Streaming starts only after compilation, which is where the time goes."}
+],
+"takeaway":"Keep structured output schemas stable so their compiled form is reused.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.2","angle":"Streaming avoids timeouts on very long generations","difficulty":"easy",
+"stem":"A nightly tool asks Claude for very long reports and sets a large max_tokens. It uses a non-streaming call, and some requests fail with timeouts after many minutes. A downstream step needs only the complete report. What is the right change?",
+"options":[
+{"t":"Stream the request and assemble the final message in the client before passing it on","ok":true,"why":"Streaming keeps the connection active for long generations, and the SDK can still return one complete message."},
+{"t":"Retry the non-streaming call several times until one attempt finishes within the limit","ok":false,"why":"Each retry repeats a long, billed generation and is likely to hit the same timeout."},
+{"t":"Lower max_tokens to a size that reliably returns before the connection gives up","ok":false,"why":"This truncates long reports, which the downstream step needs complete."},
+{"t":"Lower the client timeout so that stuck requests are detected and abandoned sooner","ok":false,"why":"That makes more long but healthy requests fail."}
+],
+"takeaway":"Stream long requests even when only the final message matters.",
+"source":"https://platform.claude.com/docs/en/api/errors"},
+
+{"objective":"6.2","angle":"Intermediate proxy buffering defeats streaming","difficulty":"medium",
+"stem":"A team enabled streaming, yet users still see each answer appear all at once after several seconds. A test from the app server shows the events arriving normally. The browser reaches the app server through a newly added gateway. What should they check?",
+"exhibit":{"title":"Timing for one answer","lang":"text","code":"app server  first text_delta received   0.8s\napp server  message_stop received       9.1s\nbrowser     first bytes received        9.2s\nbrowser     last bytes received         9.2s"},
+"options":[
+{"t":"Whether the gateway buffers the whole response before forwarding it to the browser","ok":true,"why":"Events reach the app server early but reach the browser together at the end, which points to buffering between them."},
+{"t":"Whether the model is slow to produce its first token for this prompt and settings","ok":false,"why":"The server gets the first text at 0.8 seconds, so the model is not the delay."},
+{"t":"Whether the request omitted the stream flag, so that the response arrived in one piece","ok":false,"why":"The server receives deltas over time, which happens only with streaming enabled."},
+{"t":"Whether thinking is omitted from the display, leaving a long silent gap before text","ok":false,"why":"Text deltas reach the app server from 0.8 seconds, so there is no silent gap at the source."}
+],
+"takeaway":"Streaming only helps if every hop forwards chunks as they arrive.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
+
+{"objective":"6.2","angle":"Fine-grained tool input streaming for large arguments","difficulty":"hard",
+"stem":"A code editor shows the file Claude is writing through a write_file tool. With streaming on, the preview stays blank for a long time, then content arrives in large bursts. The editor can tolerate incomplete or invalid JSON while the text is still arriving. What should the team enable?",
+"options":[
+{"t":"Eager input streaming on that tool, and handle partial JSON until the block completes","ok":true,"why":"Fine-grained streaming sends parameter values without buffering for validation, so large file content appears as it is generated."},
+{"t":"Strict mode on that tool, so that each streamed fragment is already valid against the schema","ok":false,"why":"Strict mode constrains the finished call. It does not make parameters arrive sooner or each fragment valid."},
+{"t":"A lower effort setting, so that the model spends less time before it starts writing the file","ok":false,"why":"This affects thinking, not the buffering of tool parameters that causes the bursts."},
+{"t":"Parallel tool use, so that the file is written by several smaller calls made at the same time","ok":false,"why":"Splitting one file into concurrent writes risks a corrupt result and does not address buffering."}
+],
+"takeaway":"Use eager input streaming to show large tool arguments as they are generated.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
+
+{"objective":"6.2","angle":"Start each tool when its block completes","difficulty":"hard",
+"stem":"A streaming agent often emits three slow read-only tool calls in one response, and the model keeps generating for several seconds after the first call is complete. The application waits for message_stop before starting any tool. What change lowers total time?",
+"options":[
+{"t":"Start each tool when its content block stops, and send the results after the message ends","ok":true,"why":"Each tool_use block is complete at content_block_stop, so tool work can overlap the rest of generation."},
+{"t":"Start each tool when its content block starts, using the name before the input arrives","ok":false,"why":"The input is streamed after the block starts, so the arguments are not yet available."},
+{"t":"Send each tool result as soon as it finishes, while the assistant message is still streaming","ok":false,"why":"Results go in the next user message after the assistant turn, all together."},
+{"t":"Disable parallel tool use so that the response ends right after the first tool call","ok":false,"why":"This turns three overlapping lookups into three model round trips."}
+],
+"takeaway":"A tool call can run as soon as its own block is complete.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
+
+{"objective":"6.2","angle":"Choose a faster tier when evals meet the bar","difficulty":"medium",
+"stem":"A call-routing feature needs a label in under 700 ms. On the current mid tier at low effort it takes 1.3 seconds. On a labeled set, a small fast tier scores above the required accuracy, though slightly below the mid tier. The prompt is short. What should the team do?",
+"options":[
+{"t":"Move routing to the small tier, since it meets the accuracy bar, and check its latency","ok":true,"why":"Effort is already low and the prompt short, so model speed is the remaining lever, and accuracy passes."},
+{"t":"Keep the mid tier because it is more accurate, and stream the label to the router","ok":false,"why":"The router needs the whole label, and the extra accuracy is above what is required."},
+{"t":"Keep the mid tier and add prompt caching so that the request is processed far sooner","ok":false,"why":"The prompt is short, so caching saves little time and may not meet the minimum length."},
+{"t":"Call both tiers at once and use whichever answers first, falling back on the other","ok":false,"why":"This doubles cost and yields the small tier's answer nearly every time anyway."}
+],
+"takeaway":"When a faster tier clears the quality bar, take the speed.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Shrink bloated history to speed late-session turns","difficulty":"medium","stem":"A support agent's turns grow slower as sessions lengthen, reaching 500,000 tokens. Most of that is old raw tool responses that are never used again. Cache reads are already high, but each turn still slows with context size. Which two changes should help? (Select TWO.)","options":[{"t":"Have tools return just the fields the agent needs","ok":true,"why":"Smaller results keep the context from growing so fast, so later turns have less to process."},{"t":"Use context editing to clear stale tool results","ok":true,"why":"Removing content that is never used again shrinks every later request, which is what is slowing the turns."},{"t":"Extend the cache lifetime on the history to one hour","ok":false,"why":"Reads are already high, so entries are not expiring. The context stays just as large."},{"t":"Raise max_tokens so that long sessions have more room","ok":false,"why":"The cap concerns output length and does nothing about the size of the input."},{"t":"Add further cache breakpoints throughout the history","ok":false,"why":"The history is already being read from cache, and breakpoints do not make it smaller."}],"takeaway":"Caching does not shrink a long context; for late-session slowness, keep unneeded content out of it.","source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"},
+
+{"objective":"6.2","angle":"Define which latency the requirement means","difficulty":"medium",
+"stem":"A stakeholder writes, \"Responses must take under 2 seconds.\" The current streamed assistant usually shows first text at 1.2 seconds and finishes at 7 seconds. Engineering is split between declaring success and rebuilding for speed. Which two points must be agreed before choosing any work? (Select TWO.)",
+"options":[
+{"t":"Whether the limit applies to first visible text or to the completed response","ok":true,"why":"The current system passes one reading and fails the other, so this decides whether any work is needed."},
+{"t":"Which percentile and which mix of real requests the limit is measured on","ok":true,"why":"A usual value says nothing about slow or large requests, so pass or fail depends on how it is measured."},
+{"t":"Which model tier the team will move to in order to meet the limit","ok":false,"why":"The tier is a design choice to make after the target is defined and the gap is measured."},
+{"t":"Which cache lifetime the system prompt will use once work begins","ok":false,"why":"This is an implementation detail that cannot be judged until the team knows what to improve."},
+{"t":"Whether the rebuilt service will keep using the streaming API calls","ok":false,"why":"Streaming is already in place, and whether to keep it follows from which latency is being targeted."}
+],
+"takeaway":"A latency requirement needs a measuring point and a percentile.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"}
+]

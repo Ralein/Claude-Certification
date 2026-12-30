@@ -1,0 +1,114 @@
+[
+{"objective":"4.7","angle":"Targeted prompt re-tune for one regressed category","difficulty":"medium",
+"stem":"The model a claims assistant uses will retire in 60 days. The candidate matches or beats it on five of six eval categories but drops from 94% to 82% on multi-party claims. Failures show it follows one prompt sentence more literally than before. What should the team do?",
+"options":[
+{"t":"Re-tune that instruction for the candidate, then re-run the full evaluation suite","ok":true,"why":"The failure has a named cause and there is time to fix it. A full re-run shows the change did not harm other categories."},
+{"t":"Stay pinned to the current model until the candidate passes every category unchanged","ok":false,"why":"The model retires in 60 days, so waiting for an unchanged pass could leave the service with nothing to call."},
+{"t":"Migrate now, since five of six categories are equal or better on the candidate","ok":false,"why":"A 12-point drop on multi-party claims is a real regression that has a known, fixable cause."},
+{"t":"Lower the pass threshold for multi-party claims to match what the candidate scores","ok":false,"why":"Moving the bar hides the regression and leaves claimants with worse handling."}
+],
+"takeaway":"When time allows and the cause is visible, re-tune and then re-run everything.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/migration-guide"},
+
+{"objective":"4.7","angle":"Dateless model ID is a pinned snapshot","difficulty":"easy",
+"stem":"A compliance officer objects to a dateless model ID such as claude-sonnet-4-6, believing Anthropic can silently swap in newer weights and change validated behavior. The team must answer accurately. What should the architect say?",
+"options":[
+{"t":"The officer is right, so the team should switch to an ID that carries a date suffix","ok":false,"why":"For this generation the dateless ID is itself the snapshot, so no dated variant is needed to pin it."},
+{"t":"The ID names a fixed snapshot, though serving changes and retirement still need watching","ok":true,"why":"Weights do not change under the ID. Infrastructure can cause minor differences, and each ID has its own retirement schedule."},
+{"t":"The ID updates within a major version, so only the minor releases can change behavior","ok":false,"why":"A newer minor version ships under a new ID; the existing one is not updated in place."},
+{"t":"The ID is frozen permanently, so no further migration planning is needed for it","ok":false,"why":"Pinned does not mean available forever. The model will eventually be deprecated and retired."}
+],
+"takeaway":"A model ID is a pinned snapshot, but pinned models still retire.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"4.7","angle":"Re-baselining references built from old model outputs","difficulty":"hard",
+"stem":"A candidate scores 68% where the current model scores 95%. Experts reading 50 failures judge 44 of them correct and often clearer. One graded case is shown. Retirement is in three months. What is the best next step?",
+"exhibit":{"title":"Graded case","lang":"text","code":"grader:    text_similarity(answer, reference) >= 0.80\nreference: (saved output of current model)\n  'Great question! You can return it within 30 days.'\ncandidate:\n  'Returns are accepted for 30 days.'\nscore:     0.41  FAIL"},
+"options":[
+{"t":"Re-tune the candidate's prompt until its answers read like the current model's","ok":false,"why":"This optimizes for imitating old phrasing, although experts already find most of the answers correct."},
+{"t":"Defer migration and report that the candidate fails the current quality bar","ok":false,"why":"The score reflects similarity to the old model, which the expert review shows is not the same as quality."},
+{"t":"Rebuild the grading around expert-approved criteria and re-score both models","ok":true,"why":"The yardstick favors the incumbent by construction. Criteria-based grading applied to both gives a fair comparison."},
+{"t":"Ship the candidate, since experts judged 44 of the 50 reviewed failures correct","ok":false,"why":"Six were still wrong and the passing cases were not regraded, so there is no valid measurement yet."}
+],
+"takeaway":"References written by the old model bias the test toward the old model.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.7","angle":"Assistant prefill rejected by newer models","difficulty":"easy",
+"stem":"A service forces JSON by prefilling the last assistant turn with '{'. In testing a move from an older model to a current one, every request returns a 400 error. Downstream code requires valid JSON matching a known shape. What is the right change?",
+"options":[
+{"t":"Retry the failed requests with backoff until the new model accepts the prefill","ok":false,"why":"The request is invalid for this model, so sending it again produces the same error."},
+{"t":"Move the '{' to the end of the user message so the model continues from it","ok":false,"why":"Text in the user turn does not constrain the start of the reply, so the shape is not guaranteed."},
+{"t":"Keep the older model for this service, since the new one cannot return JSON","ok":false,"why":"The new model can return JSON; it just does not support the prefill technique."},
+{"t":"Remove the prefill and request the shape through structured outputs with a schema","ok":true,"why":"Prefill is not supported from the 4.6 generation on. Structured outputs give the schema-shaped JSON the code needs."}
+],
+"takeaway":"Replace prefill-based formatting with structured outputs or instructions.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.7","angle":"Deferring when candidate regresses and no deadline presses","difficulty":"medium",
+"stem":"A new model is released. A team's current model has no announced deprecation and meets all targets. A first eval run on the new model shows lower accuracy on their main task. The team is mid-way through a launch that ends in six weeks. What should the architect advise?",
+"options":[
+{"t":"Migrate now and fix regressions in production, so the system stays on the newest model","ok":false,"why":"Nothing forces the move, and shipping a known accuracy drop during a launch adds risk for no gain."},
+{"t":"Stay pinned, and schedule re-tuning and another evaluation after the launch","ok":true,"why":"There is no deadline and current performance is acceptable, so a known regression can wait for a focused effort."},
+{"t":"Rework the prompt for the new model immediately and switch before the launch","ok":false,"why":"It changes a core dependency mid-launch and competes for the same people with no pressing benefit."},
+{"t":"Decide the team will skip this release entirely and wait for the next model","ok":false,"why":"A first run without re-tuning is too little to rule the model out, and it may offer cost or quality gains."}
+],
+"takeaway":"Without a deadline, a regression is a reason to defer and revisit, not to rush.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/migration-guide"},
+
+{"objective":"4.7","angle":"Migrating under tight deadline with only minor drift","difficulty":"hard",
+"stem":"A model retires in 12 days. The candidate passes every safety and accuracy gate. Its replies are about 15% longer and use more bullet lists, which some reviewers dislike. A full prompt style rewrite and revalidation would take three weeks. What should the team do?",
+"options":[
+{"t":"Migrate before retirement, and tune the style in a later release","ok":true,"why":"All gates pass and the drift is cosmetic. The deadline is shorter than the rewrite, so style can follow."},
+{"t":"Finish the three-week style rewrite first so users see no difference at all","ok":false,"why":"It runs past retirement, after which requests to the old model fail."},
+{"t":"Stay pinned to the old model and ask users to accept a short service gap","ok":false,"why":"An outage is far worse than longer replies when the candidate meets every gate."},
+{"t":"Migrate and add a second model call that rewrites each reply into the old style","ok":false,"why":"It adds cost, latency and an unvalidated component to hide a minor preference."}
+],
+"takeaway":"Under a hard deadline, ship what passes the gates and polish style afterwards.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"4.7","angle":"Aggregate gain hiding a safety-critical slice drop","difficulty":"medium",
+"stem":"A pharmacy assistant's candidate model raises overall eval accuracy from 91% to 94%. The results by category are shown. The release owner wants to ship on the headline number; retirement of the current model is four months away. What should the architect recommend?",
+"exhibit":{"title":"Accuracy by category","lang":"text","code":"category            cases  current  candidate\nstore hours           400    92%      96%\nrefill status         350    91%      93%\nproduct questions     230    90%      94%\ndrug interactions      20   100%      75%\noverall              1000    91%      94%"},
+"options":[
+{"t":"Ship it, because overall accuracy rose and the interaction set is very small","ok":false,"why":"A few cases in a safety-critical category can matter more than many routine ones."},
+{"t":"Reject the candidate permanently, since it is less safe on drug interactions","ok":false,"why":"There are months to diagnose and re-tune, so ruling it out on one untuned run is premature."},
+{"t":"Gate on the interaction slice: investigate, add cases and fix before release","ok":true,"why":"The drop is in the highest-risk category. There is time to enlarge the sample, find the cause and require a pass."},
+{"t":"Ship it and keep routing all messages to the old model once it has retired","ok":false,"why":"A retired model cannot be called, so there is no old route to fall back on."}
+],
+"takeaway":"Judge migrations by critical slices, not only by the overall average.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.7","angle":"Staged rollout with rollback before retirement","difficulty":"medium",
+"stem":"A candidate passes offline evals. Live traffic includes many phrasings the eval set may not cover. The old model stays available for 10 more weeks. The business cannot tolerate a broad quality incident. What rollout is best?",
+"options":[
+{"t":"Switch all traffic at once so there is only one model to monitor and support","ok":false,"why":"Any gap in the eval set would hit every user at the same moment."},
+{"t":"Wait until week nine so that the decision rests on the longest period of testing","ok":false,"why":"It leaves no room to roll back or fix problems found once real traffic arrives."},
+{"t":"Run the candidate only on internal staff questions for the whole ten weeks","ok":false,"why":"Staff phrasing differs from customers', so the coverage gap would remain."},
+{"t":"Canary a small share of traffic, watch quality signals and keep a quick rollback","ok":true,"why":"It tests real phrasing with limited exposure while the old model still exists to roll back to."}
+],
+"takeaway":"Canary early, while the old model still exists as a fallback.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.7","angle":"Softening forceful tool instructions that now overtrigger","difficulty":"medium",
+"stem":"After a model upgrade, an assistant searches the knowledge base for greetings and simple arithmetic, adding latency. Its prompt says 'CRITICAL: you MUST ALWAYS search before answering', added for an older model that often skipped search. What is the best change?",
+"options":[
+{"t":"Restate the rule calmly, describing when a search is needed and when it is not","ok":true,"why":"The emphatic wording was compensating for an older model. Newer ones follow it literally, so clear conditions fit better."},
+{"t":"Keep the rule and add a second one that says never to search for greetings","ok":false,"why":"It patches one case, leaving the blanket instruction to trigger on other simple messages."},
+{"t":"Remove the search tool from turns that a classifier labels as small talk","ok":false,"why":"It adds a component to work around a wording problem that can be fixed in the prompt."},
+{"t":"Return to the older model, since the newer one does not follow instructions well","ok":false,"why":"The newer model is following the instruction closely; the instruction is what no longer fits."}
+],
+"takeaway":"Re-audit emphatic instructions when upgrading; they can cause overtriggering.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"4.7","angle":"Readiness evidence required before approving a migration","difficulty":"medium",
+"stem":"A steering committee will approve a migration if the team shows it is ready. The system extracts contract terms, and a parser and a lawyer review queue depend on its output. Which TWO pieces of evidence most directly show readiness? (Select TWO.)",
+"options":[
+{"t":"The candidate ranks above the current model on a public benchmark","ok":false,"why":"A public benchmark does not measure this team's contracts, prompt or output format."},
+{"t":"Regression results on the team's own cases, broken down by contract type","ok":true,"why":"It measures the actual task and exposes a weak segment that an average would hide."},
+{"t":"A passing end-to-end run through the parser with the candidate's outputs","ok":true,"why":"Downstream code depends on the output, so compatibility has to be demonstrated, not assumed."},
+{"t":"A statement from engineers that sample replies read well in a demo","ok":false,"why":"A few hand-picked replies give no measure of accuracy or format reliability."},
+{"t":"The candidate's lower price per token compared with the current model","ok":false,"why":"Price supports a business case but says nothing about whether the system will still work."}
+],
+"takeaway":"Readiness means your own task evals and your own integrations pass.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"}
+]

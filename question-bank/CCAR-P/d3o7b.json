@@ -1,0 +1,572 @@
+[
+ {
+  "objective": "3.7",
+  "angle": "safety-critical rules must not depend on discovery",
+  "difficulty": "medium",
+  "stem": "A pharmacy assistant keeps drug-handling procedures in many on-demand documents. One short list of interaction warnings must be applied to every answer that mentions a medication. In testing, the assistant sometimes answers without opening that document. Latency and context budgets have some room. What should you change?",
+  "options": [
+   {
+    "t": "Rewrite the document's description so that the assistant opens it more often",
+    "ok": false,
+    "why": "This raises the hit rate but leaves a mandatory check dependent on a decision to load it."
+   },
+   {
+    "t": "Load the warnings list in the system prompt and keep procedures on demand",
+    "ok": true,
+    "why": "Content that applies to every relevant answer should not require discovery, and the list is short enough to carry."
+   },
+   {
+    "t": "Load every procedure document up front so that no discovery step remains",
+    "ok": false,
+    "why": "This spends large context on occasional procedures to fix a problem with one short list."
+   },
+   {
+    "t": "Add a step that asks the model to confirm it has read the warnings document",
+    "ok": false,
+    "why": "A self-report can be wrong and does not put the content in context."
+   }
+  ],
+  "takeaway": "Put always-applicable rules in context from the start; discover the occasional detail.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices"
+ },
+ {
+  "objective": "3.7",
+  "angle": "tools return identifiers first, details on request",
+  "difficulty": "medium",
+  "stem": "An agent's sessions overflow after a few ticket searches. It usually needs details from only two or three tickets, and users tolerate an extra tool call. Today the search tool is the only way to read ticket content. How should the tools be redesigned?",
+  "exhibit": {
+   "title": "Tool call accounting",
+   "lang": "text",
+   "code": "search_tickets(\"vpn drop\")  -> 50 full tickets  ~60,000 tok\ntickets opened in reasoning  -> 3\nsearch_tickets(\"vpn mfa\")   -> 50 full tickets  ~58,000 tok\ntickets opened in reasoning  -> 2"
+  },
+  "options": [
+   {
+    "t": "Cap the search at five full tickets so that each result is far smaller",
+    "ok": false,
+    "why": "The relevant ticket may be outside the first five, which trades overflow for missed results."
+   },
+   {
+    "t": "Compress each full ticket into a summary that is written at indexing time",
+    "ok": false,
+    "why": "This shrinks results but loses details the agent needs for the few tickets that matter."
+   },
+   {
+    "t": "Return short result lines with IDs and add a tool to open a chosen ticket",
+    "ok": true,
+    "why": "The agent can scan all 50 cheaply and pull full text only for the two or three it needs."
+   },
+   {
+    "t": "Keep full results and clear older tool results with context editing",
+    "ok": false,
+    "why": "Clearing helps later turns, but each search still injects 60,000 mostly unused tokens."
+   }
+  ],
+  "takeaway": "Let a search return references and load full records only when chosen.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "give search tools over huge logs not paste",
+  "difficulty": "easy",
+  "stem": "An incident assistant is meant to diagnose failures from about 2 GB of logs per incident. A prototype pastes the first part of the log into the prompt and misses errors that occur later. The logs are available as files in the agent's sandbox. What should the design do?",
+  "options": [
+   {
+    "t": "Let the agent search and slice the log files with tools and read the matches",
+    "ok": true,
+    "why": "The logs can never fit in context, and targeted search brings in just the relevant lines from anywhere in them."
+   },
+   {
+    "t": "Paste the last part of the log, since failures tend to appear near the end",
+    "ok": false,
+    "why": "This swaps one blind spot for another, and root causes often precede the final errors."
+   },
+   {
+    "t": "Split the whole log into window-sized pieces and summarize every piece",
+    "ok": false,
+    "why": "Processing 2 GB through a model per incident is slow and costly, and summaries drop exact lines."
+   },
+   {
+    "t": "Choose the largest context window available and paste as much as will fit",
+    "ok": false,
+    "why": "Even the largest context window holds only a tiny fraction of 2 GB, so most lines remain unseen."
+   }
+  ],
+  "takeaway": "Data far larger than the window should be queried, not loaded.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "preload a skill into a short-lived subagent",
+  "difficulty": "medium",
+  "stem": "A commit-message subagent must follow the team's commit convention, stored as a skill. It runs a few times an hour with one short task. Traces show it sometimes writes the message without loading the skill. The convention is 40 lines. What is the best change?",
+  "options": [
+   {
+    "t": "Move the convention into CLAUDE.md so that every session and agent carries it",
+    "ok": false,
+    "why": "This spends context in every session for a rule one narrow agent needs."
+   },
+   {
+    "t": "Expand the skill description to say it must be loaded before any commit",
+    "ok": false,
+    "why": "It improves the odds but the subagent still has to choose to load it, for content it needs every run."
+   },
+   {
+    "t": "List the skill in the subagent's skills field so its full text is preloaded",
+    "ok": true,
+    "why": "Every run needs it, so injecting it at startup removes the discovery step without affecting other sessions."
+   },
+   {
+    "t": "Have the parent read the skill and describe the convention in each delegation",
+    "ok": false,
+    "why": "This depends on the parent paraphrasing correctly and adds the text to the parent's context."
+   }
+  ],
+  "takeaway": "Preload what a subagent needs on every run; leave the rest discoverable.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "imported memory files still load at launch",
+  "difficulty": "medium",
+  "stem": "A developer wanted to shrink startup context. Six topics that are each relevant in few sessions were moved out of CLAUDE.md, but startup context did not change. The team still wants the material available to Claude when a session needs it. What explains this and what should be done?",
+  "exhibit": {
+   "title": "CLAUDE.md after the change",
+   "lang": "markdown",
+   "code": "# Project rules\nUse pnpm. Run tests before committing.\n@docs/billing.md\n@docs/i18n.md\n@docs/release.md\n@docs/oncall.md\n@docs/data-export.md\n@docs/accessibility.md"
+  },
+  "options": [
+   {
+    "t": "Imports load at launch too; move the occasional topics into skills instead",
+    "ok": true,
+    "why": "Imported files are expanded with CLAUDE.md. Skills keep only a short description in context until used."
+   },
+   {
+    "t": "The imports are cached from before; restart the session to apply the split",
+    "ok": false,
+    "why": "A restart reloads the same imported content, since imports are expanded at launch by design."
+   },
+   {
+    "t": "Imports are nested too deeply; flatten the six files into a single level",
+    "ok": false,
+    "why": "Six direct imports are one level, and depth does not change when content loads."
+   },
+   {
+    "t": "The files sit in the wrong folder; place them beside CLAUDE.md for lazy loading",
+    "ok": false,
+    "why": "An imported file loads with CLAUDE.md regardless of which folder holds it, so moving it changes nothing."
+   }
+  ],
+  "takeaway": "Splitting with imports organizes memory but does not reduce what loads.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.7",
+  "angle": "subdirectory memory files for monorepo packages",
+  "difficulty": "easy",
+  "stem": "A monorepo has 20 services owned by different teams, each with its own build and test conventions. All of them sit in the root CLAUDE.md, although a session usually works in one service. Claude Code users want each service's conventions available when working there. What should you do?",
+  "options": [
+   {
+    "t": "Keep them in the root file and ask developers to name their service first",
+    "ok": false,
+    "why": "All 20 sets still load into every session whatever the developer says."
+   },
+   {
+    "t": "Give every developer a personal memory file holding their team's conventions",
+    "ok": false,
+    "why": "Personal memory files drift apart between developers and are not shared or reviewed through the repository."
+   },
+   {
+    "t": "Create a CLAUDE.md in each service folder and keep shared rules at the root",
+    "ok": true,
+    "why": "A subdirectory file loads when Claude works with files there, so each session gets the relevant conventions."
+   },
+   {
+    "t": "Put all conventions in one document that Claude is told to open each session",
+    "ok": false,
+    "why": "This loads the same 20 sets through a tool call instead of at startup."
+   }
+  ],
+  "takeaway": "Place local conventions in the folder they govern.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.7",
+  "angle": "manual-only skill removes its description from context",
+  "difficulty": "medium",
+  "stem": "A team has 30 release and administration skills that engineers always start themselves with a slash command. Claude should never start one on its own. Their descriptions still occupy context in every session, and two have been triggered unprompted. What should you set?",
+  "options": [
+   {
+    "t": "Set user-invocable to false on each of the 30 skills",
+    "ok": false,
+    "why": "This hides them from the slash menu while Claude can still invoke them, the opposite of what is needed."
+   },
+   {
+    "t": "Set disable-model-invocation to true on each of these skills",
+    "ok": true,
+    "why": "Claude cannot invoke them and their descriptions leave context, while engineers can still run them by name."
+   },
+   {
+    "t": "Shorten each description to a few words so that less context is used",
+    "ok": false,
+    "why": "This saves some tokens but Claude can still trigger them and may choose poorly from vaguer text."
+   },
+   {
+    "t": "Add to CLAUDE.md that these skills must wait for an explicit request",
+    "ok": false,
+    "why": "An instruction adds still more context and does not actually prevent Claude from invoking any of these skills."
+   }
+  ],
+  "takeaway": "Manual-only skills need neither model access nor a description in context.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.7",
+  "angle": "always-load setting for one constantly needed MCP server",
+  "difficulty": "medium",
+  "stem": "In Claude Code, a team has ten MCP servers with tool search on. One small server's two tools are needed in almost every turn, and traces show a search step before first use in each session. The other servers are used occasionally. What is the best change?",
+  "options": [
+   {
+    "t": "Turn tool search off so that every server's tools load at startup",
+    "ok": false,
+    "why": "This removes the search step for two tools by loading all the occasional ones too."
+   },
+   {
+    "t": "Add a CLAUDE.md line naming the two tools so that they are found sooner",
+    "ok": false,
+    "why": "A name hint may shorten the search but the definitions still have to be loaded through it."
+   },
+   {
+    "t": "Replace the small server with shell scripts that Claude runs through Bash",
+    "ok": false,
+    "why": "This is a rebuild to solve what a single loading setting addresses."
+   },
+   {
+    "t": "Set alwaysLoad on that server and leave the others deferred",
+    "ok": true,
+    "why": "Its two tools are then present from the first turn while the rest stay out of context until needed."
+   }
+  ],
+  "takeaway": "Load always a few constantly used tools and defer the rest.",
+  "source": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "objective": "3.7",
+  "angle": "cannot defer every tool in a request",
+  "difficulty": "easy",
+  "stem": "A developer defers all tools, including the tool search tool, to minimize context. Every request now fails. The developer still wants as few definitions as possible in context at the start of a conversation. What is the cause and fix?",
+  "exhibit": {
+   "title": "API error",
+   "lang": "json",
+   "code": "{\"type\": \"error\",\n \"error\": {\"type\": \"invalid_request_error\",\n  \"message\": \"At least one tool must have\n   defer_loading=false. All tools cannot\n   be deferred.\"}}"
+  },
+  "options": [
+   {
+    "t": "The catalog exceeds a size limit; split the tools across several requests",
+    "ok": false,
+    "why": "The error message concerns which tools are deferred, not how many tools the request contains."
+   },
+   {
+    "t": "Nothing is loaded to search with; keep the search tool non-deferred",
+    "ok": true,
+    "why": "Claude needs at least one visible tool to discover the others, normally the search tool."
+   },
+   {
+    "t": "Deferred tools need a cache breakpoint; add cache_control to each one",
+    "ok": false,
+    "why": "Deferred tools cannot carry cache_control, so adding it would only produce a different 400 error."
+   },
+   {
+    "t": "The request is transient; retry it with exponential backoff and jitter",
+    "ok": false,
+    "why": "A 400 for an invalid request fails identically until the request changes."
+   }
+  ],
+  "takeaway": "Progressive discovery needs at least one tool that is loaded from the start.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "3.7",
+  "angle": "announce available tool categories so model searches",
+  "difficulty": "hard",
+  "stem": "With tool search on, users report that the assistant often says it cannot do things it has tools for. Running the search by hand with the user's words returns the right tool. The tool names and descriptions have already been reviewed and are clear. What should you change first?",
+  "exhibit": {
+   "title": "Typical failing turn",
+   "lang": "text",
+   "code": "user : message the on-call engineer about the outage\nmodel: I'm not able to send messages, but here is a\n       draft you can paste into your chat tool.\n(tool_search calls in this turn: 0)"
+  },
+  "options": [
+   {
+    "t": "State in the system prompt which tool categories can be searched for",
+    "ok": true,
+    "why": "The model does not search for a capability it has no reason to believe exists, so a short category list prompts it."
+   },
+   {
+    "t": "Rename the messaging tools so that they share a clearer common prefix",
+    "ok": false,
+    "why": "Better names help matching, but search already works when run; the problem is that it is not run."
+   },
+   {
+    "t": "Load all tools up front so that messaging is visible on every request",
+    "ok": false,
+    "why": "This gives up the context saving when a few lines of prompt can signal what is available."
+   },
+   {
+    "t": "Switch to a larger model tier that is better at deciding when to search",
+    "ok": false,
+    "why": "A stronger model still cannot know about hidden capabilities it was never told of."
+   }
+  ],
+  "takeaway": "Tell the model what kinds of things it can discover.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "3.7",
+  "angle": "consistent namespacing makes related tools discoverable together",
+  "difficulty": "medium",
+  "stem": "A platform defers 300 tools from many teams. Tasks usually need several related tools from one system, but searches return a mix from different systems with names like get, fetch_item and lookup2. Each missing tool costs another search. What should you require of tool owners?",
+  "options": [
+   {
+    "t": "A much longer description on every tool that lists all of its parameters",
+    "ok": false,
+    "why": "More text does not group a system's tools and can add noise to matching."
+   },
+   {
+    "t": "Deferral turned off for any tool that was searched for more than once",
+    "ok": false,
+    "why": "Over time this reloads much of the catalog and does not fix the naming."
+   },
+   {
+    "t": "Names prefixed by system and resource, with keywords users would say",
+    "ok": true,
+    "why": "A shared prefix lets one search surface the related group, and natural keywords match the request."
+   },
+   {
+    "t": "One combined tool per system with an action parameter for every operation",
+    "ok": false,
+    "why": "This creates large schemas with many optional fields that are harder to call correctly."
+   }
+  ],
+  "takeaway": "Name deferred tools so that one search finds the whole family.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "3.7",
+  "angle": "batch jobs without tool loops need preloaded context",
+  "difficulty": "hard",
+  "stem": "A nightly job sends 40,000 independent contract summaries through the Message Batches API. The interactive version lets the model fetch relevant clause guidance with a custom tool your application runs. Each contract type needs a known guidance section, under 3,000 tokens. How should the batch requests be built?",
+  "options": [
+   {
+    "t": "Keep the fetch tool and poll the batch to answer each tool request as it arrives",
+    "ok": false,
+    "why": "A batch request cannot pause for your application to run a tool and then continue within the same request."
+   },
+   {
+    "t": "Include the guidance section for each contract type directly in its request",
+    "ok": true,
+    "why": "The needed section is known in advance, so preloading it gives a complete single-pass request."
+   },
+   {
+    "t": "Include the complete guidance library in every one of the 40,000 requests",
+    "ok": false,
+    "why": "This works but pays for much irrelevant text on every request when the right section is known."
+   },
+   {
+    "t": "Move the job to real-time calls so that the fetch tool keeps working as it does",
+    "ok": false,
+    "why": "This gives up the batch discount to preserve a discovery step that is not needed."
+   }
+  ],
+  "takeaway": "When the needed context is known and no tool loop can run, put it in the request.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "3.7",
+  "angle": "inline index raises on-demand documentation hit rate",
+  "difficulty": "hard",
+  "stem": "A coding agent has a docs folder covering internal libraries. Evals show it succeeds when it reads the right page but often writes code from guesswork without looking. The docs total 80,000 tokens, and any task needs one or two pages. What should you try first?",
+  "options": [
+   {
+    "t": "Load all 80,000 tokens of documentation into every session up front",
+    "ok": false,
+    "why": "It removes misses but spends large context on pages that a task rarely needs."
+   },
+   {
+    "t": "Tell the agent to read the whole docs folder before writing any code",
+    "ok": false,
+    "why": "This loads the same 80,000 tokens through many tool calls on every task."
+   },
+   {
+    "t": "Add a docs search tool that returns matching pages when the agent asks",
+    "ok": false,
+    "why": "The agent already can read the pages; the failure is that it does not think to look."
+   },
+   {
+    "t": "Put a short index in CLAUDE.md saying which page to read for which task",
+    "ok": true,
+    "why": "A few lines give a concrete trigger to consult the right page while keeping the bulk out of context."
+   }
+  ],
+  "takeaway": "If the agent does not look, give it an up-front pointer to when and where.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.7",
+  "angle": "reload from lightweight references instead of holding contents",
+  "difficulty": "medium",
+  "stem": "A research agent reads dozens of long reports over one session and holds all of them in context, although it returns to few. Reports are stored files that do not change. The session hits the window limit partway through. Which approach fits?",
+  "options": [
+   {
+    "t": "Keep notes and file paths in context and reopen a report when it is needed",
+    "ok": true,
+    "why": "Stable files can be reread exactly, so the context only needs findings and where they came from."
+   },
+   {
+    "t": "Keep the first reports read in full and skip the ones that no longer fit",
+    "ok": false,
+    "why": "Which reports get read would depend on their order rather than on their relevance to the question."
+   },
+   {
+    "t": "Summarize each report and discard its path so that it is not read again",
+    "ok": false,
+    "why": "Without a path, a detail missing from a summary cannot be recovered."
+   },
+   {
+    "t": "Start a new session for each report and combine the final answers by hand",
+    "ok": false,
+    "why": "This loses reasoning across reports, which research needs, and adds manual work to combine the answers."
+   }
+  ],
+  "takeaway": "Hold references and findings, and re-fetch stable content on demand.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "select conditions that favor loading everything up front",
+  "difficulty": "medium",
+  "stem": "A team is choosing between loading reference material up front and letting the model discover it. The material is accurate and well written, so the open question is when the model should receive it. Which TWO findings favor loading it up front? (Select TWO.)",
+  "options": [
+   {
+    "t": "Nearly every request draws on most of the material",
+    "ok": true,
+    "why": "Discovery saves nothing when almost all of it is fetched anyway, and costs extra turns."
+   },
+   {
+    "t": "The response must come back within a single model turn",
+    "ok": true,
+    "why": "Discovery needs at least one additional round trip, which this constraint does not allow."
+   },
+   {
+    "t": "The material grows as new teams add content each month",
+    "ok": false,
+    "why": "A growing corpus makes up-front loading steadily more expensive and favors discovery."
+   },
+   {
+    "t": "Each request uses about 2% of it, and which part varies",
+    "ok": false,
+    "why": "Low and variable use is the classic case for fetching on demand."
+   },
+   {
+    "t": "Its total size is close to the model's context window",
+    "ok": false,
+    "why": "Loading material that nearly fills the window would leave little room for the task and reasoning."
+   }
+  ],
+  "takeaway": "Load up front when use is broad and round trips are not affordable.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "hybrid: preload stable profile, discover history",
+  "difficulty": "hard",
+  "stem": "A relationship-banking assistant needs, on every turn, the customer's segment, open products and contact rules (about 500 tokens). Some turns also ask about one of thousands of past transactions or letters. First replies must feel immediate. Which loading strategy fits?",
+  "options": [
+   {
+    "t": "Load the profile and full history at session start so later turns need no calls",
+    "ok": false,
+    "why": "History is large, mostly irrelevant to a session, and would slow the first reply."
+   },
+   {
+    "t": "Load nothing at start and give tools for the profile and the history",
+    "ok": false,
+    "why": "Every session would pay round trips for data needed on every turn, delaying the first reply."
+   },
+   {
+    "t": "Preload the small profile and give search tools for the transaction history",
+    "ok": true,
+    "why": "Always-needed data is cheap to carry, while rare lookups into large history happen only when asked."
+   },
+   {
+    "t": "Preload a summary of the history and drop access to the original records",
+    "ok": false,
+    "why": "Questions about a specific transaction need the exact record, which a summary loses."
+   }
+  ],
+  "takeaway": "Split context by how often it is needed and how large it is.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "discovery latency tolerable offline, preload breaks accuracy",
+  "difficulty": "hard",
+  "stem": "A compliance agent produces an audit report overnight. Loading all 400 policies fills most of the window, and graders find it cites the wrong policy among similar ones. Each audit concerns about ten policies. The earlier team chose preloading to keep latency low. What should you recommend?",
+  "options": [
+   {
+    "t": "Keep preloading and ask the model to quote each policy before citing it",
+    "ok": false,
+    "why": "Quoting can help grounding, but the crowded context and look-alike policies remain."
+   },
+   {
+    "t": "Keep preloading and move to a higher effort level for more careful reading",
+    "ok": false,
+    "why": "This spends more to cope with a context that need not be that large."
+   },
+   {
+    "t": "Switch to discovery, searching an index and reading the relevant policies",
+    "ok": true,
+    "why": "Overnight work can absorb extra turns, and a focused context reduces confusion among similar policies."
+   },
+   {
+    "t": "Keep preloading but place the policies after the question in the prompt",
+    "ok": false,
+    "why": "Long material is generally better placed before the question, and reordering does not remove the noise."
+   }
+  ],
+  "takeaway": "Revisit preloading when the latency reason is gone and accuracy suffers.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.7",
+  "angle": "select costs that progressive discovery introduces",
+  "difficulty": "medium",
+  "stem": "An architect is writing the trade-offs section of a decision record that proposes moving from up-front loading to on-demand discovery. Reviewers want to see what could go wrong for users, beyond the expected savings in context. Which TWO risks does the change introduce and need testing? (Select TWO.)",
+  "options": [
+   {
+    "t": "Added model and tool turns that can lengthen time to a final answer",
+    "ok": true,
+    "why": "Each discovery step is a round trip that up-front loading did not need."
+   },
+   {
+    "t": "Relevant material can be missed if it is not searched for or not found",
+    "ok": true,
+    "why": "Content now reaches the model only if it decides to look and the lookup matches."
+   },
+   {
+    "t": "A larger share of the context window is taken before the task begins",
+    "ok": false,
+    "why": "Discovery does the reverse, starting with less loaded and leaving more of the window free at the start."
+   },
+   {
+    "t": "Cached prompt prefixes can no longer be used for the standing instructions",
+    "ok": false,
+    "why": "Stable instructions can still form a cached prefix while reference content is fetched on demand."
+   },
+   {
+    "t": "Changes to reference documents take longer to reach the model's answers",
+    "ok": false,
+    "why": "Fetching at runtime reads the current document, so updates arrive at least as quickly as before."
+   }
+  ],
+  "takeaway": "Discovery trades context for turns and for the risk of missing something.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ }
+]

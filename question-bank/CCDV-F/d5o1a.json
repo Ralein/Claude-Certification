@@ -1,0 +1,116 @@
+[
+{"objective":"5.1","angle":"Making tests robust to non-deterministic model output","difficulty":"medium",
+"stem":"A travel company's test suite sends the same booking email to Claude and compares the reply to one stored string. About a third of runs fail, although a reviewer says every failing reply is correct: the wording or field order differs. The team wants tests that are stable and still catch real errors. Which TWO changes should they make? (Select TWO.)",
+"options":[
+{"t":"Parse the reply and assert on required field values, ignoring wording and order","ok":true,"why":"The reviewer's complaint is about surface differences. Checking the values tests what matters and still fails on a wrong date or fare."},
+{"t":"Run each case several times and require an agreed pass rate across the runs","ok":true,"why":"Output can vary between identical calls, so one run is weak evidence. A pass rate exposes intermittent real errors."},
+{"t":"Set temperature to zero and keep the exact string comparison for all cases","ok":false,"why":"Sampling settings do not guarantee identical output, and some current models reject the parameter. The brittle assertion would remain."},
+{"t":"Record the first correct reply and replay it from a local stub in every test","ok":false,"why":"A stub makes tests stable by no longer exercising the model, so a real extraction error after a prompt change would go unseen."},
+{"t":"Add an instruction to use identical wording whenever the same email arrives","ok":false,"why":"The model has no memory of earlier calls, so it cannot know what wording it used last time."}
+],
+"takeaway":"Test model output by its properties and pass rates, not by exact strings.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.1","angle":"Thinking consumes max_tokens before visible answer appears","difficulty":"medium",
+"stem":"A tax-research tool raised effort to max for its hardest questions. Since then some replies reach users with no answer text. The request and response fields are shown. The team must keep max effort because evals show it is needed for these questions. What should they change?",
+"exhibit":{"title":"Request and response fields","lang":"json","code":"{\"max_tokens\": 2000,\n \"output_config\": {\"effort\": \"max\"}}\n\n{\"stop_reason\": \"max_tokens\",\n \"content\": [{\"type\": \"thinking\"}],\n \"usage\": {\"output_tokens\": 2000}}"},
+"options":[
+{"t":"Raise max_tokens substantially so both thinking and the answer fit","ok":true,"why":"Thinking counts toward max_tokens. The whole 2,000 was spent before any text, and max effort must stay, so the limit must grow."},
+{"t":"Lower effort to medium so that thinking leaves room for the answer","ok":false,"why":"It would free room, but the stem says evals show these questions need max effort."},
+{"t":"Retry the identical request until a reply arrives that includes text","ok":false,"why":"At the same cap most retries spend the budget the same way, and every capped attempt is billed."},
+{"t":"Tell the model in the system prompt to keep its final answer very short","ok":false,"why":"The limit was reached during thinking. A shorter answer does not reserve space for itself, and length instructions mainly shape visible text."}
+],
+"takeaway":"Thinking and answer share max_tokens, so high effort needs a large limit.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Count tokens with target model, not character heuristics","difficulty":"easy",
+"stem":"A translation service decides whether a manual fits in one request by dividing its character count by four. The rule worked on English marketing copy, but Japanese manuals full of code samples are now rejected as too long even when the estimate shows ample room. What is the best replacement?",
+"options":[
+{"t":"Call the token counting endpoint with the model you will use, and keep a margin","ok":true,"why":"Characters per token vary by language and content. The endpoint counts the real request for that model; its result is a close estimate."},
+{"t":"Divide the character count by two instead, which is a safer ratio for every language","ok":false,"why":"A new fixed ratio is still a guess. It wastes room on English and may still miss on unusual content."},
+{"t":"Read input_tokens from the usage field and skip documents that exceeded it","ok":false,"why":"Usage is reported after a request succeeds, so it cannot tell whether an unsent manual will fit."},
+{"t":"Count the words in each manual and multiply by a factor tuned on samples","ok":false,"why":"Japanese has no reliable word boundaries and code splits oddly, so a tuned word factor drifts with each new document type."}
+],
+"takeaway":"Measure tokens with the counting endpoint and the target model, not with character ratios.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/token-counting"},
+
+{"objective":"5.1","angle":"Input plus max_tokens exceeding window on newer models","difficulty":"medium",
+"stem":"A contract-review app on a current model with a 200k-token window sends the request summarized below. The team wants to handle long reviews correctly. The developer expects the API to reject it immediately because the two numbers add up to more than the window. What actually happens?",
+"exhibit":{"title":"Request summary","lang":"text","code":"context window:       200,000\ncounted input tokens: 188,000\nmax_tokens:            32,000"},
+"options":[
+{"t":"It is accepted, and generation stops with model_context_window_exceeded if it fills the window","ok":true,"why":"On Claude 4.5 and newer models this request is accepted. Output that reaches the window ends with that stop reason and must be treated as truncated."},
+{"t":"It is rejected with a 400 error because input plus max_tokens is larger than the model's window","ok":false,"why":"That was earlier-model behavior. Newer models reject up front only when the input alone does not fit."},
+{"t":"The API silently drops the oldest input so that the full 32,000 output tokens can be produced","ok":false,"why":"The API does not trim your messages on its own. Removing content needs compaction, context editing, or your own code."},
+{"t":"The model is told the remaining space and compresses its answer to finish within 12,000","ok":false,"why":"max_tokens and remaining room are not a plan the model writes to here, so the reply can simply be cut off."}
+],
+"takeaway":"Newer models accept oversized max_tokens and stop when the window fills; check the stop reason.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Input alone over window returns 400, not truncation","difficulty":"easy",
+"stem":"An insurance firm's claim summarizer works for most files. For one very large claim, the input alone is about 15% larger than the model's context window. A developer says the model will read as much as fits and summarize that part. What will the developer see instead?",
+"options":[
+{"t":"A 400 invalid_request_error saying the prompt is too long, with no summary","ok":true,"why":"When the input alone exceeds the window, the request fails on every model. The application must split, filter or summarize the file."},
+{"t":"A normal reply covering the first part of the file, with stop_reason set to max_tokens","ok":false,"why":"max_tokens describes output reaching its limit. Here the request never gets as far as generating."},
+{"t":"A normal reply covering the last part, since the oldest content is dropped","ok":false,"why":"The API does not silently discard input. A rolling window is something a chat interface or your code would implement."},
+{"t":"An accepted request that stops with model_context_window_exceeded","ok":false,"why":"That stop reason applies when input fits but generation later fills the window."}
+],
+"takeaway":"Oversized input is an error, so the application must handle it before sending.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Low effort reduces tool calls and checking","difficulty":"medium",
+"stem":"A support agent looks up orders, shipments and refunds. To cut latency, the team lowered effort from medium to low. Traces now show the agent often answering after one lookup and skipping the refund check it used to make. Prompts, tools and model are unchanged. What is the most direct fix?",
+"options":[
+{"t":"Restore medium effort and confirm on traces that the refund check returns","ok":true,"why":"Effort governs tool calls as well as text. The only change was effort, and lower levels make fewer calls and check less."},
+{"t":"Raise max_tokens so the agent has room to make its remaining tool calls","ok":false,"why":"The agent chose to answer early and was not cut off, so a larger output limit changes nothing."},
+{"t":"Force a tool call on every turn with tool_choice set to any","ok":false,"why":"It forces calls even when none is needed and does not ensure the refund tool is the one chosen."},
+{"t":"Move to a larger model tier while keeping the low effort setting for latency reasons","ok":false,"why":"It adds cost and changes two things, when the regression came from a known effort change that can be reversed."}
+],
+"takeaway":"Effort controls how much the model does, including tool calls, not just how long it writes.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Prompt for reply length rather than relying on effort","difficulty":"medium",
+"stem":"A recipe app's answers are accurate but far too long for phone screens. The team dropped effort from high to low. Thinking tokens fell, but visible replies are about as long as before, and some harder substitution questions are now answered wrongly. What should they do?",
+"options":[
+{"t":"Return effort to high and state the wanted reply length and format in the prompt","ok":true,"why":"Effort mainly changes thinking and work, not reply length. High effort restores accuracy, and an explicit length instruction targets the actual complaint."},
+{"t":"Keep low effort and set max_tokens to the size of one phone screen","ok":false,"why":"A hard cap cuts replies mid-sentence and leaves the accuracy problem that low effort introduced."},
+{"t":"Set effort to medium and re-measure to find the level with shorter replies","ok":false,"why":"The observation shows reply length barely responds to effort, so another level is unlikely to shorten anything."},
+{"t":"Keep low effort and add an instruction to think carefully and answer briefly","ok":false,"why":"It tries to win back reasoning by wording when the effort setting, the calibrated control, was what removed it."}
+],
+"takeaway":"Use effort for reasoning depth and the prompt for reply length.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Hidden thinking tokens billed as output","difficulty":"medium",
+"stem":"A logistics analyst complains that a route-advice feature bills far more output tokens than the short paragraph users see. Users have not reported any problem with the answers. The app renders text blocks only. A typical usage record is shown. What explains the difference?",
+"exhibit":{"title":"Response usage","lang":"json","code":"{\n  \"input_tokens\": 850,\n  \"output_tokens\": 2650,\n  \"output_tokens_details\": {\n    \"thinking_tokens\": 2480\n  }\n}"},
+"options":[
+{"t":"Thinking tokens are billed as output even though the app does not display them","ok":true,"why":"2,480 of the 2,650 output tokens were thinking, leaving about 170 for the visible paragraph."},
+{"t":"Input tokens are added into the output total whenever the model reasons","ok":false,"why":"Input and output are reported separately. The details field shows where the output went."},
+{"t":"The model wrote a long draft as text that the app truncated before display","ok":false,"why":"The usage details attribute the bulk to thinking, not to hidden or discarded text."},
+{"t":"Thinking is billed at input rates, so output_tokens is only a display figure","ok":false,"why":"Thinking tokens are charged as output tokens, which is why they appear inside output_tokens."}
+],
+"takeaway":"Check thinking_tokens to see how much billed output never reaches the screen.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Stateless API requires resending conversation history","difficulty":"easy",
+"stem":"A new developer builds a gym chatbot. The first message, \"I have a knee injury,\" gets a careful reply. A minute later, \"Plan my leg day\" returns a heavy squat program. Each API call contains only the newest user message. What is the cause?",
+"options":[
+{"t":"The API keeps no state, so earlier turns must be sent with each request","ok":true,"why":"The second call never contained the injury. Including prior messages puts it back in the context."},
+{"t":"The model forgot because the two calls were more than a few seconds apart","ok":false,"why":"Time between calls is irrelevant. Nothing is retained even between immediate calls."},
+{"t":"Prompt caching is off, so the first message was not stored for later use","ok":false,"why":"Caching reuses computation for a prefix you send again. It does not add history you leave out."},
+{"t":"Adaptive thinking judged the injury unimportant for a short second request","ok":false,"why":"The model cannot weigh information it never received in that request, and the injury was only in the first call."}
+],
+"takeaway":"The model sees only what each request contains.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Code must handle responses with or without thinking","difficulty":"medium",
+"stem":"A grading service turned on adaptive thinking. The model, prompt and request settings are the same for every question. It now crashes on some short questions but works on long ones. The line that fails is shown. Which change fixes the cause?",
+"exhibit":{"title":"grade.py","lang":"python","code":"resp = client.messages.create(\n    model=MODEL,\n    max_tokens=16000,\n    thinking={\"type\": \"adaptive\"},\n    messages=msgs)\nanswer = resp.content[1].text  # [0] is thinking"},
+"options":[
+{"t":"Select the content blocks of type text instead of relying on a position","ok":true,"why":"Adaptive thinking may skip thinking for simple inputs, so the text can be the first block. Selecting by type handles both shapes."},
+{"t":"Set effort to max so that every response begins with a thinking block","ok":false,"why":"No effort level guarantees a thinking block, and this would add cost and latency to easy questions."},
+{"t":"Add a system prompt line telling the model to think before every answer","ok":false,"why":"Wording changes how often thinking happens but cannot guarantee it, so the index still fails sometimes."},
+{"t":"Wrap the line in a retry that resends the question until two blocks arrive","ok":false,"why":"It pays for repeated calls to work around parsing code that should accept a valid response."}
+],
+"takeaway":"Read response blocks by type, because thinking is optional per request.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"}
+]

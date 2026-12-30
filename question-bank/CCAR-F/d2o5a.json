@@ -1,0 +1,103 @@
+[
+{"objective":"2.5","scenario":4,"angle":"Content search for every caller of a function","difficulty":"easy",
+"stem":"An engineer asks the agent which parts of a large, unfamiliar repository call the function `calculateLateFee`. The callers could be in any folder, and file names give no hint of what each file contains. Which tool should the agent use first?",
+"options":[
+{"t":"Grep for `calculateLateFee` across the whole repository","ok":true,"why":"Callers are identified by what is inside the files, and Grep searches contents across every folder in one call."},
+{"t":"Glob for `**/*LateFee*` to find the files that are related","ok":false,"why":"Glob matches paths, not contents. The stem says file names give no hint, so most callers would be missed."},
+{"t":"Read each source file in turn and note where the call appears","ok":false,"why":"This would find callers, but it loads a large repository into context when a single search returns the same locations."},
+{"t":"Read the file that defines it and follow that file's import list","ok":false,"why":"Imports show what the defining file depends on. They do not show which other files call the function."}
+],
+"takeaway":"Use Grep to search inside files and Glob to match file names.","source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":5,"angle":"Filename pattern matching to collect test files","difficulty":"easy",
+"stem":"A CI job asks Claude to generate tests for a pull request. Before writing any, Claude needs the list of existing test files. The team names every one of them with the suffix `.spec.ts`, and they sit beside the source files at many depths. Which call fits best?",
+"options":[
+{"t":"Grep for the text `describe(` and treat each matching file as a test","ok":false,"why":"This infers test files from their contents. It can match helpers and miss files using other styles, while the naming rule is exact."},
+{"t":"Glob with the pattern `**/*.spec.ts` from the repository root","ok":true,"why":"The team's convention is a filename suffix, and a recursive Glob pattern lists exactly those paths at any depth."},
+{"t":"Glob with the pattern `*.spec.ts` from the repository root","ok":false,"why":"Without the recursive `**` segment, this pattern does not cover the nested folders where the stem says many tests sit."},
+{"t":"Read the source folders one file at a time and keep the test files","ok":false,"why":"Read loads contents that are not needed for a list of names, which wastes context in an automated job."}
+],
+"takeaway":"When a naming convention identifies the files, a recursive Glob pattern is the direct way to list them.","source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":2,"angle":"Edit failing on non-unique match, one intended target","difficulty":"medium",
+"stem":"Claude tries to change `timeout: 30` to `timeout: 90` with Edit. The call fails because that string appears four times. Only the entry for the `payments` service should change. Part of the file is shown. What should Claude do next?",
+"exhibit":{"title":"services.yaml (excerpt)","lang":"yaml","code":"orders:\n  retries: 3\n  timeout: 30\npayments:\n  retries: 3\n  timeout: 30\nshipping:\n  retries: 3\n  timeout: 30"},
+"options":[
+{"t":"Retry the same Edit with `replace_all` set to true and then check the diff","ok":false,"why":"This changes all four services, but the stem says only the payments entry should change."},
+{"t":"Read the whole file, change the one value, and Write the complete file back","ok":false,"why":"This works but reproduces every line. It is the fallback when no unique anchor exists, and here the service name provides one."},
+{"t":"Extend `old_string` upward to include the `payments` line so it matches once","ok":true,"why":"Adding the surrounding lines that are specific to payments makes the match unique and keeps the change small and targeted."},
+{"t":"Run a `sed` substitution through Bash that replaces the matching text","ok":false,"why":"A plain substitution matches the same four places. It would need line targeting that is more fragile than a longer unique anchor."}
+],
+"takeaway":"When Edit finds several matches and one is intended, add enough surrounding context to make the match unique.","source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":4,"angle":"Incremental exploration from entry point, not bulk reading","difficulty":"medium",
+"stem":"An engineer new to a 900-file legacy billing system asks how a refund is processed from the HTTP request to the ledger. There is no architecture document. The agent has Read, Grep, Glob, and Bash. Which approach should the agent take?",
+"options":[
+{"t":"Glob for every source file and Read them in directory order to build a full model","ok":false,"why":"Loading 900 files would flood the context with code unrelated to refunds before the agent reaches the relevant path."},
+{"t":"Grep for the word `refund` and report the list of matching files as the flow","ok":false,"why":"A list of matches shows where the word occurs, not the order of calls between the request and the ledger."},
+{"t":"Read the largest files in the services folder first, since core logic collects there","ok":false,"why":"File size is a weak guess about relevance. It may spend much context without touching the refund path at all."},
+{"t":"Grep for the refund route, Read that handler, then follow its calls and imports","ok":true,"why":"Starting at the entry point and tracing outward loads only the files on the refund path, in the order they run."}
+],
+"takeaway":"Explore by searching for an entry point and following the flow, reading only what the path touches.","source":"Exam guide"},
+
+{"objective":"2.5","scenario":1,"angle":"Grep then targeted Read for a huge log","difficulty":"medium",
+"stem":"While investigating a billing dispute, the support agent has a 400 MB payment gateway log on disk. It needs the entries around one transaction ID, including the few lines before and after each entry for the gateway's response. What is the most efficient approach?",
+"options":[
+{"t":"Grep the log for the transaction ID with surrounding context lines shown","ok":true,"why":"Grep returns only the matching lines plus the requested context, so the gateway responses arrive without loading the huge file."},
+{"t":"Read the log from the start in successive chunks until the ID shows up","ok":false,"why":"Paging through 400 MB would consume the context long before finding one transaction that could be located by search."},
+{"t":"Glob for the transaction ID to locate the part of the log that mentions it","ok":false,"why":"Glob matches file names and paths. A transaction ID inside one log file is content, which Glob cannot see."},
+{"t":"Read only the last 2,000 lines, since a disputed charge is probably recent","ok":false,"why":"Nothing says the transaction is recent. A tail can silently miss it and give the agent a false picture."}
+],
+"takeaway":"Search a large file for the key you have, and load only the lines around the hits.","source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":3,"angle":"Reading a long PDF by page ranges","difficulty":"easy",
+"stem":"The document analysis subagent is asked to summarize the methodology of a 180-page PDF report. The report has a table of contents on page 2 that shows the methodology on pages 21 to 34. How should the subagent read it?",
+"options":[
+{"t":"Call Read on the file with no page range and search the result for the heading","ok":false,"why":"A PDF this long is read by page ranges, and pulling in all 180 pages would be wasteful even if possible."},
+{"t":"Use Grep on the PDF for the word `methodology` and summarize the matches","ok":false,"why":"PDF text is usually compressed inside the file, so plain content search is unreliable and matching lines cannot show the section."},
+{"t":"Call Read with the `pages` parameter for pages 21 to 34","ok":true,"why":"The contents page already gives the location, so reading that page range loads exactly the section that needs summarizing."},
+{"t":"Call Read on pages 1 to 20 and infer the method from the introduction","ok":false,"why":"The introduction may mention the method briefly, but the stem gives the exact pages that describe it."}
+],
+"takeaway":"For long PDFs, use what you know about the layout and read only the needed page range.","source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":3,"angle":"Restricting a read-only analysis subagent's built-in tools","difficulty":"medium",
+"stem":"A document analysis subagent only needs to locate files in a source folder, search them, and read them. A test run showed it rewriting a source document to \"clean up\" the formatting. Which tool list should its agent definition grant?",
+"options":[
+{"t":"Read, Write, Edit, with a prompt line that says source files must stay unchanged","ok":false,"why":"It keeps the tools that caused the damage and relies on the model obeying, and it drops the search tools the job needs."},
+{"t":"Read, Grep, Glob","ok":true,"why":"These cover finding, searching, and reading, and none can modify a file, so the unwanted rewrite becomes impossible."},
+{"t":"Read, Grep, Glob, Bash, so that it can also run text utilities","ok":false,"why":"Bash can modify files through redirection or in-place tools, which reopens the problem, and no listed task needs it."},
+{"t":"Read, Grep, Glob, Edit, so it can annotate passages where they occur","ok":false,"why":"Annotating sources is not part of the job, and Edit allows the same kind of change seen in testing."}
+],
+"takeaway":"Give a subagent only the tools its job needs, so unwanted actions are impossible rather than discouraged.","source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"2.5","scenario":1,"angle":"Searching an interpolated error message by static fragment","difficulty":"medium",
+"stem":"A customer pasted this error into a ticket. The support agent can search the application's source folder and wants the code that raises it. A Grep for the full sentence returned nothing. What should the agent try next?",
+"exhibit":{"title":"Error from the ticket","lang":"text","code":"Refund blocked: order ORD-48213 is 47 days past\nthe return window (policy R-30)."},
+"options":[
+{"t":"Grep for `ORD-48213`, since the order ID makes the search very specific","ok":false,"why":"The order ID is runtime data inserted into the message. It will not appear in the source code."},
+{"t":"Grep for `47 days past the return window`","ok":false,"why":"The day count differs for every order and is inserted at runtime, so this exact phrase is not written anywhere in the source."},
+{"t":"Grep for a short fixed fragment such as `Refund blocked`","ok":true,"why":"The order ID and day count are filled in at runtime, so a fragment without variable values is what the source actually contains."},
+{"t":"Glob for files named after the refund policy code, such as `**/*R-30*`","ok":false,"why":"Nothing suggests files are named by policy code, and the goal is text inside the code that raises the error."}
+],
+"takeaway":"Search source for the static part of a message, leaving out values filled in at runtime.","source":"Exam guide"},
+
+{"objective":"2.5","scenario":3,"angle":"Absolute paths because subagent cd does not persist","difficulty":"hard",
+"stem":"A document analysis subagent runs `cd corpus/2025` in one Bash call. In the next call it runs `wc -l summary.txt`, which fails with \"No such file or directory\", although the file exists in that folder. What is the most reliable fix?",
+"options":[
+{"t":"Run `export PWD=corpus/2025` once so that later calls start in that folder","ok":false,"why":"Environment variables do not persist between Bash calls, and setting PWD does not change the working directory anyway."},
+{"t":"Use absolute paths to the files in every Bash command and every other tool call","ok":true,"why":"Subagent sessions do not carry a directory change into later Bash calls, so full paths work regardless of the starting folder."},
+{"t":"Run the `cd` again in its own Bash call right before each later command","ok":false,"why":"A separate `cd` call is lost in the same way. The next call still starts from the original directory."},
+{"t":"Increase the Bash timeout so the shell session stays open between calls","ok":false,"why":"The timeout limits how long one command may run. It has no effect on whether directory changes carry over."}
+],
+"takeaway":"In a subagent, do not rely on an earlier `cd`; use absolute paths.","source":"https://code.claude.com/docs/en/tools-reference"},
+
+{"objective":"2.5","scenario":6,"angle":"Read then Write when no unique anchor exists","difficulty":"hard",
+"stem":"An extraction pipeline's 60-line fixtures file holds six records that are character-for-character identical blocks. Claude must change the `status` line in the fourth record only. Edit reports multiple matches, and widening `old_string` still matches several records unless it spans most of the file. What should Claude do?",
+"options":[
+{"t":"Set `replace_all` to true, then run Edit again to restore the other five","ok":false,"why":"After replacing all six, the other records are again identical, so a second Edit cannot target five of them reliably."},
+{"t":"Keep extending `old_string` with neighboring records until the match is unique","ok":false,"why":"It could eventually work, but the stem says uniqueness needs most of the file, which is long and error-prone to reproduce exactly."},
+{"t":"Use Grep to get the line number, then pass that number to Edit","ok":false,"why":"Edit matches on exact text and has no line number input, so knowing the line does not disambiguate the call."},
+{"t":"Read the whole file, change the line in the fourth record, and Write the full content back","ok":true,"why":"No practical unique anchor exists and the file is small, so rewriting it from a fresh Read changes exactly the intended record."}
+],
+"takeaway":"When no reasonable unique anchor exists, fall back to Read followed by Write.","source":"Exam guide"}
+]

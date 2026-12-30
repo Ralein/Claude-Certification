@@ -1,0 +1,181 @@
+[
+{"objective":"6.1","angle":"Tool definitions, not history, fill the window","difficulty":"medium",
+"stem":"An internal assistant connects to eight MCP servers. Conversations are short, yet the first request is already very large before the user's question, and most requests use two or three tools. The team wants all capabilities to remain reachable. Which technique targets this pressure?",
+"options":[
+{"t":"Tool result clearing, so old results are removed as each conversation goes on","ok":false,"why":"The load is present on the first request, before any result exists, and conversations are too short to build up stale output."},
+{"t":"Compaction at a token threshold, so history is summarized when it grows large","ok":false,"why":"There is little history to summarize. Tool definitions sit outside the messages that compaction replaces."},
+{"t":"Tool search, so that tool definitions are loaded only when Claude needs them","ok":true,"why":"Upfront definitions are the pressure. Deferring them shrinks the starting context while every tool stays discoverable."},
+{"t":"Prompt caching on the tool block, so repeated definitions cost much less to send","ok":false,"why":"This cuts the price of the definitions but they still occupy the window, which is the problem described."}
+],
+"takeaway":"Match the technique to the source: many rarely used definitions call for tool search.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context"},
+
+{"objective":"6.1","angle":"Chain of calls with large intermediates: run as code","difficulty":"hard",
+"stem":"An agent checks inventory by calling get_stock once for each of 200 stores, then reports the five lowest. Each call's full response returns to the model, so one question costs 200 results in context and many round trips. The results are needed only for that calculation. Which change fits best?",
+"options":[
+{"t":"Use programmatic tool calling so code loops over stores and returns only the five","ok":true,"why":"The calls and filtering run in code execution, so intermediate results stay out of the conversation and round trips drop."},
+{"t":"Enable tool result clearing with a low trigger so that old results are removed","ok":false,"why":"Clearing acts after results have entered context and can remove counts still needed for the ranking. The round trips also remain."},
+{"t":"Use tool search so the get_stock definition is loaded only when it is required","ok":false,"why":"There is one small definition to load. The pressure here comes from 200 results, not from definitions."},
+{"t":"Ask for all 200 calls in parallel so that they complete in a single model turn","ok":false,"why":"Parallel calls save round trips, but all 200 results still return to the model's context."}
+],
+"takeaway":"When intermediate results only feed a computation, do the computation outside the context.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"},
+
+{"objective":"6.1","angle":"Protect one tool's results from clearing","difficulty":"medium",
+"stem":"A compliance agent has tool result clearing enabled. Its get_policy tool is called once, early, and the returned rules govern every later decision. Search results from other tools are disposable. In long runs the agent starts deciding cases without the rules. What is the most direct fix?",
+"exhibit":{"title":"Request settings","lang":"json","code":"{\n  \"context_management\": {\n    \"edits\": [{\n      \"type\": \"clear_tool_uses_20250919\",\n      \"trigger\": {\"type\": \"input_tokens\", \"value\": 60000},\n      \"keep\": {\"type\": \"tool_uses\", \"value\": 3}\n    }]\n  }\n}"},
+"options":[
+{"t":"Remove the trigger setting so that clearing starts at the default threshold","ok":false,"why":"A higher default only delays clearing. In a long enough run the policy result is still the oldest and is removed."},
+{"t":"Raise keep to fifty tool uses so that the policy result stays for longer","ok":false,"why":"keep counts recent uses, so the early policy result still ages out, and far more disposable search output is retained."},
+{"t":"List get_policy under exclude_tools so that its results are never cleared","ok":true,"why":"This protects exactly the result that governs later decisions while disposable search results are still removed."},
+{"t":"Set clear_tool_inputs to true so that less of each old call is retained","ok":false,"why":"That removes call parameters as well. It clears more and does nothing to protect the policy text."}
+],
+"takeaway":"Exclude from clearing the tool whose results the agent must keep.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"},
+
+{"objective":"6.1","angle":"Clearing that breaks cache must free enough tokens","difficulty":"hard",
+"stem":"A team adds tool result clearing to a cached agent loop. Costs go up. Logs show that clearing fires on many consecutive requests, each time removing only about 800 tokens, and each time a large cache write follows. The team still needs clearing for very long runs. What should they change?",
+"exhibit":{"title":"Usage per request","lang":"text","code":"req  cleared_tokens  cache_write  cache_read\n41   810             92,400       4,100\n42   760             92,900       4,100\n43   840             93,100       4,100"},
+"options":[
+{"t":"Turn prompt caching off so that clearing no longer causes cache writes","ok":false,"why":"Every request would then pay full input price for about 97,000 tokens, which is worse than fixing how often clearing runs."},
+{"t":"Lower the trigger so that clearing starts earlier and works on a smaller prompt","ok":false,"why":"Starting earlier means more requests past the threshold, each again invalidating the cached prefix for a small saving."},
+{"t":"Lower keep to zero so that no recent tool results are retained in context","ok":false,"why":"This discards results the agent is still using, and it does not guarantee that later activations free enough to repay a write."},
+{"t":"Set clear_at_least so that clearing applies only when it frees a large block","ok":true,"why":"Each clearing invalidates the cache, so requiring a worthwhile minimum makes it rare enough for the new prefix to be reused."}
+],
+"takeaway":"Clearing invalidates the cache, so make each clearing remove enough to be worth it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"},
+
+{"objective":"6.1","angle":"Keep count too small for comparing recent results","difficulty":"easy",
+"stem":"A test-triage agent compares the output of its last eight test runs to spot flaky tests. Tool result clearing is enabled with keep set to three. The agent now reports that it cannot see the earlier runs it is meant to compare. What should the developer do?",
+"options":[
+{"t":"Set keep high enough that the eight runs being compared stay in context","ok":true,"why":"keep controls how many recent tool use and result pairs survive clearing, so it must cover the comparison window."},
+{"t":"Disable clearing and let the window hold the output of every run so far","ok":false,"why":"This restores the runs but removes all protection against overflow, when only a slightly larger recent window is needed."},
+{"t":"Instruct the agent to remember each run's output before it gets cleared","ok":false,"why":"Once a result is removed from the request the model cannot see it. An instruction to remember does not store anything."},
+{"t":"Set clear_at_least higher so that each activation removes more tokens","ok":false,"why":"This governs how much must be freed per activation. It does not raise the number of recent results retained."}
+],
+"takeaway":"Size the keep window to what the task has to look back at.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"},
+
+{"objective":"6.1","angle":"Truncated by context window, not max_tokens","difficulty":"medium",
+"stem":"A long report-writing agent sometimes stores sections that end mid-sentence. The code raises max_tokens and retries whenever stop_reason is max_tokens, yet these failures slip through. A typical failing response is shown, and the model has a 200,000-token window. What should the code do?",
+"exhibit":{"title":"Failing response","lang":"json","code":"{\n  \"stop_reason\": \"model_context_window_exceeded\",\n  \"usage\": {\n    \"input_tokens\": 197800,\n    \"output_tokens\": 2200\n  }\n}"},
+"options":[
+{"t":"Raise max_tokens further for these cases so the section has room to finish","ok":false,"why":"The window is full, not the output cap. Asking for more output cannot create room that the input already occupies."},
+{"t":"Treat the output as truncated, reduce the history, and then continue from it","ok":true,"why":"The response hit the window limit. Space must be freed by compacting or trimming before the section can be completed."},
+{"t":"Treat the response as complete, since the request itself succeeded and returned no error","ok":false,"why":"The call succeeds with HTTP 200, but the stop reason says generation was cut off, so the section is incomplete."},
+{"t":"Retry the identical request with exponential backoff until it finishes","ok":false,"why":"This is not a transient server error. The same input leaves the same small space, so the result will be cut again."}
+],
+"takeaway":"A full context window needs less input, not a larger max_tokens.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"6.1","angle":"Input alone too long returns a 400 error","difficulty":"easy",
+"stem":"A document chat app starts failing for one customer with HTTP 400 invalid_request_error and the message \"prompt is too long\". The customer has a long history and attached several large manuals. The app retries the same request three times. What is the right fix?",
+"options":[
+{"t":"Keep retrying with backoff and jitter until the API accepts the request","ok":false,"why":"A 400 of this kind is deterministic for the same input. Backoff helps with overload and rate limits, not oversized prompts."},
+{"t":"Lower max_tokens to a few hundred so that the request fits the model","ok":false,"why":"The message says the prompt itself is too long. Reducing the output allowance does not shrink the input."},
+{"t":"Reduce the input, for example by compacting history or sending less of the manuals","ok":true,"why":"The input exceeds the window, so only a smaller input succeeds: summarize history, or include just relevant parts of documents."},
+{"t":"Move the manuals into the system prompt so they are not counted as messages","ok":false,"why":"The system prompt counts toward the same context window, so the total size is unchanged."}
+],
+"takeaway":"Retrying an oversized prompt cannot succeed; shrink what you send.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"6.1","angle":"Superseded requirements linger: restart from a spec","difficulty":"hard",
+"stem":"Over a long session, a user redesigned a booking feature twice. The agent keeps mixing rules from the abandoned designs into new code, even after being told which is current. The final design is now settled and fits on one page, and the code so far is committed. What is the best move?",
+"options":[
+{"t":"Write the final design to a spec file and start a fresh session from it","ok":true,"why":"The history itself holds competing rules. A clean context with one written design and the committed code removes the source of confusion."},
+{"t":"Compact the session so that the three designs are condensed into one summary","ok":false,"why":"A summary may still describe the abandoned designs or blur them with the current one. Nothing guarantees they are dropped."},
+{"t":"Add a system prompt line that says later instructions override earlier ones","ok":false,"why":"The user already said which design is current and drift continued. The stale text is still in context to be drawn on."},
+{"t":"Continue, and correct each mixed-up rule in review as the agent produces it","ok":false,"why":"It treats symptoms one at a time while the cause, three designs in context, stays for every later turn."}
+],
+"takeaway":"When history contradicts the current goal, restart from a clean written statement of it.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"6.1","angle":"Subagent lacks constraints stated only to parent","difficulty":"medium",
+"stem":"Early in a session, a user told the main agent that the public API signatures must not change. The agent later delegates a refactor to a subagent with the prompt \"refactor the parser module for readability\". The subagent renames two public methods. What is the root cause?",
+"options":[
+{"t":"The subagent's model is too small to notice that the methods are part of the public API","ok":false,"why":"No capability would reveal a constraint that was never given. Nothing in the delegated prompt mentions signatures."},
+{"t":"The subagent does not see the parent conversation and was not given the constraint","ok":true,"why":"A subagent starts with its own context and only its prompt, so the parent must pass along every constraint that applies."},
+{"t":"The constraint was compacted out of the subagent's history during the refactor","ok":false,"why":"The constraint was never in the subagent's history, so compaction of it could not have removed anything."},
+{"t":"The user should have repeated the constraint after the refactor task was delegated","ok":false,"why":"Messages to the main agent still do not reach a subagent's context unless the main agent includes them in its prompt."}
+],
+"takeaway":"Put every relevant constraint into the subagent's prompt.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"6.1","angle":"Subagent return format keeps parent context small","difficulty":"medium",
+"stem":"A lead agent gives research subtasks to subagents. Each subagent's final message pastes the full pages it read, so the lead's context still fills quickly, and the lead uses only the conclusions and source links. What should change?",
+"options":[
+{"t":"Lower each subagent's turn limit so that it reads fewer pages per subtask","ok":false,"why":"This may weaken the research and does not stop whatever pages are read from being pasted into the reply."},
+{"t":"Enable compaction in the lead so that the pasted pages get summarized later on","ok":false,"why":"The pages still enter the lead's context first, and compaction may also condense decisions the lead still needs."},
+{"t":"Specify in each delegation that the reply holds findings and source links only","ok":true,"why":"Isolation only helps if what comes back is small. A stated output format keeps page text in the subagent's context."},
+{"t":"Do the research in the lead itself so that no page text has to be passed back","ok":false,"why":"All page text would then land directly in the lead's context, which is the pressure subagents were meant to remove."}
+],
+"takeaway":"Tell subagents exactly what to return, or isolation gains little.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"6.1","angle":"Rewind to a good point rather than clear","difficulty":"hard",
+"stem":"In Claude Code, the first forty minutes of a session built an accurate shared understanding of a complex scheduler. The last ten minutes chased a wrong theory, edited three files on that basis, and keep pulling new answers back to it. The developer wants to keep the understanding and drop the detour. What fits best?",
+"options":[
+{"t":"Run /clear and re-explain the scheduler before trying a different theory","ok":false,"why":"It discards the forty minutes of accurate understanding that the developer wants to keep, to remove only the last ten."},
+{"t":"Run /compact and ask for the wrong theory to be left out of the summary","ok":false,"why":"This condenses the valuable early detail too, and it leaves the three edited files as they are."},
+{"t":"Use /rewind to restore code and conversation to just before the detour","ok":true,"why":"Rewinding removes both the misleading history and the edits, while the earlier accurate context stays word for word."},
+{"t":"Tell Claude the theory was wrong and ask it to revert the three files by hand","ok":false,"why":"Often fine for a small slip, but here the theory keeps returning, and a correction leaves the detour in context."}
+],
+"takeaway":"When only the recent stretch went wrong, rewind instead of starting over.",
+"source":"https://code.claude.com/docs/en/checkpointing"},
+
+{"objective":"6.1","angle":"Side question without adding to history","difficulty":"easy",
+"stem":"Midway through a delicate migration in Claude Code, a developer wants to check what a flag in an unrelated command does. The answer has no bearing on the migration, and they do not want it in the session history. What should they use?",
+"options":[
+{"t":"A new normal prompt, followed by /compact to shrink the answer","ok":false,"why":"The question enters the history, and compacting condenses the whole delicate session just to remove one aside."},
+{"t":"The /btw command, which answers without adding anything to the history","ok":true,"why":"It is meant for quick side questions, so the migration context stays clean and the answer is still available."},
+{"t":"The /clear command, then ask the question in the empty session","ok":false,"why":"This takes the developer out of the migration context that they are partway through, for a trivial lookup."},
+{"t":"A line in CLAUDE.md so the flag is documented for later sessions","ok":false,"why":"CLAUDE.md loads into every session, which would add permanent context for a one-time curiosity."}
+],
+"takeaway":"Keep throwaway questions out of the working context.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"6.1","angle":"Resume when exact earlier detail is needed","difficulty":"medium",
+"stem":"Yesterday, a developer and Claude Code stopped halfway through tracing a race condition. The session held precise hypotheses, the order of events already ruled out, and exact reproduction steps, none written down. The session is moderately sized and the code is unchanged. How should they continue today?",
+"options":[
+{"t":"Start a fresh session and describe the race condition from memory","ok":false,"why":"A fresh start suits stale or muddled history. Here the unrecorded details are the value and would be lost."},
+{"t":"Start a fresh session and let Claude rediscover the investigation from git history","ok":false,"why":"The code is unchanged and nothing was written down, so git holds no trace of hypotheses or ruled-out orderings."},
+{"t":"Resume yesterday's session and first run /clear to reduce its size","ok":false,"why":"Clearing right after resuming removes exactly the details that made resuming worthwhile."},
+{"t":"Resume yesterday's session so the recorded reasoning and steps are available","ok":true,"why":"The context is still accurate, moderate in size and not captured elsewhere, so reusing it is the best option."}
+],
+"takeaway":"Resume when the old context is still true and holds what you cannot cheaply rebuild.",
+"source":"https://code.claude.com/docs/en/sessions"},
+
+{"objective":"6.1","angle":"State files and git bridge many context windows","difficulty":"medium",
+"stem":"An agent will upgrade 120 test suites, far more work than one context window holds. The team will start fresh windows as needed, and each must know what is done, what failed, and what comes next without guessing. What design supports this best?",
+"options":[
+{"t":"Keep the progress as natural-language updates in chat and compact repeatedly","ok":false,"why":"Repeated summaries can blur per-suite status, and nothing on disk lets a fresh window verify what was really done."},
+{"t":"Keep a structured status file and notes in the repo, and commit after each suite","ok":true,"why":"State lives outside any window: the file gives exact status, the notes give direction, and git shows what changed."},
+{"t":"Ask each new window to infer the progress by re-running and reading all 120 suites","ok":false,"why":"It spends much of every window rediscovering state, and it cannot tell why an earlier attempt failed."},
+{"t":"Fit more into one window by loading all suites at the start of the session","ok":false,"why":"The work is far larger than a window, and loading everything at once leaves less room to make the changes."}
+],
+"takeaway":"For multi-window work, keep state in files and git rather than in the conversation.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.1","angle":"Default summary drops identifiers: customize compaction","difficulty":"hard",
+"stem":"A support application uses API compaction successfully to keep long cases going. Reviews show one recurring gap: after compaction, exact ticket numbers and error codes are sometimes paraphrased away, and later turns ask the customer for them again. Everything else in the summaries is good. What is the best change?",
+"options":[
+{"t":"Replace compaction with truncation that keeps the newest thirty messages","ok":false,"why":"Identifiers often appear early in a case, so truncation would lose them more reliably and drop the other good content too."},
+{"t":"Raise the compaction threshold so that most cases end before it ever triggers","ok":false,"why":"Long cases are the ones that need compaction. Those that still reach the threshold would lose identifiers exactly as before."},
+{"t":"Give compaction a summarization prompt that requires identifiers word for word","ok":true,"why":"The summary is otherwise good, and a custom prompt tells it what must survive, which targets the observed gap directly."},
+{"t":"Turn off compaction and move every case to a model with a larger window","ok":false,"why":"It gives up a working mechanism and only postpones overflow, while long histories continue to grow in cost and noise."}
+],
+"takeaway":"If summaries drop something specific, tell the summarizer to keep it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/compaction"},
+
+{"objective":"6.1","angle":"Select two: agent with stale results and lost facts","difficulty":"hard",
+"stem":"A due-diligence agent reads hundreds of filings. Old filing text fills the window, so the team enables tool result clearing. In tests, figures the agent needs for its final report disappear along with the old results. The team must keep the window small. Which two measures solve this? (Select TWO.)",
+"options":[
+{"t":"Give the agent a memory tool and have it record key figures as it reads","ok":true,"why":"Figures saved to memory survive clearing and can be looked up, while the bulky filing text is still removed."},
+{"t":"Have subagents read filings and return the needed figures with sources","ok":true,"why":"The filing text never enters the lead's context, and the compact figures arrive in replies that the lead retains."},
+{"t":"Exclude the filing reader from clearing so that its results all remain","ok":false,"why":"This keeps every filing in context, which restores the original overflow that clearing was enabled to stop."},
+{"t":"Raise the clearing trigger so results stay until the window is almost full","ok":false,"why":"The window grows larger, against the requirement, and figures are still lost once clearing finally runs."},
+{"t":"Cache the filings so the cleared text can be read back at lower cost","ok":false,"why":"A cache only discounts text that is sent in the request. Cleared content is not sent, so the model cannot read it."}
+],
+"takeaway":"Extract what matters into a small durable form before the bulk is discarded.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"}
+]

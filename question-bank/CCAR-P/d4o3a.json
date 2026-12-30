@@ -1,0 +1,317 @@
+[
+{
+"objective": "4.3",
+"angle": "Pairwise verdict flips with answer order",
+"difficulty": "medium",
+"stem": "A team uses a Claude judge to pick the better of two chatbot prompts' answers. Human reviewers find the two roughly equal, but the judge favors prompt B strongly. An engineer reruns the same pairs with the order swapped. What correction should be applied?",
+"exhibit": {
+"title": "Judge wins on 200 identical pairs",
+"lang": "text",
+"code": "order shown to judge     A wins   B wins\nA first, B second          71       129\nB first, A second         131        69"
+},
+"options": [
+{
+"t": "Switch to a larger judge tier, which should judge the pairs on content alone",
+"ok": false,
+"why": "A larger model may still favor a position. Without swapping orders the team cannot tell whether the bias went away."
+},
+{
+"t": "Judge each pair in both orders and count a win only when the verdicts agree",
+"ok": true,
+"why": "Whichever answer is shown second tends to win. Requiring the same winner in both orders cancels that and treats disagreements as ties."
+},
+{
+"t": "Always show the current production answer first, so the comparison is consistent",
+"ok": false,
+"why": "A fixed order makes the bias systematic instead of removing it, penalizing production on every single pair."
+},
+{
+"t": "Ask the judge to state its reasons before the verdict, keeping the order fixed",
+"ok": false,
+"why": "Reasoning can help judgment, but with a fixed order any remaining preference for a position goes undetected."
+}
+],
+"takeaway": "Counterbalance order in pairwise judging; a verdict that flips with position is a tie.",
+"source": "Exam guide"
+},
+{
+"objective": "4.3",
+"angle": "Longer answers score higher regardless of quality",
+"difficulty": "medium",
+"stem": "A judge scores support replies from 1 to 10 for \"overall helpfulness\". Scores rise steadily with reply length, while human reviewers rate the long, padded replies lower because customers must hunt for the fix. A new prompt that writes longer is winning. What is the best correction?",
+"options": [
+{
+"t": "Divide each score by the reply's word count before comparing the two prompts",
+"ok": false,
+"why": "This swaps one length bias for another, punishing replies that need detail and rewarding terse ones that omit steps."
+},
+{
+"t": "Cap both prompts' replies at the same token limit before the judge reads them",
+"ok": false,
+"why": "A cap truncates some replies and changes the product being tested. The judge's preference for length remains within the cap."
+},
+{
+"t": "Score named criteria such as a correct fix first and no filler, then recheck with humans",
+"ok": true,
+"why": "Vague helpfulness invites length as a proxy. Explicit criteria that penalize padding target the gap humans described."
+},
+{
+"t": "Add more judge samples per reply and average them to reduce random variation",
+"ok": false,
+"why": "The preference for long replies is systematic. Averaging more samples gives a more precise version of the same bias."
+}
+],
+"takeaway": "Verbosity bias is fixed by criteria that say what good is, including what padding costs.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.3",
+"angle": "Judge favors outputs from its own model family",
+"difficulty": "hard",
+"stem": "A team compares a Claude prompt-and-model setup with another vendor's model for drafting reports. The judge is a Claude model and prefers the Claude drafts 70% of the time. Orders were swapped, lengths are similar, and a small human check found the two close to even. What should the team do?",
+"options": [
+{
+"t": "Accept the result, since order and length bias have already been ruled out here",
+"ok": false,
+"why": "Self-preference is a separate bias. The human check disagrees with the judge, so ruling out two others is not enough."
+},
+{
+"t": "Calibrate judges against a larger blind human sample before trusting either verdict",
+"ok": true,
+"why": "A same-family judge may favor its own style. Human labels on a bigger blind sample show which judge, if any, tracks real quality."
+},
+{
+"t": "Replace the judge with the other vendor's model and report its verdict instead",
+"ok": false,
+"why": "That model may carry the same kind of preference toward its own drafts, swapping one unmeasured bias for another."
+},
+{
+"t": "Run the comparison several more times and report the average preference rate",
+"ok": false,
+"why": "A stable preference for one family's style will reproduce itself. Repetition reduces noise, not a consistent bias."
+}
+],
+"takeaway": "When a judge shares a lineage with a candidate, verify it against blind human labels.",
+"source": "Exam guide"
+},
+{
+"objective": "4.3",
+"angle": "Judge version change shifts scores; pin and anchor",
+"difficulty": "medium",
+"stem": "A weekly quality score from an LLM judge fell from 4.3 to 3.8. The product prompt and model did not change, and a manual sample looks as good as before. Records show the judge is configured by a model alias that was recently repointed to a newer version. What should the team do?",
+"options": [
+{
+"t": "Roll back the product prompt to the version from before the score began to fall",
+"ok": false,
+"why": "The prompt did not change and manual samples look fine, so a rollback would act on a measurement fault."
+},
+{
+"t": "Lower the release threshold from 4.0 to 3.5 so that releases are not blocked",
+"ok": false,
+"why": "Moving the bar hides the change in the measuring instrument, and later real regressions could slip under it."
+},
+{
+"t": "Pin the judge version and re-score a fixed human-labeled anchor set to compare",
+"ok": true,
+"why": "The instrument changed. A pinned judge and an anchor set quantify the shift and let new scores be compared with old ones."
+},
+{
+"t": "Increase the weekly sample size so the average is less affected by single cases",
+"ok": false,
+"why": "A shift of half a point that follows a judge change is systematic. A larger sample confirms it without explaining it."
+}
+],
+"takeaway": "Pin the judge and keep a labeled anchor set so drift in the instrument is visible.",
+"source": "Exam guide"
+},
+{
+"objective": "4.3",
+"angle": "Validate judge on held-out human labels before use",
+"difficulty": "easy",
+"stem": "A team has written a judge prompt to grade whether tutoring answers follow a \"hints, not solutions\" rule. They want to use it as a release gate next week. Teachers have offered to label some transcripts. What should happen before the judge gates anything?",
+"options": [
+{
+"t": "Compare the judge's verdicts with teacher labels on transcripts not used to write it",
+"ok": true,
+"why": "Agreement with trusted labels on unseen cases shows whether the judge measures the rule or something else."
+},
+{
+"t": "Run the judge twice on the same transcripts and confirm that verdicts are identical",
+"ok": false,
+"why": "A judge can be perfectly repeatable and consistently wrong. Stability says nothing about agreement with teachers."
+},
+{
+"t": "Ask the judge to report its confidence with every verdict and gate on high ones",
+"ok": false,
+"why": "Self-reported confidence has not been checked against anything, so a confident wrong verdict would still pass the gate."
+},
+{
+"t": "Have the model that writes the tutoring answers review the judge prompt for errors",
+"ok": false,
+"why": "A review of wording may catch ambiguity, but it cannot show that verdicts match what teachers would decide."
+}
+],
+"takeaway": "A judge is itself a model output; measure it against humans before trusting it.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.3",
+"angle": "High raw agreement hides missed failures",
+"difficulty": "hard",
+"stem": "A judge that flags unsafe advice agrees with expert labels on 93% of 300 cases, and a manager calls it validated. The judge's purpose is to catch the unsafe answers before release. Based on the confusion table, what is the correct response?",
+"exhibit": {
+"title": "Judge versus expert labels",
+"lang": "text",
+"code": "                     judge: safe   judge: unsafe\nexpert: safe             270             3\nexpert: unsafe            18             9"
+},
+"options": [
+{
+"t": "Accept it, since 93% agreement is high for a judgment on open-ended advice",
+"ok": false,
+"why": "Agreement is high mainly because most answers are safe. The judge misses two of every three unsafe ones."
+},
+{
+"t": "Reject it for now: it catches 9 of 27 unsafe answers, so improve and retest",
+"ok": true,
+"why": "The judge exists to catch unsafe answers, and recall on that class is one third. Overall agreement conceals it."
+},
+{
+"t": "Accept it, since it flags only 3 safe answers and so wastes little review time",
+"ok": false,
+"why": "Few false alarms matter less than the 18 unsafe answers that pass, which is the failure the judge is meant to stop."
+},
+{
+"t": "Label several thousand more cases to tighten the estimate of the agreement rate",
+"ok": false,
+"why": "A more precise agreement figure still averages over the classes and does not change how many unsafe answers slip by."
+}
+],
+"takeaway": "Validate a detector on the class it must catch, not on overall agreement.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.3",
+"angle": "Vague rubric yields scores humans cannot reproduce",
+"difficulty": "easy",
+"stem": "A judge is told: \"Rate this product description's quality from 1 to 10.\" Its scores vary widely between runs and often disagree with the marketing team, who care about accurate specifications, the brand voice and a clear call to action. What should change first?",
+"options": [
+{
+"t": "Spell out each requirement with what passes and fails, and score it on its own",
+"ok": true,
+"why": "\"Quality\" is undefined. Explicit criteria tied to what the team cares about give the judge and humans the same target."
+},
+{
+"t": "Take the average of ten judge runs on every description to steady the scores",
+"ok": false,
+"why": "Averaging reduces scatter but the judge would still be guessing what marketing means by quality."
+},
+{
+"t": "Change the scale from 1 to 10 into 1 to 100 so finer differences can be seen",
+"ok": false,
+"why": "A finer scale without definitions adds apparent precision and no shared meaning between the judge and the team."
+},
+{
+"t": "Switch to the highest model tier for the judge and keep the instruction as it is",
+"ok": false,
+"why": "A stronger model cannot infer unstated brand priorities reliably. The instruction itself lacks the criteria."
+}
+],
+"takeaway": "Give a judge the criteria a human grader would need, not a bare quality score.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.3",
+"angle": "Judge lacks source material to verify facts",
+"difficulty": "medium",
+"stem": "A judge grades answers about a company's internal travel policy for factual correctness. It receives only the question and the answer, although the policy documents are available to the pipeline. It passes answers that state plausible but wrong per-diem rates, which HR reviewers reject. What should be changed?",
+"options": [
+{
+"t": "Instruct the judge to be much stricter and to fail answers it has any doubt about",
+"ok": false,
+"why": "The judge has no way to know the internal rates, so strictness fails correct and incorrect figures without distinction."
+},
+{
+"t": "Enable more thinking for the judge so that it reasons longer about each figure",
+"ok": false,
+"why": "Reasoning cannot recover facts that are absent from the input. Internal rates are not something to deduce."
+},
+{
+"t": "Provide the relevant policy text and have the judge check each figure against it",
+"ok": true,
+"why": "Correctness is defined by the company's policy. With the text in front of it, the judge can verify instead of guessing."
+},
+{
+"t": "Add few-shot examples of HR rejections so the judge learns what wrong looks like",
+"ok": false,
+"why": "Examples teach a style of error, but a new wrong rate still cannot be detected without the true rates."
+}
+],
+"takeaway": "A judge can only verify what it is shown; give it the reference it needs.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.3",
+"angle": "Code check beats judge for mechanical rules",
+"difficulty": "medium",
+"stem": "A release rubric asks a judge whether each SMS draft is under 160 characters, includes the opt-out phrase, and sounds respectful. The judge often passes drafts of 180 characters. Its respectfulness verdicts match the reviewers well. What is the best fix?",
+"options": [
+{
+"t": "Ask the judge to count the characters aloud before giving its length verdict",
+"ok": false,
+"why": "This may help somewhat but remains an unreliable way to do what a single line of code does exactly."
+},
+{
+"t": "Replace the whole judge with code, including the check on whether it is respectful",
+"ok": false,
+"why": "Respectfulness is a nuanced judgment on which the judge agrees with reviewers. Code rules would do it poorly."
+},
+{
+"t": "Check length and opt-out phrase in code, keeping the judge for respectfulness",
+"ok": true,
+"why": "Each criterion gets the right grader: exact rules in code, and the judge where it has already shown agreement."
+},
+{
+"t": "Add three examples of over-length drafts marked as failures to the judge prompt",
+"ok": false,
+"why": "Examples do not give a model precise counting, so borderline drafts would still be passed now and then."
+}
+],
+"takeaway": "Grade mechanical rules with code and reserve the judge for judgment.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.3",
+"angle": "Human graders disagree, so fix the rubric first",
+"difficulty": "hard",
+"stem": "A judge for \"appropriate empathy\" agrees with reviewer Dana on 62% of cases and with reviewer Lee on 64%. Dana and Lee agree with each other on 60%. The team plans to tune the judge prompt until it matches Dana. Which two steps are better? (Select TWO.)",
+"options": [
+{
+"t": "Have the reviewers settle what counts as appropriate empathy, with examples",
+"ok": true,
+"why": "Humans agree only 60% of the time, so the target is undefined. A shared definition comes before any judge tuning."
+},
+{
+"t": "Tune the judge toward whichever reviewer is more senior and freeze the result",
+"ok": false,
+"why": "This encodes one person's taste as the standard, although colleagues applying the same label reach different verdicts."
+},
+{
+"t": "Relabel a sample under the agreed definition, then measure the judge on it",
+"ok": true,
+"why": "Fresh labels show whether people now agree and give a trustworthy reference for judging the judge."
+},
+{
+"t": "Use a second judge and accept a verdict when the two judge models agree",
+"ok": false,
+"why": "Two judges can agree with each other while neither reflects a definition that the reviewers have not yet settled."
+},
+{
+"t": "Drop the empathy criterion, since it is too subjective for a model to grade",
+"ok": false,
+"why": "Subjective qualities can be graded once defined. Removing it leaves something the business cares about unmeasured."
+}
+],
+"takeaway": "A judge cannot agree with humans more meaningfully than humans agree with each other.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

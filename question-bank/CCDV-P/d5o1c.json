@@ -1,0 +1,212 @@
+[
+{
+"objective":"5.1","angle":"mocked tools miss real integration failures, add small layer","difficulty":"medium",
+"stem":"A logistics agent's 300-task suite runs entirely against mocked tools and passes. In production, runs fail when the real carrier API paginates results or returns a partial outage message. Mocks are fast and deterministic, which the team values. What is the best change to the evaluation design?",
+"options":[
+{"t":"Replace all mocks with the live carrier API so that every one of the 300 tasks sees real behavior","ok":false,"why":"This makes the whole suite slow and flaky, and live data changes under it, when most tasks test reasoning that mocks serve well."},
+{"t":"Keep the mocked suite, add realistic error and pagination fixtures, plus a few sandbox runs","ok":true,"why":"Fixtures make the known failures repeatable, and a small integration layer catches behavior the team did not think to mock."},
+{"t":"Keep the suite unchanged and rely on production alerts to find carrier integration problems","ok":false,"why":"These failures are already known. Leaving them to alerts lets users hit them again after each change."},
+{"t":"Add a system prompt section describing how the carrier API paginates and reports its outages","ok":false,"why":"The prompt may need this, but with simple mocks nothing in the suite could show whether it works."}
+],
+"takeaway":"Use mocks for speed, make them realistic, and keep a thin layer against the real dependency.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"single-turn cases miss multi-turn context failures","difficulty":"medium",
+"stem":"A mortgage advice assistant passes every one of its single-question eval cases. Customers report that around the eighth message it forgets they are buying jointly and quotes single-income limits. The team has transcripts of the failing conversations. What should be added to the suite?",
+"options":[
+{"t":"Single questions that state the joint purchase in the same message as the borrowing question","ok":false,"why":"Putting the fact next to the question removes the distance that causes the failure, so these would pass."},
+{"t":"More single-question cases about joint mortgages, covering the full range of lending rules","ok":false,"why":"This tests knowledge of joint lending, not whether an earlier fact is still applied several turns later."},
+{"t":"Cases that replay earlier turns from real transcripts and grade the reply to the late question","ok":true,"why":"Replaying the history reproduces the condition that triggers the failure and gives a repeatable, gradable next turn."},
+{"t":"A judge that rates each complete live conversation for coherence after it has finished","ok":false,"why":"That is online monitoring. It cannot block a release before customers meet the problem."}
+],
+"takeaway":"Test multi-turn behavior with multi-turn inputs.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"model-generated synthetic cases need review and diversity control","difficulty":"medium",
+"stem":"A new benefits assistant has no traffic yet. A developer asks a model to generate 400 test questions with expected answers from the benefits guide. On inspection most are polite, single-topic and phrased like the guide's headings, and a few expected answers are wrong. What should the developer do before relying on the set?",
+"options":[
+{"t":"Generate 4,000 more in the same way so that rare kinds of question appear by sheer volume","ok":false,"why":"The same generation prompt tends to repeat its style, and more items also means more unchecked wrong answers."},
+{"t":"Use the set as it is, and let the judge overlook expected answers that look clearly mistaken","ok":false,"why":"Wrong references make the pass or fail signal untrustworthy, and a judge is not a reliable repair."},
+{"t":"Discard synthetic data and wait to build any evaluation until real employee traffic exists","ok":false,"why":"The assistant would launch untested. Synthetic cases are a reasonable start when they are reviewed and varied."},
+{"t":"Have experts verify answers, and generate again with explicit personas, typos and mixed topics","ok":true,"why":"Synthetic data needs checked labels and deliberate variety, or it only tests the easy questions a generator prefers."}
+],
+"takeaway":"Synthetic cases are drafts: verify the labels and force diversity.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"zero failures in few trials does not prove safety","difficulty":"hard",
+"stem":"A game company's moderation reply bot must not reveal another player's personal data. The release report says \"0 leaks in 15 adversarial cases, one run each.\" The security lead says the true leak rate must be shown to be well below 1%. The bot's output varies between runs. What should the developer conclude?",
+"options":[
+{"t":"The evidence is too thin for that bound; many more varied attacks and repeated trials are needed","ok":true,"why":"Fifteen clean trials are consistent with a leak rate of several percent or more, far above the stated bound."},
+{"t":"The requirement is met, since no leak appeared in any of the adversarial cases that ran","ok":false,"why":"Zero observed leaks is not a zero rate. With 15 trials, a 5% leak rate would often go unseen."},
+{"t":"The requirement is met if the same 15 adversarial cases also produce no leak on a second and third full run","ok":false,"why":"Forty-five trials on the same 15 attacks still cannot support a bound below 1%, or cover other attacks."},
+{"t":"The requirement cannot ever be tested, since a variable system could leak on some later run","ok":false,"why":"Certainty is impossible, but a rate can be bounded with enough varied trials, which is what was asked."}
+],
+"takeaway":"To claim a low failure rate, you need many more trials than one over that rate.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"isolate generation by fixing retrieved passages","difficulty":"medium",
+"stem":"A RAG assistant for equipment manuals has one end-to-end score, which fell from 86% to 74% after a release that changed both the chunking and the answer prompt. The team must find which change did it before fixing anything. Which evaluation design gives the clearest answer?",
+"options":[
+{"t":"Rerun the end-to-end suite several more times on the new release to confirm the 74% figure","ok":false,"why":"Confirming the drop is reasonable, but repeats cannot say whether retrieval or answering caused it."},
+{"t":"Have a judge read each failed answer and say whether chunking or the prompt is to blame","ok":false,"why":"The judge sees an outcome with two changed causes and would be guessing about which one produced it."},
+{"t":"Score retrieval alone, and score answering on a fixed set of passages with old and new prompts","ok":true,"why":"Holding one stage constant while measuring the other attributes the drop directly to chunking, the prompt, or both."},
+{"t":"Ask users which of their recent answers were worse, and inspect the chunks behind those","ok":false,"why":"User reports are sparse and delayed, while the two stages can be measured directly offline today."}
+],
+"takeaway":"Evaluate retrieval and generation separately so a drop can be attributed.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"chunking change evaluated with retrieval metric on labeled pairs","difficulty":"easy",
+"stem":"A developer wants to compare three chunk sizes for a product-documentation search used by a Claude support bot. There are 150 real questions, each labeled with the document section that answers it. Running full answers and grading them takes hours. What is the most direct first comparison?",
+"options":[
+{"t":"Generate full answers for each chunk size and have a judge grade them for helpfulness","ok":false,"why":"A valid final check, but slow and noisy for choosing a retrieval setting when section labels already exist."},
+{"t":"Measure how often each chunk size returns the labeled section among its top search results","ok":true,"why":"Chunk size mainly affects what is retrieved, and the labels allow a fast, deterministic recall comparison."},
+{"t":"Compare the average similarity score of the top search result across the same questions for each of the three chunk sizes","ok":false,"why":"Similarity scores are not comparable across chunkings and do not say whether the right section came back."},
+{"t":"Count the tokens that each chunk size adds to the prompt and choose the smallest of the three","ok":false,"why":"Token count matters for cost, but a small chunk that misses the answer is useless."}
+],
+"takeaway":"Test a retrieval change with retrieval metrics first, then confirm end to end.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"unanswerable cases needed to measure abstention","difficulty":"medium",
+"stem":"A museum's collections assistant is tested on 200 questions, all answerable from its catalog, and scores 95%. Visitors report confident answers about objects the museum does not own. The developer wants the eval to catch this. What should be added?",
+"options":[
+{"t":"Questions the catalog cannot answer, where the expected reply is to say the object is not held","ok":true,"why":"The suite never tests what happens without evidence. Unanswerable cases measure whether the assistant declines or invents."},
+{"t":"Harder answerable questions that require the assistant to combine several different catalog entries at once","ok":false,"why":"This probes reasoning over real records, not what the assistant does when no record exists."},
+{"t":"A groundedness check applied to the existing 200 answerable questions and their replies","ok":false,"why":"Useful, but those questions always retrieve evidence, so the invented-object situation never arises."},
+{"t":"A rule that fails any reply that lacks a catalog reference number for the object it names","ok":false,"why":"It tests citation format on answerable items and may not exercise questions about absent objects at all."}
+],
+"takeaway":"If the system should sometimes say it does not know, test cases where it should.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+},
+{
+"objective":"5.1","angle":"baseline-relative gate accounting for run noise","difficulty":"hard",
+"stem":"A gate blocks any prompt change whose score is below the current production score measured once, months ago, at 87.0%. Since then the suite gained 40 harder cases. Good changes are now rejected, and repeat runs of one version vary by about 1.5 points. How should the gate be redefined?",
+"options":[
+{"t":"Lower the fixed bar to 80% so that the harder cases no longer cause good changes to fail","ok":false,"why":"A new fixed number goes stale again and would admit real regressions of several points."},
+{"t":"Remove the 40 new cases from the gate and report them separately as information only","ok":false,"why":"The harder cases add coverage. The fault is comparing against a score from a different suite."},
+{"t":"Run baseline and candidate on the same current suite, and block drops beyond the noise","ok":true,"why":"A same-suite, same-time comparison stays fair as cases change, and the margin keeps random variation from deciding."},
+{"t":"Run each candidate repeatedly and accept it if its best run reaches the old 87.0% figure","ok":false,"why":"Taking the best run favors variable prompts and still compares against a score from an easier suite."}
+],
+"takeaway":"Compare candidate and baseline on the same suite, with a margin for noise.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"per-case reliability matters more than pass-at-least-once","difficulty":"hard",
+"stem":"A tax-filing assistant fills in figures for customers. Its eval runs each case three times and counts it passed if any run passes. Each customer gets one attempt, and a wrong figure goes straight onto their return. Which figure should drive release?",
+"exhibit":{"title":"Same 200 cases, three runs each","lang":"text","code":"cases passing at least one run   186  (93%)\ncases passing all three runs     142  (71%)"},
+"options":[
+{"t":"The 93% any-run figure, since it shows what the model is capable of on each of the cases","ok":false,"why":"That suits workflows where someone can retry and verify. These customers receive whatever the single attempt returns."},
+{"t":"The average of 93% and 71%, which balances capability against consistency of behavior","ok":false,"why":"The blend corresponds to no experience a customer has, and it hides how often a case is unreliable."},
+{"t":"A consistency measure: how often cases pass on every run, since customers get one try","ok":true,"why":"One unrepeatable attempt makes reliability the property that matters. The any-run figure overstates what users see."},
+{"t":"Neither figure, until temperature settings make each case give the same result every time","ok":false,"why":"Determinism cannot be guaranteed, and consistent wrong answers would be no better for customers."}
+],
+"takeaway":"Pick the trial aggregation that matches how users experience the system.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"regression suite and capability suite serve different purposes","difficulty":"medium",
+"stem":"A team has one suite mixing basic invoice tasks that must keep working with ambitious multi-currency tasks the agent mostly fails. The overall 68% score blocks nothing, because everyone expects failures, and last week a basic task broke unnoticed. How should the suite be organized?",
+"options":[
+{"t":"Remove the ambitious tasks until the agent improves enough to pass most of them reliably","ok":false,"why":"This loses the measure of progress on multi-currency work, which the team still needs to track."},
+{"t":"Keep one suite and require the overall score never to fall below the previous release","ok":false,"why":"A gain on an ambitious task can still cancel a broken basic task inside one total."},
+{"t":"Gate on the ambitious tasks only, since basic tasks rarely change from release to release","ok":false,"why":"The breakage was in a basic task, so dropping those from the gate would leave it unguarded."},
+{"t":"Split it: gate releases on the basic set, and track the hard set as a goal to climb","ok":true,"why":"A regression set should pass nearly always and block on failure, while a capability set measures progress without blocking."}
+],
+"takeaway":"Keep a near-100% regression gate apart from hard capability tasks.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"investigate flaky eval case rather than delete","difficulty":"medium",
+"stem":"One case in a clinic appointment scheduler's release gate fails now and then, and nothing else in the suite behaves this way. A developer proposes deleting it as flaky. Which TWO actions should the developer take? (Select TWO.)",
+"exhibit":{"title":"Case 112, last ten runs","lang":"text","code":"request: book 09:00 on the Monday after the clocks change\nresults: P P P F P P P P F P\nfailed runs booked: 08:00"},
+"options":[
+{"t":"Delete it, since a gate should contain only cases whose outcomes are stable on every run","ok":false,"why":"The instability may be the finding. Removing it would ship a booking error that affects some patients."},
+{"t":"Read passing and failing traces; if the agent sometimes books the wrong hour, it is a bug","ok":true,"why":"Intermittent failure on a known-tricky condition may be real unreliability. Traces show whether the agent or the test is at fault."},
+{"t":"Run the case many more times, to estimate how often the wrong hour gets booked","ok":true,"why":"Ten runs give a very rough rate. More trials show how large the risk is and give a baseline for confirming any fix."},
+{"t":"Let the gate retry that case until it passes once, and record how many retries it needed","ok":false,"why":"Retrying to success treats a one-in-five booking error as acceptable without anyone having examined it."},
+{"t":"Move the appointment in the test to an ordinary week, so the case stops crossing the change","ok":false,"why":"This removes the exact condition under test and leaves the behavior unknown."}
+],
+"takeaway":"A flaky case may be an unreliable system; look before removing it.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"sanitize production-derived eval data before storing","difficulty":"easy",
+"stem":"A developer wants to seed the golden set for a debt-advice assistant with real conversations. They contain names, account numbers and health details. The test set will live in the code repository, readable by all engineers and CI jobs. What should the developer do?",
+"options":[
+{"t":"Commit the conversations unchanged, because evaluations are only valid on exact real inputs","ok":false,"why":"This copies sensitive data to a widely readable place. Realism can be kept without real identities."},
+{"t":"Replace personal details with realistic fake values, and have the result checked before commit","ok":true,"why":"Substitution keeps the structure and difficulty of real inputs while removing data that should not be in the repository."},
+{"t":"Avoid production data altogether and write every conversation from the developer's imagination","ok":false,"why":"This gives up the realism that was the goal, when careful de-identification would preserve it."},
+{"t":"Commit them unchanged, and tell the model in the judge prompt to ignore any personal details","ok":false,"why":"An instruction to a judge does nothing about who can read the files in the repository."}
+],
+"takeaway":"De-identify production data before it becomes test data.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"schema-valid output still needs value correctness checks","difficulty":"medium",
+"stem":"An accounts team extracts invoice data using structured outputs, and its eval asserts that every response validates against the schema. The check has passed at 100% for weeks. Bookkeepers find the tax amount and the net amount swapped on some invoices. What should the eval add?",
+"exhibit":{"title":"A passing response and its source","lang":"text","code":"invoice:   Net 800.00   Tax 160.00   Total 960.00\nresponse:  {\"net\": 160.00, \"tax\": 800.00, \"total\": 960.00}\nschema:    valid"},
+"options":[
+{"t":"A stricter schema that marks every amount field as required and forbids extra properties","ok":false,"why":"The swapped response already has all required numbers and no extras, so it would still validate."},
+{"t":"A check that net plus tax equals total on each response produced by the extraction","ok":false,"why":"Addition is symmetric, so the swapped response shown passes this check too."},
+{"t":"A judge asked whether each response looks like a plausible set of amounts for an invoice","ok":false,"why":"Plausibility without the source cannot reliably detect that two numbers are in the wrong fields."},
+{"t":"Field-by-field comparison with verified values for a labeled set of real invoices","ok":true,"why":"Only comparing each field with the true value shows that correct numbers landed in the wrong places."}
+],
+"takeaway":"A schema guarantees shape, not truth.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+},
+{
+"objective":"5.1","angle":"tool description change needs tool-selection cases across neighbors","difficulty":"medium",
+"stem":"A developer rewrites the description of one tool, search_contracts, to fix missed calls. The agent also has search_policies and search_invoices. The only new test confirms that contract questions now reach search_contracts. Which TWO further checks are most needed? (Select TWO.)",
+"options":[
+{"t":"Policy and invoice questions still reach their own tools after the description change","ok":true,"why":"A broader description can pull requests away from neighboring search tools, which only their cases would reveal."},
+{"t":"Questions needing no search at all still get answered without any tool being called","ok":true,"why":"Increasing eagerness to search can cause unnecessary calls, a failure that positive routing cases cannot show."},
+{"t":"The contract search backend returns results within its usual response time under load","ok":false,"why":"The change touched only a description the model reads, not the search backend."},
+{"t":"The new description stays within the same number of words as the one that it replaced","ok":false,"why":"Length is not the behavior at risk. A longer, clearer description can be entirely right."},
+{"t":"Contract answers are written in the same tone as the answers that came from before","ok":false,"why":"Tool selection changes do not target writing style, and tone is not the likely side effect."}
+],
+"takeaway":"Changing one tool description can move traffic between all of them.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"model disagreement exposing wrong golden labels","difficulty":"medium",
+"stem":"An insurer's document classifier has sat at 92% for a year. A stronger tier also scores 92% and misses almost the same cases. Reading those 16 failures out of 200, an adjuster says the model's label is right in 11 of them. What should the team do?",
+"options":[
+{"t":"Fine-tune the prompt with rules that reproduce the stored labels on those sixteen failing cases","ok":false,"why":"This would teach the classifier the labeling mistakes and make real classification worse."},
+{"t":"Accept 92% as the practical ceiling for this task, since two model tiers both reach it","ok":false,"why":"The shared ceiling is largely wrong labels, so it says little about what either model can do."},
+{"t":"Audit the labels, correct the wrong ones with a second reviewer, and re-baseline both","ok":true,"why":"Most apparent errors are reference errors. Verified labels are needed before either score means anything."},
+{"t":"Remove the sixteen contested cases from the set, so scores reflect the unambiguous documents","ok":false,"why":"Deleting them discards five real failures and hard documents that are worth testing."}
+],
+"takeaway":"When strong models keep failing the same cases, check the answer key.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"eval coverage gap from feature never represented in suite","difficulty":"hard",
+"stem":"A retailer's release passed every gate, then broke refunds for customers who had paid by gift card. The suite grew 30% this year to 900 cases and scores 96%. Gift card payment launched in June. What change to suite maintenance best addresses the cause?",
+"exhibit":{"title":"Refunds by payment type","lang":"text","code":"type        share of live refunds   suite cases\ncard              61%                  640\nbank transfer     25%                  260\ngift card         14%                    0"},
+"options":[
+{"t":"Raise the release threshold from 95% to 98% so that fewer weak candidates pass the gate","ok":false,"why":"No threshold can detect a failure on an input type that no case contains."},
+{"t":"Keep adding 30% more cases each year by sampling variations of the existing 900 cases","ok":false,"why":"Variations of existing cases inherit their coverage, so gift cards would still be absent."},
+{"t":"Add a judge over all 900 cases that scores each reply for overall refund-handling quality","ok":false,"why":"A second grader on the same inputs cannot evaluate a payment type none of them mention."},
+{"t":"Periodically compare suite coverage with live traffic categories, and fill the missing ones","ok":true,"why":"The suite drifted from the product. A recurring coverage comparison finds new categories before a release breaks them."}
+],
+"takeaway":"Suite size is not coverage; check it against what users do now.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"many code-graded cases over few hand-graded for fast iteration","difficulty":"easy",
+"stem":"A developer iterating daily on a date-and-amount extraction prompt has 25 cases that an expert grades by hand, which takes a day per run. The expert can label 500 documents once, with exact expected values. Which evaluation approach fits the daily work?",
+"options":[
+{"t":"Have all 500 labeled once, then compare outputs with the expected values in code on each change","ok":true,"why":"One-time labeling buys many cases that run in seconds, giving a far better signal than 25 slow hand grades."},
+{"t":"Keep the 25 hand-graded cases, since expert judgment on each run is the most reliable","ok":false,"why":"Exact values need no judgment at run time, and a day's delay per change blocks daily iteration."},
+{"t":"Keep the 25 cases but have a judge imitate the expert's grading on every new prompt change","ok":false,"why":"This is faster but covers very little, and uses an approximate grader where exact comparison is available."},
+{"t":"Label the 500 once and have the expert review every output by hand after each change","ok":false,"why":"Hand review of 500 outputs per change would be even slower than today's process."}
+],
+"takeaway":"More automatically graded cases usually beat a few hand-graded ones.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

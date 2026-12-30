@@ -1,0 +1,114 @@
+[
+{"objective":"4.3","scenario":6,"angle":"tool use schema to stop JSON parse failures","difficulty":"easy",
+"stem":"The pipeline asks Claude in the prompt to \"reply with JSON only\", then parses the reply text. About 3% of documents fail to parse because of trailing commentary, code fences or a missing bracket. Downstream systems need parseable output. What is the best change?",
+"options":[
+{"t":"Define an extraction tool with a strict JSON schema and use the tool call's input","ok":true,"why":"Schema-enforced tool input removes the syntax faults seen here, because the program no longer parses free text."},
+{"t":"Add a firmer instruction forbidding commentary and code fences in replies","ok":false,"why":"It may lower the rate, but the output is still free text that nothing constrains to valid JSON."},
+{"t":"Strip fences and surrounding text with regular expressions before parsing","ok":false,"why":"This patches some symptoms. A missing bracket or an unexpected kind of commentary still breaks the parser."},
+{"t":"Retry every failed document up to three times until one of the replies parses cleanly","ok":false,"why":"Retries spend extra calls on a fault that a schema prevents, and some documents may fail repeatedly."}
+],
+"takeaway":"Use tool use with a schema, not prompt wording, when output must parse.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"},
+
+{"objective":"4.3","scenario":6,"angle":"nullable field stops invented purchase order numbers","difficulty":"medium",
+"exhibit":{"title":"Audit sample","lang":"text","code":"doc     PO printed on page   extracted purchase_order\n-----   ------------------   ------------------------\nA-101   PO-22817             PO-22817\nA-102   (none)               PO-10482\nA-103   (none)               PO-00317"},
+"stem":"An invoice schema marks purchase_order as a required string. Roughly a third of invoices carry no purchase order. Audits show those records contain plausible but invented numbers such as \"PO-10482\". The accounting system accepts an empty value. What should you change?",
+"options":[
+{"t":"Make purchase_order a nullable field, and say to use null when the invoice shows none","ok":true,"why":"A required string forces some value. Allowing null gives the model an honest answer for documents that lack one."},
+{"t":"Add a pattern to purchase_order so that only well-formed numbers are accepted","ok":false,"why":"Invented numbers can match the pattern perfectly, so this checks shape while the field still demands a value."},
+{"t":"Tell the model in the prompt never to invent a purchase order number for any invoice","ok":false,"why":"The schema still requires a string, so the model has no legitimate way to report that none exists."},
+{"t":"Check each extracted number against open orders and discard those that do not match","ok":false,"why":"It catches many inventions after the fact, but the cause remains and an invented number could match a real order."}
+],
+"takeaway":"If a source may lack a value, let the schema say so.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":1,"angle":"enum with other plus detail for new categories","difficulty":"medium",
+"stem":"The agent records each contact with log_case, whose category enum is billing, shipping, returns or account. Reports route on these values. New kinds of problem appear every month, and reviewers find them forced into the nearest category. Routing must keep working. What is the best schema change?",
+"options":[
+{"t":"Replace the enum with a free-text category the agent writes in its own words","ok":false,"why":"New problems would be described accurately, but routing depends on stable values and free text would break it."},
+{"t":"Keep the enum, add an \"other\" value, and add a detail field describing what did not fit","ok":true,"why":"Stable values keep routing intact, while unfamiliar cases are captured honestly and can be reviewed for new categories."},
+{"t":"Add thirty finer categories to the enum so that almost any problem fits","ok":false,"why":"A long list is harder to choose from and still cannot anticipate the problems that appear next month."},
+{"t":"Make category optional so the agent can skip it when nothing fits well","ok":false,"why":"Skipped values lose the information about what the new problem was and leave the case unrouted."}
+],
+"takeaway":"Extensible categories need an escape value that carries a description.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":3,"angle":"claim and source as linked fields in findings","difficulty":"medium",
+"stem":"Search and analysis subagents return findings that the report agent must cite. Today each returns a paragraph of claims followed by a list of URLs, and the final report often attaches the wrong source to a claim. Which output structure should the subagents use?",
+"options":[
+{"t":"An array of findings, each holding one claim with its own source URL and quote","ok":true,"why":"Binding each claim to its source in one object keeps the link intact through synthesis and report writing."},
+{"t":"One object with a claims array and a separate sources array in matching order","ok":false,"why":"Correspondence by position is fragile, because merging, filtering or an uneven count silently misaligns claims and sources."},
+{"t":"A summary string plus a sources array listing every URL the subagent consulted","ok":false,"why":"This is the current problem in JSON form, since nothing records which source supports which claim."},
+{"t":"The same paragraph, with an instruction to mention sources in the order used","ok":false,"why":"The report agent would still have to guess which sentence each source supports from ordering alone."}
+],
+"takeaway":"Keep each claim and its source in the same object.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":3,"angle":"no schema for narrative read only by people","difficulty":"hard",
+"stem":"A developer proposes wrapping the report agent's final answer in a JSON schema, as the other subagents do. The reports go straight to analysts as documents. No program parses them, and their sections differ widely by topic. Analysts want readable prose with citations. What should the report agent produce?",
+"options":[
+{"t":"A schema with fixed fields for summary, findings, risks and conclusion","ok":false,"why":"This would help if code consumed set sections. Here topics need different structures and only people read the result."},
+{"t":"A schema with an array of heading and body pairs, rendered to a document","ok":false,"why":"It allows varied sections but adds a rendering step and escaping risk for output that no program needs."},
+{"t":"Markdown with headings and inline citations, with no output schema","ok":true,"why":"The consumer is a human reader and the shape varies, so clear prose formatting serves better than a schema."},
+{"t":"A forced submit_report tool that takes the whole document as one string","ok":false,"why":"A single string field enforces nothing useful and only adds a wrapper that must be unpacked."}
+],
+"takeaway":"Add a schema when a program consumes the output, not by habit.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.3","scenario":4,"angle":"read structured data from the tool_use block","difficulty":"easy",
+"stem":"Your agent asks Claude to describe a legacy module by calling a record_module tool defined only to collect structured data. The code reads the first text block of the response and gets an empty result or a short remark. Where should the program take the data from?",
+"exhibit":{"title":"Response content","lang":"json","code":"{\"stop_reason\": \"tool_use\",\n \"content\": [\n  {\"type\": \"text\", \"text\": \"Recording it now.\"},\n  {\"type\": \"tool_use\", \"id\": \"toolu_01\",\n   \"name\": \"record_module\",\n   \"input\": {\"language\": \"COBOL\",\n             \"entry_points\": 3}}\n ]}"},
+"options":[
+{"t":"From the input object of the tool_use block named record_module","ok":true,"why":"With tool use as the output format, the schema-shaped data is the tool call's input, whatever text precedes it."},
+{"t":"From the text block, after asking Claude to repeat the data there as JSON","ok":false,"why":"This duplicates the data in an unconstrained form and discards the schema-conforming copy already returned."},
+{"t":"From a second request that returns a tool_result and reads the reply","ok":false,"why":"The data is already present. Another turn would only produce commentary about the recorded result."},
+{"t":"From the stop_reason field, which holds the payload when a tool is called","ok":false,"why":"stop_reason is only a label saying why generation stopped. It carries none of the extracted values."}
+],
+"takeaway":"In tool-based extraction, the tool input is the output.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"4.3","scenario":4,"angle":"array schema so every item gets captured","difficulty":"medium",
+"stem":"An agent inventories deprecated calls in a legacy file using a report_call tool whose schema has name, line and replacement fields. Files often contain hundreds of such calls, but the pipeline receives just one per file, chosen unpredictably. The program reads a single tool call and ignores other response fields. Which two changes are needed for a reliable inventory? (Select TWO.)",
+"options":[
+{"t":"Make the schema an object holding an array of calls, one entry per match","ok":true,"why":"The output shape should match the data. A list field asks for every occurrence in one call."},
+{"t":"Add a required count field stating how many deprecated calls each file contains","ok":false,"why":"A count can reveal that items are missing, but the schema still has room for only one of them."},
+{"t":"Check stop_reason, and treat a max_tokens stop as an incomplete inventory","ok":true,"why":"A list of hundreds of entries can exceed the output limit, and a cut-off response must not be accepted as complete."},
+{"t":"Tell Claude in the prompt to be thorough and to report the most important call","ok":false,"why":"Asking for the most important one still yields one item, while the need is a full inventory."},
+{"t":"Run the same request repeatedly and merge results until no new call appears","ok":false,"why":"This is slow and costly, and gives no assurance of completeness for a shape problem in the schema."}
+],
+"takeaway":"When a source holds many items, give the schema a list.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":5,"angle":"severity enum for a build gate","difficulty":"medium",
+"stem":"A CI step fails the build when any review finding has severity equal to \"critical\". The findings schema declares severity as a string. Recent runs returned \"Critical\", \"blocker\" and \"very high\", and dangerous changes merged. The team already defines four levels in its review guide. What is the best fix?",
+"options":[
+{"t":"Declare severity as an enum of the four levels, defining each one","ok":true,"why":"An enforced enum limits values to what the gate compares, and the definitions guide which level is chosen."},
+{"t":"Lowercase the value in the script and map synonyms to critical","ok":false,"why":"The synonym list is never complete, so the next new wording slips through the gate unnoticed."},
+{"t":"Replace severity with a boolean named critical and drop the other levels","ok":false,"why":"It fixes the gate but throws away the four levels the team uses to prioritize other findings."},
+{"t":"Ask in the prompt for severity words to be taken from the review guide","ok":false,"why":"This is guidance over an unrestricted string, so a different word can still appear on any run."}
+],
+"takeaway":"Values that code compares should be enums.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":5,"angle":"findings fields needed for inline PR comments","difficulty":"medium",
+"stem":"The pipeline must post each review result as an inline comment on the changed line, with a short explanation and a proposed change. The current schema returns only an overall verdict and a free-text summary, and a script tries to pull locations out of the prose. What schema fits?",
+"options":[
+{"t":"A verdict enum plus a longer summary that names each file and line number in full sentences","ok":false,"why":"Locations remain buried in prose, so the script must still guess where each comment belongs."},
+{"t":"A findings array whose entries hold file, line, severity, issue and suggested_fix fields","ok":true,"why":"Each entry carries exactly what one inline comment needs, so the script maps fields to the API without parsing."},
+{"t":"One markdown string per changed file, containing all the comments for that file","ok":false,"why":"It groups by file but lines and fixes must still be extracted from markdown text."},
+{"t":"A findings array of strings, each written as \"file:line - issue and fix\"","ok":false,"why":"A packed string needs splitting rules that break on colons or dashes in code and messages."}
+],
+"takeaway":"Give every value a program needs its own field.",
+"source":"https://code.claude.com/docs/en/headless"},
+
+{"objective":"4.3","scenario":2,"angle":"check structured_output is present before using it","difficulty":"hard",
+"stem":"A refactoring script runs claude -p with --output-format json and --json-schema, then applies the rename list it receives. One run produced no list: the response has no structured_output field, because Claude declined part of the request. The script then crashed midway. What should the script do?",
+"options":[
+{"t":"Check that structured_output exists, and stop with a report if it is absent","ok":true,"why":"A run can end without valid structured output, and the script must detect that before changing any files."},
+{"t":"Fall back to parsing the result text for names when the field is missing","ok":false,"why":"A declined run has no trustworthy list, and applying guesses from prose to source code risks bad edits."},
+{"t":"Make every property in the schema required so that the field is always present","ok":false,"why":"Required properties govern a produced object. They cannot force output when the run ends without one."},
+{"t":"Rerun the same command in a loop until the structured_output field appears","ok":false,"why":"A declined request is likely to be declined again, so the loop wastes runs and may not end."}
+],
+"takeaway":"A requested schema is not proof that structured output arrived.",
+"source":"https://code.claude.com/docs/en/headless"}
+]

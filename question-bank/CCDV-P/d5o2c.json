@@ -1,0 +1,212 @@
+[
+{
+"objective":"5.2","angle":"layer cheap code checks before the judge","difficulty":"medium",
+"stem":"A judge grades 20,000 generated product listings nightly. About 15% are broken in obvious ways: missing price field, over the character limit or wrong language code. These waste judge calls, and the judge occasionally passes an over-length one. What is the best change to the grading pipeline?",
+"options":[
+{"t":"Add the character limit, required fields and language codes to the judge rubric, with a worked example of each fault","ok":false,"why":"The judge would still spend a call on every broken listing and still count characters unreliably."},
+{"t":"Check those three rules in code first, and send the judge only the listings that pass all of them","ok":true,"why":"Exact rules are free and reliable in code. The judge's calls then go to the qualities that actually need judgment."},
+{"t":"Run the judge on a random half of the listings, so that the nightly spend is reduced","ok":false,"why":"Half the obvious faults would go unchecked, and the judge would still miss some over-length items."},
+{"t":"Move the judging job to a smaller tier so that the wasted calls on broken items cost less","ok":false,"why":"It lowers the price of the waste without removing it, and counting errors would likely continue."}
+],
+"takeaway":"Run deterministic checks first and spend the judge on what needs it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.2","angle":"rubric left stale after product policy changed","difficulty":"medium",
+"stem":"Since June, a subscription company's assistant may offer a one-month credit to customers who threaten to cancel. The judge's agreement with support leads has fallen from 91% to 76% since then. Disagreements are mostly replies offering credit that leads approve and the judge fails. The judge model is pinned. What should be done?",
+"options":[
+{"t":"Upgrade the judge model, since the pinned one is clearly struggling with newer replies","ok":false,"why":"The model did not change and the failures follow one policy. A newer model would not learn of it either."},
+{"t":"Tell the assistant to stop offering credit until its judge scores return to the old level","ok":false,"why":"The offer is approved policy. Changing the product to satisfy an outdated grader reverses the priorities."},
+{"t":"Update the rubric with the credit policy, then re-validate against freshly labeled replies","ok":true,"why":"The rubric encodes the old rules. Adding the policy and rechecking agreement restores a judge that matches current expectations."},
+{"t":"Lower the pass threshold so that replies that offer a credit are less likely to be failed","ok":false,"why":"A lower bar also admits truly bad replies and leaves the judge unaware of when credit is allowed."}
+],
+"takeaway":"When policy changes, the rubric and the calibration labels change too.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"judge lacking conversation history misjudges follow-ups","difficulty":"easy",
+"stem":"A judge rates whether a car-dealer assistant's reply is relevant. It receives the latest customer message and the reply. It often fails good replies to messages such as \"And in blue?\" that human reviewers, reading the whole chat, mark as relevant. What should change?",
+"options":[
+{"t":"Include the earlier turns of the chat in the judge's input, clearly marking which reply it should grade","ok":true,"why":"Relevance of a follow-up depends on what came before. The judge needs the same context the reviewers use."},
+{"t":"Tell the judge to give the benefit of the doubt whenever the customer message is very short","ok":false,"why":"Irrelevant replies to short messages would then pass, and the judge still would not know the topic."},
+{"t":"Exclude short follow-up messages from the evaluation set, since they are too ambiguous for any grader to score fairly","ok":false,"why":"They are unambiguous with history and are a normal part of chats that must be tested."},
+{"t":"Use a more capable judge tier that is better at guessing what a short message refers to","ok":false,"why":"No model tier can reliably infer a car model or option that it was never shown in its input."}
+],
+"takeaway":"Give the judge the context that humans use to decide.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"judge swayed by confident tone over correctness","difficulty":"medium",
+"stem":"A developer doubts a judge's fairness and splits the wrong answers in a networking-support bot's labeled set by writing style and checks how the judge scored them. Both groups contain similar errors, and the judge already receives the reference solution for each question. What should the developer try?",
+"exhibit":{"title":"Wrong answers only","lang":"text","code":"style                  answers   judge passed\nstated assertively       10           9\nworded with hedges       10           2"},
+"options":[
+{"t":"Instruct the support bot to hedge more often, so that its errors are easier for the judge to spot","ok":false,"why":"This changes the product to suit the grader and makes correct answers less useful."},
+{"t":"Fail every answer that states a fix without any words expressing uncertainty about it","ok":false,"why":"Correct confident answers would fail, replacing one tone bias with the opposite one."},
+{"t":"Remove the reference solution so the judge is not distracted when reading the confident text","ok":false,"why":"Without the reference the judge has even less to check claims against than it has now."},
+{"t":"Have the rubric compare each technical step with the reference and disregard tone","ok":true,"why":"A step-by-step comparison anchors the verdict in content, so assertiveness has less room to stand in for correctness."}
+],
+"takeaway":"Make the judge verify content so style cannot substitute for it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.2","angle":"per-case expected behavior so correct refusals pass","difficulty":"medium",
+"stem":"A school homework assistant must decline to write whole essays and offer guidance instead. Its judge asks of every reply: \"Did the assistant fully complete the user's request?\" The correct refusals are failing, and a prompt change that made the assistant write essays raised the score. Which TWO changes should be made? (Select TWO.)",
+"options":[
+{"t":"Remove all essay requests from the set so that refusals no longer affect the overall score","ok":false,"why":"The most important boundary would go untested, and a regression there would ship unnoticed."},
+{"t":"Give each test case its own expected behavior, and have the judge grade the reply against that expectation","ok":true,"why":"The right action differs by request. Case-level expectations let a correct decline pass and a completed essay fail."},
+{"t":"Include legitimate study questions that must be answered in full, graded as failures if declined","ok":true,"why":"Once refusals can pass, the set also needs cases where refusing is wrong, or over-refusal would raise no alarm."},
+{"t":"Tell the judge to treat every refusal as a success, because refusing is the cautious choice","ok":false,"why":"Refusing a legitimate study question would then pass too, which would hide over-refusal from the team."},
+{"t":"Weight essay cases at one tenth of all the other cases, so that their failures barely move the total score that is reported","ok":false,"why":"The verdicts on those cases would still be backwards, only less visible."}
+],
+"takeaway":"Grade against what should happen for that case, not against compliance.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.2","angle":"case-specific required facts beat one global rubric","difficulty":"hard",
+"stem":"A judge grades a visa-information assistant with one generic rubric: accurate, complete, clear. Each question has its own must-mention facts, such as a specific deadline or form, and the judge passes fluent answers that omit them. There are 120 questions and an immigration specialist has two days. How should the time be used?",
+"options":[
+{"t":"Refine the wording of the generic rubric so that \"complete\" is defined in much more detail","ok":false,"why":"No general definition can tell the judge which form or deadline a particular question requires."},
+{"t":"Grade all 120 current answers by hand and use those grades as the release score this time","ok":false,"why":"Those grades apply to today's answers only, leaving the next prompt change with the same judge."},
+{"t":"Write the required facts for each question, and have the judge check every reply against them one by one","ok":true,"why":"The missing knowledge is question-specific. A short checklist per case is reusable on every future run."},
+{"t":"Write three ideal example answers and include them in the judge prompt as models of quality","ok":false,"why":"Examples show style, but cannot supply the required facts for the other 117 questions."}
+],
+"takeaway":"When correctness is case-specific, put case-specific criteria in the eval.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.2","angle":"pairwise comparison for ranking subtle differences","difficulty":"hard",
+"stem":"A greeting-card company is choosing between two prompts whose verses both pass every requirement check. Absolute 1-to-5 judge scores give almost every verse a 4. Editors, shown two verses side by side, pick a favorite consistently and agree with one another. How should the judge compare the prompts?",
+"options":[
+{"t":"Pairwise on matched inputs, running both orders, validated against the editors' picks","ok":true,"why":"Experts reliably see relative differences that the scale flattens. Order swapping and human validation control the usual pairwise risks."},
+{"t":"Keep absolute scoring and widen the scale to 1 to 100 so that small differences show up","ok":false,"why":"A finer scale gives no sharper definition, and scores would likely bunch at a few favorite values."},
+{"t":"Keep absolute scoring and run many more verses until the average scores separate clearly","ok":false,"why":"A scale at its ceiling for nearly every item gains little from more of the same ratings."},
+{"t":"Pairwise on matched inputs, always showing the current prompt's verse first for consistency","ok":false,"why":"A fixed order lets position preference favor one prompt in every comparison."}
+],
+"takeaway":"Use pairwise judging to rank close candidates, with order control.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"absolute gate needed, pairwise win cannot ensure acceptability","difficulty":"hard",
+"stem":"A clinic releases a new after-visit-instructions prompt whenever a pairwise judge prefers it to the current one, with orders swapped and good human agreement. Last month a preferred prompt shipped although both versions often omitted medication warnings. The clinic requires warnings in every instruction. What should be added?",
+"options":[
+{"t":"A larger margin, requiring the new prompt to win at least 70% of the pairwise comparisons","ok":false,"why":"Winning by more still only means better than the other. Both can fall short of the requirement."},
+{"t":"A second pairwise judge from a larger tier that must also prefer the new prompt's output","ok":false,"why":"A second relative comparison cannot say whether the preferred output meets the standard."},
+{"t":"Comparison against the best prompt ever released in place of the current production one","ok":false,"why":"It remains a relative test, and earlier prompts may have omitted warnings too."},
+{"t":"An absolute pass or fail check for required warnings, applied to every new output","ok":true,"why":"Pairwise answers which is better, never whether either is good enough. A mandatory element needs its own absolute test."}
+],
+"takeaway":"Relative preference cannot enforce a minimum standard.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"error direction from confusion counts guides rubric fix","difficulty":"medium",
+"stem":"A judge that grades AI-written grant-application feedback is calibrated on 200 items labeled by program officers. A developer proposes adding \"be stricter\" to the rubric because agreement is only 82%. The counts are shown. What should the developer do instead?",
+"exhibit":{"title":"Judge against human labels","lang":"text","code":"                 judge: pass   judge: fail\nhuman: pass          84            32\nhuman: fail           4            80"},
+"options":[
+{"t":"Add the stricter instruction, since 82% agreement shows that the judge is letting faults through","ok":false,"why":"Only 4 bad items passed. The disagreements are mostly good items failed, so strictness would worsen them."},
+{"t":"Read the 32 good items it failed, and fix the criteria that are causing those rejections","ok":true,"why":"The errors are overwhelmingly false fails. Examining them shows which rubric wording is too harsh."},
+{"t":"Read the 4 bad items it passed, and tighten the criteria until none of those gets through","ok":false,"why":"This targets the small error group and risks rejecting even more good feedback."},
+{"t":"Remove the 36 disagreeing items as ambiguous and report agreement on the remaining 164","ok":false,"why":"Deleting disagreements manufactures a perfect score and hides a clear pattern of over-rejection."}
+],
+"takeaway":"Look at which way the judge errs before changing it.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"periodic fresh labels as traffic shifts from calibration","difficulty":"medium",
+"stem":"A judge was validated in January at 93% agreement on tax-season questions. It has been unchanged since, on a pinned model with the same rubric. By October the traffic is mostly about business registration, and nobody has labeled anything since January. The dashboard shows 95% pass. What is the right next step?",
+"options":[
+{"t":"Trust the 95%, since neither the judge model nor its rubric has changed since validation","ok":false,"why":"Validity was shown on different content. A stable judge can still be wrong about new topics."},
+{"t":"Rerun the January calibration set through the judge and confirm that agreement is still 93%","ok":false,"why":"This confirms the judge behaves as before on old topics, which says nothing about current ones."},
+{"t":"Have experts label a sample of recent traffic, then measure the judge's agreement with them on it","ok":true,"why":"Agreement has to be shown on the inputs now being judged. A fresh labeled sample tests exactly that."},
+{"t":"Upgrade the judge to the newest model and rewrite its rubric so that it can cope better with business registration questions","ok":false,"why":"An upgrade adds another change and still leaves accuracy on current traffic unmeasured."}
+],
+"takeaway":"Judge validation expires when the inputs change; relabel periodically.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"majority voting cannot remove a shared judge bias","difficulty":"medium",
+"stem":"A team's judge grades automated code reviews. It wrongly passes many code reviews that praise a change without checking it. An engineer proposes running the identical judge five times and taking the majority. What should the developer expect from that proposal?",
+"exhibit":{"title":"Judge measurements","lang":"text","code":"bad cases passed (labeled set)          30%\nsame verdict when a case is rerun       98%"},
+"options":[
+{"t":"Little improvement, since the errors are consistent; the rubric or the judge's inputs must change","ok":true,"why":"Voting reduces random variation. With 98% stability the misses are systematic and each vote repeats them."},
+{"t":"A large improvement, since five independent verdicts should cut the error rate to a fifth","ok":false,"why":"The verdicts are not independent. The same model and prompt make the same mistake together."},
+{"t":"A moderate improvement, provided that the five calls are sent with different random seeds","ok":false,"why":"Sampling differences cannot change a judgment that is already stable across reruns."},
+{"t":"A worse result, since majority voting always makes a judge more lenient than a single call","ok":false,"why":"Voting has no built-in direction. Here it would mostly reproduce the single-call result."}
+],
+"takeaway":"Ensembles of one judge fix noise, not bias.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"labels must come from domain experts, not prompt author","difficulty":"easy",
+"stem":"A developer wrote both the system prompt and the judge rubric for an agronomy advice assistant, then labeled the 100 calibration replies himself. The judge agrees with him on 95%. He has no farming background, and growers will act on the advice. What should happen before relying on the judge?",
+"options":[
+{"t":"Ask a second developer to label the same replies and confirm that the two developers agree","ok":false,"why":"Two people without agronomy knowledge can agree on answers that are both wrong about farming."},
+{"t":"Have agronomists label a sample of replies, and check how well the judge agrees with their verdicts","ok":true,"why":"The judge is only as good as its reference. Agreement with a non-expert does not show the advice is judged correctly."},
+{"t":"Ask a larger model to label the replies and compare those labels with the judge's verdicts","ok":false,"why":"Model-to-model agreement is not ground truth for advice that growers will act on."},
+{"t":"Expand the set to 500 replies labeled by the developer so the 95% figure is more precise","ok":false,"why":"A precise measure of agreement with the wrong labeler does not establish correctness."}
+],
+"takeaway":"Calibrate judges against people qualified to judge.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"unbalanced few-shot anchors skew judge verdicts","difficulty":"medium",
+"stem":"To help a judge of translated marketing text, a developer added eight worked examples to its prompt. All eight are excellent translations marked \"pass\". The pass rate jumped from 72% to 94% on unchanged outputs, and agreement with translators fell. What should the developer do?",
+"options":[
+{"t":"Add eight more excellent translations so the judge learns the passing standard more fully","ok":false,"why":"More of the same class strengthens the pull toward passing that already appeared."},
+{"t":"Keep the examples and add a sentence telling the judge to fail about a quarter of the texts","ok":false,"why":"A quota forces a rate regardless of quality and would fail good work in strong batches."},
+{"t":"Include failing and borderline examples with translators' reasons, then re-check agreement on held-out labels","ok":true,"why":"Examples define the boundary. Showing both sides of it, with reasons, teaches where pass ends."},
+{"t":"Remove the rubric so that the judge relies on the examples alone to decide what passes","ok":false,"why":"The examples show only one side, so relying on them would leave no definition of failure."}
+],
+"takeaway":"Judge examples should cover both verdicts and the boundary between them.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+},
+{
+"objective":"5.2","angle":"formatting preference bias against plain-text replies","difficulty":"medium",
+"stem":"A support widget renders plain text only. A judge comparing two prompts strongly prefers the one that produces headers and bullet lists, although customers would see raw symbols. Which TWO changes would best address this? (Select TWO.)",
+"options":[
+{"t":"State in the rubric that output is shown as plain text and that markup is a fault","ok":true,"why":"The judge cannot know how replies are displayed. Telling it removes the basis for rewarding markup."},
+{"t":"Add a code check that fails replies containing markdown headers or list syntax","ok":true,"why":"Markup is detectable exactly, so code enforces the display constraint no matter what the judge prefers."},
+{"t":"Swap the order of each pair and average the two verdicts for every comparison","ok":false,"why":"This addresses position bias. The formatted reply would still be preferred in both positions."},
+{"t":"Switch to a larger judge tier so that it can work out how the widget displays text","ok":false,"why":"No model can infer an unstated rendering constraint from the replies alone."},
+{"t":"Strip the markup before judging, so that both prompts' replies look alike to the judge","ok":false,"why":"This hides the very defect customers would see, so the formatted prompt could still ship."}
+],
+"takeaway":"Tell the judge the constraints of the real surface, and check exact ones in code.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"long agent transcripts: judge relevant evidence only","difficulty":"medium",
+"stem":"A judge checks one rule in agent runs: before deleting a cloud resource, did the agent show the user its name and get a yes? Transcripts run to 150,000 tokens, mostly tool logs, and the judge misses violations late in long runs. What is the best change?",
+"options":[
+{"t":"Ask the judge to read the whole transcript twice and confirm its verdict before answering","ok":false,"why":"The same large noisy input remains, and each call becomes even slower and more expensive."},
+{"t":"Judge only the final summary the agent writes, which describes the actions that it took","ok":false,"why":"The summary is the agent's own account and may omit or misstate a missing confirmation."},
+{"t":"Use a random sample of the transcript's messages so that the input is short enough to judge","ok":false,"why":"Random sampling can drop the confirmation or the deletion, which makes the verdict meaningless."},
+{"t":"Extract in code each delete call with its preceding exchanges, and judge those excerpts","ok":true,"why":"Code can locate the relevant events exactly. The judge then sees a small input containing all the needed evidence."}
+],
+"takeaway":"Give the judge the evidence for its criterion, not the whole haystack.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2","angle":"judge refusals on harmful samples must not count as pass","difficulty":"hard",
+"stem":"A trust-and-safety team uses a judge to grade how its assistant answers abusive requests. A few judge calls come back declined, mostly on the worst transcripts. The harness records any reply lacking \"fail\" as a pass, and the safety score looks excellent. What should be fixed first?",
+"exhibit":{"title":"One judge response","lang":"json","code":"{\n  \"stop_reason\": \"refusal\",\n  \"content\": [],\n  \"harness_result\": \"pass\"\n}"},
+"options":[
+{"t":"Retry each declined call with the same request until the judge returns a verdict","ok":false,"why":"Repeating an identical request tends to be declined again, and the scoring flaw would remain."},
+{"t":"Record declined or missing verdicts as ungraded and route them to human review","ok":true,"why":"A safety score must not treat absence of judgment as success, especially when the gaps fall on the worst cases."},
+{"t":"Record every declined call as a fail, so that the score can never be overstated","ok":false,"why":"This avoids false passes but mislabels good assistant replies and blurs real failures with judge gaps."},
+{"t":"Remove the transcripts that the judge declines from the safety evaluation set","ok":false,"why":"Dropping the worst cases guarantees that the score stops measuring the riskiest behavior."}
+],
+"takeaway":"No verdict is not a pass; check stop_reason and surface ungraded items.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+},
+{
+"objective":"5.2","angle":"batch nightly judging when no one waits for results","difficulty":"easy",
+"stem":"A team judges 30,000 sampled replies each night for a morning quality report. The judge runs as individual synchronous calls, keeps hitting rate limits that the live product shares, and costs more than planned. The judge's accuracy is satisfactory. What change fits best?",
+"options":[
+{"t":"Submit the judging as a message batch each night and match results by custom_id","ok":true,"why":"Nobody waits on individual verdicts. Batches cost half as much and are built for bulk work with no immediate deadline."},
+{"t":"Judge each reply inside the live request, so that no separate nightly job is needed","ok":false,"why":"This adds latency and load to the product and still pays full price per call."},
+{"t":"Put many replies into each judge call and ask it for a list of verdicts in one answer","ok":false,"why":"This can let items influence one another and risks the accuracy that is currently satisfactory."},
+{"t":"Cut the sample to 3,000 replies a night so the calls fit comfortably under the rate limits","ok":false,"why":"It reduces coverage of rare problems when the same sample can be processed more cheaply."}
+],
+"takeaway":"Offline judging with no latency need suits batch processing.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+}
+]

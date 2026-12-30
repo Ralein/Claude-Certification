@@ -1,0 +1,114 @@
+[
+{"objective":"6.1","angle":"Stale tool results dominate context: clear them by rule","difficulty":"medium",
+"stem":"A code-migration agent built on the Messages API reads hundreds of files. Token counting shows that file contents returned by tools make up most of the context. Once a file is migrated, the agent does not look at it again, but it keeps referring to its earlier decisions. What is the best change?",
+"options":[
+{"t":"Enable tool result clearing so that older results are removed while recent ones and the conversation stay","ok":true,"why":"The bulk is old file contents that are no longer needed, while the decisions live in the assistant turns, which this strategy leaves in place."},
+{"t":"Enable compaction so that the older turns, including the decisions, are replaced by a written summary","ok":false,"why":"A summary would also condense the decisions the agent keeps referring to. The stem shows the bloat is stale file output, which can be removed on its own."},
+{"t":"Start a new session for every file and pass only the file path, so that no history builds up between files","ok":false,"why":"This removes the bloat but also the earlier decisions, which the agent relies on while working through later files."},
+{"t":"Switch to a model with a larger context window so that all of the file contents can remain available","ok":false,"why":"It postpones the limit while every request keeps carrying files that are never read again, which adds cost and dilutes attention."}
+],
+"takeaway":"When stale tool output is the bulk of the context, clear tool results and keep the reasoning.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"},
+
+{"objective":"6.1","angle":"Long discussion, little tool output: compaction fits","difficulty":"medium",
+"stem":"A product team's planning assistant runs one conversation for hours. It has no tools. The history is long discussion about scope, trade-offs and agreed decisions, and requests are nearing the context limit. The team wants the same conversation to continue without losing the agreed points. Which technique fits best?",
+"options":[
+{"t":"Clear old tool results by rule, keeping the three most recent tool uses","ok":false,"why":"This conversation has no tool results, so the rule would find nothing to remove and the history would keep growing."},
+{"t":"Compaction, which replaces older turns with a summary and lets the conversation continue","ok":true,"why":"The growth is dialog whose substance matters. A summary keeps decisions and frees space without ending the conversation."},
+{"t":"Clear thinking blocks from earlier turns and leave every message as it is","ok":false,"why":"The stem says the history is long discussion. Removing thinking alone would not shrink the messages that fill the window."},
+{"t":"Drop the oldest messages from the array in application code as the limit approaches","ok":false,"why":"Early turns often hold the scope and first decisions, which the team explicitly wants to keep. Truncation discards them without a summary."}
+],
+"takeaway":"Compaction suits long dialog that must continue; clearing rules suit bulky tool output.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/compaction"},
+
+{"objective":"6.1","angle":"Unrelated next task: clear instead of compacting","difficulty":"easy",
+"stem":"A developer has spent two hours in Claude Code fixing a billing bug. The fix is merged. Next, they want to restyle the settings page, which shares no code or decisions with the billing work. The context is large and mostly billing files and test output. What should they do before starting?",
+"options":[
+{"t":"Run /compact and ask it to focus the summary on the billing fix","ok":false,"why":"A summary of finished, unrelated work would still sit in context. Nothing about the billing fix helps restyle a settings page."},
+{"t":"Continue as is, and rely on automatic compaction when the window fills","ok":false,"why":"Every turn would carry billing history that competes with the new task, and compaction would later summarize a mix of both."},
+{"t":"Run /clear so the new task starts without the billing history","ok":true,"why":"The two tasks share nothing, so a clean context removes noise and cost. Project instructions in CLAUDE.md load again."},
+{"t":"Tell Claude in the prompt to disregard everything about billing","ok":false,"why":"The tokens stay in context and are resent each turn. An instruction to ignore them does not remove them."}
+],
+"takeaway":"Use /clear between unrelated tasks; compaction is for work you still need.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"6.1","angle":"Repeated failed corrections: restart with a better prompt","difficulty":"medium",
+"stem":"In Claude Code, a developer asks for a retry wrapper around a payment client. Claude wraps the wrong layer. Two corrections later it mixes both designs, and the context holds three half-finished versions. The developer now understands exactly what was missing from the first request. What is the best next step?",
+"options":[
+{"t":"Send a third correction that restates the right layer in capital letters and lists the two earlier mistakes","ok":false,"why":"It adds to a history that already contains competing designs, which Claude keeps re-reading. Emphasis does not remove them."},
+{"t":"Run /compact so the three versions are condensed into one summary, then ask for the wrapper again","ok":false,"why":"The summary would carry the failed approaches forward in shorter form. The history itself is what is confusing the work."},
+{"t":"Raise the effort level and ask Claude to review the conversation and reconcile the three versions","ok":false,"why":"More reasoning over a polluted history does not fix the missing information, and reconciling wrong designs is not what is wanted."},
+{"t":"Discard the failed code, run /clear, and write one prompt that includes what was learned","ok":true,"why":"After repeated failed corrections, a clean context plus a more precise request beats further patching of a muddled history."}
+],
+"takeaway":"After two failed corrections, start fresh with a prompt that includes what you learned.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"6.1","angle":"Noisy investigation with short answer: isolate in subagent","difficulty":"medium",
+"stem":"During a long Claude Code session refactoring an order service, a developer needs to know which of 40,000 log lines shows the first occurrence of an error. Only that timestamp and the stack frame matter to the refactor. The main session has useful design context that must be preserved. What is the best approach?",
+"options":[
+{"t":"Have a subagent search the logs and return the timestamp and stack frame","ok":true,"why":"The subagent reads the noisy output in its own context and only the short finding enters the main session, preserving the design discussion."},
+{"t":"Read the log file in the main session, then run /compact to shrink it afterward","ok":false,"why":"The whole output first enters the main context, and compacting would also condense the design detail that must be preserved."},
+{"t":"Run /clear, search the logs, and then describe the refactor design again","ok":false,"why":"It throws away the valuable design context and rebuilds it by hand, only to make room for a short lookup."},
+{"t":"Paste the log into CLAUDE.md so that it stays available across the session","ok":false,"why":"CLAUDE.md loads into every session in full, so this makes the bloat permanent instead of isolating a one-time search."}
+],
+"takeaway":"Send high-volume exploration to a subagent and keep only its conclusion.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"6.1","angle":"Nested CLAUDE.md rule summarized away by compaction","difficulty":"hard",
+"stem":"A monorepo keeps the rule \"never edit generated clients\" in services/api/CLAUDE.md. Claude Code follows it until a long session compacts. Afterward, while planning a change before reading any file in that folder, it proposes editing a generated client. The team wants the rule to be present throughout every session in this repo. What should they do?",
+"exhibit":{"title":"Session notes","lang":"text","code":"09:05  read services/api/routes.ts  (services/api/CLAUDE.md loaded)\n09:10  plan respects the rule\n11:40  automatic compaction\n11:42  proposes editing services/api/generated/client.ts\n11:42  no file in services/api/ read since compaction"},
+"options":[
+{"t":"Raise the auto-compact window so that long sessions reach compaction later","ok":false,"why":"This delays the loss but does not prevent it. Longer sessions still compact, and the nested file can still be summarized away."},
+{"t":"Move the rule into the project-root CLAUDE.md file","ok":true,"why":"Root instructions are restored after compaction. Nested files load on demand, so they can be summarized away until a matching file is read again."},
+{"t":"Put the rule in .claude/rules/ with paths frontmatter for services/api","ok":false,"why":"Path-scoped rules also load on demand when a matching file is read, so the same gap would appear after compaction."},
+{"t":"Add emphasis to the nested file, marking the rule as critical and permanent","ok":false,"why":"Wording does not help when the text is no longer in context. The problem is when the file loads, not how strongly it reads."}
+],
+"takeaway":"Rules that must survive compaction belong in root CLAUDE.md or unscoped rules.",
+"source":"https://code.claude.com/docs/en/context-window"},
+
+{"objective":"6.1","angle":"Cached tokens still occupy the context window","difficulty":"hard",
+"stem":"A contract-review agent on the Messages API stops with a context limit warning from the team's own monitor. A developer says this is impossible, because caching is on and each request sends very little. The latest usage block is shown; this model has a 200,000-token window. What is the correct reading and response?",
+"exhibit":{"title":"Latest usage","lang":"json","code":"{\n  \"input_tokens\": 2100,\n  \"cache_creation_input_tokens\": 3900,\n  \"cache_read_input_tokens\": 181000,\n  \"output_tokens\": 1400\n}"},
+"options":[
+{"t":"Only 2,100 input tokens count toward the window, so the monitor is wrong and should read input_tokens alone","ok":false,"why":"input_tokens is only the uncached remainder. The cached prefix is still part of what the model processes in the window."},
+{"t":"Cache writes count toward the window but cache reads do not, so about 7,400 tokens are in use","ok":false,"why":"Reads are discounted in price, not removed from context. All three input fields describe tokens that occupy the window."},
+{"t":"The window is nearly full because cached tokens count, so history needs to be reduced by editing or compaction","ok":true,"why":"Input totals 187,000 before output. Caching changes what those tokens cost, not whether they take up space."},
+{"t":"The window is nearly full because caching stores extra copies, so turning caching off will free most of it","ok":false,"why":"Caching adds no copies to the context. Without it the same 187,000 tokens would be sent and would cost more."}
+],
+"takeaway":"Prompt caching lowers cost but does not shrink the context.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"6.1","angle":"Persisting progress across sessions with external memory","difficulty":"easy",
+"stem":"A research agent works on one literature review over several days. Each day runs as a new API conversation, and today's run repeats searches that yesterday's run already ruled out. The team wants each run to know what was done without replaying full transcripts. What should they add?",
+"options":[
+{"t":"A memory tool with a store that the agent reads at start and updates as it works","ok":true,"why":"Notes persisted outside the context let a new conversation recover progress and ruled-out searches without carrying old transcripts."},
+{"t":"Tool result clearing, configured to keep a larger number of recent tool uses","ok":false,"why":"Clearing manages one conversation's history. It carries nothing into tomorrow's new conversation."},
+{"t":"Compaction, triggered at a lower threshold so that each day's run is summarized","ok":false,"why":"Compaction shortens a running conversation. Unless something saves and reloads that summary, the next day still starts blank."},
+{"t":"A one-hour cache lifetime on the system prompt and tool definitions of each run","ok":false,"why":"Caching reduces the price of a repeated prefix for a short time. It does not give the model knowledge of past work."}
+],
+"takeaway":"Knowledge that must outlive a conversation has to be saved outside the context.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"},
+
+{"objective":"6.1","angle":"Focused compaction before a long next phase","difficulty":"medium",
+"stem":"A developer's Claude Code session has finished debugging a data pipeline and is about to start the fix, which depends on the root cause and three failing test names found earlier. The context is large, mostly stack traces and dead ends. They want to continue the same task with those facts intact. What is the best move?",
+"options":[
+{"t":"Run /clear and ask Claude to find the root cause again while writing the fix","ok":false,"why":"The fix depends on findings already in the session. Clearing discards them and repeats the whole investigation."},
+{"t":"Wait for automatic compaction to run at the point the window is nearly full","ok":false,"why":"It may run in the middle of the fix, and it guesses what matters instead of being told to keep the root cause and tests."},
+{"t":"Delegate the fix to a subagent and give it just the instruction to fix the failing pipeline","ok":false,"why":"A subagent does not see this conversation, so without the root cause and test names it would have to rediscover them."},
+{"t":"Run /compact with instructions to keep the root cause and the failing test names","ok":true,"why":"The work continues, the needed facts are named explicitly, and traces and dead ends are condensed before the long phase starts."}
+],
+"takeaway":"Compact at a task boundary and say what the summary must keep.",
+"source":"https://code.claude.com/docs/en/context-window"},
+
+{"objective":"6.1","angle":"Select two: reduce intake at source for recurring bloat","difficulty":"hard",
+"stem":"A support agent calls get_account, which returns 30,000 tokens of nested JSON; the agent uses five fields. It also runs a multi-step audit that reads many pages of records to produce a two-line verdict. Context fills within a dozen turns, and the team controls both the tools and the agent code. Which two changes address the cause? (Select TWO.)",
+"options":[
+{"t":"Return only the fields the agent needs from get_account","ok":true,"why":"The team owns the tool, so trimming the response stops unused data from entering context at all."},
+{"t":"Run the audit in a subagent that reports the verdict","ok":true,"why":"The many record pages stay in the subagent's context, and only the two-line result reaches the main agent."},
+{"t":"Ask the agent to ignore fields that it does not need","ok":false,"why":"The full JSON has already entered the context when the model reads it, so ignoring fields saves no space."},
+{"t":"Raise max_tokens so that longer turns are accepted","ok":false,"why":"max_tokens limits the output of one response. It does nothing about tool results accumulating in the input."},
+{"t":"Cache the account JSON with a one-hour lifetime","ok":false,"why":"Caching lowers the price of resending those tokens, but they still fill the window just as quickly."}
+],
+"takeaway":"The cheapest context to manage is the context that never gets loaded.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context"}
+]

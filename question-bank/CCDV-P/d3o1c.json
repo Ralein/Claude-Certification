@@ -1,0 +1,537 @@
+[
+ {
+  "objective": "3.1",
+  "angle": "release version attribute to split telemetry by deployment",
+  "difficulty": "easy",
+  "stem": "An Agent SDK support service ships a new system prompt or tool set several times a week. After one busy week, average tokens per run are up, but the team cannot tell which release caused it. All telemetry goes to one backend under a single service name. What should they add first?",
+  "options": [
+   {
+    "t": "A release version resource attribute on each deployment's telemetry",
+    "ok": true,
+    "why": "A version attribute on spans, metrics and events lets the team group token use by release and see exactly where the step happened."
+   },
+   {
+    "t": "A longer retention period for the token metrics in the backend",
+    "ok": false,
+    "why": "More history shows the trend for longer, but no data point would say which of the week's releases produced it."
+   },
+   {
+    "t": "Full prompt content capture, so engineers can read each version",
+    "ok": false,
+    "why": "Reading prompts is slow and exposes user text, while the question is which release changed usage, which a label answers."
+   },
+   {
+    "t": "A daily alert when the average tokens per run crosses a set limit",
+    "ok": false,
+    "why": "An alert reports that usage is high, which they already know. It does not attribute the rise to a release."
+   }
+  ],
+  "takeaway": "Tag telemetry with the release version so changes in behavior can be attributed.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "objective": "3.1",
+  "angle": "diagnostics unavailable when non-prefix request parameters change",
+  "difficulty": "hard",
+  "stem": "A research assistant caches a long document. On some turns cache reads drop to zero and cache diagnostics returns the reason shown. The team confirmed the model, system prompt and tools are identical on those turns, and the history is append-only. The conversations are short. What should the engineer check next?",
+  "exhibit": {
+   "title": "Response excerpt",
+   "lang": "json",
+   "code": "\"usage\": {\n  \"cache_read_input_tokens\": 0,\n  \"cache_creation_input_tokens\": 52000\n},\n\"diagnostics\": {\n  \"cache_miss_reason\": { \"type\": \"unavailable\" }\n}"
+  },
+  "options": [
+   {
+    "t": "Whether settings such as thinking or output_config differ between those turns",
+    "ok": true,
+    "why": "With model, system and tools matching, unavailable can mean another prompt-affecting parameter changed. The short history rules out the comparison horizon."
+   },
+   {
+    "t": "Whether the previous request omitted the diagnostics object when it was first sent",
+    "ok": false,
+    "why": "A missing stored fingerprint is reported as previous_message_not_found, which is a different reason from the one shown here."
+   },
+   {
+    "t": "Whether the document is shorter than the model's minimum cacheable length",
+    "ok": false,
+    "why": "The response wrote 52,000 tokens to cache, far above any minimum, so the prefix is clearly large enough to be cached."
+   },
+   {
+    "t": "Whether tool schemas are being serialized in a different key order each turn",
+    "ok": false,
+    "why": "Reordered schemas would be reported as tools_changed, and the team has already confirmed the tools are identical."
+   }
+  ],
+  "takeaway": "An unavailable diagnosis can point to changed request parameters outside model, system, tools and messages.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"
+ },
+ {
+  "objective": "3.1",
+  "angle": "pending cache diagnostics result is inconclusive",
+  "difficulty": "medium",
+  "stem": "A team adds an alert that fires whenever the diagnostics object is present on a response, treating it as a broken cache prefix. It fires on some very fast responses where cache_read_input_tokens is high and the object reads {\"cache_miss_reason\": null}. How should the alert logic treat these responses?",
+  "options": [
+   {
+    "t": "As inconclusive: the comparison had not finished, so check a later turn",
+    "ok": true,
+    "why": "A null reason inside the object means the comparison was still running when the response was serialized. It reports no divergence at all."
+   },
+   {
+    "t": "As confirmed misses: the request changed in a way that has no named type",
+    "ok": false,
+    "why": "No change is being reported. The high cache read also shows the prefix was reused on these responses."
+   },
+   {
+    "t": "As expired entries: the fingerprint was dropped before the comparison ran",
+    "ok": false,
+    "why": "A missing fingerprint is reported as previous_message_not_found, not as a null reason inside the object."
+   },
+   {
+    "t": "As opt-in errors: the previous response ID was not passed on that turn",
+    "ok": false,
+    "why": "With no previous ID the whole diagnostics field is null. Here the object is present and only its reason is null."
+   }
+  ],
+  "takeaway": "Alert on a named cache_miss_reason type, not on the mere presence of the diagnostics object.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"
+ },
+ {
+  "objective": "3.1",
+  "angle": "hook spans require detailed beta tracing variables",
+  "difficulty": "medium",
+  "stem": "An Agent SDK service runs a PreToolUse hook that calls a policy server. Traces already show interaction, model request and tool spans, and users report slow tool calls. The team wants to see how long each hook execution takes, but no hook spans appear. What should they do?",
+  "options": [
+   {
+    "t": "Turn on detailed beta tracing and set its separate endpoint variable",
+    "ok": true,
+    "why": "Hook spans need the detailed beta tracing pair of variables. Basic enhanced tracing gives the other spans but not the hook ones."
+   },
+   {
+    "t": "Turn on tool content logging so that hook activity is recorded on spans",
+    "ok": false,
+    "why": "Tool content logging adds tool inputs and outputs to tool spans. It does not create spans for hook executions."
+   },
+   {
+    "t": "Lower the trace export interval so short hook spans are kept",
+    "ok": false,
+    "why": "Export interval affects when buffered data is sent. Other short spans already arrive, so nothing is being lost that way."
+   },
+   {
+    "t": "Add the metrics exporter, which emits spans for every hook run",
+    "ok": false,
+    "why": "Metrics are counters and do not produce spans. Traces are a separate signal with their own switches."
+   }
+  ],
+  "takeaway": "Hook spans appear only with detailed beta tracing enabled.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "objective": "3.1",
+  "angle": "separate approval wait from tool execution time",
+  "difficulty": "medium",
+  "stem": "A finance agent's export_report tool spans average 40 seconds. The tool team says their service responds in under 2 seconds. Some calls need a person's approval in the application before they run. Traces with the standard span hierarchy are enabled; one typical call is summarized below. What is the best way to settle where the time goes across calls?",
+  "options": [
+   {
+    "t": "Compare the permission-wait and execution child spans under each tool span",
+    "ok": true,
+    "why": "Each tool span has separate children for waiting on a permission decision and for execution, which answers the dispute from data already collected."
+   },
+   {
+    "t": "Add a timer inside the export service and compare its logs with the tool spans",
+    "ok": false,
+    "why": "This measures only the service side and needs a manual join, when the trace already splits waiting from running."
+   },
+   {
+    "t": "Subtract the model request spans from the whole interaction span duration",
+    "ok": false,
+    "why": "That estimates time outside the model, mixing all tools and waits together instead of splitting this one tool call."
+   },
+   {
+    "t": "Temporarily auto-approve the export tool and measure how much the average drops",
+    "ok": false,
+    "why": "This removes a safety control to answer a measurement question that the existing child spans already answer."
+   }
+  ],
+  "takeaway": "Tool spans separate time blocked on approval from time executing.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage",
+  "exhibit": {
+   "title": "Trace excerpt",
+   "lang": "text",
+   "code": "claude_code.interaction            47.2s\n  claude_code.llm_request           3.1s\n  claude_code.tool export_report   41.6s\n    (2 child spans, collapsed)\n  claude_code.llm_request           2.4s"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "repository settings cannot enable telemetry export destination",
+  "difficulty": "medium",
+  "stem": "A platform team commits OpenTelemetry exporter variables to .claude/settings.json in a shared repository so every developer's Claude Code sessions report to the company collector. Developers pull the change, but no data arrives from their machines. What is the right fix?",
+  "options": [
+   {
+    "t": "Deliver the variables through managed settings on developer machines",
+    "ok": true,
+    "why": "Claude Code ignores exporter variables in repository settings, so a repository cannot choose where telemetry goes. Managed settings apply org-wide."
+   },
+   {
+    "t": "Move the variables into .claude/settings.local.json inside the repository",
+    "ok": false,
+    "why": "Project local settings are also ignored for exporter variables, and that file is meant for one developer's personal use."
+   },
+   {
+    "t": "Add the variables to CLAUDE.md so each session is told to export telemetry",
+    "ok": false,
+    "why": "CLAUDE.md is context for the model, not process configuration. It cannot set environment variables or turn on an exporter."
+   },
+   {
+    "t": "Add a SessionStart hook in the repository that exports the variables",
+    "ok": false,
+    "why": "A hook runs as a separate process, so exporting variables there does not reconfigure the already running client's telemetry."
+   }
+  ],
+  "takeaway": "Set fleet telemetry in managed settings; repository files cannot turn export on.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.1",
+  "angle": "client request ID correlates timeouts lacking server request ID",
+  "difficulty": "hard",
+  "stem": "A team using Claude Code headless runs on the first-party API sees intermittent request timeouts. Support asks which requests failed. The api_error events for the timeouts have no request_id, because no response ever arrived. What should the team record and share to identify those attempts?",
+  "options": [
+   {
+    "t": "The client_request_id attribute carried on the api_error events",
+    "ok": true,
+    "why": "It is generated by the client and sent with the request, so it exists even when a timeout means no server request ID was returned."
+   },
+   {
+    "t": "The prompt.id attribute carried on the events for that user prompt",
+    "ok": false,
+    "why": "prompt.id links local events for one prompt, but it is not sent as the request header, so it cannot identify an API attempt."
+   },
+   {
+    "t": "The session.id attribute of each session in which a timeout occurred",
+    "ok": false,
+    "why": "A session holds many requests. It narrows the search but does not identify which attempt timed out."
+   },
+   {
+    "t": "The request_id of the last successful call made before each timeout",
+    "ok": false,
+    "why": "That identifies a different request that worked. It says nothing about the attempt that never got a response."
+   }
+  ],
+  "takeaway": "For failures with no response, correlate on the client-generated request ID.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.1",
+  "angle": "store citation locations to trace claims to sources",
+  "difficulty": "medium",
+  "stem": "A benefits-answering service passes policy documents to Claude. Traces already log which documents were retrieved for each answer. Auditors now ask which passage supports each specific sentence in an answer they dispute. Answers are free text. What should the service add?",
+  "options": [
+   {
+    "t": "Enable citations and log each cited location with its answer text",
+    "ok": true,
+    "why": "Citations tie individual statements to specific passages, and storing them gives claim-level traceability beyond a list of retrieved documents."
+   },
+   {
+    "t": "Log the full retrieved document text next to each stored answer",
+    "ok": false,
+    "why": "This keeps what the model could see, but nobody can tell from it which passage supports which sentence."
+   },
+   {
+    "t": "Ask the model to end each answer with the names of the documents used",
+    "ok": false,
+    "why": "A closing list is document-level and self-reported. It does not connect any particular sentence to a passage."
+   },
+   {
+    "t": "Record the retriever's similarity score for every passage in the trace",
+    "ok": false,
+    "why": "Scores explain why passages were retrieved, not which of them a given sentence in the answer relies on."
+   }
+  ],
+  "takeaway": "Claim-level grounding traceability needs citations recorded per statement, not a list of retrieved documents.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "3.1",
+  "angle": "structured rationale field on consequential tool calls",
+  "difficulty": "medium",
+  "stem": "A lending operations agent can call adjust_credit_limit. Compliance wants each adjustment to carry a reviewable explanation of why the agent made it, stored with the action. Raw extended thinking is redacted in telemetry exports, and the team does not want to log whole conversations. What should they do?",
+  "options": [
+   {
+    "t": "Require a short reason and evidence reference in the tool's input, and log them",
+    "ok": true,
+    "why": "The explanation travels with the action as structured data, can be reviewed later, and avoids storing entire conversations."
+   },
+   {
+    "t": "Turn on raw API body logging so the redacted thinking can be reviewed later",
+    "ok": false,
+    "why": "Thinking is redacted in those bodies too, and they contain whole conversations, which the team wants to avoid."
+   },
+   {
+    "t": "Ask a second model call to explain each adjustment from the trace afterward",
+    "ok": false,
+    "why": "An after-the-fact explanation is a reconstruction by a different call, not the basis given when the action was requested."
+   },
+   {
+    "t": "Add a span attribute for the model name and effort level on each adjustment",
+    "ok": false,
+    "why": "These describe the configuration that ran. They give compliance no explanation for why this limit was changed."
+   }
+  ],
+  "takeaway": "Capture the stated reason as structured input on consequential tool calls.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.1",
+  "angle": "client cost metrics are estimates, reconcile with billing API",
+  "difficulty": "easy",
+  "stem": "Finance plans to charge internal departments for their Claude usage every month. An engineer proposes invoicing directly from the claude_code.cost.usage metric already collected through OpenTelemetry. Department totals must add up to what Anthropic actually bills. What is the best design?",
+  "options": [
+   {
+    "t": "Use the metric to apportion spend, and reconcile totals to billing data",
+    "ok": true,
+    "why": "The telemetry cost figure is an approximation. It is good for attribution, while official billing data should set the totals charged."
+   },
+   {
+    "t": "Use the metric as the invoice, since it is computed from real token counts",
+    "ok": false,
+    "why": "It is a client-side estimate and can differ from the bill, for example through pricing terms or missing telemetry."
+   },
+   {
+    "t": "Use the token metric instead and multiply by list prices in a spreadsheet",
+    "ok": false,
+    "why": "This is still a local estimate that ignores negotiated pricing and gaps in export, so it need not match the bill."
+   },
+   {
+    "t": "Use the session count metric and split the monthly bill evenly by sessions",
+    "ok": false,
+    "why": "Sessions vary enormously in cost, so an even split by session count would charge departments for usage they did not incur."
+   }
+  ],
+  "takeaway": "Telemetry cost is for attribution; billing data is for money.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.1",
+  "angle": "usage reports group by key or workspace, not end users",
+  "difficulty": "medium",
+  "stem": "Three internal products currently share one workspace and one API key. Leadership wants monthly token usage for each product from Anthropic's organization usage reports, without building new instrumentation inside each product. What change makes this possible?",
+  "options": [
+   {
+    "t": "Give each product its own workspace or API key and group the report by it",
+    "ok": true,
+    "why": "Usage reports can be filtered and grouped by workspace and API key, so separating them yields per-product numbers without application code."
+   },
+   {
+    "t": "Group the existing report by model, then map each model to one product",
+    "ok": false,
+    "why": "This works only if products never share a model and never switch, which nothing in the situation guarantees."
+   },
+   {
+    "t": "Send a product name in each request's system prompt and group by it",
+    "ok": false,
+    "why": "Usage reports do not read prompt text. It would add tokens without creating any reporting dimension."
+   },
+   {
+    "t": "Poll the usage report once a minute and attribute spikes to releases",
+    "ok": false,
+    "why": "Frequent polling shows when usage rose, not which product caused it, and overlapping traffic cannot be separated."
+   }
+  ],
+  "takeaway": "Choose workspace and key boundaries to match the attribution you will need.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/usage-cost-api"
+ },
+ {
+  "objective": "3.1",
+  "angle": "usage report delay requires in-process counting for enforcement",
+  "difficulty": "hard",
+  "stem": "An agent platform must stop any single run once it has spent 2 dollars. An engineer proposes polling the organization usage report every minute and killing runs that exceed the limit. Runs typically last under five minutes and can spend quickly. What should the team do instead?",
+  "options": [
+   {
+    "t": "Accumulate usage from each response in the harness and stop at the limit",
+    "ok": true,
+    "why": "Each response reports its own usage immediately. Report data can lag about 30 minutes, long after these short runs have finished."
+   },
+   {
+    "t": "Poll the daily cost report more often, since it reports actual dollar amounts",
+    "ok": false,
+    "why": "Cost data has daily granularity, so it is even less able than the usage report to stop a five-minute run."
+   },
+   {
+    "t": "Request one-minute buckets so the usage report updates fast enough to act",
+    "ok": false,
+    "why": "Bucket width controls aggregation, not freshness. Data still appears after a delay and is not broken down per run."
+   },
+   {
+    "t": "Set a workspace spend limit of 2 dollars so the platform enforces it",
+    "ok": false,
+    "why": "A workspace limit covers all runs together and would block the whole platform, not stop one run at 2 dollars."
+   }
+  ],
+  "takeaway": "Real-time budgets must be enforced from per-response usage, not from delayed reports.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/usage-cost-api"
+ },
+ {
+  "objective": "3.1",
+  "angle": "request_status marks cancelled and failed streams in counts",
+  "difficulty": "hard",
+  "stem": "A dashboard counts completed model calls from api_request events. After upgrading Claude Code, the count and token totals rose, although developers report no change in how they work. Sampled events that are new to the series look like the excerpt. What should the team do?",
+  "options": [
+   {
+    "t": "Count completed calls without request_status, and report the others separately",
+    "ok": true,
+    "why": "Newer versions log cancelled and broken responses. Separating them keeps the completed-call series comparable while still showing their token use."
+   },
+   {
+    "t": "Drop all events with request_status from both the call and the cost figures",
+    "ok": false,
+    "why": "Those responses still consumed tokens, and their output counts may be estimates. Discarding them would understate usage."
+   },
+   {
+    "t": "Roll the client back until token totals return to their earlier level",
+    "ok": false,
+    "why": "The increase is in what gets logged, not in what developers do, so reverting only hides activity that was happening."
+   },
+   {
+    "t": "Raise the cost alert threshold by the size of the increase and keep the query",
+    "ok": false,
+    "why": "This silences the symptom while the panel labeled completed calls still includes cancelled and failed responses."
+   }
+  ],
+  "takeaway": "When instrumentation adds event types, filter by status so trends stay comparable.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage",
+  "exhibit": {
+   "title": "Event excerpt",
+   "lang": "json",
+   "code": "{ \"event.name\": \"api_request\",\n  \"input_tokens\": 8410,\n  \"output_tokens\": 212,\n  \"request_status\": \"cancelled\" }"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "order resumed session events by timestamp not sequence",
+  "difficulty": "medium",
+  "stem": "An investigator rebuilds a timeline for one agent session that was stopped and later resumed without forking. Sorting events by event.sequence shows a file write ahead of the prompt that asked for it, as in the excerpt. How should the timeline be ordered?",
+  "options": [
+   {
+    "t": "By event timestamp, using the sequence number to break any tied times",
+    "ok": true,
+    "why": "The sequence counter is per process, so a resumed session can repeat or restart values. Timestamps order events across both processes."
+   },
+   {
+    "t": "By prompt ID, sorting the identifiers to recover the prompt order",
+    "ok": false,
+    "why": "Prompt IDs are random UUIDs that group related events. Their sort order says nothing about when anything happened."
+   },
+   {
+    "t": "By sequence number, after discarding events with duplicate values",
+    "ok": false,
+    "why": "Duplicates are distinct real events from different processes. Dropping them loses evidence and does not fix the order."
+   },
+   {
+    "t": "By request ID, since the server assigns them in the order requests arrive",
+    "ok": false,
+    "why": "Request IDs are identifiers with no documented ordering, and many events in the timeline have no request at all."
+   }
+  ],
+  "takeaway": "Event sequence numbers restart per process, so order a session by timestamp first.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage",
+  "exhibit": {
+   "title": "Events sorted by sequence",
+   "lang": "text",
+   "code": "session.id  event.sequence  event.timestamp  event\nab12        3               15:41:09         tool_result Write\nab12        4               14:02:15         user_prompt (read spec)\nab12        5               15:40:52         user_prompt (write file)"
+  }
+ },
+ {
+  "objective": "3.1",
+  "angle": "assistant response logging inherits from prompt logging setting",
+  "difficulty": "hard",
+  "stem": "A team is approved to store user prompts, which are written by their own employees, but not model responses, which can quote confidential records. They set OTEL_LOG_USER_PROMPTS=1 and leave other content variables unset. A reviewer says responses are now exported too. What is the correct action?",
+  "options": [
+   {
+    "t": "Set OTEL_LOG_ASSISTANT_RESPONSES=0 and keep prompt logging on",
+    "ok": true,
+    "why": "When that variable is unset it follows the prompt setting, so responses are exported until it is explicitly set to 0."
+   },
+   {
+    "t": "Leave settings as they are, since response text has its own opt-in that is off",
+    "ok": false,
+    "why": "The separate variable exists, but when left unset it falls back to the prompt setting, which is on here."
+   },
+   {
+    "t": "Turn prompt logging off, because prompts and responses cannot be separated",
+    "ok": false,
+    "why": "They can be separated with the response variable. Turning prompts off discards data the team is approved to keep."
+   },
+   {
+    "t": "Set OTEL_LOG_TOOL_CONTENT=0 so that quoted records are removed from export",
+    "ok": false,
+    "why": "That controls tool inputs and outputs. It does not stop assistant response text from being logged."
+   }
+  ],
+  "takeaway": "Response logging follows the prompt setting unless you set it explicitly.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.1",
+  "angle": "refusals are not API errors in event telemetry",
+  "difficulty": "medium",
+  "stem": "Users of an internal security assistant say it declines legitimate requests more often lately. The operations dashboard is built on api_error events and shows a flat, low rate. The team exports Claude Code log events. What should they add to the dashboard? (Select TWO.)",
+  "options": [
+   {
+    "t": "A rate of api_refusal events relative to api_request events",
+    "ok": true,
+    "why": "Refusals arrive on successful responses, so they never raise api_error. Their own event gives a rate that can be trended."
+   },
+   {
+    "t": "A breakdown of those refusals by category, model and query source",
+    "ok": true,
+    "why": "Grouping shows whether the rise is tied to a kind of content, a model change or a particular subagent."
+   },
+   {
+    "t": "A lower alert threshold on the api_error rate to catch declines earlier",
+    "ok": false,
+    "why": "A decline is not an API error, so no threshold on that event can ever detect it."
+   },
+   {
+    "t": "A count of HTTP 4xx status codes, since declined requests are rejected",
+    "ok": false,
+    "why": "A declined request returns a successful response with a refusal stop reason, not a client error status."
+   },
+   {
+    "t": "An average of request duration, since refusals tend to finish quickly",
+    "ok": false,
+    "why": "Duration varies for many reasons and is a weak indirect proxy when a direct refusal event is available."
+   }
+  ],
+  "takeaway": "Track refusals through their own signal; error dashboards cannot see them.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.1",
+  "angle": "distinct service names to separate agents sharing a collector",
+  "difficulty": "easy",
+  "stem": "A company runs a triage agent, a billing agent and a research agent on the Agent SDK, all exporting to one collector. Every span and metric shows up as service claude-code, so dashboards mix the three. What is the simplest fix?",
+  "options": [
+   {
+    "t": "Set a distinct OTEL_SERVICE_NAME value for each agent's own process",
+    "ok": true,
+    "why": "The default service name is shared, and overriding it per agent separates every span, metric and event with no code changes."
+   },
+   {
+    "t": "Run a separate collector and backend project for each of the agents",
+    "ok": false,
+    "why": "This separates the data but triples the infrastructure to solve what one configuration value already handles."
+   },
+   {
+    "t": "Filter dashboards by model name, giving each agent a different model",
+    "ok": false,
+    "why": "Model choice should follow quality and cost needs, and it stops separating agents as soon as two share a model."
+   },
+   {
+    "t": "Filter dashboards by session ID, keeping a list of IDs for each agent",
+    "ok": false,
+    "why": "Session IDs are created constantly, so maintaining lists of them would be manual, fragile and incomplete."
+   }
+  ],
+  "takeaway": "Name each agent's service so shared telemetry stays separable.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ }
+]

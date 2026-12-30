@@ -1,0 +1,145 @@
+[
+{
+"objective":"4.1",
+"angle":"Turning a vague quality goal into measurable criteria",
+"difficulty":"easy",
+"stem":"A travel company's product owner says the new itinerary assistant \"should give good answers\" before launch. The team is about to write test cases and cannot agree on what would count as passing. What should they do first?",
+"options":[
+{"t":"Define specific, measurable criteria with target thresholds","ok":true,"why":"Test cases and graders can be built once \"good\" is stated as observable qualities with levels that count as passing."},
+{"t":"Generate a few hundred test questions from real travel topics","ok":false,"why":"Inputs are useful, but without a definition of passing nobody can grade the answers they produce."},
+{"t":"Have a model score each answer from 1 to 10 for quality","ok":false,"why":"A score for undefined quality moves the disagreement into the judge and cannot be interpreted against a bar."},
+{"t":"Release to a small user group and collect their ratings","ok":false,"why":"Ratings may help later, but the team still has no stated goal that says whether launch is acceptable."}
+],
+"takeaway":"Define measurable success criteria before building the eval.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Code grading for fixed categorical labels",
+"difficulty":"easy",
+"stem":"An insurer uses Claude to route each incoming email to one of six queue names. A labeled set of 800 emails exists. The team wants to check routing accuracy after every prompt change, quickly and at low cost. Which grading method should they use?",
+"options":[
+{"t":"An LLM judge that rates how reasonable each routing choice seems","ok":false,"why":"The labels are fixed, so a judge adds cost and variance, and \"reasonable\" is looser than correct."},
+{"t":"Code that compares the returned queue name with the human-labeled one","ok":true,"why":"With one correct label per email, exact comparison is fast, repeatable and cheap to run on every change."},
+{"t":"A weekly review in which two team leads read a sample of routed mail","ok":false,"why":"Human review is slow and covers a sample, so it cannot gate each prompt change."},
+{"t":"A similarity score between the reply text and each queue's description","ok":false,"why":"Similarity is an indirect proxy when the output is a label that can be checked directly."}
+],
+"takeaway":"Use code-based grading whenever the correct answer is unambiguous.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Golden set must mirror real input distribution",
+"difficulty":"medium",
+"stem":"A telecom's support bot passes 97% of its eval, yet complaints are common. The 200 eval questions were written by engineers in complete, polite sentences about billing. Production logs show terse typos, mixed topics, and many questions about outages. What should change?",
+"options":[
+{"t":"Raise the pass threshold from 97% to 99% on the existing questions","ok":false,"why":"A stricter bar on unrepresentative questions still says nothing about the inputs that cause complaints."},
+{"t":"Replace exact grading with a model judge that reads each answer","ok":false,"why":"A different grader does not add outage questions or messy phrasing, which the set lacks."},
+{"t":"Rebuild the set from sampled production traffic, including edge cases","ok":true,"why":"Cases drawn from real logs match the topic mix and phrasing users send, so the score predicts experience."},
+{"t":"Add 800 more engineer-written billing questions for higher precision","ok":false,"why":"More of the same narrows the error bars on the wrong population."}
+],
+"takeaway":"An eval predicts production only if its cases resemble production inputs.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Calibrating an LLM judge against human labels",
+"difficulty":"medium",
+"stem":"A legal-tech team wrote an LLM judge to grade whether contract summaries omit a material obligation. It reports a 94% pass rate. Before using this number to approve a release, what should the team do?",
+"options":[
+{"t":"Run the judge three times on each summary and take the majority vote","ok":false,"why":"Voting reduces random variation, but a judge that consistently misreads obligations would agree with itself."},
+{"t":"Ask the judge to state its confidence with each verdict it returns","ok":false,"why":"Self-reported confidence is not evidence that verdicts match what qualified reviewers would decide."},
+{"t":"Ask the summarizer to check its own output against the same rubric","ok":false,"why":"Self-grading adds another unverified opinion and tends to share the summarizer's blind spots."},
+{"t":"Compare its verdicts with lawyers' labels on a sample of summaries","ok":true,"why":"Agreement with expert labels, especially on omissions, shows whether the 94% can be trusted."}
+],
+"takeaway":"Validate a judge against human labels before relying on its scores.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Accuracy hides failure on a rare class",
+"difficulty":"medium",
+"stem":"A bank wants Claude to flag suspicious transfers for analysts. Missing a suspicious transfer is the costly error. The eval report below shows results on 1,000 labeled cases. Which conclusion is right?",
+"exhibit":{"title":"Eval report","lang":"text","code":"                    flagged   not flagged\nsuspicious (40)        12          28\nlegitimate (960)        8         952\naccuracy: 96.4%"},
+"options":[
+{"t":"Accuracy misleads here, since recall on suspicious transfers is 30%","ok":true,"why":"Only 12 of 40 suspicious cases were caught. The large legitimate class keeps accuracy high despite that."},
+{"t":"The system is ready, because accuracy exceeds 95% across the cases","ok":false,"why":"Flagging nothing at all would score 96% here, so accuracy says little about the goal."},
+{"t":"Precision is the main problem, since 8 legitimate transfers were flagged","ok":false,"why":"Precision is 60%, but the stated costly error is missed cases, and 28 were missed."},
+{"t":"The test set should be rebalanced to half suspicious and accuracy reused","ok":false,"why":"Rebalancing changes what accuracy means and is unnecessary; recall already exposes the missed cases."}
+],
+"takeaway":"With rare positives, report recall and precision rather than accuracy alone.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Turning fixed production failures into regression cases",
+"difficulty":"medium",
+"stem":"A food delivery assistant once promised refunds for orders that were still in transit. An engineer fixed the system prompt and checked the reported conversation by hand. The team edits this prompt weekly. What should the engineer do so the problem does not return unnoticed?",
+"options":[
+{"t":"Add a comment in the prompt file explaining why the sentence is there","ok":false,"why":"A comment helps editors but runs no check, so a later change can still reintroduce the behavior."},
+{"t":"Watch refund totals on the finance dashboard after each prompt release","ok":false,"why":"This detects the failure after customers have been promised money, and the signal is delayed and noisy."},
+{"t":"Add that case and close variants to a suite run on each change","ok":true,"why":"A regression suite replays the failure automatically, and variants check that the fix is not tied to one wording."},
+{"t":"Freeze the refund paragraph so that later edits cannot modify it","ok":false,"why":"Other edits elsewhere in a prompt can change behavior even when that paragraph is untouched."}
+],
+"takeaway":"Every fixed failure should become a permanent regression case.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Expert review chosen over volume for narrow high stakes",
+"difficulty":"hard",
+"stem":"A clinic tests one final change to discharge instructions for a single rare procedure. Only 25 realistic patient cases exist, errors could harm patients, no validated judge or reference answers exist, and two specialists can review the outputs this week. How should the team evaluate?",
+"options":[
+{"t":"Generate 2,000 synthetic cases and grade them all with an LLM judge","ok":false,"why":"Volume helps when grading is trustworthy, but this judge is unvalidated and the synthetic cases may miss clinical reality."},
+{"t":"Have the specialists grade all 25 outputs against a written rubric","ok":true,"why":"The set is small, stakes are high and experts are available, so direct expert grading is feasible and most reliable."},
+{"t":"Grade with keyword checks for the required medication and follow-up terms","ok":false,"why":"Terms can be present while the advice around them is wrong, which is the dangerous case."},
+{"t":"Spend the week calibrating a judge before any output is reviewed","ok":false,"why":"For one change on 25 cases, building the judge costs more expert time than grading the outputs directly."}
+],
+"takeaway":"Choose human grading when cases are few, stakes high and no trusted grader exists.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Human disagreement means the rubric needs work first",
+"difficulty":"hard",
+"stem":"A team is calibrating a tone judge and has two reviewers label the same replies. The results are shown below, and the team wants the judge to agree with people far more often. What should the team do next?",
+"exhibit":{"title":"Agreement on 200 replies (pass or fail)","lang":"text","code":"judge vs reviewer A        62%\njudge vs reviewer B        59%\nreviewer A vs reviewer B   64%"},
+"options":[
+{"t":"Add reviewer A's labels to the judge prompt as worked examples","ok":false,"why":"The judge would copy one person's reading of an unclear standard that the other reviewer does not share."},
+{"t":"Switch the judge to a more capable model and measure agreement again","ok":false,"why":"A stronger judge cannot match a target that the two humans themselves do not agree on."},
+{"t":"Collect many more labeled replies to average out the disagreement","ok":false,"why":"More labels under vague guidance produce more inconsistent labels rather than a clearer standard."},
+{"t":"Have reviewers reconcile disagreements and tighten the rubric","ok":true,"why":"Low human agreement shows the criterion is ambiguous, so the definition must be settled before any judge can be calibrated."}
+],
+"takeaway":"If humans cannot agree, fix the criterion before tuning the judge.",
+"source":"Exam guide"
+},
+{
+"objective":"4.1",
+"angle":"Writing a judge prompt that grades reliably",
+"difficulty":"medium",
+"stem":"A team is writing an LLM judge to check whether product answers follow the return policy. Early verdicts vary between runs and are hard to explain. Which TWO changes are most likely to help? (Select TWO.)",
+"options":[
+{"t":"State concrete pass and fail conditions for each policy point","ok":true,"why":"A detailed rubric removes the judge's freedom to invent its own standard from run to run."},
+{"t":"Have the judge reason first and then give a fixed-choice verdict","ok":true,"why":"Reasoning improves complex judgments, and a constrained final label can be counted and reviewed."},
+{"t":"Ask for a free-form paragraph describing overall answer quality","ok":false,"why":"Open prose cannot be scored consistently at scale and drifts toward unrelated qualities."},
+{"t":"Show the judge which prompt version produced each answer","ok":false,"why":"Version labels invite bias toward the newer version and add nothing about policy compliance."},
+{"t":"Tell the judge to pass answers whenever it is unsure of them","ok":false,"why":"This hides violations and pushes the pass rate up without making verdicts more accurate."}
+],
+"takeaway":"Give a judge explicit criteria, room to reason and a constrained verdict.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"4.1",
+"angle":"Held-out set exposes prompt overfitting to eval",
+"difficulty":"hard",
+"stem":"Over three weeks a developer edited a classification prompt until it passed 99% of a 150-case eval, often adding sentences aimed at specific failing cases. Fresh labeled production data is available. What should the developer do before reporting the quality level?",
+"options":[
+{"t":"Run the 150 cases five more times and report the average pass rate","ok":false,"why":"Repeats measure run-to-run variation on cases the prompt was tuned to, not performance on new ones."},
+{"t":"Score the prompt on a held-out sample that played no part in the tuning","ok":true,"why":"The 99% reflects fitting to those cases. Unseen data gives an estimate of how the prompt generalizes."},
+{"t":"Remove the case-specific sentences and report the score on the 150 cases","ok":false,"why":"Trimming may help generalization, but the score would still come from the set that guided the edits."},
+{"t":"Add the fresh data to the eval and keep editing until it reaches 99%","ok":false,"why":"That turns the new data into tuning data and leaves no unbiased estimate."}
+],
+"takeaway":"Report quality from data that did not guide the prompt edits.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

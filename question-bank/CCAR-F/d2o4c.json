@@ -1,0 +1,157 @@
+[
+{"objective":"2.4","scenario":1,"angle":"always-load a few core tools when tool search defers them","difficulty":"medium",
+"stem":"Your support agent connects to eight MCP servers, so tool definitions are deferred and found through tool search. Traces show that nearly every conversation starts with an extra search step to find the four tools on the orders server. Those four are needed on almost every turn. The other servers are used rarely. What is the best change?",
+"options":[
+{"t":"Turn tool search off so that every tool from all eight servers is loaded at the start","ok":false,"why":"This removes the search step, but it also loads many rarely used definitions into every conversation and uses up context for no benefit."},
+{"t":"Set alwaysLoad to true on the orders server so that its tools are present from the start","ok":true,"why":"The orders tools are needed on nearly every turn and are few. Loading just that server up front removes the search while the rest stay deferred."},
+{"t":"Add a system prompt instruction listing the four tools and asking the agent to use them","ok":false,"why":"Knowing the names helps the search succeed, but the definitions are still deferred, so the extra step remains in each conversation."},
+{"t":"Merge the four order tools into one tool that takes an action argument to select the job","ok":false,"why":"One merged tool is still deferred on a deferred server. It also blurs four distinct interfaces without touching the search step."}
+],
+"takeaway":"Load a small set of constantly used MCP tools up front and leave the rest deferred.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":1,"angle":"server instructions guide tool search to right server","difficulty":"medium",
+"stem":"Your team owns a billing MCP server. Since the agent added many other servers and tool definitions are now deferred, it often answers billing disputes from general knowledge without ever searching for the billing tools. Tool descriptions are clear once loaded, and the server sends no server instructions. What should you do first?",
+"options":[
+{"t":"Force a billing tool with tool_choice on the first turn of every new customer conversation","ok":false,"why":"Many requests are returns or account issues, not billing. Forcing a billing call on all of them produces irrelevant calls."},
+{"t":"Lengthen each billing tool description with several worked examples of typical disputes","ok":false,"why":"The descriptions are already clear once loaded. The failure happens earlier, when the agent does not think to search for them."},
+{"t":"Add server instructions saying which tasks the server handles and when to search its tools","ok":true,"why":"With deferred tools, server instructions are loaded early and tell the agent when to search, which is exactly the missing signal here."},
+{"t":"Expose the billing policy documents as resources so that the agent has them available","ok":false,"why":"Resources supply reference content that the application includes. They do not lead the agent to search for the billing tools that act on accounts."}
+],
+"takeaway":"With deferred tools, server instructions tell the agent when to go looking for a server's tools.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":1,"angle":"critical guidance truncated at end of long tool description","difficulty":"hard",
+"stem":"A process_refund description from your MCP server is very long. It opens with several pages of history and field notes, and ends with the rule that refunds on disputed charges must go to a person. The agent follows the field notes but ignores that final rule, and a debug log shows the description was cut. What is the most appropriate fix?",
+"options":[
+{"t":"Shorten the description and move the dispute rule near the top, then enforce it in a hook","ok":true,"why":"Text past the length limit never reaches the model. Put key facts first and, because this rule guards money, back it with enforcement."},
+{"t":"Repeat the dispute rule in bold capital letters in the final paragraph of the description","ok":false,"why":"The final paragraph is the part being cut off, so stronger formatting there still never reaches the model."},
+{"t":"Copy the whole long description into the system prompt so that nothing gets cut","ok":false,"why":"This spends context on history and field notes in every turn, and it still relies on a prompt for a rule with money at stake."},
+{"t":"Split the refund tool into two tools that share the same long history and field notes","ok":false,"why":"Each copy would still be too long, so the closing rule would be cut twice. The content needs trimming and reordering."}
+],
+"takeaway":"Put the most important guidance at the start of MCP descriptions, since long text can be cut off.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":1,"angle":"headersHelper supplies short-lived tokens at connect time","difficulty":"medium",
+"stem":"The agent's account MCP server is remote and now requires tokens that expire after fifteen minutes. An internal command prints a fresh token. The current .mcp.json sends a header filled from an environment variable set at startup, and long sessions fail with 401 errors. What should you configure?",
+"exhibit":{"title":".mcp.json","lang":"json","code":"{\n  \"mcpServers\": {\n    \"accounts\": {\n      \"type\": \"http\",\n      \"url\": \"https://accounts.internal/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer ${ACCOUNTS_TOKEN}\"\n      }\n    }\n  }\n}"},
+"options":[
+{"t":"A default value in the header, such as ${ACCOUNTS_TOKEN:-backup}, holding a spare long-lived token","ok":false,"why":"The variable is set, so the default is never used. A long-lived token in a shared file also defeats the new expiry policy."},
+{"t":"A headersHelper command that returns the Authorization header each time a connection is made","ok":true,"why":"The helper runs at connect and again after a 401 or 403, so an expired token is replaced and the call is retried."},
+{"t":"A shell script that exports a new ACCOUNTS_TOKEN every ten minutes while the agent runs","ok":false,"why":"A running process does not see variables exported later by another shell, so the header keeps its original value."},
+{"t":"A system prompt rule telling the agent to run the token command through Bash after any 401","ok":false,"why":"A token fetched into the conversation does not change the server connection's headers, and it exposes the secret in context."}
+],
+"takeaway":"Use headersHelper when MCP authentication needs a header generated at connection time.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":2,"angle":"reset earlier rejection of a project-scoped server","difficulty":"easy",
+"stem":"A teammate clicked reject when Claude Code first asked about the database server defined in the repository's .mcp.json. Now she wants it, but the prompt no longer appears and /mcp shows the server as rejected. The file is correct and works for others. What should she do?",
+"options":[
+{"t":"Copy the server entry into her user configuration and give it a different server name","ok":false,"why":"This can work around the rejection, but she then keeps a private copy that drifts whenever the team updates the shared entry."},
+{"t":"Delete .mcp.json locally and check it out again from version control to re-trigger it","ok":false,"why":"Her choice is stored in her own settings, not in the project file, so restoring the file leaves the rejection in place."},
+{"t":"Run claude mcp reset-project-choices, then start a session and approve it when asked","ok":true,"why":"This clears her stored approvals and rejections for the project's servers, so Claude Code asks again."},
+{"t":"Ask the team to rename the server in .mcp.json so that it counts as a brand new one","ok":false,"why":"Changing a shared file for everyone to undo one person's local choice forces needless churn and approvals on the whole team."}
+],
+"takeaway":"A rejected project server can be re-prompted by resetting your project choices.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":2,"angle":"default add scope is local so teammates never receive it","difficulty":"easy",
+"stem":"A developer ran claude mcp add for the team's test-results server, confirmed it worked, and told colleagues to pull the latest branch. None of them see the server, and git status on her machine showed no change after the command. What explains this?",
+"options":[
+{"t":"The server was added at local scope, the default, which is stored in her own configuration","ok":true,"why":"Local scope lives in ~/.claude.json under this project, so nothing is written to the repository for teammates to pull."},
+{"t":"Teammates have to restart their terminals before a newly committed server is picked up","ok":false,"why":"Nothing was committed, as the unchanged git status shows, so there is no new server for a restart to pick up."},
+{"t":"The server was written to .mcp.json, but the file is ignored until a teammate approves it","ok":false,"why":"If .mcp.json had been written, git status would show it. Approval applies only after a teammate has the file."},
+{"t":"The server was added at user scope, which syncs to teammates after their next sign-in","ok":false,"why":"User scope is private to one person across their projects. It does not sync to colleagues at all."}
+],
+"takeaway":"Use project scope to write a server into .mcp.json that the team can share.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":3,"angle":"per-tool result size limit for large needed output","difficulty":"hard",
+"stem":"Your team maintains the MCP server the analysis subagent uses. Its get_schema tool returns about 90,000 characters, and the subagent needs the whole schema on every run to map findings correctly. Claude Code saves the result to a file, and the subagent spends several turns reading it back. What is the best change?",
+"options":[
+{"t":"Paginate get_schema so that each call returns a small page with a cursor for more","ok":false,"why":"Pagination suits large results where only part matters. Here all of it is needed every run, so paging just adds more turns."},
+{"t":"Raise MAX_MCP_OUTPUT_TOKENS in the environment that launches the whole agent system","ok":false,"why":"That changes a token limit for many tools, but the separate character threshold that saves this text to a file stays the same."},
+{"t":"Summarize the schema inside the server so that the tool returns a much shorter version","ok":false,"why":"A summary drops fields that the subagent needs to map findings, which trades extra turns for wrong results."},
+{"t":"Declare a higher anthropic/maxResultSizeChars in that tool's metadata on the server","ok":true,"why":"This raises the save-to-file threshold for this one tool, so the needed schema arrives inline without loosening limits elsewhere."}
+],
+"takeaway":"When one tool's large output is truly needed, raise the limit for that tool alone.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":3,"angle":"subagent tools list omits the MCP search tool","difficulty":"medium",
+"stem":"The coordinator can call mcp__archive__search, but the web search subagent never does and says it has no such tool. The archive server is connected for the session. The subagent's definition is shown. What should you change?",
+"exhibit":{"title":"web-searcher.md","lang":"yaml","code":"---\nname: web-searcher\ndescription: Finds sources on the web and in our archive\ntools: WebSearch, WebFetch\n---\nSearch the web and the internal archive.\nReturn claims with their source links."},
+"options":[
+{"t":"Add the archive server again inline in the subagent definition so it is configured twice","ok":false,"why":"The server is already connected. The subagent's tool list is what excludes the tool, so a second configuration changes nothing by itself."},
+{"t":"Rewrite the body to say the subagent must use mcp__archive__search for internal sources","ok":false,"why":"Instructions cannot grant a tool. The subagent can only call what its tool list allows."},
+{"t":"Add mcp__archive__search to the tools field of the subagent's definition","ok":true,"why":"A tools field is an exact allow list. Naming the MCP tool there gives this subagent the archive search and nothing broader."},
+{"t":"Remove the tools field so the subagent inherits each tool available to the coordinator","ok":false,"why":"This would work, but it also hands a search worker editing and shell tools it has no reason to hold."}
+],
+"takeaway":"A subagent with a tools list can use an MCP tool only if that list includes it.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"2.4","scenario":3,"angle":"model-initiated lookups need a tool, not only a resource","difficulty":"hard",
+"stem":"A new internal server publishes each of 40,000 past reports as an MCP resource. The analysis subagent should decide during a task which past report to fetch, based on what it has just read. In testing it never retrieves any, because nothing in your application attaches them. What should the server offer?",
+"options":[
+{"t":"A resource list that is sorted by date so that recent reports appear first for readers","ok":false,"why":"Ordering helps an application or person browse, but the subagent still has no way to request a report in mid-task."},
+{"t":"An MCP prompt for each report so that the subagent can pick the matching one by name","ok":false,"why":"Prompts are templates a user invokes. Making 40,000 of them does not give the model a runtime lookup."},
+{"t":"Search and fetch tools that the model can call with a query and then a report ID","ok":true,"why":"Tools are model-controlled, so the subagent can decide what to look up as it works. Resources are chosen by the application."},
+{"t":"One combined resource holding the full text of all reports, attached at task start","ok":false,"why":"Attaching 40,000 reports would overflow the context window. The subagent needs a small number, chosen during the task."}
+],
+"takeaway":"Resources are application-controlled; when the model must decide what to fetch, provide a tool.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/resources"},
+
+{"objective":"2.4","scenario":4,"angle":"local stdio server for tools needing the working tree","difficulty":"medium",
+"stem":"You want the agent to use a company lint engine through MCP. It must check files that engineers have edited but not yet committed, on their own laptops, and the source code must not be sent over the network. Which setup fits?",
+"options":[
+{"t":"A stdio server that each engineer's machine starts as a local process next to the repository","ok":true,"why":"A local process reads uncommitted files directly and keeps the code on the laptop, which meets both constraints."},
+{"t":"A shared HTTP server in the data center that clones the main branch on a fixed schedule","ok":false,"why":"A central clone never contains uncommitted edits, so the linter would check the wrong version of the files."},
+{"t":"A shared HTTP server that accepts file contents as tool arguments from each agent session","ok":false,"why":"This could lint uncommitted edits, but it sends source code over the network, which is ruled out."},
+{"t":"A resource on a central server that publishes the latest lint report for each repository","ok":false,"why":"A published report describes committed code at some past time. It cannot check the engineer's current edits."}
+],
+"takeaway":"Use a local stdio server when a tool must work on the machine's own files.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":4,"angle":"measure actual context cost before removing MCP servers","difficulty":"hard",
+"stem":"An engineer wants to remove five of the agent's nine MCP servers, saying their tool definitions must be filling the context window. Tool search is on by default in your setup, and no one has inspected what is actually loaded. Sessions do sometimes run long. What should you do first?",
+"options":[
+{"t":"Remove the five least popular servers now and restore any that engineers ask about later","ok":false,"why":"This takes away working capability on an untested theory, and deferred definitions may be contributing very little."},
+{"t":"Check the context breakdown in a typical long session to see what is using the space","ok":true,"why":"Deferred tools cost little until loaded, so the claim may be wrong. The breakdown shows whether tools, files or history dominate."},
+{"t":"Set every server to alwaysLoad so that the tool definitions are stable and predictable","ok":false,"why":"Loading every definition up front would increase context use, the opposite of what the concern calls for."},
+{"t":"Shorten every tool description across all nine servers to a single sentence each","ok":false,"why":"Thin descriptions hurt tool selection, and deferred definitions may not be the cause of long sessions anyway."}
+],
+"takeaway":"Look at what really occupies context before cutting tools to save it.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":5,"angle":"per-server timeout for a hanging MCP tool call","difficulty":"medium",
+"stem":"A CI review job calls a coverage tool on a remote MCP server. Normally it answers in 20 seconds. Twice this week the call hung and the job sat until the pipeline's 45-minute limit killed it, losing the review. Other servers have legitimately slow tools. What should you set?",
+"options":[
+{"t":"A higher MCP_TIMEOUT value so that the coverage server has longer to finish starting up","ok":false,"why":"The server starts fine. This setting concerns connecting and starting to respond, and raising it would not end a hung call sooner."},
+{"t":"A global MCP_TOOL_TIMEOUT of one minute that applies to each tool on every server","ok":false,"why":"This stops the hang but also cuts off the legitimately slow tools on other servers."},
+{"t":"A lower maximum turn count so that the review run ends before the pipeline limit","ok":false,"why":"Turns do not advance while one tool call is waiting, so a turn cap cannot interrupt the hang."},
+{"t":"A timeout on the coverage server's own entry in the MCP configuration file","ok":true,"why":"A per-server timeout caps calls to this server only, so a hang fails fast and the review can carry on."}
+],
+"takeaway":"Bound a flaky server with its own timeout instead of a global one.",
+"source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":6,"angle":"allow only read tools from a broad community server","difficulty":"medium",
+"stem":"The extraction agent uses a community document-store MCP server to read source files. The server also offers tools that overwrite and delete documents, and it runs unattended overnight on untrusted document text. You want to keep the community server. What is the best setup?",
+"options":[
+{"t":"Allow all the server's tools and state in the system prompt that documents must not be changed","ok":false,"why":"Untrusted text can push the model past a prompt rule, and the delete tools remain approved to run."},
+{"t":"Allow only the named read tools and deny the write and delete tools of that server","ok":true,"why":"Permission rules are enforced outside the model, so injected text cannot trigger destructive calls while reading still works."},
+{"t":"Replace the server with a custom one that the team writes to offer read access alone","ok":false,"why":"That is safe but needless work, since permission rules can limit the existing server and you want to keep it."},
+{"t":"Run the job in bypass mode so that no tool call stalls waiting for a person overnight","ok":false,"why":"Bypassing prompts would let the delete tools run without review, which is the worst choice with untrusted input."}
+],
+"takeaway":"Limit a broad MCP server with permission rules that name only the tools the job needs.",
+"source":"https://code.claude.com/docs/en/agent-sdk/mcp"},
+
+{"objective":"2.4","scenario":6,"angle":"user scope for a personal utility across all projects","difficulty":"easy",
+"stem":"An engineer wrote a small MCP server that converts odd date formats. She wants it in each of her projects on her laptop, including the extraction system, without adding it to any repository or affecting colleagues. Which scope should she use?",
+"options":[
+{"t":"Project scope, so the definition is saved in the .mcp.json of the extraction repository","ok":false,"why":"This shares it with colleagues through version control and covers only that one repository."},
+{"t":"Local scope, so the definition is kept privately for the folder where she adds it","ok":false,"why":"Local scope is private but applies to one project, so she would repeat the setup everywhere."},
+{"t":"User scope, so the definition is stored in her own configuration and loads everywhere","ok":true,"why":"User scope follows her across all projects on the machine and stays private to her."},
+{"t":"Managed configuration, so the definition is deployed to the machines in her organization","ok":false,"why":"Managed deployment is for organization-wide control and would put her personal utility on other people's machines."}
+],
+"takeaway":"User scope is for personal servers you want in every project.",
+"source":"https://code.claude.com/docs/en/mcp"}
+]

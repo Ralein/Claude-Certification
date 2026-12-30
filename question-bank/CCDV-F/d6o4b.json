@@ -1,0 +1,182 @@
+[
+{"objective":"6.4","angle":"cited_text is not billed as output tokens","difficulty":"medium",
+"stem":"A compliance tool prompts Claude to write out the supporting passage under every finding. Passages run long, and output tokens are now the largest cost. Reviewers still need the exact passage next to each finding, taken from the supplied policy. Which change meets both needs?",
+"options":[
+{"t":"Enable citations on the policy and show the returned cited_text beside each finding","ok":true,"why":"The API extracts the passage from the document, and cited_text does not count toward output tokens."},
+{"t":"Ask Claude to quote only the first ten words of each supporting passage","ok":false,"why":"This cuts output, but reviewers need the exact passage, and a ten-word stub is not guaranteed to be verbatim."},
+{"t":"Lower the effort setting so that Claude writes shorter findings and quotes","ok":false,"why":"Effort changes how much work Claude puts in. It does not remove the need to generate every quoted passage as output."},
+{"t":"Cache the policy document so the quoted passages are billed at the cache rate","ok":false,"why":"Caching discounts input that is read again. Quoted text that Claude writes is still output."}
+],
+"takeaway":"Citations return source passages without billing them as generated output.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"citation settings must match across all documents","difficulty":"easy",
+"stem":"A research app sends two reports with citations enabled, and it works. A developer adds a third block, a short glossary, and omits the citations setting on it because no one needs to cite definitions. The request is now rejected. What is the simplest correct fix?",
+"options":[
+{"t":"Turn citations on for the glossary block too, matching the setting on both reports","ok":true,"why":"A request cannot mix documents with citations on and off, so the glossary needs the same setting."},
+{"t":"Move the glossary block so that it comes before both reports in the message","ok":false,"why":"Order affects document indices but not the rule that every document in the request shares the citations setting."},
+{"t":"Give the glossary a context field saying that it should not be cited by Claude","ok":false,"why":"The context field does not change the citations setting, so the request still mixes enabled and disabled documents."},
+{"t":"Upload all three files through the Files API and reference them by their IDs","ok":false,"why":"Changing how documents are delivered leaves their differing citations settings in place."}
+],
+"takeaway":"All documents in one request must have citations either enabled or disabled.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"title and context fields are not citable content","difficulty":"medium",
+"stem":"A lease assistant puts each lease's renewal deadline in the document's context field and the lease body in its source. Answers state the deadline correctly but carry no citation, while clauses from the body are cited. Users must be able to click through to every date. What should change?",
+"exhibit":{"title":"Document block","lang":"json","code":"{\n  \"type\": \"document\",\n  \"title\": \"Lease 4417\",\n  \"context\": \"Renewal deadline: 2027-03-31\",\n  \"source\": {\"type\": \"text\", \"media_type\": \"text/plain\",\n             \"data\": \"1. Premises. The landlord lets...\"},\n  \"citations\": {\"enabled\": true}\n}"},
+"options":[
+{"t":"Add the deadline line to the text in the document source so that it can be cited","ok":true,"why":"Only text in the source content is citable. Title and context reach the model but never produce citations."},
+{"t":"Move the deadline into the title field so it appears with every cited clause","ok":false,"why":"The title is also excluded from citable content and is limited in length, so the date still has no citation."},
+{"t":"Add an instruction that every date must be followed by a citation to its source","ok":false,"why":"No instruction can create a citation for text that sits in a field the API does not cite from."},
+{"t":"Store the deadline as JSON inside the context field with a clear key name","ok":false,"why":"Stringified JSON in context is a reasonable place for metadata, but context remains uncitable whatever its format."}
+],
+"takeaway":"Anything users must cite belongs in the document source, not in title or context.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"character citation indices are zero-based, end-exclusive","difficulty":"medium",
+"stem":"A UI highlights cited text in plain text documents using the returned character locations. Every highlight is missing its first character and includes one extra character at the end. The stored document is identical to what was sent. What is the most likely cause?",
+"exhibit":{"title":"Highlight code","lang":"python","code":"c = citation  # type: char_location\nstart = c.start_char_index\nend = c.end_char_index\n# mark(doc, first, last) includes both ends, counting from 1\nmark(doc, start + 1 + 1, end + 1)"},
+"options":[
+{"t":"The code shifts the start by two, though the indices count from zero with an exclusive end","ok":true,"why":"For a 1-based inclusive function the range is start + 1 to end. Each bound here is one position too high."},
+{"t":"The API returns page numbers for plain text, which the code is reading as characters","ok":false,"why":"Plain text documents return character locations. Page numbers are used for PDFs, and the offset is exactly one."},
+{"t":"The citation indices count tokens, so they drift from the character positions in the file","ok":false,"why":"These indices are character positions. Token-based drift would grow through the document rather than stay at one."},
+{"t":"The citation was made against a cached copy of the document that has since been edited","ok":false,"why":"The stem says the stored text matches what was sent, and an edit would not shift every highlight identically."}
+],
+"takeaway":"Character indices are zero-based with an exclusive end; convert both bounds deliberately.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"document index counts across all messages","difficulty":"hard",
+"stem":"A chat app lets users attach one report per turn and keeps the full history. To label a citation, it looks up document_index in the list of attachments from the current turn only. Turn one is labeled correctly. In later turns, labels are missing or name the wrong report. What should the code do?",
+"options":[
+{"t":"Map document_index against every document block in the request, in order","ok":true,"why":"Indices are zero-based across all messages, so earlier turns' documents occupy the lower numbers."},
+{"t":"Subtract the number of turns from document_index before looking it up","ok":false,"why":"This only works while each turn has exactly one file and every citation points to the newest one, which is not guaranteed."},
+{"t":"Remove earlier documents from history so that the current file is always index zero","ok":false,"why":"This makes the lookup work by discarding reports the user may still be asking about."},
+{"t":"Ask Claude to state the report's file name in the text before each cited claim","ok":false,"why":"Model-written names can be wrong and duplicate information the response already carries in structured form."}
+],
+"takeaway":"Resolve citation indices against the whole request, not the latest turn.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"return search_result blocks from a retrieval tool","difficulty":"medium",
+"stem":"An internal agent calls a search_kb tool that returns matching passages as one large text string. Answers mention sources loosely, and the UI cannot tell which passage supports which sentence. The team wants structured citations carrying each passage's internal ID and title. What should the tool return?",
+"options":[
+{"t":"A search_result block per passage, with source, title, content and citations on","ok":true,"why":"Claude then cites these results like web results, and each citation carries the source ID and title supplied."},
+{"t":"A JSON array of passages, each with an ID, title and text, inside one text block","ok":false,"why":"This helps Claude name sources, but the references are still model-written text, not structured citations."},
+{"t":"The same string with each passage wrapped in XML tags that carry its ID and title","ok":false,"why":"Tags improve separation and attribution in prose, yet the API returns no citation objects for them."},
+{"t":"A strict schema on search_kb that requires an ID and title for every passage","ok":false,"why":"Strict mode constrains the input Claude sends to a tool, not what the tool returns or how Claude cites."}
+],
+"takeaway":"Return search_result blocks to get source-attributed citations from your own retrieval.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/search-results"},
+
+{"objective":"6.4","angle":"search results cannot mix with other blocks in a tool result","difficulty":"medium",
+"stem":"A retrieval tool returns two search_result blocks and then adds a text block saying the index was last updated yesterday. The next API call fails with a validation error. Removing the note makes it succeed, but users need the freshness date to remain available to Claude. What should the developer do?",
+"options":[
+{"t":"Include the date as an extra text item inside one search result's content array","ok":true,"why":"If a tool result holds a search_result, all its blocks must be search results. Text inside one is allowed and citable."},
+{"t":"Place the text block ahead of the two search results in the same tool result","ok":false,"why":"Order does not matter. Any non-search_result block alongside search results in a tool result is rejected."},
+{"t":"Mark the note with is_error so that the API treats it as separate from the results","ok":false,"why":"is_error flags a failed tool execution. It does not permit mixing block types and would misreport a successful search."},
+{"t":"Turn citations off on both search results so that other block types are accepted","ok":false,"why":"The mixing restriction does not depend on the citations setting, and disabling citations would lose attribution."}
+],
+"takeaway":"A tool result with search results must contain nothing but search_result blocks.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/search-results"},
+
+{"objective":"6.4","angle":"search result citations cover whole content blocks","difficulty":"medium",
+"stem":"A support tool returns each help article as a search_result whose content is a single text block of about 3,000 words. Citations are correct, but each one returns the entire article, so agents cannot find the relevant line. What should the developer change?",
+"options":[
+{"t":"Split each article into smaller text blocks within its search result","ok":true,"why":"The text block is the smallest citable unit for search results, so smaller blocks give narrower citations."},
+{"t":"Ask Claude in the system prompt to cite only the single most relevant sentence","ok":false,"why":"Claude cites whole blocks here and cannot cite a substring, so instructions do not narrow the returned text."},
+{"t":"Return fewer articles per search so that each citation contains less text overall","ok":false,"why":"Fewer results means fewer citations, but each citation still returns its full 3,000-word block."},
+{"t":"Add a title to each search result that summarizes the key line of that article","ok":false,"why":"A title labels the source but is not the cited content, and one line cannot serve every question."}
+],
+"takeaway":"Block boundaries set citation precision for search results.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/search-results"},
+
+{"objective":"6.4","angle":"JSON-only prompting suppresses citations","difficulty":"medium",
+"stem":"An invoice checker enables citations and prompts: \"Return only a JSON object with total, due_date and terms. No other text.\" Requests succeed and the values are right, but responses contain no citations. Each value must be traceable to the invoice before it is paid. Which two changes should the developer make? (Select TWO.)",
+"options":[
+{"t":"Ask for one line per field, cite each line, and parse the lines in code","ok":true,"why":"A JSON-only instruction can leave few or no citations. Line-based output lets citations attach to each value."},
+{"t":"Check in code that every parsed field arrived with at least one citation","ok":true,"why":"The API does not guarantee a value or a citation for every line, so an untraceable field must be caught before payment."},
+{"t":"Add a citations key to the JSON object and ask Claude to fill in character offsets","ok":false,"why":"Offsets written by the model are unverified and likely wrong. They do not use the citations feature at all."},
+{"t":"Move the same JSON-only instruction from the user turn into the system prompt","ok":false,"why":"The instruction still forbids the surrounding text that citations attach to, wherever it is placed."},
+{"t":"Add output_config.format with a JSON schema so the object shape is enforced","ok":false,"why":"Combining a format schema with citations returns a 400 error, so the request would stop working."}
+],
+"takeaway":"Leave room for cited prose; do not demand bare JSON when you need citations.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"verify in code that each claim arrived cited","difficulty":"hard",
+"stem":"A pharmacy tool answers dosing questions from a supplied formulary with citations enabled. A safety review finds that a few answers include a statement with no citation attached, and one such statement was wrong. No uncited dosing claim may reach the pharmacist unmarked. What is the most reliable addition?",
+"options":[
+{"t":"Check the response blocks in code, and hold or flag dosing text without citations","ok":true,"why":"Citations are not guaranteed on every claim, so only a check on the returned blocks can enforce the rule."},
+{"t":"Instruct Claude that each dosing statement must carry a citation from the formulary","ok":false,"why":"This should raise coverage, but the requirement is absolute and an instruction can still be missed."},
+{"t":"Raise the effort level so that Claude checks its own sourcing before it answers","ok":false,"why":"More effort may reduce errors. It gives no assurance about which statements carry citations."},
+{"t":"Force a submit_answer tool with a strict schema requiring a source for each claim","ok":false,"why":"The schema ensures a source string exists, but that string is model-written and is not a verified citation."}
+],
+"takeaway":"The API does not guarantee citation coverage; enforce it in your own code.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"cache the document block while keeping citations","difficulty":"easy",
+"stem":"Users ask many questions in a row about the same 90-page contract, with citations enabled. Each request resends the contract, and input cost dominates. Answers must keep their citations. Which change lowers cost with the least effect on behavior and no new systems to build?",
+"options":[
+{"t":"Set cache_control on the contract's document block and keep citations enabled","ok":true,"why":"Citations work with prompt caching, so later questions reuse the document at the lower cache read price."},
+{"t":"Disable citations and ask Claude to quote the clause numbers it relied on instead","ok":false,"why":"This drops the verified citations that users require and saves little, since the contract itself is the input cost."},
+{"t":"Replace the contract with a one-page summary after the first question is answered","ok":false,"why":"A summary changes what Claude can see and cite, so answers lose detail and citations no longer point to the contract."},
+{"t":"Send the questions through the Message Batches API to get the batch discount","ok":false,"why":"Users are asking questions in a row and waiting for answers, so asynchronous batch processing does not fit."}
+],
+"takeaway":"Cache the source document; citations and prompt caching work together.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.4","angle":"distinguish search failure from a genuine not-found","difficulty":"hard",
+"stem":"A policy agent is told to say \"not found in company policy\" when search_policy returns nothing relevant. During a search outage, the tool returned an empty list, and employees were told there was no parental leave policy. The agent's prompt and search quality are otherwise good. What should be changed?",
+"options":[
+{"t":"Make the tool return an is_error result describing the outage when search fails","ok":true,"why":"Claude then knows the lookup failed and can say it could not check, instead of reporting an absence."},
+{"t":"Tell Claude never to say a policy is missing, and to suggest asking HR instead","ok":false,"why":"This removes a useful, honest answer in normal operation in order to hide a fault in the tool."},
+{"t":"Have Claude answer from general knowledge whenever the search returns no results","ok":false,"why":"Typical leave rules would be presented where company policy is required, which is worse than declining."},
+{"t":"Require Claude to repeat every empty search with two differently worded queries","ok":false,"why":"During an outage all queries return the same empty list, so the agent would still conclude nothing exists."}
+],
+"takeaway":"\"Not found\" is only trustworthy if a failed lookup looks different from an empty one.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+
+{"objective":"6.4","angle":"chunking separated a rule from its exception","difficulty":"hard",
+"stem":"A returns bot says opened software can be refunded within 30 days. The policy forbids this, and the developer inspects what retrieval passed to the model. The bot's prompt already says to answer only from the passages. What is the best fix?",
+"exhibit":{"title":"Source and retrieved chunks","lang":"text","code":"policy section 4, as written:\n  \"Items may be refunded within 30 days.\n   This does not apply to opened software.\"\nchunk 12: \"...Items may be refunded within 30 days.\"\nchunk 13: \"This does not apply to opened software. Gift...\"\nretrieved for \"refund opened software\": chunk 12 only"},
+"options":[
+{"t":"Re-chunk by policy section so that a rule and its exceptions stay in one passage","ok":true,"why":"Claude answered faithfully from an incomplete passage. Keeping the section whole puts the exception in front of it."},
+{"t":"Tell Claude to reply not found whenever a passage does not mention the product type","ok":false,"why":"The general refund rule rarely names products, so many valid answers would be refused."},
+{"t":"Require citations on all passages so that reviewers can trace each refund statement","ok":false,"why":"A citation would point correctly to chunk 12. It would not reveal or restore the missing exception."},
+{"t":"Ask Claude to think through likely exceptions before stating any refund rule","ok":false,"why":"Reasoning about likely exceptions invites invented policy, when the real exception exists and was simply not retrieved."}
+],
+"takeaway":"Chunk on meaning boundaries so qualifications travel with the rule.",
+"source":"Exam guide"},
+
+{"objective":"6.4","angle":"include unanswerable questions in grounding evals","difficulty":"medium",
+"stem":"A team's eval set for a grounded assistant has 80 questions, each answerable from the documents. It scores 97%. In production, users report invented answers to questions the documents do not cover. The team plans to revise the prompt. What should they do first?",
+"options":[
+{"t":"Add unanswerable questions to the eval, graded on whether the bot declines","ok":true,"why":"The current set cannot detect the reported failure, so any prompt change could not be measured or protected."},
+{"t":"Rewrite the system prompt with a stronger rule against inventing any information","ok":false,"why":"A rule may help, but without unanswerable cases there is no way to tell whether it worked."},
+{"t":"Grow the set with several hundred more questions that the documents can answer","ok":false,"why":"More answerable questions measure the same behavior that already scores well and miss the failing one."},
+{"t":"Move to a higher model tier and rerun the existing eval to confirm the score holds","ok":false,"why":"The existing eval cannot show whether a tier change reduces invention, and it adds cost."}
+],
+"takeaway":"Test abstention explicitly with questions that have no answer in the sources.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.4","angle":"loosen over-strict abstention that blocks supported answers","difficulty":"hard",
+"stem":"A product assistant is told: \"Say NOT_FOUND unless the answer is stated word for word in the manual.\" Invented answers have stopped. But asked whether a 12 V accessory works with a port the manual rates at 12 V and 2 A, with the accessory drawing 1 A, it replies NOT_FOUND. Users expect such answers. What should change?",
+"options":[
+{"t":"Allow conclusions that follow directly from stated facts, and name those facts","ok":true,"why":"The answer is fully supported by the manual's ratings. The word-for-word criterion is too strict and needs a precise replacement."},
+{"t":"Remove the NOT_FOUND rule so that Claude can use its judgment on every question","ok":false,"why":"This brings back invented answers. The rule needs a better boundary, not removal."},
+{"t":"Allow general electronics knowledge whenever the manual has no exact sentence","ok":false,"why":"This opens answers to facts outside the manual, far wider than drawing a direct conclusion from stated ratings."},
+{"t":"Keep the rule and ask engineering to add each compatibility case to the manual","ok":false,"why":"The combinations are endless, and the needed facts are already present. Users should not wait for new text."}
+],
+"takeaway":"Grounding means supported by the sources, not copied from them.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"6.4","angle":"facts that favor retrieval over full context","difficulty":"medium",
+"stem":"A developer currently sends a company's entire knowledge base with every request and wonders whether building a retrieval system would be worth the engineering effort that it would take. Which two findings about it most strongly favor retrieval? (Select TWO.)",
+"options":[
+{"t":"The collection is growing and will soon exceed the model's context window","ok":true,"why":"Once it cannot fit, sending everything is impossible, so selecting passages becomes necessary."},
+{"t":"Each question needs a few pages, yet input cost for the whole set dominates","ok":true,"why":"Paying to process a large set when little of it is used is the waste retrieval removes."},
+{"t":"Questions often require comparing statements across every document at once","ok":false,"why":"Whole-collection comparison favors full context, since retrieval returns a subset and can miss conflicts."},
+{"t":"Users need each answer to carry a citation pointing back to its source text","ok":false,"why":"Citations work with full documents and with retrieved passages, so this does not decide the design."},
+{"t":"The collection is revised once a year and every user sees the same content","ok":false,"why":"Stable shared content is ideal for caching a full prefix, which weakens the case for retrieval."}
+],
+"takeaway":"Corpus size and cost per useful passage drive the move to retrieval.",
+"source":"Exam guide"}
+]

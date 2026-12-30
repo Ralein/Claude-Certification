@@ -4,8 +4,8 @@
 "options":[
 {"t":"Put the orchestrator's trace context on each queue message and continue it in the worker","ok":true,"why":"Passing the trace ID and parent span across the queue makes worker spans children of the delegating step, giving one trace per request."},
 {"t":"Give every worker the same service name so that their spans are grouped in one view","ok":false,"why":"A shared service name groups by component, not by request. Spans from thousands of requests would still be mixed together."},
-{"t":"Have the orchestrator log each worker's returned summary next to the original request","ok":false,"why":"This records results in one place, but the worker's internal spans remain disconnected from the request that caused them."},
-{"t":"Sort worker traces by start time and match them to requests that began just before","ok":false,"why":"With concurrent requests the time windows overlap, so matching by time would assign many worker traces to the wrong request."}
+{"t":"Have the orchestrator log each worker's returned summary beside the original user request","ok":false,"why":"This records results in one place, but the worker's internal spans remain disconnected from the request that caused them."},
+{"t":"Sort worker traces by start time and match each one to the request that began just before it","ok":false,"why":"With concurrent requests the time windows overlap, so matching by time would assign many worker traces to the wrong request."}
 ],
 "takeaway":"Carry trace context across every process boundary, including queues between agents.",
 "source":"Exam guide"},
@@ -13,10 +13,10 @@
 {"objective":"3.1","angle":"agent run appears disconnected without active application span","difficulty":"medium",
 "stem":"A web service calls the Agent SDK while handling each request. Both the service and the agent export traces to the same backend. Agent traces arrive as separate root traces, so nobody can find the agent run behind a slow HTTP request. The service sets no trace variables for the agent. What is the fix?",
 "options":[
-{"t":"Keep an OpenTelemetry span active in the service around the call that starts the agent","ok":true,"why":"The SDK injects TRACEPARENT from the active span into the child process, so the agent's interaction span becomes a child of it."},
-{"t":"Set the agent's service name to the web service's name so the two are combined","ok":false,"why":"Matching names change how spans are labeled, not which trace they belong to. The agent would still start its own root."},
-{"t":"Add the HTTP request ID as a resource attribute on the service's own exported spans","ok":false,"why":"This tags the service side only, and even a shared attribute would give a search key, not one connected trace."},
-{"t":"Lower the trace export interval so both sets of spans reach the backend together","ok":false,"why":"Arrival time does not link traces. The parent relationship is carried in trace context, which is missing here."}
+{"t":"Keep a span active in the service while it calls the agent","ok":true,"why":"The SDK injects TRACEPARENT from the active span into the child process, so the agent's interaction span becomes a child of it."},
+{"t":"Set the agent's service name to match the web service","ok":false,"why":"Matching names change how spans are labeled, not which trace they belong to. The agent would still start its own root."},
+{"t":"Add the HTTP request ID as an attribute on service spans","ok":false,"why":"This tags the service side only, and even a shared attribute would give a search key, not one connected trace."},
+{"t":"Lower the export interval so both span sets arrive together","ok":false,"why":"Arrival time does not link traces. The parent relationship is carried in trace context, which is missing here."}
 ],
 "takeaway":"The Agent SDK joins your trace only if a span is active when you call it.",
 "source":"https://code.claude.com/docs/en/agent-sdk/observability"},
@@ -36,7 +36,7 @@
 {"objective":"3.1","angle":"surface silent telemetry export failures","difficulty":"easy",
 "stem":"A team deployed an Agent SDK service with telemetry variables set. The agents work normally, but the backend receives nothing and the application logs show no errors. The developer suspects the collector is rejecting the authorization header. What is the quickest way to confirm this?",
 "options":[
-{"t":"Enable the OTel diagnostics to stderr variable and read them in the SDK's stderr callback","ok":true,"why":"Export errors are silent by default. CLAUDE_CODE_OTEL_DIAG_STDERR=1 surfaces them, and the SDK's stderr option delivers the text."},
+{"t":"Turn on OTel diagnostics to stderr and read the output in the SDK's stderr callback","ok":true,"why":"Export errors are silent by default. CLAUDE_CODE_OTEL_DIAG_STDERR=1 surfaces them, and the SDK's stderr option delivers the text."},
 {"t":"Wrap each query call in an exception handler and log whatever the call raises","ok":false,"why":"A failed export does not raise into the application. The agent run completes normally and the telemetry is simply dropped."},
 {"t":"Set the exporter to console so the export errors are printed with the telemetry","ok":false,"why":"The SDK uses standard output as its message channel, so the console exporter must not be used through the SDK."},
 {"t":"Turn on prompt content logging so that each export carries enough data to show","ok":false,"why":"More content does not get past a rejected header, and it adds sensitive data without any diagnostic value."}
@@ -47,7 +47,7 @@
 {"objective":"3.1","angle":"session ID label drives metric cardinality cost","difficulty":"medium",
 "stem":"A company's metrics bill jumped after it rolled out Claude Code telemetry to 2,000 developers. The vendor reports millions of distinct time series, mostly split by session.id. Dashboards only ever group by team and model. Log events, billed by volume, are used to investigate individual sessions. What should the administrator change?",
 "options":[
-{"t":"Stop including the session ID, using the cardinality setting, and keep team labels","ok":true,"why":"No dashboard groups by session, so removing it cuts series sharply. Disable it with OTEL_METRICS_INCLUDE_SESSION_ID; check that investigations have another join key such as prompt.id."},
+{"t":"Drop the session ID from metrics using the cardinality setting, keeping team labels","ok":true,"why":"No dashboard groups by session, so removing it cuts series sharply. Disable it with OTEL_METRICS_INCLUDE_SESSION_ID; check that investigations have another join key such as prompt.id."},
 {"t":"Lengthen the metric export interval so that each developer sends fewer points","ok":false,"why":"A longer interval reduces data points but not the number of distinct series, which is what the vendor charges for here."},
 {"t":"Turn off the metrics exporter and rebuild the dashboards from log events","ok":false,"why":"This removes a working signal and requires new queries, when a single setting removes the label that causes the growth."},
 {"t":"Add a resource attribute for the repository so sessions can be grouped together","ok":false,"why":"Another attribute adds dimensions and series. It does not remove the per-session split that dominates the count."}
@@ -116,7 +116,7 @@
 "options":[
 {"t":"Parse server tool result blocks and record their error codes on the call's span","ok":true,"why":"Server tool failures arrive as result content inside a 200 response, so only reading those blocks makes them visible."},
 {"t":"Count responses with a pause_turn stop reason and alert when the rate goes up","ok":false,"why":"A pause_turn means the server loop paused and can continue. It does not report that a search returned an error."},
-{"t":"Wrap the Messages API call in retries so that failed searches are attempted again","ok":false,"why":"The API call succeeded, so error retries never trigger. This also hides nothing about which limit was reached."},
+{"t":"Wrap the Messages API call in retries so that failed searches are attempted again","ok":false,"why":"The API call succeeded, so error retries never trigger. Trying again would also not record which limit was reached."},
 {"t":"Record the number of web searches billed on each call from the usage object","ok":false,"why":"A search count shows activity and cost. It does not say that a particular search came back with an error."}
 ],
 "takeaway":"Server tool errors sit inside 200 responses; inspect result blocks to count them.",
@@ -126,7 +126,7 @@
 "stem":"An internal assistant serves a small team, with a few questions an hour. It caches a 20,000-token system prompt using the default lifetime. A developer adds cache diagnostics to find why reads are usually zero. The output for a typical follow-up turn is shown. What should the developer conclude?",
 "exhibit":{"title":"Follow-up turn, 14 minutes after the last","lang":"json","code":"{\n  \"usage\": {\n    \"input_tokens\": 85,\n    \"cache_creation_input_tokens\": 20140,\n    \"cache_read_input_tokens\": 0\n  },\n  \"diagnostics\": null\n}"},
 "options":[
-{"t":"The requests match, and the cache entry expired during the gap between turns","ok":true,"why":"A real previous ID with null diagnostics means no divergence. A 14-minute gap exceeds the five-minute lifetime, so a new entry was written."},
+{"t":"The requests match, but the entry expired between turns","ok":true,"why":"A real previous ID with null diagnostics means no divergence. A 14-minute gap exceeds the five-minute lifetime, so a new entry was written."},
 {"t":"The system prompt changes on each turn and so breaks the prefix match","ok":false,"why":"A changed system prompt would be reported as system_changed. Null says nothing diverged before the last breakpoint."},
 {"t":"The prompt is below the minimum length that the model is able to cache","ok":false,"why":"A cache write of 20,140 tokens shows the prefix is long enough to be cached on this model."},
 {"t":"The comparison was still running, so the next turn has to be checked","ok":false,"why":"A pending comparison appears as an object with cache_miss_reason set to null, not as a null diagnostics field."}
@@ -138,7 +138,7 @@
 "stem":"A developer enables cache diagnostics only on requests where cache_read_input_tokens was zero on the previous turn, to keep overhead low. Nearly every diagnosed request returns the result shown. The developer concludes that the service is rewriting history between turns. What is the right response?",
 "exhibit":{"title":"Diagnostics field","lang":"json","code":"{\n  \"cache_miss_reason\": {\n    \"type\": \"previous_message_not_found\"\n  }\n}"},
 "options":[
-{"t":"Send the diagnostics object on every turn, so there is a fingerprint to compare","ok":true,"why":"Fingerprints are stored only for requests that include the object. This result means no comparison happened, not that anything changed."},
+{"t":"Send the diagnostics object on each turn so that fingerprints exist","ok":true,"why":"Fingerprints are stored only for requests that include the object. This result means no comparison happened, not that anything changed."},
 {"t":"Make the message history append-only, and echo past tool results back exactly","ok":false,"why":"That fixes a messages_changed result. This response performed no comparison, so history rewriting is not shown."},
 {"t":"Freeze the system prompt text and move per-request values into the user turn","ok":false,"why":"That addresses system_changed. Nothing in this output indicates that the system prompt differs between requests."},
 {"t":"Extend the cache lifetime to one hour so that earlier entries remain available","ok":false,"why":"Cache lifetime controls prompt cache entries, not the diagnostic fingerprint that was never stored here."}
@@ -161,7 +161,7 @@
 "stem":"A code explanation service streams responses. Its spans are marked successful as soon as the HTTP status arrives. Users report answers that stop abruptly, yet the dashboard shows no errors for those times. A captured stream is shown. How should the instrumentation decide success?",
 "exhibit":{"title":"Stream events","lang":"text","code":"HTTP/1.1 200 OK\nevent: message_start\nevent: content_block_start\nevent: content_block_delta\nevent: content_block_delta\nevent: error\ndata: {\"type\": \"error\",\n       \"error\": {\"type\": \"overloaded_error\"}}"},
 "options":[
-{"t":"Mark success only after message_stop arrives, and record any error event","ok":true,"why":"Errors can arrive after HTTP 200. The stream is complete only at message_stop, so status alone overstates success."},
+{"t":"Require message_stop for success, and record any error event that arrives","ok":true,"why":"Errors can arrive after HTTP 200. The stream is complete only at message_stop, so status alone overstates success."},
 {"t":"Mark success when the first content block starts, since output has begun","ok":false,"why":"This stream had content blocks and still failed, so starting output does not show that the answer finished."},
 {"t":"Mark success by HTTP status, and add a count of characters received","ok":false,"why":"Character counts cannot separate a short complete answer from a long one that was cut off by an error."},
 {"t":"Mark success when no new delta has arrived for a fixed idle period","ok":false,"why":"Silence may mean a stall or thinking. A timeout cannot show completion when the protocol has an explicit final event."}

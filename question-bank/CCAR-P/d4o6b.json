@@ -1,0 +1,183 @@
+[
+{"objective":"4.6","angle":"Warming the cache before a parallel fan-out","difficulty":"hard",
+"stem":"A due-diligence job sends 200 questions at once about the same 150,000-token data room, with a cache breakpoint after the documents. Usage shows nearly every request writing the cache and almost none reading. The answers are needed within ten minutes. What is the best change?",
+"options":[
+{"t":"Submit all 200 questions as a message batch so that the documents are billed at half price","ok":false,"why":"Batches carry no ten-minute guarantee. The deadline in the stem rules out relying on them."},
+{"t":"Send one request first, and release the other 199 only after its response has begun streaming","ok":true,"why":"An entry is not readable until the first response begins, so simultaneous requests all write. Warming first turns the rest into reads."},
+{"t":"Switch to the one-hour cache lifetime so that entries persist across the whole job","ok":false,"why":"The job finishes within minutes. Expiry is not the issue; the requests start before any entry is available."},
+{"t":"Run the 200 questions one after another so that each one can read the previous entry","ok":false,"why":"This gets cache reads but serializes the whole job, which likely overshoots the ten-minute need."}
+],
+"takeaway":"Let one request create the cache before fanning out on a shared prefix.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"4.6","angle":"Pre-warming cache to cut first-user latency","difficulty":"medium",
+"stem":"A branch assistant has a 60,000-token prompt. Staff arrive at 8 a.m. and the first question of the day waits far longer for its first token than later ones. Traffic is steady from then on. The delay disappears once the cache is warm. What is the best fix?",
+"options":[
+{"t":"Trim the prompt to about 10,000 tokens so that even an uncached first request is quick enough","ok":false,"why":"It could help but removes content the assistant may need, when the delay is limited to one cold start."},
+{"t":"Stream the response so the first user sees the answer appear sooner","ok":false,"why":"The wait is before the first token, which streaming cannot shorten while the prompt is still being processed."},
+{"t":"Send a pre-warm request with max_tokens 0 and the same prefix shortly before staff arrive","ok":true,"why":"It writes the cache without generating output, so the first real question reads it instead of paying the cold cost."},
+{"t":"Move the morning traffic to the smallest tier until the cache has filled","ok":false,"why":"Each model keeps its own cache, so this would not warm the main model and may lower answer quality."}
+],
+"takeaway":"Pre-warm the cache when a predictable cold start hurts the first user.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"4.6","angle":"Per-turn effort switching breaks the message cache","difficulty":"hard",
+"stem":"A coding assistant added logic that switches effort between low and high from turn to turn to save money. Since then, cost per session rose. The model does not support per-message effort, and the usage log is shown. What should the architect do?",
+"exhibit":{"title":"One session","lang":"text","code":"turn effort  cache_read  cache_write  output\n  1  high            0       42000     900\n  2  low             0       43500     300\n  3  high            0       45100    1100\n  4  high        45100        1200     800\n  5  low             0       47200     250"},
+"options":[
+{"t":"Move the cache breakpoint earlier so that only the tools and system prompt are cached","ok":false,"why":"It would leave the growing history uncached every turn, and depending on the model effort changes can invalidate that too."},
+{"t":"Keep one effort level for the whole session and compare cost and quality at each level","ok":true,"why":"Reads drop to zero exactly when effort changes. Rewriting the history costs more than the lower output saves."},
+{"t":"Switch to the one-hour cache lifetime so that entries for both effort levels survive","ok":false,"why":"Writes would cost more, and each effort change still alters the prompt so the other entry cannot serve it."},
+{"t":"Use low effort on all turns, since the low turns show the smallest output counts","ok":false,"why":"It stops the switching but assumes low effort is good enough, which no quality evidence here shows."}
+],
+"takeaway":"Changing effort mid-session can cost more in cache rewrites than it saves in output.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"4.6","angle":"Batch processing cannot run client-side tool loops","difficulty":"medium",
+"stem":"A team wants the batch discount for a nightly reconciliation agent. Each case needs the model to call an internal ledger tool in the team's own code, read the result, and often call again. A manager suggests one batch request per case. What should the architect say?",
+"options":[
+{"t":"One batch request per case works, since the batch service executes tool calls itself","ok":false,"why":"The batch service cannot run a tool that lives in the team's code; it returns the tool request and stops."},
+{"t":"It works if the request sets a higher max_tokens to leave room for every tool round","ok":false,"why":"Output room does not let the client return results in the middle of a batched request."},
+{"t":"One batched request cannot run that loop; use the synchronous API with prompt caching","ok":true,"why":"Client tools need a round trip per call, which one batched request cannot make. Caching still cuts the repeated input."},
+{"t":"Batch every case and discard the tool calls, asking the model to estimate ledger values","ok":false,"why":"Reconciliation depends on real ledger data, and estimated values would make the output meaningless."}
+],
+"takeaway":"One batch request cannot do a multi-turn client tool loop.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"4.6","angle":"Context clearing that breaks a healthy cache","difficulty":"hard",
+"stem":"An agent's tasks run about 15 turns and peak far below the context limit. Cache reads are 91% of input. An engineer proposes clearing old tool results on every turn to cut input tokens. No quality problem is linked to long context. What is the best response?",
+"options":[
+{"t":"Adopt it, because fewer input tokens per request will lower the bill on every turn","ok":false,"why":"Most of those tokens are cheap cache reads. Editing earlier messages forces rewrites at a higher price."},
+{"t":"Adopt it but clear only every second turn so that the cache is preserved between clears","ok":false,"why":"Each clear still rewrites the prefix, and with short tasks there are few turns to recover that cost."},
+{"t":"Replace it with summarizing the whole history on every turn to keep requests small","ok":false,"why":"Constant summarizing adds calls, breaks the prefix each time, and risks losing details the task needs."},
+{"t":"Leave history intact, or prove savings in a cost-per-task test before changing it","ok":true,"why":"With short runs and 91% reads, clearing would invalidate cached content and likely cost more than it saves."}
+],
+"takeaway":"Fewer tokens is not always cheaper if removing them breaks the cache.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"4.6","angle":"Cached prefixes relieve input token rate limits","difficulty":"hard",
+"stem":"Peak-hour users of a document chat see slow responses. Logs show repeated 429 errors for input tokens per minute, followed by retries. Each request resends a 90,000-token manual uncached plus a short question. Request counts are well within limits. Answers usually need one chapter of the manual. Which TWO changes relieve the cause? (Select TWO.)",
+"options":[
+{"t":"Cache the manual so that repeat reads of it stop counting against the input token limit","ok":true,"why":"By default cache reads are excluded from the input token limit, so caching removes most of the pressure and cuts cost."},
+{"t":"Retrieve and send only the manual sections relevant to each question","ok":true,"why":"Most of the 90,000 tokens are not needed for a given question, so sending relevant sections cuts input token demand directly."},
+{"t":"Add longer exponential backoff with jitter so that retried requests spread out more","ok":false,"why":"Sensible hygiene, but demand still exceeds the token limit, so users continue to wait."},
+{"t":"Lower max_tokens so each request reserves a smaller amount of the rate limit","ok":false,"why":"The exhausted limit is input tokens. The output cap does not change how large each prompt is."},
+{"t":"Send peak-hour questions through the Message Batches API to avoid the live limits","ok":false,"why":"Users are chatting interactively, and batches give no timely response."}
+],
+"takeaway":"Relieve input-token limits by cutting uncached input, through caching or sending less.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+
+{"objective":"4.6","angle":"Latency dominated by a non-model pipeline stage","difficulty":"easy",
+"stem":"A search assistant misses its 5-second target at 8 seconds. A typical trace is shown, and answer quality depends on the reranking step. What should be optimized first?",
+"exhibit":{"title":"Span timings","lang":"text","code":"embed_query        0.2s\nvector_search      0.4s  (200 candidates)\nrerank_service     5.1s  (200 candidates)\nclaude_response    2.3s\ntotal              8.0s"},
+"options":[
+{"t":"The Claude call, by moving to a faster tier and capping the length of each answer","ok":false,"why":"It takes 2.3 seconds; even halving it would leave the total well above the target."},
+{"t":"The reranking stage, for instance by scoring fewer candidates and checking quality","ok":true,"why":"It is the largest share by far. Reducing its input can cut seconds while an eval guards answer quality."},
+{"t":"The vector search, by tuning the index so that candidates are returned more quickly","ok":false,"why":"At 0.4 seconds it can yield only a tiny gain toward a 3-second overrun."},
+{"t":"The prompt, by caching the system instructions so that input is processed faster","ok":false,"why":"It helps only part of the 2.3-second model time and cannot close the gap."}
+],
+"takeaway":"Optimize the stage the trace shows is slowest, even if it is not the model.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"4.6","angle":"Retries from unparseable JSON inflate spend","difficulty":"easy",
+"stem":"An extraction service asks for JSON in the prompt. Metrics show 22% of requests fail parsing and are re-run, sometimes twice. Extracted values are correct when parsing succeeds. Spend is higher than planned. Which change removes the main waste?",
+"options":[
+{"t":"Define a JSON schema and use structured outputs so responses parse on the first attempt","ok":true,"why":"The waste comes from malformed replies. A schema-constrained format removes most of that cause while keeping the model."},
+{"t":"Add a second, cheaper model call that repairs each malformed response into valid JSON instead","ok":false,"why":"It avoids full re-runs but still pays for extra calls on the same 22%."},
+{"t":"Lower effort so that both the first attempts and the re-runs cost less each","ok":false,"why":"It trims each call but leaves the re-run rate, and may affect values that are currently correct."},
+{"t":"Cap the number of retries at one and drop documents that still do not parse","ok":false,"why":"This reduces spend by losing data, which fails the purpose of the service."}
+],
+"takeaway":"Fix the cause of retries before optimizing the price of each call.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.6","angle":"Cost per successful task over price per token","difficulty":"hard",
+"stem":"A team moves a coding agent to a cheaper tier with half the per-token price. The next week, the spend rose. The measurements on the same task set are shown. Leadership wants the lowest cost for completed work. What should the architect recommend?",
+"exhibit":{"title":"100 benchmark tasks","lang":"text","code":"                  larger tier   cheaper tier\nturns per task        11            29\ntokens per task     300k          860k\ncost per task      $0.90         $1.29\ntasks passed          91            74"},
+"options":[
+{"t":"Keep the cheaper tier and shorten its prompt to reduce the tokens used on each turn","ok":false,"why":"The excess comes from many more turns and failures, which a shorter prompt is unlikely to reverse."},
+{"t":"Keep the cheaper tier and set a low turn limit so that no task can run up a large bill","ok":false,"why":"A limit cuts off tasks that need the turns, lowering an already weaker pass count."},
+{"t":"Return to the larger tier, which costs less per passed task and completes more of them","ok":true,"why":"It is about $0.99 per passed task against $1.74, so the lower unit price did not lower the cost of results."},
+{"t":"Split the tasks evenly between tiers so that the average cost and quality balance out","ok":false,"why":"A random split just blends a worse option in. Nothing shows which tasks suit the cheaper tier."}
+],
+"takeaway":"Compare models on cost per successful task, not on price per token.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"4.6","angle":"Rejecting a saving that breaches the quality floor","difficulty":"medium",
+"stem":"Output is 70% of a report generator's cost and input 30%. A proposal to cut retrieved passages from ten to three saves money, but eval recall of required findings falls from 96% to 84% against a floor of 93%. Readers say reports are wordy. What should the architect do?",
+"options":[
+{"t":"Accept the three-passage change, since input savings recur on every report","ok":false,"why":"Recall of 84% breaks the stated floor of 93%, so the saving is not available."},
+{"t":"Keep ten passages and ask for a tighter report format, then re-run the recall eval","ok":true,"why":"It targets the larger cost share and the reader complaint while leaving retrieval, and therefore recall, in place."},
+{"t":"Use three passages and raise effort so the model reasons harder about what remains","ok":false,"why":"More reasoning cannot recover findings in passages that were never provided, and it adds output cost."},
+{"t":"Keep ten passages and halve max_tokens so that reports are forced to be shorter","ok":false,"why":"A hard cap truncates reports and may drop required findings instead of making the writing concise."}
+],
+"takeaway":"A quality floor rules out savings that cross it; look for the lever that does not.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"4.6","angle":"Declining optimization whose payback is negligible","difficulty":"medium",
+"stem":"An internal tool costs $90 a month on Claude, meets its latency target and scores above its quality bar. An engineer proposes two weeks of work on routing and caching that might halve the bill. Usage is forecast to stay flat. What should the architect recommend?",
+"options":[
+{"t":"Do the routing work first, since a smaller tier gives the largest price reduction","ok":false,"why":"Routing adds evals and maintenance to save a few dozen dollars a month on a flat workload."},
+{"t":"Do the caching work first, since it lowers cost without changing model behavior","ok":false,"why":"It is the safer lever, yet two weeks of effort still cannot pay back against $45 monthly."},
+{"t":"Do both now, so the design is ready if usage grows unexpectedly in the future","ok":false,"why":"The forecast is flat, so this spends engineering time on a need that is not expected."},
+{"t":"Defer the work, and set a spend alert that triggers a review if usage grows","ok":true,"why":"All targets are met and the saving is tiny. An alert keeps the decision open if the facts change."}
+],
+"takeaway":"Optimize when the saving justifies the engineering and risk; otherwise monitor.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"4.6","angle":"Keeping large data files out of the prompt","difficulty":"medium",
+"stem":"An analyst assistant pastes a 40,000-row sales CSV into the prompt, and each follow-up question resends it. Cost is high and totals are sometimes miscalculated. Questions need exact sums and filters. What design change helps most?",
+"options":[
+{"t":"Give the file to a code execution tool and let the model query it with code","ok":true,"why":"Only the code and its results enter context, so tokens fall sharply and sums are computed rather than estimated."},
+{"t":"Cache the pasted CSV so that follow-up questions read it at a much lower price","ok":false,"why":"It lowers cost but the model still adds up rows by itself, so calculation errors remain."},
+{"t":"Summarize the CSV once into monthly totals and send that summary with each question","ok":false,"why":"Fixed summaries cannot answer arbitrary filters, so exact questions would fail."},
+{"t":"Split the CSV across several subagents and have each add up its own share of rows","ok":false,"why":"It still loads every row into model context and keeps arithmetic unverified, at added coordination cost."}
+],
+"takeaway":"Let code process large data; put only the results in context.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool"},
+
+{"objective":"4.6","angle":"Multi-agent fan-out overhead for a simple task","difficulty":"medium",
+"stem":"A ticket triage flow uses an orchestrator and five subagents, one each for language, sentiment, product, urgency and drafting a tag. Traces show each reloads the full ticket and instructions. One model call matches its accuracy on the eval set. What should the architect do?",
+"options":[
+{"t":"Keep the subagents and run them on the smallest tier to make each one cheaper","ok":false,"why":"It lowers unit price but keeps repeated context and coordination that the eval shows are unnecessary."},
+{"t":"Keep the subagents and have them run in parallel to shorten the total latency","ok":false,"why":"Parallelism helps time, but the same tokens are still loaded several times for no accuracy gain."},
+{"t":"Replace the five contexts with one call that returns all fields as a single structured output","ok":true,"why":"Accuracy is equal, so the duplication buys nothing. One call removes repeated input and handoff latency."},
+{"t":"Keep the subagents and cache the shared instructions that each of them reloads","ok":false,"why":"Caching discounts part of the overhead while preserving five contexts that a single call does not need."}
+],
+"takeaway":"Do not pay for multiple agents when one call matches them.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"4.6","angle":"Tight output cap causing paid truncated retries","difficulty":"easy",
+"stem":"To save money, a team lowered max_tokens from 4,000 to 800. Logs now show 30% of responses ending with stop_reason 'max_tokens', each re-run by the client at 4,000. Total spend went up. What is the best fix?",
+"options":[
+{"t":"Keep the 800 cap and re-run truncated requests at 2,000, so that each retry is less expensive","ok":false,"why":"Many requests would still be paid for twice, and some may truncate again at 2,000."},
+{"t":"Keep 800 and have the client show the truncated text instead of re-running it","ok":false,"why":"Spend falls, but users receive cut-off answers, which trades quality for cost."},
+{"t":"Restore a roomy cap as a safety limit and ask for concise answers in the prompt instead","ok":true,"why":"The cap only cuts off output. Removing truncation ends double payment, and instructions shape the length."},
+{"t":"Restore 4,000 and lower effort until the average response stays under 800 tokens","ok":false,"why":"Effort is not a length target, and pushing it down may harm quality without evidence."}
+],
+"takeaway":"max_tokens is a safety limit, not a way to make answers shorter.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"4.6","angle":"Breakpoint placed on changing content instead of shared prefix","difficulty":"medium",
+"stem":"A grading service sends the same 25,000-token rubric and a different essay in one user message. The request and a typical usage record are shown. What should change?",
+"exhibit":{"title":"Request and usage","lang":"text","code":"content: [\n  {text: RUBRIC},                      // same each time\n  {text: ESSAY,                        // differs\n   cache_control: {type: 'ephemeral'}}\n]\nusage: cache_creation_input_tokens: 27900\n       cache_read_input_tokens: 0"},
+"options":[
+{"t":"Move the breakpoint to the end of the rubric and leave the essay after it, unmarked","ok":true,"why":"The entry must end where content stops being shared. With the essay after it, later requests can read the rubric."},
+{"t":"Add a second breakpoint after the essay and keep the current one where it is","ok":false,"why":"Both current and new positions are after the essay, so neither creates an entry ending at the rubric."},
+{"t":"Use the one-hour lifetime so that rubric entries are still present for later essays","ok":false,"why":"Each entry includes a unique essay, so keeping it longer never produces a match."},
+{"t":"Send essays in one batch so that they can share the cache entry among themselves","ok":false,"why":"Batching does not change where the entry ends; each request would still cache a unique prefix."}
+],
+"takeaway":"Set the breakpoint at the end of the last shared block, not after variable content.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"4.6","angle":"Changes that shorten time to first token","difficulty":"medium",
+"stem":"A chat assistant streams its replies, but users wait six seconds before any text appears. Each request has a stable 50,000-token prefix, uncached, and runs at high effort although evals show medium is equally accurate. Which TWO changes shorten that wait? (Select TWO.)",
+"options":[
+{"t":"Cache the stable prefix","ok":true,"why":"Reading a cached prefix is faster than processing 50,000 tokens again, which happens before the first token."},
+{"t":"Halve the max_tokens value","ok":false,"why":"The cap limits how long a reply may be and does not change how soon it begins."},
+{"t":"Use medium effort instead","ok":true,"why":"Less thinking precedes the visible answer, and evals show no loss of accuracy."},
+{"t":"Ask for shorter final replies","ok":false,"why":"This shortens total generation time, but the wait before the first text is set by earlier work."},
+{"t":"Submit requests as batches","ok":false,"why":"Batch processing is asynchronous and would make an interactive user wait much longer."}
+],
+"takeaway":"Time to first token depends on prompt processing and thinking before the answer.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"}
+]

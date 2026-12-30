@@ -1,0 +1,884 @@
+[
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "severity filter lowers recall when a later stage filters",
+  "difficulty": "hard",
+  "stem": "A finding stage is followed by a separate step that verifies and ranks findings. After moving to a newer model, the finding stage reports far fewer bugs, although its traces show it still notices them. Its prompt says \"only report high-severity issues; don't nitpick.\" What should you change?",
+  "options": [
+   {
+    "t": "Tell the finding stage to report everything with severity and confidence, leaving filtering downstream",
+    "ok": true,
+    "why": "The model is following the filter literally. With a verification step present, the finding stage should aim for coverage."
+   },
+   {
+    "t": "Keep the filter and add examples of high-severity bugs so that more findings meet the bar",
+    "ok": false,
+    "why": "Examples move the bar for similar cases, but the stage still discards findings that the later step was built to judge."
+   },
+   {
+    "t": "Raise the finding stage's effort level so that it investigates the changed code more deeply",
+    "ok": false,
+    "why": "The traces show the bugs are already noticed. The loss happens at the reporting decision."
+   },
+   {
+    "t": "Remove the verification step, since the finding stage is now filtering its own results",
+    "ok": false,
+    "why": "This locks in the lower recall and removes the stage that could safely judge a wider set."
+   }
+  ],
+  "takeaway": "When a later stage filters, ask the finding stage for coverage, not judgment calls.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "single-pass review needs a concrete reporting threshold",
+  "difficulty": "medium",
+  "stem": "A review runs as a single pass and posts straight to the pull request, with no later filtering. The prompt says to report \"important issues.\" Some runs post naming suggestions, and others omit a bug that would break a test. What instruction should replace it?",
+  "options": [
+   {
+    "t": "Report every issue you notice, including uncertain and low-severity ones, so nothing is lost",
+    "ok": false,
+    "why": "With nothing to filter afterward, this sends the naming suggestions and doubtful items directly to developers."
+   },
+   {
+    "t": "Report issues that a careful senior engineer would consider important enough to raise",
+    "ok": false,
+    "why": "This swaps one subjective word for another imagined judgment and leaves the boundary undefined."
+   },
+   {
+    "t": "Report bugs that cause wrong behavior, test failures or misleading results; skip style and naming",
+    "ok": true,
+    "why": "A single pass must filter itself, so the threshold needs to be concrete about both what to include and what to omit."
+   },
+   {
+    "t": "Report the important issues, but check each one a second time before deciding whether to post it",
+    "ok": false,
+    "why": "Checking twice may catch errors in a finding but does not say what important means."
+   }
+  ],
+  "takeaway": "Without a downstream filter, define the reporting threshold concretely in the prompt.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "resolve conflicting instructions with explicit precedence",
+  "difficulty": "medium",
+  "stem": "Findings on helper files under the test directory appear on some runs of your review and not others. The relevant prompt lines are shown. What is the best fix?",
+  "options": [
+   {
+    "t": "Move the sentence about test helpers to the top so that Claude reads it before the other rules",
+    "ok": false,
+    "why": "Order is not a stated rule of precedence, so the contradiction remains for Claude to interpret."
+   },
+   {
+    "t": "State which rule applies to helper files, so the two instructions no longer conflict",
+    "ok": true,
+    "why": "The inconsistency comes from two rules covering the same files. Saying which one wins removes the guess."
+   },
+   {
+    "t": "Delete the sentence that excludes test files so that the whole repository is reviewed",
+    "ok": false,
+    "why": "This ends the conflict but brings back comments on ordinary tests that someone chose to exclude."
+   },
+   {
+    "t": "Add emphasis to the helper sentence, for example by marking it as critical and mandatory",
+    "ok": false,
+    "why": "Emphasis makes one rule louder without telling Claude how it relates to the exclusion."
+   }
+  ],
+  "takeaway": "When two instructions cover the same case, say which one wins.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Review prompt (excerpt)",
+   "lang": "text",
+   "code": "1. Flag any missing error handling.\n...\n7. Do not comment on files under tests/.\n...\n12. Always review test helpers carefully.\n    Helpers live in tests/helpers/."
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "tone down emphatic wording that causes overtriggering",
+  "difficulty": "medium",
+  "stem": "A review prompt contains \"CRITICAL: you MUST flag every possible security issue.\" On the current model, ordinary logging statements and constant strings are now flagged as security risks. The team still wants real vulnerabilities reported. What is the best revision?",
+  "options": [
+   {
+    "t": "Keep the sentence and append a second capitalized one that forbids any false security findings",
+    "ok": false,
+    "why": "Two emphatic absolutes pull in opposite directions and still give no definition of a real issue."
+   },
+   {
+    "t": "Delete every mention of security so the model uses its own judgment about what to report",
+    "ok": false,
+    "why": "This removes a priority the team cares about and may lower attention to real vulnerabilities."
+   },
+   {
+    "t": "Keep the sentence and add a script that drops findings that mention logging or constants",
+    "ok": false,
+    "why": "Keyword filtering would also drop real issues, such as secrets written to logs."
+   },
+   {
+    "t": "Describe in plain language what counts as a security issue here, without the emphatic framing",
+    "ok": true,
+    "why": "Strong wording pushes a responsive model to over-apply the rule. Calm, specific criteria restore the intended scope."
+   }
+  ],
+  "takeaway": "Replace shouted absolutes with a calm, specific description of what qualifies.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "tighten noisy category that is too risky to disable",
+  "difficulty": "hard",
+  "stem": "Authorization findings from your review job are wrong about 70% of the time, mostly because routes protected by a shared decorator are flagged as unprotected. A missed authorization bug reached production last year, and no other check covers this area. What should you do now?",
+  "options": [
+   {
+    "t": "Disable all authorization findings until their criteria have been rewritten and tested on samples",
+    "ok": false,
+    "why": "No other check covers authorization, so switching it off leaves a known serious risk open meanwhile."
+   },
+   {
+    "t": "Add to the criteria that routes using the shared decorator count as protected, then test it",
+    "ok": true,
+    "why": "The false positives have one identified cause. Stating it keeps coverage in an area that cannot be left unchecked."
+   },
+   {
+    "t": "Ask for authorization findings only when Claude is highly confident the route is exposed",
+    "ok": false,
+    "why": "Claude may be confident precisely because it does not know the decorator protects the route."
+   },
+   {
+    "t": "Move authorization findings into a collapsed section that developers can open if they wish",
+    "ok": false,
+    "why": "This hides real vulnerabilities along with the noise and does not improve their accuracy."
+   }
+  ],
+  "takeaway": "Disable a noisy category only if you can live without it; otherwise fix its criteria.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "define boundaries between overlapping finding categories",
+  "difficulty": "medium",
+  "stem": "A review dashboard double counts defects like the one shown. The prompt names three categories, bug, performance and maintainability, without describing them. What should you do?",
+  "options": [
+   {
+    "t": "Define what belongs in each category and which one takes a defect that fits several",
+    "ok": true,
+    "why": "Clear boundaries with a tie-break rule give each defect one home, which fixes the duplicates at their source."
+   },
+   {
+    "t": "Deduplicate findings in the pipeline by removing any two that point at the same line",
+    "ok": false,
+    "why": "Two different defects can share a line, so this may delete a real finding."
+   },
+   {
+    "t": "Reduce the categories to one general type so that the same issue cannot appear twice",
+    "ok": false,
+    "why": "This loses the breakdown the dashboards use, and duplicates can still occur under one label."
+   },
+   {
+    "t": "Add an instruction asking Claude not to repeat itself anywhere in the review output",
+    "ok": false,
+    "why": "Claude may see two categories as two distinct points unless the categories are defined."
+   }
+  ],
+  "takeaway": "Give each category a definition and a rule for defects that fit more than one.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Findings from one run",
+   "lang": "json",
+   "code": "[\n  { \"file\": \"orders.py\", \"line\": 42,\n    \"category\": \"performance\",\n    \"issue\": \"query runs once per order\" },\n  { \"file\": \"orders.py\", \"line\": 42,\n    \"category\": \"maintainability\",\n    \"issue\": \"database call inside the loop\" }\n]"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "validate new criteria on labeled changes before rollout",
+  "difficulty": "medium",
+  "stem": "You rewrote the review criteria to cut false positives. On the two pull requests that prompted the complaint, the noise is gone. You also have 60 past pull requests where engineers marked each finding as real or not. What should you do before enabling the new prompt for everyone?",
+  "options": [
+   {
+    "t": "Enable it now, since it fixed the reported cases, and collect developer reactions for a month",
+    "ok": false,
+    "why": "Two cases cannot show whether real findings were lost, and developers may not notice what is missing."
+   },
+   {
+    "t": "Ask Claude to compare the old and new criteria side by side and explain which one is stricter",
+    "ok": false,
+    "why": "A description of strictness is not evidence about which findings the prompt actually keeps or drops."
+   },
+   {
+    "t": "Run it on the labeled set and compare both false positives and missed real issues",
+    "ok": true,
+    "why": "Tighter criteria can also remove true findings. The labeled history measures both effects before developers see them."
+   },
+   {
+    "t": "Run it twice on the two complaint cases and enable it if the noise stays gone both times",
+    "ok": false,
+    "why": "Repeating the same two cases tests stability there and says nothing about other code."
+   }
+  ],
+  "takeaway": "Check a criteria change for lost true findings, not only for removed noise.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "forbid computing values the document never states",
+  "difficulty": "medium",
+  "stem": "The schema allows `tax` to be null, and finance needs to know what each invoice actually says. A reviewer compared the invoice and output shown. What should you add to the prompt?",
+  "options": [
+   {
+    "t": "A statement that tax is taken only when the invoice prints it, with null returned otherwise",
+    "ok": true,
+    "why": "Allowing null is not enough. The prompt must say that derived values do not count, which matches finance's need."
+   },
+   {
+    "t": "A `required` entry for `tax`, so that the field appears in every extracted record",
+    "ok": false,
+    "why": "Requiring the field does not stop calculation; it only ensures that something is there."
+   },
+   {
+    "t": "A request to double-check every calculated tax figure against the invoice total",
+    "ok": false,
+    "why": "A figure that matches the arithmetic is still not something the document states."
+   },
+   {
+    "t": "A minimum value of zero on `tax`, so that implausible figures are rejected by the schema",
+    "ok": false,
+    "why": "Calculated figures are plausible positive numbers and would pass that constraint."
+   }
+  ],
+  "takeaway": "Say whether values may be inferred, and what to return when they are absent.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Invoice text and extraction",
+   "lang": "text",
+   "code": "INVOICE 3391\nConsulting services        1,000.00\nTotal due                  1,200.00\n\noutput:\n{ \"invoice\": \"3391\", \"tax\": 200.00,\n  \"total\": 1200.00 }"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "say what to do with out-of-scope document types",
+  "difficulty": "easy",
+  "stem": "An extractor is told to \"extract the invoice data.\" Its input folder also receives price quotes and delivery notes, and these come out as invoices, which creates false payables. The downstream system can accept a `document_type` field. What is the best change?",
+  "options": [
+   {
+    "t": "Ask Claude to be careful to extract data from a document only when it seems relevant",
+    "ok": false,
+    "why": "Quotes and delivery notes look relevant to an invoice task, and the instruction gives no way to decide."
+   },
+   {
+    "t": "Define what makes a document an invoice, and have others labeled by type without extraction",
+    "ok": true,
+    "why": "It gives a test for scope and a defined outcome for everything else, so non-invoices stop becoming payables."
+   },
+   {
+    "t": "Make the amount fields required so that documents lacking them cannot be turned into records",
+    "ok": false,
+    "why": "Quotes contain amounts, and required fields can push Claude to fill values from unrelated numbers."
+   },
+   {
+    "t": "Reject any extracted record whose total is zero or missing before it reaches the system",
+    "ok": false,
+    "why": "This may catch some delivery notes, but quotes carry normal totals and would still pass."
+   }
+  ],
+  "takeaway": "State what is in scope and what to return for inputs that are not.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "inclusion criteria for what counts as a line item",
+  "difficulty": "medium",
+  "stem": "Item sums often fail to match receipt totals. The schema requires a description and an amount for each item. Based on the output shown, what change addresses the cause?",
+  "options": [
+   {
+    "t": "Make the schema stricter so that each description has a minimum length in characters",
+    "ok": false,
+    "why": "Summary rows have ordinary descriptions and amounts, so length rules will not exclude them."
+   },
+   {
+    "t": "Remove in code any extracted row whose amount equals the sum of the rows that come before it",
+    "ok": false,
+    "why": "This catches some subtotals, misses discounts, and can delete a real item that happens to match."
+   },
+   {
+    "t": "Define a line item as a purchased good or service and name the row types to leave out",
+    "ok": true,
+    "why": "The schema constrains shape, not membership. An explicit definition tells Claude which rows belong in the list."
+   },
+   {
+    "t": "Ask Claude to make sure that the item amounts add up to the printed total before it answers",
+    "ok": false,
+    "why": "This can push Claude to adjust or drop rows to force a match, hiding the real problem."
+   }
+  ],
+  "takeaway": "Define what belongs in a list, including the look-alikes that do not.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Extracted items",
+   "lang": "json",
+   "code": "[\n  {\"description\": \"USB cable\",      \"amount\": 8.00},\n  {\"description\": \"Notebook\",       \"amount\": 4.00},\n  {\"description\": \"Subtotal\",       \"amount\": 12.00},\n  {\"description\": \"You saved\",      \"amount\": 1.00},\n  {\"description\": \"Thank you!\",     \"amount\": 0.00}\n]"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "request flagged entries instead of confidence-filtered extraction",
+  "difficulty": "hard",
+  "stem": "A prompt says \"include only line items you are confident about.\" Auditors find that handwritten and struck-through entries silently disappear, so reviewers never learn they existed. The pipeline has a manual review queue. What revision serves this need best?",
+  "options": [
+   {
+    "t": "Ask Claude to include only items it is very confident about, to make the output cleaner",
+    "ok": false,
+    "why": "This raises the bar and would make even more entries vanish without trace."
+   },
+   {
+    "t": "Ask Claude to include every item and to guess the most likely reading of unclear text",
+    "ok": false,
+    "why": "Entries would survive, but guesses would look like facts and skip the review queue."
+   },
+   {
+    "t": "Ask Claude to attach a confidence score to each item and drop those below 0.7",
+    "ok": false,
+    "why": "Dropping by score repeats the silent loss, with an uncalibrated number as the threshold."
+   },
+   {
+    "t": "Ask for every item, with a flag for handwritten, struck-through or unreadable ones",
+    "ok": true,
+    "why": "Concrete flag conditions keep each entry visible and send exactly the doubtful ones to the review queue."
+   }
+  ],
+  "takeaway": "Flag doubtful items under stated conditions rather than letting the model silently drop them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "define a relative time window with its reference date",
+  "difficulty": "medium",
+  "stem": "An extractor lists a job applicant's \"recent positions\" from résumés. Some outputs go back two years and others fifteen. Hiring rules look at positions that were active within five years of the application date, which is included in the input. What should the prompt say?",
+  "options": [
+   {
+    "t": "List recent positions, using your best judgment about what recruiters would call recent",
+    "ok": false,
+    "why": "The judgment is what varies between runs today."
+   },
+   {
+    "t": "List positions active in the five years before the application date given",
+    "ok": true,
+    "why": "It states both the window and the reference date, so the same résumé yields the same set."
+   },
+   {
+    "t": "List the three most recent positions held, ordered from newest to oldest",
+    "ok": false,
+    "why": "A count is consistent but does not match a rule defined by a time span."
+   },
+   {
+    "t": "List positions active in the past five years, counting back from today",
+    "ok": false,
+    "why": "The rule counts from the application date, so reprocessing later would change the results."
+   }
+  ],
+  "takeaway": "Replace words like recent with a window and the date it is measured from.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "state instruction scope when a model reads literally",
+  "difficulty": "hard",
+  "stem": "A prompt says: \"Convert the delivery date to ISO format.\" The same prompt worked on an older model, but the output shown comes from the current one. What is the best change?",
+  "options": [
+   {
+    "t": "State that the conversion applies to the delivery date of every shipment listed",
+    "ok": true,
+    "why": "The model applied the instruction literally to one item. Saying it covers all of them removes the need to infer."
+   },
+   {
+    "t": "Add \"IMPORTANT\" before the sentence so that the conversion rule is not overlooked",
+    "ok": false,
+    "why": "The rule was noticed and applied once. What is missing is its scope."
+   },
+   {
+    "t": "Raise the effort level so that the model thinks longer about what the sentence means",
+    "ok": false,
+    "why": "It might infer the intent, but a one-line clarification states it for certain at no extra cost."
+   },
+   {
+    "t": "Send each shipment in its own request so that each date is the first and only one",
+    "ok": false,
+    "why": "This works around the wording at the price of splitting documents and multiplying requests."
+   }
+  ],
+  "takeaway": "Say when an instruction applies to every item; do not rely on the model to generalize.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5",
+  "exhibit": {
+   "title": "Extraction output",
+   "lang": "json",
+   "code": "\"shipments\": [\n  {\"id\": 1, \"delivery_date\": \"2026-03-04\"},\n  {\"id\": 2, \"delivery_date\": \"March 9th\"},\n  {\"id\": 3, \"delivery_date\": \"12/3/26\"}\n]"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 1,
+  "angle": "state the conditions for discretionary goodwill credits",
+  "difficulty": "medium",
+  "stem": "The agent may offer goodwill credits. The prompt says \"be helpful but don't be too generous.\" Credits now vary from nothing to the order's full value for similar late deliveries. The business has a policy based on days late and order value. What should you do?",
+  "options": [
+   {
+    "t": "Put the policy's thresholds for days late and order value, with credit limits, into the prompt",
+    "ok": true,
+    "why": "The business already has concrete criteria. Giving them to the agent replaces a vague balance with decisions it can apply."
+   },
+   {
+    "t": "Tell the agent to lean toward smaller credits whenever a case seems to be borderline",
+    "ok": false,
+    "why": "This shifts the average down but still leaves each amount to the agent's own judgment."
+   },
+   {
+    "t": "Add sample conversations where the agent is polite and offers a modest amount of credit",
+    "ok": false,
+    "why": "Examples of tone and modesty do not teach the thresholds that decide the amount."
+   },
+   {
+    "t": "Require a human to approve every credit so that the amounts become consistent across cases",
+    "ok": false,
+    "why": "This removes autonomy the business allows and lowers first-contact resolution for routine cases."
+   }
+  ],
+  "takeaway": "If a real policy exists, state its thresholds instead of asking for balance.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 1,
+  "angle": "define which messages count as fraud signals",
+  "difficulty": "medium",
+  "stem": "The agent is told to add a fraud flag to \"suspicious\" conversations. It flags customers who are angry or who ask many questions, and misses one who requested refunds to a different card three times. Fraud analysts can describe the signals they care about. What is the best change?",
+  "options": [
+   {
+    "t": "Tell the agent to flag fewer conversations and to reserve the flag for serious concerns",
+    "ok": false,
+    "why": "It would flag less, but still without knowing which behaviors signal fraud."
+   },
+   {
+    "t": "Route every conversation that involves a refund of any size to the fraud analysts for checking",
+    "ok": false,
+    "why": "This overwhelms analysts with normal refunds and abandons the flag's purpose."
+   },
+   {
+    "t": "List the analysts' signals as flag conditions and state that tone alone does not qualify",
+    "ok": true,
+    "why": "Behavioral criteria target what analysts care about and explicitly remove the anger-based flags."
+   },
+   {
+    "t": "Ask the agent to add a note explaining why each flagged customer seemed suspicious to it",
+    "ok": false,
+    "why": "Notes make the wrong flags easier to review but do not change which ones are raised."
+   }
+  ],
+  "takeaway": "Define flags by observable signals and say what does not count.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 1,
+  "angle": "describe wanted length positively instead of banning verbosity",
+  "difficulty": "easy",
+  "stem": "Customers complain that the agent's chat replies are long essays. The prompt says \"don't be verbose,\" and replies are still several paragraphs. Product wants short answers that give the outcome and the next step. What instruction is most likely to work?",
+  "options": [
+   {
+    "t": "\"Never be verbose, and do not write long, wordy or repetitive replies to customers.\"",
+    "ok": false,
+    "why": "More prohibitions still leave short undefined and do not describe the reply you want."
+   },
+   {
+    "t": "\"Reply in two or three sentences: what happened and what the customer should expect next.\"",
+    "ok": true,
+    "why": "It describes the desired length and content directly, giving the agent a target rather than something to avoid."
+   },
+   {
+    "t": "\"Keep in mind that our customers are busy people who value their time very highly.\"",
+    "ok": false,
+    "why": "The motivation helps a little but states neither a length nor what the reply must contain."
+   },
+   {
+    "t": "\"Set a low maximum output token limit so that long replies are cut off by the API.\"",
+    "ok": false,
+    "why": "A hard limit truncates replies mid-sentence rather than making them concise."
+   }
+  ],
+  "takeaway": "Tell the model what to produce, not only what to avoid.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 2,
+  "angle": "make project instructions concrete and verifiable",
+  "difficulty": "easy",
+  "stem": "A `CLAUDE.md` file tells Claude to \"write clean, well-tested code.\" Pull requests still arrive with untested error paths and without the team's structured logger. Which revision is most likely to change what Claude produces?",
+  "options": [
+   {
+    "t": "\"Write very clean code and make sure that it is extremely well tested before finishing.\"",
+    "ok": false,
+    "why": "Intensifiers add no information about what clean or well tested means here."
+   },
+   {
+    "t": "\"Follow industry best practices for testing and logging in all of the code you write.\"",
+    "ok": false,
+    "why": "General best practices say nothing about this team's logger or which paths need tests."
+   },
+   {
+    "t": "\"Log through the `log.event()` helper, and add a test for each error path that you write.\"",
+    "ok": true,
+    "why": "Both rules name a concrete action that can be checked, matching the two gaps seen in pull requests."
+   },
+   {
+    "t": "\"Before finishing, reread your changes and ask whether a reviewer would be satisfied.\"",
+    "ok": false,
+    "why": "Claude cannot know this reviewer's standards from a request to imagine satisfaction."
+   }
+  ],
+  "takeaway": "Write project rules that are specific enough to verify.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 2,
+  "angle": "linter for countable rules, defined criteria for judgment",
+  "difficulty": "hard",
+  "stem": "A review prompt asks Claude to flag functions over 50 lines and \"confusing names.\" It miscounts near the limit, and developers reject most naming comments as taste. CI already runs a linter that supports a function length rule. Which two changes should you make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Enable the linter's length rule and remove that criterion from the review prompt",
+    "ok": true,
+    "why": "Length is mechanically countable, so the existing tool enforces it exactly and consistently."
+   },
+   {
+    "t": "Define which names count as confusing, such as names that misstate what a value holds",
+    "ok": true,
+    "why": "Naming needs judgment, so the model keeps it, but with a concrete test that excludes matters of taste."
+   },
+   {
+    "t": "Add examples of a 49-line and a 51-line function so the model learns the limit",
+    "ok": false,
+    "why": "Examples do not make a model count exactly, and a linter already solves this."
+   },
+   {
+    "t": "Ask for naming comments only when the model is highly confident that a name is poor",
+    "ok": false,
+    "why": "Confidence does not separate a misleading name from one the reviewer would merely word differently."
+   },
+   {
+    "t": "Move both criteria into the linter and remove judgment from the review entirely",
+    "ok": false,
+    "why": "A linter cannot judge whether a name misleads about what the value means."
+   }
+  ],
+  "takeaway": "Give exact, countable rules to deterministic tools and judgment calls to the model.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 2,
+  "angle": "state the change boundary for a bug fix",
+  "difficulty": "medium",
+  "stem": "A developer asks Claude to \"fix the date parsing bug.\" The diff also renames variables and restructures two helpers, which makes review slow. The developer wants the smallest reviewable change this time. What should the request add?",
+  "options": [
+   {
+    "t": "\"Change only what the fix needs, and mention other improvements without making them.\"",
+    "ok": true,
+    "why": "It defines the boundary of the change and still lets useful observations reach the developer."
+   },
+   {
+    "t": "\"Please be careful with this file, because other parts of the system depend on it.\"",
+    "ok": false,
+    "why": "Care does not say that renames and restructuring are unwanted."
+   },
+   {
+    "t": "\"Refactor only where it clearly improves readability and keeps behavior the same.\"",
+    "ok": false,
+    "why": "This permits the renaming and restructuring that made review slow."
+   },
+   {
+    "t": "\"Do not modify any code that already has passing tests anywhere in this repository.\"",
+    "ok": false,
+    "why": "The buggy parser may itself have passing tests, so this can block the fix."
+   }
+  ],
+  "takeaway": "State the scope of a change when you want nothing beyond it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 3,
+  "angle": "give delegated searches explicit inclusion and exclusion criteria",
+  "difficulty": "medium",
+  "stem": "A coordinator delegates with the prompt \"find relevant studies on remote work and productivity.\" The search subagent returns opinion pieces, studies from before 2015 and student surveys. The user asked for empirical research on employed adults since 2020. What should change?",
+  "options": [
+   {
+    "t": "The synthesis subagent should be told to ignore sources that are not relevant enough",
+    "ok": false,
+    "why": "It would have to guess the criteria too, after search effort was already spent on the wrong material."
+   },
+   {
+    "t": "The coordinator's system prompt should tell it to delegate research tasks more carefully",
+    "ok": false,
+    "why": "This does not ensure that the user's specific limits reach the subagent."
+   },
+   {
+    "t": "The search subagent should be given a larger number of searches so it can find better work",
+    "ok": false,
+    "why": "More searches under the same vague request will return more of the same mixture."
+   },
+   {
+    "t": "The delegation prompt should state the date range, population, evidence type and exclusions",
+    "ok": true,
+    "why": "The subagent sees only its prompt, so the user's criteria must be written into it explicitly."
+   }
+  ],
+  "takeaway": "Put the user's criteria into the subagent's task prompt, not just the topic.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 3,
+  "angle": "define what counts as a contradiction between sources",
+  "difficulty": "hard",
+  "stem": "The synthesis subagent is told to \"report contradictions between sources.\" It returns dozens of entries like the first below, while entries like the second are buried. Which two criteria should you add? (Select TWO.)",
+  "options": [
+   {
+    "t": "Count a conflict only when claims concern the same measure, population and period",
+    "ok": true,
+    "why": "This removes differences that are explained by date or scope, which are the bulk of the noise."
+   },
+   {
+    "t": "Report differences over time as trends, with the date attached to each figure",
+    "ok": true,
+    "why": "It gives the changing figures a correct place, so they are kept as information without being called conflicts."
+   },
+   {
+    "t": "Report only the contradictions that the subagent is highly confident are significant",
+    "ok": false,
+    "why": "A confidence filter does not say that different years are not a contradiction."
+   },
+   {
+    "t": "Keep the most recent figure and drop older figures whenever two sources differ",
+    "ok": false,
+    "why": "This erases the trend and also settles real same-period disagreements without reporting them."
+   },
+   {
+    "t": "Limit the report to the three largest numerical gaps found among all the sources",
+    "ok": false,
+    "why": "The largest gaps may be the time differences, leaving the real disagreement out."
+   }
+  ],
+  "takeaway": "Define a contradiction by matching measure, population and period.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Contradiction report (excerpt)",
+   "lang": "text",
+   "code": "#1  AI tool adoption among nurses\n    Source A (2021 survey): 20%\n    Source B (2025 survey): 45%\n...\n#37 AI tool adoption among nurses\n    Source C (2025 survey): 45%\n    Source D (2025 survey): 18%"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 3,
+  "angle": "give an open-ended search a definition of done",
+  "difficulty": "medium",
+  "stem": "The web search subagent is told to \"research thoroughly.\" On narrow questions it runs 30 searches that keep returning the same three sources. On broad ones it sometimes stops after four. What should the delegation prompt add?",
+  "options": [
+   {
+    "t": "A fixed rule that every research question receives exactly fifteen searches",
+    "ok": false,
+    "why": "A fixed count wastes effort on narrow questions and may still be too few for broad ones."
+   },
+   {
+    "t": "Stopping conditions, such as which subtopics need sources and when to stop on repeats",
+    "ok": true,
+    "why": "They define done in terms of coverage and diminishing returns, so effort follows the question."
+   },
+   {
+    "t": "A request to be even more thorough than before and to leave no relevant source unexamined",
+    "ok": false,
+    "why": "This would lengthen the repetitive runs and still give no point at which to stop."
+   },
+   {
+    "t": "A low maximum turn count, so that runs cannot continue past a safe limit",
+    "ok": false,
+    "why": "A cap bounds runaway work but cuts broad questions short, which is one of the problems."
+   }
+  ],
+  "takeaway": "Tell a search agent what counts as enough, not just to be thorough.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 3,
+  "angle": "require direct support for citations and label derived figures",
+  "difficulty": "medium",
+  "stem": "The report subagent attaches a citation to each sentence. Checkers find citations to pages that discuss the topic but do not state the claim. They also find a growth rate the subagent calculated itself, cited as if a source reported it. The prompt says \"cite your sources.\" Which two instructions should you add? (Select TWO.)",
+  "options": [
+   {
+    "t": "Cite a page for a claim only when that page actually states the claim",
+    "ok": true,
+    "why": "This defines what a valid citation is, which rules out pages that merely share the topic."
+   },
+   {
+    "t": "Mark figures you calculate as derived, and cite the inputs you used",
+    "ok": true,
+    "why": "It stops computed numbers from appearing as sourced facts while keeping them checkable."
+   },
+   {
+    "t": "Prefer the most authoritative page on the topic for every sentence",
+    "ok": false,
+    "why": "An authoritative page on the topic can still fail to state the specific claim."
+   },
+   {
+    "t": "Cite at least two sources for each sentence to strengthen support",
+    "ok": false,
+    "why": "Two topical pages that do not state a claim add no support for it."
+   },
+   {
+    "t": "Delete any sentence whose exact wording appears in no cited page",
+    "ok": false,
+    "why": "Requiring identical wording is too strict and would remove accurate paraphrases."
+   }
+  ],
+  "takeaway": "Define what a citation must show, and mark derived figures as your own.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 4,
+  "angle": "define dead code including dynamic references",
+  "difficulty": "hard",
+  "stem": "An agent is asked to list dead code. It lists functions that a text search shows are never called directly, including handlers that a plugin loader finds by name at runtime. An engineer plans to delete everything listed. What should the instruction require?",
+  "options": [
+   {
+    "t": "List code with no direct callers, and ask the engineer to review each entry carefully",
+    "ok": false,
+    "why": "This keeps the loader-resolved handlers on the list and shifts the whole risk to manual review."
+   },
+   {
+    "t": "List code as dead only after ruling out name-based and configuration references",
+    "ok": true,
+    "why": "The definition matches how this codebase reaches functions, so runtime-loaded handlers no longer qualify."
+   },
+   {
+    "t": "List code as dead only when you are completely certain that nothing can ever use it",
+    "ok": false,
+    "why": "Certainty is not a method, and Claude may feel certain after checking only direct calls."
+   },
+   {
+    "t": "List code that has had no commits for two years, since unused code tends not to change",
+    "ok": false,
+    "why": "Stable code can be heavily used, so age is not evidence that it is dead."
+   }
+  ],
+  "takeaway": "Define terms like dead code by the checks that must pass in this codebase.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 4,
+  "angle": "exclude generated and vendored paths from reports",
+  "difficulty": "easy",
+  "stem": "An agent that reports `FIXME` comments returns hundreds of entries, most from `vendor/` and from generated client code. Engineers want the team's own outstanding work. What is the best change to the request?",
+  "options": [
+   {
+    "t": "Ask it to report only those `FIXME` comments that appear to be the most important",
+    "ok": false,
+    "why": "Importance is vague, and third-party notes could still be judged important."
+   },
+   {
+    "t": "Ask it to stop after the first fifty results so that the list stays easy to read",
+    "ok": false,
+    "why": "The first fifty might all be vendored, hiding the team's own items."
+   },
+   {
+    "t": "Ask it to summarize the hundreds of entries into a few themes for the whole repository",
+    "ok": false,
+    "why": "A summary still mixes third-party notes with the team's own work."
+   },
+   {
+    "t": "Name the vendored and generated paths as out of scope for the search",
+    "ok": true,
+    "why": "The unwanted entries come from identifiable locations, so excluding them leaves the team's own work."
+   }
+  ],
+  "takeaway": "State which parts of a repository are out of scope.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 4,
+  "angle": "require a concrete failing case for each finding",
+  "difficulty": "hard",
+  "stem": "An agent auditing a legacy module reports many \"potential race conditions.\" Engineers spend hours and find most paths are single-threaded. They still want real concurrency bugs, and are willing to read fewer, better-supported findings. What requirement should you add?",
+  "options": [
+   {
+    "t": "Each finding must name the two concurrent paths and an ordering that goes wrong",
+    "ok": true,
+    "why": "Demanding a concrete failure scenario filters out speculation while keeping bugs that can actually be demonstrated."
+   },
+   {
+    "t": "Each finding must include a severity rating chosen from low, medium and high",
+    "ok": false,
+    "why": "Rating a speculative finding does not show that two paths ever run together."
+   },
+   {
+    "t": "Each finding must be written cautiously, using words such as may, might or could",
+    "ok": false,
+    "why": "Hedged wording labels speculation without reducing the hours spent checking it."
+   },
+   {
+    "t": "Each audit must report no more than five race conditions for any one module",
+    "ok": false,
+    "why": "A cap can keep five speculative items and drop a real sixth one."
+   }
+  ],
+  "takeaway": "Require evidence for a finding, such as the concrete sequence that fails.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 4,
+  "angle": "replace a count cap with qualifying criteria",
+  "difficulty": "medium",
+  "stem": "An agent summarizing risks in an unfamiliar service was told to \"report at most five issues\" to reduce noise. On one service it omitted a sixth that was a data loss bug. On another it padded the list with trivia to reach five. What should replace the cap?",
+  "options": [
+   {
+    "t": "A higher cap of twenty, so that serious issues have much more room to appear",
+    "ok": false,
+    "why": "A larger number still cuts off some services and invites more padding on others."
+   },
+   {
+    "t": "A request to report five issues, ordered so that the most severe comes first",
+    "ok": false,
+    "why": "Ordering helps, but a fixed count still invites filler and truncation."
+   },
+   {
+    "t": "A definition of which issues qualify, reporting all of them and none if none do",
+    "ok": true,
+    "why": "Criteria let the list length follow the code, so serious items stay and trivia is not invented."
+   },
+   {
+    "t": "A request to use good judgment about how many issues are worth the reader's time",
+    "ok": false,
+    "why": "This removes the number without supplying any standard to replace it."
+   }
+  ],
+  "takeaway": "Control noise by defining what qualifies, not by fixing how many.",
+  "source": "Exam guide"
+ }
+]

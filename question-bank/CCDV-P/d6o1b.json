@@ -1,0 +1,195 @@
+[
+{"objective":"6.1","angle":"Forecast multi-turn cost with growing resent history","difficulty":"medium",
+"stem":"A product manager budgets a research agent by measuring the cost of its first turn and multiplying by 40, the typical number of turns per task. The agent resends the whole conversation on every turn and uses prompt caching. What is the main flaw in this forecast?",
+"options":[
+{"t":"It ignores that later turns carry a growing history, so input per turn rises and task cost grows much faster than turn count","ok":true,"why":"Each turn resends prior content. Cache reads make it cheaper but not flat, so measuring whole tasks end to end is needed."},
+{"t":"It ignores that prompt caching makes every turn after the first nearly free, so the real cost is far below the forecast","ok":false,"why":"Cache reads are discounted, not free, and each turn also writes new content and pays for output."},
+{"t":"It ignores that output tokens from earlier turns are billed again at the output rate each time they are resent","ok":false,"why":"Earlier output that is resent counts as input on later turns, at input or cache rates, not at the output rate."},
+{"t":"It ignores that the model slows down as history grows, which raises the charge for each turn through longer run time","ok":false,"why":"Messages API charges are per token, not per second. Longer run time does not by itself change the bill."}
+],
+"takeaway":"In agent loops, forecast from whole tasks because resent history makes cost grow faster than turn count.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Attribute a cost jump to output growth from usage data","difficulty":"medium",
+"stem":"Weekly spend for a summarization service nearly doubled after last week's release, on the same model and with the same customers. The team has a day to find the cause and must decide where to look first. Which area does the data point to?",
+"exhibit":{"title":"Usage, weekly averages","lang":"text","code":"                       before     after\nrequests             1,000,000  1,020,000\nuncached input/req         300        310\ncache read/req           2,000      2,010\noutput/req                 450      1,150"},
+"options":[
+{"t":"Caching: the prompt prefix changed in the release, so more input is now billed at full price","ok":false,"why":"Cache reads and uncached input are both almost unchanged, so the prefix is still being hit as before."},
+{"t":"Output: review release changes to effort, thinking or instructions that make responses longer","ok":true,"why":"Output per request rose about 2.5 times while volume and input held steady, and output is the most expensive token type."},
+{"t":"Traffic: customers are sending more requests, so capacity and the forecast both need revising","ok":false,"why":"Request count rose only 2%, which cannot explain spend nearly doubling."},
+{"t":"Input: larger documents are arriving, so chunking or trimming should come before anything else","ok":false,"why":"Total input per request is flat at about 2,300 tokens, so documents have not grown."}
+],
+"takeaway":"Split a cost change into volume, input, cache and output before choosing a lever.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Router switching models mid-conversation loses the cache","difficulty":"medium",
+"stem":"A chat product added a router that picks a model tier for each user message. Cheaper messages now go to a smaller tier, yet the monthly bill rose. Conversations are long, and cache diagnostics on several turns report model_changed. Which change addresses the cause?",
+"options":[
+{"t":"Route each message as now, but raise the cache lifetime to one hour so that entries for both tiers survive","ok":false,"why":"Each model keeps its own cache. Switching still means writing whatever that model has not cached, at the higher 1-hour price."},
+{"t":"Route each message as now, but trim history to the last three turns before calling the smaller tier","ok":false,"why":"Trimming lowers tokens but changes the prefix and loses context. The larger tier's next call is then also likely to miss."},
+{"t":"Choose the tier when a conversation starts and keep it, escalating by exception rather than per message","ok":true,"why":"Caches are per model, so holding the model steady lets long histories be read cheaply instead of rewritten after each switch."},
+{"t":"Remove the cache breakpoints so that switching tiers no longer pays any cache write premium on long histories","ok":false,"why":"Without caching the full history is billed at base input price on every turn, which usually costs much more."}
+],
+"takeaway":"The cache is per model, so route per conversation rather than per turn when histories are long.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"},
+
+{"objective":"6.1","angle":"Router classifier cost exceeding the savings it creates","difficulty":"hard",
+"stem":"A team plans a router: a mid-tier classifier call costing $0.003 per request labels each request easy or hard. Easy ones go to a $0.002 model instead of the current $0.012 model. An offline sample shows 25% are easy and quality holds. Latency is not a concern. What should the team conclude?",
+"options":[
+{"t":"Ship it, since every easy request drops from $0.012 to $0.002 and quality on the sample holds","ok":false,"why":"That ignores the $0.003 paid on every request, including the 75% that still go to the expensive model."},
+{"t":"Ship it, then raise the share labeled easy by loosening the classifier's definition of an easy request","ok":false,"why":"Pushing harder requests to the cheap model trades away the quality the offline sample established, without new evidence."},
+{"t":"Drop routing for good, because a 25% easy share is too small for any router to pay for itself","ok":false,"why":"A cheaper classifier or a simple rule could make this share profitable, since the gross saving is $0.0025 per request."},
+{"t":"Do not ship this design, since it loses money, and test a much cheaper classifier or rule","ok":true,"why":"Average saving is 0.25 times $0.010, or $0.0025, which is below the $0.003 classifier cost paid on every request."}
+],
+"takeaway":"Include the router's own cost on every request when estimating routing savings.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Run at low effort and rerun test failures higher","difficulty":"medium",
+"stem":"An overnight pipeline migrates code files with one model at high effort. Each file has a reliable test suite. A trial at low effort passed 87% of files. Nobody waits for individual results, and the team wants lower cost at the same or better pass rate. What should they try?",
+"options":[
+{"t":"Run every file at medium effort, which splits the difference between the cost of low and high","ok":false,"why":"This accepts some loss of pass rate on every hard file and does not use the test signal to spend more where needed."},
+{"t":"Run every file at low effort, then rerun only the files whose tests fail at high effort","ok":true,"why":"Reliable tests give a failure signal, and the delay on reruns does not matter, so higher effort is paid only for the hard files."},
+{"t":"Add a small model that predicts each file's difficulty and picks the effort level before the run","ok":false,"why":"A predictor adds cost and errors when the tests already reveal which files were hard after a cheap attempt."},
+{"t":"Keep high effort and move the pipeline to a smaller model tier to cut the per-token price","ok":false,"why":"No trial supports the smaller tier's pass rate here, while the low-effort result on the current model is measured."}
+],
+"takeaway":"With a reliable checker and no latency pressure, try cheap first and escalate only failures.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Retrying truncated responses at the same cap wastes spend","difficulty":"medium",
+"stem":"A report generator retries any failed job up to three times. Logs show many jobs ending at the output limit on every attempt. Earlier evals showed that lowering effort makes the reports noticeably worse. Which change best cuts wasted spend?",
+"exhibit":{"title":"Job log","lang":"text","code":"job 881 attempt 1  stop_reason=max_tokens  out=4096\njob 881 attempt 2  stop_reason=max_tokens  out=4096\njob 881 attempt 3  stop_reason=max_tokens  out=4096\njob 881 FAILED     billed_output=12288"},
+"options":[
+{"t":"Lower the effort level so that thinking takes up less of the output limit on each attempt","ok":false,"why":"This would leave more room, but the earlier evals show that lower effort makes these reports noticeably worse."},
+{"t":"Reduce retries from three to one, so that each failing job bills fewer output tokens","ok":false,"why":"It halves the waste on doomed jobs but still fails them, and it removes retries that help with real transient errors."},
+{"t":"Raise max_tokens and stop retrying length stops unchanged, treating them as a separate case","ok":true,"why":"The same cap truncates again. Billing follows tokens generated, so a higher cap costs more only when the report needs it."},
+{"t":"Keep the cap and add exponential backoff between attempts so that later tries have a better chance","ok":false,"why":"Backoff helps with rate limits and overload. A length limit is not transient and waiting does not change it."}
+],
+"takeaway":"Do not retry a max_tokens stop with the same cap.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Small-tier long-context price threshold in agent loops","difficulty":"hard",
+"stem":"A document agent runs on Haiku 5.5. Its prompts cost $0.10 per million input tokens up to 100,000 tokens, but a request over that size pays five times as much, cached input included. Loops often reach 140,000 tokens, growing about 8,000 per turn, and quality tests pass after compaction. What should change?",
+"options":[
+{"t":"Trigger compaction comfortably below 100,000 tokens, allowing for the largest per-turn growth","ok":true,"why":"Each request is priced by its own prompt length, so staying under the threshold avoids the five-times rate, and tests show compaction is safe."},
+{"t":"Cache the history more aggressively so that tokens above 100,000 are billed at the cache-read rate","ok":false,"why":"Cache reads count toward prompt length, so the request is still over the threshold and pays the higher rates."},
+{"t":"Move the loop to Sonnet 5.6, which has no long-context surcharge on requests of this size","ok":false,"why":"Sonnet lists $2 per million input, far above even Haiku's long-prompt rate of $0.50, with no quality problem to solve."},
+{"t":"Lower max_tokens so that the prompt plus the response stays under 100,000 tokens on each turn","ok":false,"why":"The threshold is set by prompt length. Capping the response does not shrink a 140,000-token prompt."}
+],
+"takeaway":"On Haiku 5.5, keep each request's prompt under 100,000 tokens by compacting early.",
+"source":"https://platform.claude.com/docs/en/about-claude/pricing"},
+
+{"objective":"6.1","angle":"Concurrent requests overshooting a tenant budget check","difficulty":"hard",
+"stem":"A gateway checks each tenant's remaining budget before every Claude call and records actual cost after the response. One tenant fired 300 long requests at once and ended far over budget, although every request passed the check. The budget is a contractual hard limit. What should change?",
+"options":[
+{"t":"Refresh the balance from the daily cost report before each check so that the figure is authoritative","ok":false,"why":"A daily report lags far behind a burst. Requests in flight would still be invisible when the check runs."},
+{"t":"Atomically reserve each call's worst-case cost before sending it, then settle to actual usage afterwards","ok":true,"why":"Reservations make in-flight spend visible to later checks. Using max_tokens and input size bounds the worst case."},
+{"t":"Add a per-tenant requests-per-minute limit so that a single tenant cannot send so many calls at once","ok":false,"why":"This slows bursts but does not bound cost. Allowed requests can still be large enough to pass the budget together."},
+{"t":"Keep the check but stop the tenant when recorded spend reaches 80%, leaving room for calls in flight","ok":false,"why":"A fixed margin has no relation to burst size. A larger burst than 20% of budget overshoots just as before."}
+],
+"takeaway":"Hard budgets need atomic reservation before the call and reconciliation after it.",
+"source":"Exam guide"},
+
+{"objective":"6.1","angle":"Over-budget behavior constrained by a fixed-model contract","difficulty":"medium",
+"stem":"A compliance vendor's enterprise contract says every answer comes from the validated model and settings, and that customers approve any extra charges. A tenant will exhaust its monthly allowance midway through an audit week. What should the system do when the allowance runs out?",
+"options":[
+{"t":"Route the tenant to a smaller tier for the rest of the month so that the audit work continues","ok":false,"why":"This would be the usual graceful degradation, but the contract requires the validated model for every answer."},
+{"t":"Keep the model but drop to low effort so that the remaining work costs far less per answer","ok":false,"why":"Effort is one of the validated settings, so changing it silently breaks the contract as a model change would."},
+{"t":"Pause new requests with a clear message and ask the customer to approve more spend to continue","ok":true,"why":"It keeps the validated configuration and respects the approval clause. Warning before the limit would reduce the disruption."},
+{"t":"Continue at full service and add the overage to the invoice, since the audit week cannot be interrupted","ok":false,"why":"Charging without approval breaks the second contract term, however urgent the work looks."}
+],
+"takeaway":"What happens at a budget limit is a product and contract decision, not only a cost one.",
+"source":"Exam guide"},
+
+{"objective":"6.1","angle":"Workspace spend limits for a few internal units","difficulty":"easy",
+"stem":"Four business units each run their own Claude service with separate code and teams. Finance wants a hard monthly spending cap per unit and separate cost reporting. No per-end-user limits are needed, and there is little engineering time. What is the simplest adequate design?",
+"options":[
+{"t":"Give each unit its own workspace and API keys, and set a monthly spend limit on each workspace","ok":true,"why":"Built-in workspace limits and reporting meet both needs for four units with no custom metering service."},
+{"t":"Build a shared gateway that meters each unit's tokens and blocks calls when its budget is used","ok":false,"why":"A gateway suits thousands of tenants or fine-grained rules. Here it rebuilds a feature the platform already offers."},
+{"t":"Share one workspace and have each unit add its name to the system prompt for later cost analysis","ok":false,"why":"Prompt text does not split cost reports or enforce a cap, and it changes the prefix each unit sends."},
+{"t":"Set a single organization spend limit and split the invoice between units by their headcount","ok":false,"why":"One limit stops all four units together, and headcount says nothing about which unit used the tokens."}
+],
+"takeaway":"For a handful of internal units, workspaces with spend limits are enough.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workspaces"},
+
+{"objective":"6.1","angle":"Spend limit errors must not be retried like rate limits","difficulty":"medium",
+"stem":"A nightly background worker treats every failed Claude call with exponential backoff. Since this morning every call from one workspace fails, and the queue of retries keeps growing. Other workspaces work. What should the error handler do for this response?",
+"exhibit":{"title":"Error response","lang":"json","code":"HTTP/1.1 400 Bad Request\n{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"invalid_request_error\",\n    \"message\": \"You have reached your specified\n      workspace API usage limits. You will regain\n      access on 2027-02-01 at 00:00 UTC.\"\n  }\n}"},
+"options":[
+{"t":"Increase the maximum backoff to several minutes so that the queued calls eventually get through","ok":false,"why":"The block lasts until the stated reset or until the limit is raised, so retries at any spacing keep failing."},
+{"t":"Stop retrying, hold the jobs, and alert an owner to raise the limit or wait for the reset","ok":true,"why":"This is a configured spend limit, not a transient fault. A person must decide to raise it, or work resumes at reset."},
+{"t":"Fix the request body, since a 400 invalid_request_error means the payload is malformed","ok":false,"why":"The status is often payload related, but the message here states that a workspace usage limit was reached."},
+{"t":"Move the worker to another workspace's API key automatically so that processing can continue","ok":false,"why":"That bypasses a budget control that someone set on purpose and charges another team for this work."}
+],
+"takeaway":"A spend-limit error is a budget event to surface, not a transient error to retry.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+
+{"objective":"6.1","angle":"Workspace split isolating the prompt cache","difficulty":"medium",
+"stem":"An agency moved its 30 clients from one workspace into 30 separate workspaces for billing. Every request still begins with the same 40,000-token instruction block, sent the same way. Cache writes rose sharply, and most clients send only a few requests per hour. What explains the change?",
+"options":[
+{"t":"Caches are tied to each API key, so any new key starts empty until it has been in use for a day","ok":false,"why":"Keys in one workspace share its cache, and there is no day-long warm-up. The boundary that matters is the workspace."},
+{"t":"Moving to new workspaces changed the tool order, which broke the prefix for every client at once","ok":false,"why":"Nothing says tools changed, and the stem states requests are sent the same way. A one-time change would not persist."},
+{"t":"Each workspace now builds its own cache, so low-traffic clients often find no live entry to read","ok":true,"why":"On the Claude API caches are isolated by workspace. The shared block is written again per client and expires between sparse requests."},
+{"t":"Each workspace has lower rate limits, and throttled requests are billed as cache writes on retry","ok":false,"why":"Rate limiting rejects requests rather than changing how accepted input is billed."}
+],
+"takeaway":"Splitting workspaces also splits prompt caches, which matters for shared prefixes with sparse traffic.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.1","angle":"Pre-flight token counting to protect tenant allowance","difficulty":"easy",
+"stem":"A tenant can upload any file and ask a question about it. Occasionally one huge upload consumes most of the tenant's monthly allowance in a single call. The product team wants to warn the user before the money is spent. What should the service do?",
+"options":[
+{"t":"Send the call with max_tokens set to 1 first and read the input size from the usage field","ok":false,"why":"That call is billed for the whole input, which is the cost the team is trying to avoid before warning."},
+{"t":"Estimate tokens from the file size in bytes and warn when it passes a fixed number of megabytes","ok":false,"why":"Bytes map poorly to tokens across PDFs, images and text, so warnings would be wrong in both directions."},
+{"t":"Read the usage field after each response and warn the user when an upload turns out to be large","ok":false,"why":"This is accurate but arrives after the spend, which does not meet the requirement to warn first."},
+{"t":"Call the token counting endpoint with the same content and warn if the estimate is large","ok":true,"why":"Token counting is free, has its own rate limit and estimates input before any generation is billed."}
+],
+"takeaway":"Use token counting to check a large request against a budget before sending it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/token-counting"},
+
+{"objective":"6.1","angle":"Inputs required for an agentic cost forecast","difficulty":"medium",
+"stem":"A team has so far collected only one-turn averages for input and output tokens and must forecast the monthly cost of an agent that loops over tools until a task is done. Which two further measurements matter most for the forecast? (Select TWO.)",
+"options":[
+{"t":"How model turns per task are distributed in realistic runs, including the long tail","ok":true,"why":"Cost scales with turns and resent history, and a few very long tasks can carry a large share of spend."},
+{"t":"How input splits into uncached, cache-write and cache-read tokens across whole tasks","ok":true,"why":"These are priced very differently, so the same total input can cost many times more or less."},
+{"t":"The size of the model's context window compared with the largest prompt seen","ok":false,"why":"This matters for feasibility, but billing follows tokens actually used rather than the window size."},
+{"t":"The max_tokens value configured for requests, multiplied by the expected turns","ok":false,"why":"A cap is not consumption. Output is billed for what is generated, which the usage fields already report."},
+{"t":"The requests-per-minute limit of the organization's current usage tier","ok":false,"why":"Rate limits affect throughput and capacity planning, not the price paid per task."}
+],
+"takeaway":"Agent forecasts need the turns-per-task distribution and the cache mix, not single-turn averages.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Two independent cache breakers in an agent fleet","difficulty":"hard",
+"stem":"A fleet of support agents reads only 20% of its input from cache. Tasks have many turns a few seconds apart. Review finds the two facts below, and both must be fixed without weakening access control. Which two changes should be made? (Select TWO.)",
+"exhibit":{"title":"Request builder notes","lang":"text","code":"system[0]: \"Queue depth now: {n}. You are a support agent...\"\ntools: filtered per turn to the actions the current\n       user is allowed to take right now"},
+"options":[
+{"t":"Move the queue depth to the newest user turn, after the last cache breakpoint","ok":true,"why":"A value at the start of the system prompt changes the prefix on each request. Placed late, it leaves earlier content reusable."},
+{"t":"Send one fixed tool list on every turn and check permission when a tool runs","ok":true,"why":"Changing tools invalidates the whole prefix. Enforcing permission at execution keeps access control and keeps the cache."},
+{"t":"Switch every breakpoint to the 1-hour lifetime so entries last across many turns","ok":false,"why":"Turns are seconds apart, so entries are not expiring. A longer lifetime also costs more to write."},
+{"t":"Add breakpoints after the tools and after the system prompt to isolate the parts","ok":false,"why":"Breakpoints cannot save a prefix that differs from the start, since both changing items sit at or before them."},
+{"t":"Pre-warm the cache every four minutes with a request that generates no output","ok":false,"why":"Pre-warming refreshes an entry that real requests must match. These requests differ from turn to turn."}
+],
+"takeaway":"Keep per-request values late and the tool list constant; enforce permissions at execution time.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Estimate batch savings on only the deferrable share","difficulty":"easy",
+"stem":"A company spends $60,000 a month on Claude. By cost, 40% is an overnight enrichment job that nobody waits for, and 60% is interactive chat. The team will move suitable work to the Message Batches API. Ignoring other changes, what monthly saving should they forecast?",
+"options":[
+{"t":"About $30,000, since the Batches API halves the price of the company's token usage","ok":false,"why":"The discount applies only to requests sent in batches, and the interactive 60% cannot wait for batch results."},
+{"t":"About $12,000, since half price applies to the $24,000 that can be moved into batches","ok":true,"why":"Only the overnight job is deferrable. Its $24,000 at 50% off saves $12,000, or 20% of the total."},
+{"t":"About $24,000, since the whole overnight job can be removed from the real-time bill","ok":false,"why":"Moved work is still billed, at half price, so the saving is half of that amount."},
+{"t":"About $6,000, since batch discounts cover input tokens while output keeps full price","ok":false,"why":"The batch discount applies to output as well as input, so halving the input alone understates it."}
+],
+"takeaway":"Apply the batch discount only to the share of spend that can wait.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.1","angle":"Skip tool deferral when cached definitions cost little","difficulty":"hard",
+"stem":"An agent sends 40,000 tokens of tool definitions. A teammate proposes tool search to defer them. The model charges $2 per million input tokens, cache reads at 0.05x, and $10 per million output tokens. The goal is the biggest cost cut this sprint. What do these figures support?",
+"exhibit":{"title":"Typical request","lang":"text","code":"cache_read_input_tokens       44,000\ncache_creation_input_tokens      600\ninput_tokens                     200\noutput_tokens                  5,500\nanswer text users read: about 500 tokens"},
+"options":[
+{"t":"Adopt tool search first, because definitions are most of the input tokens on every request","ok":false,"why":"They dominate the count but, read from cache, cost about $0.004, far below the $0.055 spent on output."},
+{"t":"Move to the 1-hour cache lifetime first, so that the definitions are written to cache less often","ok":false,"why":"Writes here are about 600 tokens per request, so the cache is already working and there is little to gain."},
+{"t":"Tackle output first: find why 5,500 tokens are generated when users read about 500","ok":true,"why":"Output is about $0.055 per request against under $0.01 for all input, so effort and response length hold the savings."},
+{"t":"Drop caching of the tool definitions and send only those relevant to the latest user message","ok":false,"why":"A changing tool list invalidates the cache, and uncached input at full price would cost more."}
+],
+"takeaway":"Rank levers by dollars, not token counts; cached input can be a minor cost.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"}
+]

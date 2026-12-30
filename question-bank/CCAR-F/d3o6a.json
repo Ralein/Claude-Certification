@@ -1,0 +1,327 @@
+[
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "print flag stops a pipeline job hanging for input",
+  "difficulty": "easy",
+  "stem": "A new pipeline step runs `claude \"Review the diff for security bugs\"`. The job produces no result and is killed by the runner after 60 minutes. The logs suggest the process started normally and then sat waiting for someone to type. What should you change?",
+  "options": [
+   {
+    "t": "Add the `-p` flag so the command runs non-interactively, prints its result and exits",
+    "ok": true,
+    "why": "Without print mode the command opens an interactive session, which waits for a user who does not exist on a CI runner."
+   },
+   {
+    "t": "Add `--max-turns 10` so the session is forced to end once it has used ten turns",
+    "ok": false,
+    "why": "The turn limit applies in print mode. The job is stuck because it opened an interactive session, not because it loops."
+   },
+   {
+    "t": "Add `--allowedTools \"Read,Grep\"` so that no permission prompt can ever block the job",
+    "ok": false,
+    "why": "Pre-approving tools helps with permission requests, but an interactive session still waits for the next user message."
+   },
+   {
+    "t": "Add `--output-format json` so that the runner receives a result it is able to parse",
+    "ok": false,
+    "why": "An output format shapes what print mode returns. It does not turn an interactive session into a run that exits."
+   }
+  ],
+  "takeaway": "Use -p for any Claude Code call that runs without a person at the terminal.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "JSON schema output for posting inline PR comments",
+  "difficulty": "easy",
+  "stem": "Your review job must post each finding as an inline comment on the correct file and line. A script currently splits Claude's prose answer with regular expressions, and it breaks whenever the wording or layout changes. Which change is the most reliable?",
+  "options": [
+   {
+    "t": "Add an instruction to the prompt asking for one finding per line, written as `path:line: message`",
+    "ok": false,
+    "why": "This makes parsing easier most of the time, but nothing enforces the layout, so the script can still break."
+   },
+   {
+    "t": "Run with `--output-format json` and a `--json-schema` that defines the file, line and issue of each finding",
+    "ok": true,
+    "why": "The schema yields validated structured output that the script can read directly, with no dependence on the wording of prose."
+   },
+   {
+    "t": "Run with `--output-format json` and keep the current regular expressions on the `result` field",
+    "ok": false,
+    "why": "The envelope becomes JSON, but the findings inside `result` are still free prose with the same fragility."
+   },
+   {
+    "t": "Add three sample findings to the prompt so that the model keeps a consistent comment layout",
+    "ok": false,
+    "why": "Examples improve consistency but do not guarantee a shape, and a posting script needs a guaranteed one."
+   }
+  ],
+  "takeaway": "When a script consumes the output, request schema-validated JSON instead of parsing prose.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "CLAUDE.md gives CI test generation the fixture conventions",
+  "difficulty": "medium",
+  "stem": "A nightly job has Claude Code write missing unit tests. Reviewers reject most of them because they build database objects by hand, although the repository has shared fixture factories. Developers know this from an onboarding wiki. The CI checkout contains no project instruction file. What is the best fix?",
+  "options": [
+   {
+    "t": "Add a second job step that asks Claude to rewrite any hand-built objects after the tests are generated",
+    "ok": false,
+    "why": "This repairs output afterward and still gives Claude no information about which factories exist or how they are used."
+   },
+   {
+    "t": "Put the factory guidance in each developer's `~/.claude/CLAUDE.md` so their sessions follow it",
+    "ok": false,
+    "why": "User-level memory lives on developer machines. The CI runner never reads it, so the nightly job stays unchanged."
+   },
+   {
+    "t": "Document the testing standards and available fixtures in a committed project `CLAUDE.md`",
+    "ok": true,
+    "why": "CI runs load the project instruction file from the checkout, so the job learns the factories and conventions before writing tests."
+   },
+   {
+    "t": "Raise the job's effort level so that Claude explores the repository more thoroughly before writing",
+    "ok": false,
+    "why": "More exploration might find the factories, but the wiki rules about using them are not in the repository at all."
+   }
+  ],
+  "takeaway": "Project context for CI runs belongs in a committed CLAUDE.md.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "independent instance reviews code the session generated",
+  "difficulty": "medium",
+  "stem": "A pipeline has Claude Code implement a small ticket and then, in the same session, asks it to review its own diff. The review almost always approves. Human reviewers later find flawed assumptions that Claude had stated while planning the change. Which change addresses the cause?",
+  "options": [
+   {
+    "t": "Ask the same session to think harder and to criticize its own work before it gives approval",
+    "ok": false,
+    "why": "The session still holds the reasoning that produced the assumptions, so it tends to confirm them rather than question them."
+   },
+   {
+    "t": "Add a checklist of past defect types to the review prompt and keep the existing session",
+    "ok": false,
+    "why": "A checklist helps with known defect types, but the reviewer remains anchored on its own earlier decisions."
+   },
+   {
+    "t": "Resume the session in a later job so that time and a new prompt separate writing from review",
+    "ok": false,
+    "why": "Resuming restores the whole conversation history, including the original reasoning, so nothing about the context is independent."
+   },
+   {
+    "t": "Run the review in a fresh invocation that receives the diff and ticket but not the history",
+    "ok": true,
+    "why": "A reviewer without the generation context judges the code on its own merits and is more likely to challenge the assumptions."
+   }
+  ],
+  "takeaway": "Review generated code with an instance that did not write it.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "pass prior findings on re-review to avoid duplicates",
+  "difficulty": "medium",
+  "stem": "Your review job runs on every push to a pull request. After a developer pushes a small fix, the job posts the same five comments again, including two that were already resolved. The team wants to keep full review coverage of the branch. What should you change?",
+  "options": [
+   {
+    "t": "Include the earlier findings in the prompt and ask Claude to report only new or still unaddressed issues",
+    "ok": true,
+    "why": "With the previous comments in context, Claude can compare them with the current code and skip what is already reported or fixed."
+   },
+   {
+    "t": "Review only the lines changed by the latest push instead of the whole branch diff each time",
+    "ok": false,
+    "why": "This cuts repeats but loses the full coverage the team wants, including interactions between the new fix and earlier changes."
+   },
+   {
+    "t": "Resume one long-lived session per pull request so that Claude remembers each earlier review",
+    "ok": false,
+    "why": "A session stores conversation on a runner, which is fragile across CI jobs, and it anchors the reviewer on its earlier conclusions."
+   },
+   {
+    "t": "Instruct Claude to be conservative and report a finding only when it is highly confident",
+    "ok": false,
+    "why": "Real issues from earlier runs can still be confident findings, so they would be posted again, and some new ones could be lost."
+   }
+  ],
+  "takeaway": "Give a re-review the earlier findings and ask only for what is new or unresolved.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "provide existing tests so generation avoids duplicates",
+  "difficulty": "medium",
+  "stem": "A job asks Claude Code to propose tests for each changed source file. The prompt contains only the changed file, and the run has no file tools. About half the proposals repeat scenarios that the matching test file already covers. What is the most direct fix?",
+  "options": [
+   {
+    "t": "Ask for twice as many proposals so that enough new scenarios remain after filtering",
+    "ok": false,
+    "why": "This produces more duplicates along with any new ideas and moves the filtering work to reviewers."
+   },
+   {
+    "t": "Include the existing test file in the context and ask for scenarios it does not cover",
+    "ok": true,
+    "why": "Claude cannot avoid what it cannot see. Supplying the current tests lets it target real gaps in coverage."
+   },
+   {
+    "t": "Add a rule to `CLAUDE.md` that says generated tests must never duplicate existing tests",
+    "ok": false,
+    "why": "The rule states the goal but, with no file tools and no test content, Claude cannot know what already exists."
+   },
+   {
+    "t": "Compare proposals with existing test names in a script and drop the ones that match",
+    "ok": false,
+    "why": "Names differ for the same scenario, so matching them misses many duplicates and can drop tests that are new."
+   }
+  ],
+  "takeaway": "Show the existing tests to whatever generates new ones.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 3,
+  "angle": "structured output is read from structured_output field",
+  "difficulty": "medium",
+  "stem": "A CI job asks Claude to summarize citation problems in a generated research report as schema-validated JSON. The run succeeds, but the next step reports that no problems array exists. Using the script and response shown, what is wrong?",
+  "exhibit": {
+   "title": "Job script and response",
+   "lang": "bash",
+   "code": "out=$(claude -p \"Check citations in report.md\" \\\n  --output-format json \\\n  --json-schema \"$SCHEMA\")\necho \"$out\" | jq '.result | fromjson | .problems'\n\n# response (trimmed)\n{ \"subtype\": \"success\", \"is_error\": false,\n  \"result\": \"I found two citation problems.\",\n  \"structured_output\": { \"problems\": [ {...}, {...} ] } }"
+  },
+  "options": [
+   {
+    "t": "The schema was rejected, so Claude fell back to answering in ordinary prose for this run",
+    "ok": false,
+    "why": "An invalid schema makes the command exit with an error. This run succeeded and returned validated data."
+   },
+   {
+    "t": "The command needs `--output-format text` so that only the schema JSON is written to stdout",
+    "ok": false,
+    "why": "Schema-validated output is requested with the JSON format, which wraps it in an envelope with metadata."
+   },
+   {
+    "t": "The script parses `result`, while the validated object is in the `structured_output` field",
+    "ok": true,
+    "why": "The response shows prose in `result` and the schema-conforming object in `structured_output`, which the script should read."
+   },
+   {
+    "t": "The prompt should demand JSON only, so that `result` holds the object the script expects",
+    "ok": false,
+    "why": "The validated object already exists in another field. Forcing prose into JSON rebuilds what the schema option provides."
+   }
+  ],
+  "takeaway": "With --json-schema, read structured_output rather than result.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 6,
+  "angle": "check is_error before trusting a result",
+  "difficulty": "hard",
+  "stem": "A pipeline runs Claude Code to validate extraction samples and publishes the text in `result` to a dashboard. One morning the dashboard shows an authentication error message as if it were the validation summary. The script gates on the field shown below. What should the gate check instead?",
+  "exhibit": {
+   "title": "Gate and response",
+   "lang": "bash",
+   "code": "if [ \"$(jq -r .subtype out.json)\" = \"success\" ]; then\n  publish \"$(jq -r .result out.json)\"\nfi\n\n# out.json (trimmed)\n{ \"subtype\": \"success\",\n  \"is_error\": true,\n  \"result\": \"Failed to authenticate. API Error: 401\" }"
+  },
+  "options": [
+   {
+    "t": "Check that `result` is a non-empty string before the text is passed to the dashboard",
+    "ok": false,
+    "why": "The error message is a non-empty string, so this check would publish exactly the same bad content."
+   },
+   {
+    "t": "Check that `is_error` is false before `result` is treated as an answer from Claude",
+    "ok": true,
+    "why": "Here the subtype reads success while `is_error` is true, so only the error flag reveals that the run failed."
+   },
+   {
+    "t": "Check that `result` does not contain the words \"API Error\" before publishing the summary",
+    "ok": false,
+    "why": "String matching catches this message but misses differently worded failures and may block a legitimate summary about errors."
+   },
+   {
+    "t": "Check that `session_id` is present, since a failed run would not have created a session",
+    "ok": false,
+    "why": "A session identifier says a session exists, not that the run produced a valid answer."
+   }
+  ],
+  "takeaway": "A success subtype is not enough: check is_error before using result.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 1,
+  "angle": "pre-approve needed tools in unattended runs",
+  "difficulty": "medium",
+  "stem": "A CI job replays past tickets through `claude -p` with your support MCP server pointed at a test backend. The run exits normally, but every transcript says the agent could not call `lookup_order` because permission was not granted. No one can answer prompts. What is the appropriate fix?",
+  "options": [
+   {
+    "t": "Add `--permission-mode acceptEdits` so the run stops asking for approval during replay",
+    "ok": false,
+    "why": "That mode covers file edits and a few filesystem commands. It does not approve calls to your MCP tools."
+   },
+   {
+    "t": "Add an instruction stating that all support tools are approved for use during this test",
+    "ok": false,
+    "why": "Permission is enforced by Claude Code, not by the model, so a prompt statement cannot grant access."
+   },
+   {
+    "t": "Add `--dangerously-skip-permissions` so that no tool call in the job gets denied",
+    "ok": false,
+    "why": "It would work, but it approves every action on the runner when the job needs only a few known tools."
+   },
+   {
+    "t": "Pass `--allowedTools` that names the specific support MCP tools the ticket replay is meant to exercise",
+    "ok": true,
+    "why": "Listed tools run without a prompt, which is what an unattended run needs, and the grant stays limited to them."
+   }
+  ],
+  "takeaway": "In unattended runs, pre-approve exactly the tools the job needs.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "budget cap for spend and job timeout for hangs",
+  "difficulty": "hard",
+  "stem": "A CI refactoring job runs `claude -p` and lets it delegate to subagents. Finance requires that a run stop when its estimated API spend reaches a set amount, including delegated work. Separately, a run once sat for hours waiting on a hung integration test and blocked the runner. Which two controls should you add? (Select TWO.)",
+  "options": [
+   {
+    "t": "Set `--max-budget-usd` with some headroom below the amount that finance will tolerate",
+    "ok": true,
+    "why": "It stops the run on estimated spend, including subagents. Headroom matters because spend can pass the cap."
+   },
+   {
+    "t": "Set `--max-turns` to a value that typical successful runs have rarely needed in the past",
+    "ok": false,
+    "why": "It limits turns, not dollars or minutes. A single turn can hang on a test, and turns vary widely in cost."
+   },
+   {
+    "t": "Set a job-level timeout in the CI system that is comfortably longer than a normal run",
+    "ok": true,
+    "why": "A wall-clock limit outside Claude ends a stuck job regardless of spend, which a budget cap cannot do while nothing is billed."
+   },
+   {
+    "t": "Set a smaller model with `--model` so that each request in the run costs a lot less",
+    "ok": false,
+    "why": "A cheaper model slows spending but gives no stopping point for cost, and does nothing about a hung test."
+   },
+   {
+    "t": "Set a `CLAUDE.md` rule telling Claude to stop working once the run becomes expensive or slow",
+    "ok": false,
+    "why": "Guidance is not enforced, and Claude has no reliable view of billed spend or of the runner's time limits."
+   }
+  ],
+  "takeaway": "Cap spend with a budget flag and cap hangs with a wall-clock timeout.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ }
+]

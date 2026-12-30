@@ -1,0 +1,853 @@
+[
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "bare mode for reproducibility while passing criteria explicitly",
+  "difficulty": "hard",
+  "stem": "Review results differ between your self-hosted runners because each has leftover hooks and MCP servers in its home directory. The team's review criteria live in the committed `CLAUDE.md`. The job needs no hooks or MCP servers, authenticates with an API key, and must behave the same everywhere. What should you do?",
+  "options": [
+   {
+    "t": "Add `--bare` and keep the prompt unchanged, so that nothing on the runner can affect the review",
+    "ok": false,
+    "why": "Bare mode also skips the committed `CLAUDE.md`, so the job would become consistent but lose the team's review criteria."
+   },
+   {
+    "t": "Add `--bare` and pass the criteria file explicitly with `--append-system-prompt-file`",
+    "ok": true,
+    "why": "Bare mode ignores whatever each runner has installed, and the flag restores the one piece of context the job needs."
+   },
+   {
+    "t": "Keep the current flags and copy the review criteria into each runner's `~/.claude/CLAUDE.md`",
+    "ok": false,
+    "why": "This adds another per-machine file and leaves the stray hooks and servers that cause the differences."
+   },
+   {
+    "t": "Keep the current flags and add a step that deletes hook settings in each runner's home directory",
+    "ok": false,
+    "why": "It handles one known kind of leftover, but MCP servers, skills and memory on the runner would still be loaded."
+   }
+  ],
+  "takeaway": "Bare mode gives reproducibility, and you pass back exactly the context the job needs.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "bare mode silently drops hooks a pipeline relies on",
+  "difficulty": "medium",
+  "stem": "A test-generation job relied on a committed `PostToolUse` hook that formats every file Claude writes. Last week someone added `--bare` to speed up startup. Since then the job passes, but generated files arrive unformatted and fail the lint stage. What is the right fix?",
+  "options": [
+   {
+    "t": "Pass the same hook with `--settings` so that bare mode picks it up and runs it after writes",
+    "ok": false,
+    "why": "Hooks do not run in bare mode even when they are passed through a settings file on the command line."
+   },
+   {
+    "t": "Add a line to the prompt asking Claude to run the formatter after each file that it writes",
+    "ok": false,
+    "why": "This makes formatting depend on the model remembering it, where the job previously had a guaranteed step."
+   },
+   {
+    "t": "Remove `--bare` for this job so that the committed project hook is discovered and run again",
+    "ok": true,
+    "why": "Bare mode skips hooks. This job depends on one, so the small startup saving is not worth losing it."
+   },
+   {
+    "t": "Change the hook from `PostToolUse` to `Stop` so it runs once when the whole run has finished",
+    "ok": false,
+    "why": "A different event does not help, because bare mode runs no hooks of either kind from the project."
+   }
+  ],
+  "takeaway": "Do not use bare mode for a run that needs hooks.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "untrusted pull requests can run repository hooks and servers",
+  "difficulty": "hard",
+  "stem": "Your public repository runs `claude -p` on every pull request, including ones from forks. The job checks out the contributor's branch and then starts the review. A security engineer asks what the contributor could influence before Claude reads any code. Which two statements are correct? (Select TWO.)",
+  "options": [
+   {
+    "t": "Hooks defined in the branch's `.claude/settings.json` can run, even though the folder was never trusted",
+    "ok": true,
+    "why": "Without bare mode, print mode runs project hooks with no trust dialog, so a contributor's edit can execute commands on the runner."
+   },
+   {
+    "t": "Servers listed in the branch's `.mcp.json` can be connected without any approval prompt",
+    "ok": true,
+    "why": "Print mode connects project MCP servers with no per-server prompt, so the branch controls what gets launched or contacted."
+   },
+   {
+    "t": "Nothing runs from the branch, because print mode shows a trust dialog that fails closed",
+    "ok": false,
+    "why": "Print mode shows no workspace trust dialog at all, so there is no dialog that could fail closed."
+   },
+   {
+    "t": "Passing `--max-turns 1` prevents any branch configuration from having an effect on the runner",
+    "ok": false,
+    "why": "Turn limits bound the agent loop. Hooks and server startup come from configuration, not from agent turns."
+   },
+   {
+    "t": "Adding a sentence that says to ignore repository instructions disables the branch's hooks",
+    "ok": false,
+    "why": "Hooks are executed by Claude Code itself, so nothing written in the prompt can switch them off."
+   }
+  ],
+  "takeaway": "For untrusted checkouts, stop repository configuration from loading, for example with bare mode.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "restrict tool set rather than pre-approve for reviewers",
+  "difficulty": "hard",
+  "stem": "A review job must never change files. It passes `--allowedTools \"Read,Grep,Glob\"`, yet the log shows a successful `Edit`. The repository's committed settings contain an allow rule for `Edit`, which developers want to keep for daily work. What should the job add?",
+  "exhibit": {
+   "title": "Job log",
+   "lang": "text",
+   "code": "claude -p \"$PROMPT\" --allowedTools \"Read,Grep,Glob\"\n  tool_use  Read  src/pay/total.ts\n  tool_use  Edit  src/pay/total.ts   -> ok\n  result    \"Fixed the rounding issue I found.\""
+  },
+  "options": [
+   {
+    "t": "`--disallowedTools \"Edit\"` to deny the one editing tool that appears in the job log",
+    "ok": false,
+    "why": "This blocks `Edit` but leaves `Write` and `Bash` available, either of which can still change files."
+   },
+   {
+    "t": "`--tools \"Read,Grep,Glob\"` to limit which built-in tools exist for this run",
+    "ok": true,
+    "why": "Pre-approval does not remove tools. Restricting the built-in set leaves Claude with no way to edit, without touching committed settings."
+   },
+   {
+    "t": "`--permission-mode plan` while keeping the current list of allowed tools",
+    "ok": false,
+    "why": "Plan mode steers toward investigation, but the job's need is a fixed set of tools rather than a working style."
+   },
+   {
+    "t": "`--append-system-prompt` text stating that this job is review-only and must not edit",
+    "ok": false,
+    "why": "An instruction lowers the chance of edits but cannot guarantee the never that the job requires."
+   }
+  ],
+  "takeaway": "allowedTools pre-approves; --tools limits what is available.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "dontAsk mode for locked-down CI runs",
+  "difficulty": "medium",
+  "stem": "A dependency-check job runs on a shared runner. Security wants anything that is not explicitly allowed to be denied, with no model-based judgment about whether an unlisted action is safe. The job lists its test command in `--allowedTools`. Which permission mode fits?",
+  "options": [
+   {
+    "t": "`auto`, so that a classifier reviews each unlisted action and blocks the risky ones",
+    "ok": false,
+    "why": "The classifier makes a judgment and can approve unlisted actions, which security has ruled out for this job."
+   },
+   {
+    "t": "`acceptEdits`, so that file changes proceed while other commands still need a rule",
+    "ok": false,
+    "why": "This approves edits and some filesystem commands that were never listed, which contradicts the requirement."
+   },
+   {
+    "t": "`bypassPermissions`, combined with deny rules for the commands that security fears",
+    "ok": false,
+    "why": "This allows everything except what is denied, the reverse of allowing only what is listed."
+   },
+   {
+    "t": "`dontAsk`, so that calls which would otherwise prompt are denied without asking",
+    "ok": true,
+    "why": "Anything that would need approval is refused, while listed commands and read-only actions still run."
+   }
+  ],
+  "takeaway": "Use dontAsk when CI should run only what was allowed in advance.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "deny prompts when no person can answer them",
+  "difficulty": "medium",
+  "stem": "Your CI wrapper runs `claude -p` with a `--permission-prompt-tool` that posts approval requests to team chat. The same wrapper now runs a scheduled overnight job. When a command needs approval, the job waits until it times out. It should instead deny the command and carry on. What should the scheduled job use?",
+  "options": [
+   {
+    "t": "Pass `--permission-prompts none` so requests that need an answer are denied and the run continues",
+    "ok": true,
+    "why": "The flag stops Claude Code consulting the host, denies anything that would prompt, and tells Claude not to retry it."
+   },
+   {
+    "t": "Pass `--max-turns` with a low value so that the job cannot spend long waiting on approvals",
+    "ok": false,
+    "why": "The job is blocked inside one approval request, so a limit on turns is never reached while it waits."
+   },
+   {
+    "t": "Make the approval tool return allow for every request whenever the time is after midnight",
+    "ok": false,
+    "why": "This unblocks the job by approving everything, the opposite of the deny behavior that was asked for."
+   },
+   {
+    "t": "Add an instruction asking Claude to avoid any command that could require a person's approval",
+    "ok": false,
+    "why": "Claude cannot reliably predict which calls will prompt, so the job can still reach the approval tool and stall."
+   }
+  ],
+  "takeaway": "When nobody can answer, turn permission prompts off so they are denied.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "pipe the diff through stdin instead of granting shell",
+  "difficulty": "easy",
+  "stem": "A small pre-merge step should flag typos in a pull request's diff. The current script grants Claude the whole `Bash` tool so it can run `git diff`. Security asks you to remove shell access from this step while keeping the same check. What is the simplest change?",
+  "options": [
+   {
+    "t": "Keep `Bash` allowed and add a prompt sentence saying that only `git diff` may be run",
+    "ok": false,
+    "why": "A prompt sentence does not remove shell access, which is what security asked you to do."
+   },
+   {
+    "t": "Run `git diff` in the script and pipe its output into `claude -p` on standard input",
+    "ok": true,
+    "why": "Claude receives the diff as input, so it needs no tool at all to read the changes it is checking."
+   },
+   {
+    "t": "Grant `Read` instead and ask Claude to work out the changes by reading the repository",
+    "ok": false,
+    "why": "Reading current files does not show what changed, so the check would no longer be about the diff."
+   },
+   {
+    "t": "Commit the diff to the branch as a file that Claude can open during the review step",
+    "ok": false,
+    "why": "This adds repository noise and permissions when the script can pass the text to the command directly."
+   }
+  ],
+  "takeaway": "Feed inputs through stdin when that removes the need for a tool.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "oversized piped input must be passed as a file",
+  "difficulty": "medium",
+  "stem": "A job pipes a build log into `claude -p` to explain failures. It worked for months. After verbose logging was enabled, the step exits with a non-zero status and an error about input size. The log is now about 40 MB and the failure can be anywhere in it. What should the job do?",
+  "options": [
+   {
+    "t": "Pipe only the last 10 MB of the log, so that the input fits under the limit on standard input",
+    "ok": false,
+    "why": "The failure can be anywhere in the log, so cutting to the tail can remove the very lines that explain it."
+   },
+   {
+    "t": "Write the log to a file and name that file path in the prompt, so that Claude can search it",
+    "ok": true,
+    "why": "Piped input has a size cap. Claude can instead search and read the relevant parts of a file as it needs them."
+   },
+   {
+    "t": "Split the log into four pieces and pipe each to a separate run, then join the four answers",
+    "ok": false,
+    "why": "A failure and its cause can fall in different pieces, and the joined answers would not connect them."
+   },
+   {
+    "t": "Raise `--max-turns` so that Claude has enough turns to take in the much larger input",
+    "ok": false,
+    "why": "The rejection happens when reading standard input, before any agent turns are relevant."
+   }
+  ],
+  "takeaway": "For large inputs, give Claude a file path instead of piping the content.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 1,
+  "angle": "resume by session ID when jobs run concurrently",
+  "difficulty": "hard",
+  "stem": "A two-step CI job reviews changes to your support agent's policy prompts, then asks a follow-up in the same conversation. Several pull requests often run at once on one self-hosted runner from the same checkout path. Sometimes the follow-up discusses a different pull request. What should change?",
+  "exhibit": {
+   "title": "Job steps",
+   "lang": "bash",
+   "code": "# step 1\nclaude -p \"Review the policy prompt changes in pr.diff\"\n\n# step 2\nclaude -p \"Now list which refund rules changed\" --continue"
+  },
+  "options": [
+   {
+    "t": "Add `--fork-session` to step 2 so that the follow-up works on its own copy of the history",
+    "ok": false,
+    "why": "A fork copies whichever conversation is picked, so it can still copy the wrong pull request's review."
+   },
+   {
+    "t": "Add `--no-session-persistence` to step 1 so that other jobs cannot pick up its conversation",
+    "ok": false,
+    "why": "Without a saved transcript, step 2 could not return to this job's own review either."
+   },
+   {
+    "t": "Capture `session_id` from the JSON output of step 1 and pass that identifier to `--resume` in the follow-up step",
+    "ok": true,
+    "why": "Continue picks the most recent conversation, which may belong to another job. An explicit ID selects this job's session."
+   },
+   {
+    "t": "Wait a few seconds before step 2 so that step 1 is recorded as the latest conversation",
+    "ok": false,
+    "why": "Another job can still finish in between, so delay only changes how often the collision happens."
+   }
+  ],
+  "takeaway": "In concurrent pipelines, resume a specific session ID rather than the latest one.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 3,
+  "angle": "skipped MCP config entries are reported only in output",
+  "difficulty": "hard",
+  "stem": "A CI job asks Claude to verify a report's citations using a document-store MCP server passed with `--mcp-config`. The job exits successfully, but Claude says it could not consult the store. The runner captures stderr and shows no warning. Given the startup event, what should the job do?",
+  "exhibit": {
+   "title": "system/init event (trimmed)",
+   "lang": "json",
+   "code": "{\n  \"type\": \"system\", \"subtype\": \"init\",\n  \"mcp_servers\": [],\n  \"mcp_server_errors\": [\n    { \"name\": \"docstore\",\n      \"type\": \"url_missing_type\",\n      \"message\": \"url entry has no type\" }\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Increase the MCP startup timeout so the document store has longer to connect",
+    "ok": false,
+    "why": "The server was never attempted. Its configuration entry was rejected during validation."
+   },
+   {
+    "t": "Fix the entry's `type` and fail the job when `mcp_server_errors` is not empty",
+    "ok": true,
+    "why": "The entry lacks a type, so it was skipped while the run went on. Checking the field stops silent repeats."
+   },
+   {
+    "t": "Add the document store to `--allowedTools` so that its tools are pre-approved",
+    "ok": false,
+    "why": "There are no tools to approve, because the server is not loaded in this session."
+   },
+   {
+    "t": "Rely on the exit code, and rerun the job once whenever Claude reports a missing source",
+    "ok": false,
+    "why": "The run exits cleanly with a skipped server, and rerunning the same configuration skips it again."
+   }
+  ],
+  "takeaway": "Gate CI on MCP load errors, because a skipped server does not fail the run.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 3,
+  "angle": "state what makes a generated test worth keeping",
+  "difficulty": "medium",
+  "stem": "A CI job generates tests for the report-formatting module. The output compiles and passes, but reviewers delete most of it: tests that check getters, constants and library behavior. The job already receives the existing test files and knows the fixtures. What should you add to `CLAUDE.md`?",
+  "options": [
+   {
+    "t": "A description of what makes a test valuable here, with examples of low-value tests to skip",
+    "ok": true,
+    "why": "The missing information is the team's quality bar. Stating it, with concrete cases, shapes what gets generated."
+   },
+   {
+    "t": "A target for line coverage that each generated batch of tests is expected to reach",
+    "ok": false,
+    "why": "A coverage target rewards exactly the trivial getter tests that reviewers are deleting today."
+   },
+   {
+    "t": "A maximum number of tests for each file, so reviewers have far less output to read",
+    "ok": false,
+    "why": "A cap reduces volume but does not say which tests to keep, so the survivors may still be trivial."
+   },
+   {
+    "t": "A general request to write high-quality, meaningful tests that a senior engineer would accept",
+    "ok": false,
+    "why": "This states the wish without any criteria, so Claude still has to guess what the team values."
+   }
+  ],
+  "takeaway": "Tell the test generator what a valuable test is, concretely.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 6,
+  "angle": "structured output still needs format and presence checks",
+  "difficulty": "hard",
+  "stem": "A nightly CI step extracts contract data with `claude -p --output-format json --json-schema`. The schema marks `effective_date` with `\"format\": \"date\"`, and a downstream loader crashes on bad input. Which two checks should the script still perform? (Select TWO.)",
+  "options": [
+   {
+    "t": "Confirm that the `structured_output` field is present before using anything from it",
+    "ok": true,
+    "why": "A run can end without valid structured output, for example on a refusal, and then the field is missing."
+   },
+   {
+    "t": "Validate the date string's format itself before handing the value to the loader",
+    "ok": true,
+    "why": "Claude Code accepts `format` as an annotation and does not enforce it, so a non-date string can get through."
+   },
+   {
+    "t": "Re-validate that every required property exists with the declared JSON type",
+    "ok": false,
+    "why": "A returned structured object already conforms on required properties and types, so this repeats the schema check."
+   },
+   {
+    "t": "Parse the JSON object out of the `result` text in case the two fields ever differ",
+    "ok": false,
+    "why": "The validated object is in `structured_output`. The `result` text is prose and is not schema-checked."
+   },
+   {
+    "t": "Run the same prompt twice and load the data only when both outputs match exactly",
+    "ok": false,
+    "why": "Matching outputs can share the same mistake, and it doubles the work without checking format or presence."
+   }
+  ],
+  "takeaway": "Check that structured output exists and validate formats yourself.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 6,
+  "angle": "plain text suffices when only people read output",
+  "difficulty": "easy",
+  "stem": "A CI step asks Claude to write a short note describing how a schema change may affect extraction. The note is pasted into the pull request description for people to read, and no script inspects its content. A teammate wants to add a JSON schema to the step. What should you do?",
+  "options": [
+   {
+    "t": "Add the schema, since every Claude call in a pipeline should return validated structured data",
+    "ok": false,
+    "why": "Validation helps machine consumers. Here it only constrains a note that people read as prose."
+   },
+   {
+    "t": "Keep the default text output, because the only consumer of this note is a human reader",
+    "ok": true,
+    "why": "With no program depending on fields, a schema adds work and then needs a step to turn JSON back into prose."
+   },
+   {
+    "t": "Add a schema with a single `note` string so that the output is at least machine readable",
+    "ok": false,
+    "why": "A one-string wrapper guarantees nothing useful and adds a parsing step before pasting."
+   },
+   {
+    "t": "Switch to `stream-json` so that reviewers can see how the note was produced as it arrived",
+    "ok": false,
+    "why": "Event streams are for programs that follow progress, not for a note pasted into a description."
+   }
+  ],
+  "takeaway": "Use structured output when software consumes the result, not by habit.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "exit code reflects run success not review findings",
+  "difficulty": "medium",
+  "stem": "Your team wants merges blocked when the Claude review finds a critical issue. The job runs `claude -p` and relies on a non-zero exit status to fail the pipeline. Using yesterday's log, what should you build?",
+  "options": [
+   {
+    "t": "A prompt instruction telling Claude to exit with status 1 whenever it finds a critical issue",
+    "ok": false,
+    "why": "The model's text does not set the process exit status, which reflects whether the run itself succeeded."
+   },
+   {
+    "t": "Schema output with a severity field, and a script step that fails when any finding is critical",
+    "ok": true,
+    "why": "The exit status says the run completed. The gate has to be computed from the findings by your own script."
+   },
+   {
+    "t": "A check that fails the job when the word \"critical\" appears anywhere in the review text",
+    "ok": false,
+    "why": "Sentences such as \"no critical issues\" would block merges, and other wording would slip through."
+   },
+   {
+    "t": "A `--max-turns` value of one, so that any review needing more work fails the job",
+    "ok": false,
+    "why": "This fails runs based on how much work they needed, which has no relation to severity."
+   }
+  ],
+  "takeaway": "Compute merge gates from structured findings, not from the exit status of the run.",
+  "source": "https://code.claude.com/docs/en/headless",
+  "exhibit": {
+   "title": "Yesterday's job log",
+   "lang": "text",
+   "code": "$ claude -p \"Review pr.diff for security issues\"\nCRITICAL: user input is concatenated into SQL\nin orders/search.py, line 48.\n$ echo $?\n0\nstage: review    status: PASSED"
+  }
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "GitHub Action prompt input enables automatic runs",
+  "difficulty": "easy",
+  "stem": "Your GitHub workflow uses the Claude Code action and triggers when pull requests open. It has no `prompt` input. The run starts, but Claude posts nothing unless someone comments `@claude`. The team wants every new pull request reviewed without anyone asking. What should you change?",
+  "options": [
+   {
+    "t": "Add a `prompt` input containing the review instructions, or the review skill to run",
+    "ok": true,
+    "why": "With a prompt the action runs in automation mode, without waiting for a mention in a comment."
+   },
+   {
+    "t": "Set `trigger_phrase` to an empty string so that every pull request matches the trigger",
+    "ok": false,
+    "why": "The supported way to run without a mention is to supply a prompt, not to empty the phrase."
+   },
+   {
+    "t": "Add review instructions to `CLAUDE.md`, telling Claude to review each new pull request",
+    "ok": false,
+    "why": "Project memory shapes a run that is already going. It does not decide whether the action starts working."
+   },
+   {
+    "t": "Grant the workflow write permission on contents so that Claude can begin reviews itself",
+    "ok": false,
+    "why": "Permissions control what a run may change, not whether it waits for someone to mention it."
+   }
+  ],
+  "takeaway": "In the Claude Code action, a prompt input turns mention-driven runs into automatic ones.",
+  "source": "https://code.claude.com/docs/en/github-actions"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "package shared CI procedure as a repository skill",
+  "difficulty": "medium",
+  "stem": "Three workflows each carry a copy of the same 60-line database migration review procedure inside their YAML. The copies have drifted apart, and developers cannot run the same review locally. What is the best way to restructure this?",
+  "options": [
+   {
+    "t": "Move the procedure into `CLAUDE.md`, so that every workflow and developer session loads it",
+    "ok": false,
+    "why": "It would load into every task, including unrelated ones, when this is a procedure needed only for migration reviews."
+   },
+   {
+    "t": "Keep the text in one reusable YAML workflow and have the three workflows call it",
+    "ok": false,
+    "why": "This removes the drift in CI, but developers still cannot invoke the same procedure in a local session."
+   },
+   {
+    "t": "Commit it as a skill in `.claude/skills/` and have each workflow's prompt invoke it",
+    "ok": true,
+    "why": "One versioned definition serves both CI, after checkout, and developers, who can run it by name."
+   },
+   {
+    "t": "Store it in each developer's `~/.claude/commands/` and paste a short summary into the YAML",
+    "ok": false,
+    "why": "Personal commands are not shared through the repository, and a summary would be a fourth version."
+   }
+  ],
+  "takeaway": "Put repeatable CI procedures in a committed skill that both pipelines and people invoke.",
+  "source": "https://code.claude.com/docs/en/github-actions"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "append to the system prompt to keep default behavior",
+  "difficulty": "medium",
+  "stem": "A CI script adds a security focus to reviews by passing its text with `--system-prompt`. Since then the runs explore the repository poorly and miss context they used to pick up, such as the current git status. The security focus itself works. What should you change?",
+  "options": [
+   {
+    "t": "Pass the security text with `--append-system-prompt` so that the default prompt is kept",
+    "ok": true,
+    "why": "Replacing the system prompt removes the default behavior and git status snapshot. Appending keeps both and adds the focus."
+   },
+   {
+    "t": "Keep the replacement and extend it with your own rules for how to explore a repository",
+    "ok": false,
+    "why": "This rebuilds by hand what the default prompt already provides and still omits the git status snapshot."
+   },
+   {
+    "t": "Raise the effort level so that the reviewer works harder despite the replaced system prompt",
+    "ok": false,
+    "why": "More effort does not restore instructions or context that were removed from the request."
+   },
+   {
+    "t": "Move the security text into the user prompt and pass an empty string as the system prompt",
+    "ok": false,
+    "why": "An empty replacement still discards the default prompt, so the lost behavior does not return."
+   }
+  ],
+  "takeaway": "Append instructions when you want Claude Code's default behavior plus a focus.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 2,
+  "angle": "disable session persistence for one-off sensitive runs",
+  "difficulty": "medium",
+  "stem": "A debugging job pipes production crash data, which contains customer details, into `claude -p` on a long-lived shared runner. An audit finds full conversation transcripts on the runner's disk. No later step resumes these conversations. What is the targeted change?",
+  "options": [
+   {
+    "t": "Add `--bare` to the command so that the run loads nothing from the runner's disk",
+    "ok": false,
+    "why": "Bare mode controls what is discovered and loaded at startup, not whether the session transcript is written."
+   },
+   {
+    "t": "Add a prompt instruction telling Claude not to store any customer details it sees",
+    "ok": false,
+    "why": "The transcript is written by Claude Code, so the model's behavior does not control it."
+   },
+   {
+    "t": "Add `--no-session-persistence` so the run does not write its transcript to disk",
+    "ok": true,
+    "why": "Nothing resumes the session, so not saving the transcript removes what the audit found."
+   },
+   {
+    "t": "Add `--fork-session` so that each job writes to a new copy and not the original",
+    "ok": false,
+    "why": "Forking creates another saved session, which keeps the customer data on disk."
+   }
+  ],
+  "takeaway": "If a CI run never needs resuming, do not persist its session.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "acceptEdits plus an allowed test command for fixes",
+  "difficulty": "medium",
+  "stem": "A job on a disposable runner should apply lint fixes to source files and then run the test suite. It currently runs with no permission settings, and the log shows the result. Nothing beyond these needs should be approved in advance. What fits best?",
+  "options": [
+   {
+    "t": "Use `--permission-mode bypassPermissions` because the runner is thrown away afterward anyway",
+    "ok": false,
+    "why": "It would work, but it approves every action although only edits and one command are needed."
+   },
+   {
+    "t": "Use `--permission-mode acceptEdits` and add `Bash(npm test)` to `--allowedTools`",
+    "ok": true,
+    "why": "The mode covers the file edits, and the single rule approves the test command without opening the shell generally."
+   },
+   {
+    "t": "Use `--permission-mode acceptEdits` alone, since it covers both file edits and test commands",
+    "ok": false,
+    "why": "That mode does not approve arbitrary shell commands, so `npm test` would still be denied."
+   },
+   {
+    "t": "Use `--allowedTools \"Bash\"` so that Claude can both edit files and run the test suite",
+    "ok": false,
+    "why": "This approves any shell command, far more than the job needs, and encourages editing through the shell."
+   }
+  ],
+  "takeaway": "Combine an edit-approving mode with narrow rules for the commands a job needs.",
+  "source": "https://code.claude.com/docs/en/headless",
+  "exhibit": {
+   "title": "Run output (trimmed)",
+   "lang": "json",
+   "code": "{\n  \"permission_denials\": [\n    { \"tool_name\": \"Edit\",\n      \"tool_input\": { \"file_path\": \"src/cart.ts\" } },\n    { \"tool_name\": \"Bash\",\n      \"tool_input\": { \"command\": \"npm test\" } }\n  ]\n}"
+  }
+ },
+ {
+  "objective": "3.6",
+  "scenario": 1,
+  "angle": "exercise side-effect tools against a test backend",
+  "difficulty": "hard",
+  "stem": "Before each release, a CI job replays refund tickets through your support agent with `claude -p`. The test must check that the agent calls `process_refund` with the correct amount. An earlier run issued real refunds because it used the production MCP configuration. What should the job do?",
+  "options": [
+   {
+    "t": "Add `process_refund` to `--disallowedTools` so that no replayed ticket can move money",
+    "ok": false,
+    "why": "It prevents refunds, but it also removes the call whose amount the test is required to check."
+   },
+   {
+    "t": "Tell the agent in the prompt that this is a rehearsal and refunds must not really happen",
+    "ok": false,
+    "why": "The agent cannot control what the production backend does when the tool is called, and may still call it."
+   },
+   {
+    "t": "Pass `--mcp-config` pointing to a test backend and add `--strict-mcp-config`",
+    "ok": true,
+    "why": "The tool stays callable and observable, while only the test configuration is loaded, so no production server is reachable."
+   },
+   {
+    "t": "Keep the production server and lower `--max-turns` so the run stops before the refund",
+    "ok": false,
+    "why": "A turn limit does not reliably stop at the right moment, and stopping early would defeat the check."
+   }
+  ],
+  "takeaway": "To test actions with side effects, keep the tool and swap the backend.",
+  "source": "https://code.claude.com/docs/en/cli-reference"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 1,
+  "angle": "assert behavior not exact wording in agent tests",
+  "difficulty": "medium",
+  "stem": "A CI test replays a damaged-item ticket and compares the support agent's reply with a saved string. It fails in about one run in three, although reviewers judge the failing replies correct. The team still wants the test to catch wrong decisions. What should the test check instead?",
+  "options": [
+   {
+    "t": "The tools the agent called and their key arguments, plus schema-validated fields that state its decision",
+    "ok": true,
+    "why": "These capture what the agent decided and did, and stay stable when the phrasing of the reply changes."
+   },
+   {
+    "t": "That the reply is at least 80 percent similar in words to the saved reference string",
+    "ok": false,
+    "why": "A fuzzy match tolerates rewording but can also pass a reply that reverses the decision with few words changed."
+   },
+   {
+    "t": "That the reply matches after the run is retried up to three times until one succeeds",
+    "ok": false,
+    "why": "Retrying hides variation and can pass an agent that decides wrongly most of the time."
+   },
+   {
+    "t": "That the run finishes with a success subtype and no error flag set in the response",
+    "ok": false,
+    "why": "This checks that the run completed, not that the agent made the right decision."
+   }
+  ],
+  "takeaway": "Test what an agent decides and does, not the exact words it uses.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 3,
+  "angle": "load only the MCP servers the job names",
+  "difficulty": "medium",
+  "stem": "A report-checking job needs one MCP server, `docstore`, which it passes with `--mcp-config`. The repository also commits a `.mcp.json` that developers use. Based on the startup event, you want only `docstore` in CI. What should you add?",
+  "options": [
+   {
+    "t": "`--allowedTools` entries naming just the tools of the server that the job passes in",
+    "ok": false,
+    "why": "Pre-approval decides which calls run without a prompt. The other servers would still be started and connected."
+   },
+   {
+    "t": "`--strict-mcp-config` so that the run uses only those servers that are passed in through `--mcp-config`",
+    "ok": true,
+    "why": "The flag makes the command-line configuration the sole source, without editing the file developers rely on."
+   },
+   {
+    "t": "A commit that deletes the developer servers from the repository's `.mcp.json` file",
+    "ok": false,
+    "why": "This breaks the shared setup for developers to solve a problem that belongs to one job."
+   },
+   {
+    "t": "A `CLAUDE.md` note asking Claude not to use browser or ticketing tools during CI",
+    "ok": false,
+    "why": "The servers still connect and their tools remain available, so nothing is enforced."
+   }
+  ],
+  "takeaway": "Use strict MCP config when a job should see only the servers it declares.",
+  "source": "https://code.claude.com/docs/en/cli-reference",
+  "exhibit": {
+   "title": "system/init event (trimmed)",
+   "lang": "json",
+   "code": "\"mcp_servers\": [\n  { \"name\": \"docstore\",  \"status\": \"connected\" },\n  { \"name\": \"browser\",   \"status\": \"connected\" },\n  { \"name\": \"ticketing\", \"status\": \"connected\" }\n]"
+  }
+ },
+ {
+  "objective": "3.6",
+  "scenario": 4,
+  "angle": "personal memory and skills absent from CI runners",
+  "difficulty": "medium",
+  "stem": "A senior engineer's local reviews catch naming violations and run a helpful `/deep-check` routine. The CI review of the same repository does neither. The standards are in the engineer's `~/.claude/CLAUDE.md`, and the routine is in `~/.claude/skills/`. Which two changes close the gap? (Select TWO.)",
+  "options": [
+   {
+    "t": "Move the naming standards into the project's committed `CLAUDE.md` file",
+    "ok": true,
+    "why": "The CI checkout then contains them, so both the runner and every developer load the same standards."
+   },
+   {
+    "t": "Move the routine into `.claude/skills/` in the repository and commit it",
+    "ok": true,
+    "why": "Skills under the project directory travel with the checkout, so the CI prompt can invoke the routine."
+   },
+   {
+    "t": "Pass `--continue` in CI so that the run picks up the engineer's earlier sessions",
+    "ok": false,
+    "why": "The runner has no copy of those local sessions, and sessions are not how shared standards are distributed."
+   },
+   {
+    "t": "Add an `@~/.claude/CLAUDE.md` import line to the project's committed `CLAUDE.md`",
+    "ok": false,
+    "why": "The import resolves on whichever machine runs it, and the runner's home directory has no such content."
+   },
+   {
+    "t": "Raise the CI run's effort level so it finds the same problems without the files",
+    "ok": false,
+    "why": "More effort cannot reveal team rules or a routine that are not present on the runner."
+   }
+  ],
+  "takeaway": "Anything CI must follow has to live in the repository.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 6,
+  "angle": "compare extraction output to a labeled golden set",
+  "difficulty": "medium",
+  "stem": "A CI job should detect when a prompt change makes invoice extraction worse. Today it asks Claude whether the new output \"looks correct\", and it has passed two changes that swapped tax and total amounts. You have 80 invoices with verified values. What should the job do?",
+  "options": [
+   {
+    "t": "Ask a second Claude instance to judge whether each new output looks correct and complete",
+    "ok": false,
+    "why": "Independence helps, but a plausibility judgment can still miss swapped amounts when verified answers exist."
+   },
+   {
+    "t": "Validate every output against the JSON schema and fail the job on any violation",
+    "ok": false,
+    "why": "Swapped tax and total are both valid numbers, so the schema check passes them."
+   },
+   {
+    "t": "Extract all 80 invoices and have a script compare each field of each output with its verified value",
+    "ok": true,
+    "why": "Verified answers allow an exact field-level comparison, which catches swaps and shows which fields got worse."
+   },
+   {
+    "t": "Add a sentence to the review prompt asking Claude to look carefully for swapped amounts",
+    "ok": false,
+    "why": "This targets one past failure and still depends on judgment rather than the known correct values."
+   }
+  ],
+  "takeaway": "When you have verified answers, compare against them in code.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "let the run execute generated tests to verify them",
+  "difficulty": "medium",
+  "stem": "A job asks Claude to add tests for changed code. It may read and write files but cannot run commands. Developers report that many generated tests fail on first run because of wrong imports and mistaken expectations. What change helps most?",
+  "options": [
+   {
+    "t": "Allow the test command and ask Claude to run the new tests and fix whatever fails before finishing",
+    "ok": true,
+    "why": "Running the tests gives Claude concrete failures to correct, so broken imports and expectations are fixed before anyone sees them."
+   },
+   {
+    "t": "Ask Claude to review each test carefully for import and logic errors before finishing",
+    "ok": false,
+    "why": "Rereading helps a little, but it cannot confirm that imports resolve or that expectations match real behavior."
+   },
+   {
+    "t": "Add a later CI step that deletes any generated test that fails and keeps the rest",
+    "ok": false,
+    "why": "This discards useful tests with small mistakes and can hide a real bug that a failing test found."
+   },
+   {
+    "t": "Add several example tests to the prompt that show correct imports for this project",
+    "ok": false,
+    "why": "Examples may fix import style but cannot check whether each new expectation is true."
+   }
+  ],
+  "takeaway": "Give a generator a way to check its own output, such as running the tests.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "3.6",
+  "scenario": 5,
+  "angle": "scope a shell allow rule to the needed subcommand",
+  "difficulty": "easy",
+  "stem": "A review job needs to post its summary with `gh pr comment`. It currently passes `--allowedTools \"Bash(gh *)\"` with a token that can also merge and close pull requests. You want only commenting to be pre-approved. Which rule should replace it?",
+  "options": [
+   {
+    "t": "`Bash(gh *)` kept as it is, with a prompt line forbidding merge and close",
+    "ok": false,
+    "why": "The rule still approves merge and close commands, and a prompt line does not enforce anything."
+   },
+   {
+    "t": "`Bash` with no pattern, so that the comment command is certain to run",
+    "ok": false,
+    "why": "This widens approval to any shell command, the opposite of what is wanted."
+   },
+   {
+    "t": "`Bash(gh pr *)`, covering the pull request commands as a group",
+    "ok": false,
+    "why": "This group includes merging and closing, so it still approves the actions you want to exclude."
+   },
+   {
+    "t": "`Bash(gh pr comment *)`, matching just that subcommand and its arguments",
+    "ok": true,
+    "why": "The pattern pre-approves commenting with any arguments and leaves other `gh` commands unapproved."
+   }
+  ],
+  "takeaway": "Write allow rules as narrowly as the job actually needs.",
+  "source": "https://code.claude.com/docs/en/headless"
+ }
+]

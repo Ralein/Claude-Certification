@@ -1,0 +1,163 @@
+[
+{"objective":"6.2","angle":"Top-level effort toggling per turn slows cached chats","difficulty":"hard",
+"stem":"A chat product raises top-level effort for hard messages and lowers it for easy ones within one conversation. After launch, many turns in long chats take much longer to start, and cache reads drop on exactly those turns. The model and platform support per-message effort. What should the team change?",
+"exhibit":{"title":"Two consecutive turns","lang":"text","code":"turn  effort   cache_read   cache_write   ttft\n 14   low        81,000         600     1.1s\n 15   high            0      81,900     6.8s"},
+"options":[
+{"t":"Carry the effort change in a message with per-message effort, keeping the top level fixed","ok":true,"why":"A top-level effort change can invalidate cached history. The per-message form leaves the prefix intact, so turns start quickly."},
+{"t":"Use the 1-hour cache lifetime so that the long history is still cached when effort changes","ok":false,"why":"The entry has not expired between turns. The miss comes from the changed request setting, not from age."},
+{"t":"Run every turn at high effort, so that the setting never changes and the cache always hits","ok":false,"why":"This keeps the cache but makes every easy message slower and costlier, which per-message effort avoids."},
+{"t":"Start a new conversation whenever effort must change, carrying over a short summary of it","ok":false,"why":"A new conversation also starts uncached and loses detail, adding latency rather than removing it."}
+],
+"takeaway":"Change effort mid-conversation in a cache-preserving form.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"6.2","angle":"Show tool activity status during a long agent turn","difficulty":"easy",
+"stem":"An accounting agent takes 45 seconds because it calls several slow finance systems that cannot be sped up this year. It streams its final answer, but users see a blank panel until then and often reload the page. What is the best improvement?",
+"options":[
+{"t":"Use the streamed tool-use events to show users which system is being queried at each step","ok":true,"why":"The stream already announces each tool call as it begins, so users see real progress without changing the backend."},
+{"t":"Lower effort so that the model spends less time between the calls to the finance systems","ok":false,"why":"Most of the 45 seconds is in the finance systems, so the panel stays blank nearly as long."},
+{"t":"Show a fixed animation with rotating messages that do not depend on the agent's activity","ok":false,"why":"Invented progress erodes trust when it disagrees with reality, and real events are available."},
+{"t":"Ask the model to write a long introduction before calling any of the finance systems","ok":false,"why":"This adds generated tokens and time, and says nothing about later steps."}
+],
+"takeaway":"Expose real progress from the stream when the work itself cannot be shortened.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
+
+{"objective":"6.2","angle":"Downscale oversized images to reduce processing time","difficulty":"medium","stem":"An insurance app sends six full-resolution phone photos with each damage question, and users wait a long time for the first word. The text prompt is short, and each user's photos are new. A test shows the assessments are unchanged when photos are downscaled to 1,000 pixels on the long side. What should the team do?","options":[{"t":"Resize the photos on the device or server to what the task needs before sending them","ok":true,"why":"Images are input that must be processed before output. Smaller ones mean far fewer tokens, and the test shows no loss."},{"t":"Add a cache breakpoint after the photos so that they are processed just one time","ok":false,"why":"Each user's photos are new, so there is nothing to read on the first question."},{"t":"Upload the photos with the Files API and refer to them by ID in the request","ok":false,"why":"This shrinks the request payload, but the model still processes the full-size images."},{"t":"Ask for a shorter assessment so that the whole reply is completed much sooner","ok":false,"why":"The wait is before the first word, so trimming the reply does not address it."}],"takeaway":"Right-size images, since every pixel sent is input to process.","source":"https://platform.claude.com/docs/en/build-with-claude/vision"},
+
+{"objective":"6.2","angle":"Stagger parallel fan-out so the cache is available","difficulty":"medium",
+"stem":"A review tool sends 20 questions about one 80,000-token filing at the same moment, each sharing the cached filing prefix. All 20 report cache writes and are slow to start. The user waits for all results, and several seconds of ordering delay is acceptable. What should change?",
+"options":[
+{"t":"Add a breakpoint after each question so that the 20 requests can share their entries","ok":false,"why":"Each question differs, and requests already in flight cannot read one another's entries."},
+{"t":"Use the 1-hour cache lifetime so that the 20 writes remain available for much longer","ok":false,"why":"Lifetime is not the issue. No entry exists yet when the requests arrive."},
+{"t":"Send one request first, wait for its response to begin, then send the other 19","ok":true,"why":"An entry becomes available once the first response starts, so the rest read the filing instead of writing it."},
+{"t":"Send the 20 questions one after another, each waiting for the previous to finish","ok":false,"why":"This gets cache hits but throws away concurrency, which makes the total wait far longer."}
+],
+"takeaway":"Let one response start before fanning out over a shared prefix.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.2","angle":"Order output so the actionable verdict comes first","difficulty":"medium",
+"stem":"A warehouse scanner app shows Claude's streamed assessment of a damaged parcel. Workers only need \"accept\" or \"reject\" to move on, but that line appears after several paragraphs of analysis. Auditors still require the analysis to be recorded. What should the team change?",
+"options":[
+{"t":"Remove the analysis from the prompt so that only the accept or reject line is generated","ok":false,"why":"The auditors require the analysis to be recorded, so it cannot simply be dropped."},
+{"t":"Cap max_tokens to a small number so that the response ends soon after it has begun","ok":false,"why":"With the verdict at the end, a cap would cut off the very line the worker needs."},
+{"t":"Lower effort so that the whole response, analysis and verdict, finishes much sooner","ok":false,"why":"This may affect judgment and still leaves the verdict behind all the analysis."},
+{"t":"Ask for the verdict first and the analysis after, and act on the first line as it streams","ok":true,"why":"The worker moves on as soon as the line arrives, while the full analysis still completes for audit."}
+],
+"takeaway":"Put what the user acts on at the start of a streamed response.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Tell the agent time matters when effort cuts hurt","difficulty":"medium","stem":"A research agent takes 12 minutes per report and the business wants it noticeably faster. Source reads already run in parallel. Evals show low effort loses far too much quality, but a drop of a few points is acceptable. The model keeps re-checking points it has already confirmed. What should the team try?","options":[{"t":"Tell the model that time matters and show it the elapsed time on each request","ok":true,"why":"Anthropic measured shorter runs from this at a cost of a few points, which fits the stated tolerance."},{"t":"Lower effort to low, which cuts the thinking and re-checking across the whole run","ok":false,"why":"It would be faster still, but the evals show the quality loss is far too large."},{"t":"Add an advisor model that the agent consults to decide when to stop its research","ok":false,"why":"Consultations add model calls and cost, and no evidence shows they shorten runs."},{"t":"Stream the finished report so that readers can start on it while it is being written","ok":false,"why":"Writing the report is the last step, so the research time before it is unchanged."}],"takeaway":"An elapsed-time signal can shorten agent runs with less quality loss than a large effort cut.","source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.2","angle":"Parallel subagents for independent work under deadline","difficulty":"hard",
+"stem":"A due diligence agent reviews 12 subsidiaries. Each review is self-contained, takes about 3 minutes and uses its own documents. The deal team wants results in under 10 minutes and accepts a higher token bill. A single agent does them in sequence. What design fits?",
+"options":[
+{"t":"Give each subsidiary to its own subagent running concurrently, then combine the findings","ok":true,"why":"The reviews are independent, so running them together brings wall-clock time near the longest one, within budget tolerance."},
+{"t":"Keep the single agent and lower its effort until the 12 reviews fit into the 10 minutes","ok":false,"why":"Thirty-six minutes of sequential work would need drastic cuts that risk the quality of the review."},
+{"t":"Keep the single agent and load all documents at once so it can review them in one pass","ok":false,"why":"This crowds one context and still produces 12 analyses in sequence."},
+{"t":"Submit the 12 reviews as a message batch so that they are all processed at the same time","ok":false,"why":"Batch processing gives no completion time guarantee within 10 minutes and cannot run a client tool loop."}
+],
+"takeaway":"Fan out independent work when wall-clock time matters and tokens can be spent.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"6.2","angle":"Background compaction to remove periodic stalls","difficulty":"medium",
+"stem":"A live coaching assistant pauses for about 20 seconds every few dozen turns, always when the app runs compaction on demand and waits for the summary. Conversations cannot be ended early and must keep running past the context window. What should the team change?",
+"options":[
+{"t":"Raise the threshold so that compaction happens rarely, even as the history grows very large","ok":false,"why":"Stalls become less frequent but remain, and each summary of a larger history takes longer."},
+{"t":"Run compaction in the background and swap the finished summary in once it has been produced","ok":true,"why":"The conversation continues while the summary is written, which removes the pause and keeps sessions going."},
+{"t":"Drop the oldest turns in the app whenever the history nears the limit, without a summary","ok":false,"why":"This removes the pause but silently loses context the coaching depends on."},
+{"t":"Move compaction to a smaller tier by switching the whole conversation to that model","ok":false,"why":"Switching the conversation model changes quality and loses the cache, to speed one step."}
+],
+"takeaway":"When a conversation cannot pause, summarize in the background.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/compaction"},
+
+{"objective":"6.2","angle":"Run input screening alongside generation with gated release","difficulty":"hard",
+"stem":"A read-only product chat screens each message with a small classifier call taking 800 ms, then starts the main call. Under 1% of messages are flagged, a latency cut is required, and no flagged message's answer may ever be shown. What should the team do?",
+"options":[
+{"t":"Drop the screen for messages from signed-in users, who are rarely the source of flags","ok":false,"why":"Some flagged messages would be answered and shown, which the requirement forbids."},
+{"t":"Run the screen after the answer has been streamed, and retract it if the message is flagged","ok":false,"why":"Users would already have seen the answer before the retraction."},
+{"t":"Start both calls together and release output once the screen passes, else discard it","ok":true,"why":"The wait overlaps generation. With no side effects and rare flags, discarded work is cheap and nothing flagged is shown."},
+{"t":"Fold the screening rules into the main system prompt and remove the separate classifier","ok":false,"why":"This removes an independent check and makes the guarantee depend on the main model's compliance."}
+],
+"takeaway":"Overlap a check with generation when work is discardable and release is gated.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Keep frequently used tools loaded, defer the rest","difficulty":"medium",
+"stem":"An assistant adopted tool search and deferred all 120 of its tools except the search tool. Token costs fell, but most requests now need an extra search step before calling one of the same four tools, and latency rose. What should the team do?",
+"options":[
+{"t":"Turn off tool search and load all 120 definitions again, which removes the extra step","ok":false,"why":"This gives back the token savings and larger requests, when only four tools cause most searches."},
+{"t":"Cache the search results in the application so that later searches return more quickly","ok":false,"why":"The delay is the model turn spent searching, not the time the search itself takes."},
+{"t":"Keep those four tools loaded as non-deferred and leave all the others behind tool search","ok":true,"why":"Common tools are then callable immediately, while the long tail stays out of context."},
+{"t":"Add their names to the system prompt so that Claude searches for them more precisely","ok":false,"why":"A search step is still needed to load each definition."}
+],
+"takeaway":"Keep the few most used tools loaded and defer the long tail.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"},
+
+{"objective":"6.2","angle":"Trim large uncached retrieved context to cut first-token time","difficulty":"medium",
+"stem":"A search assistant sends 50 retrieved passages, about 60,000 tokens, with each question. The passages differ every time, so caching the system prompt left first-token time high. Evals show answers rarely use anything beyond the top 8 ranked passages. What should the team try?",
+"options":[
+{"t":"Add a breakpoint after the passages, so that they are cached along with the system prompt","ok":false,"why":"They change on every question, so each request writes a new entry and reads none."},
+{"t":"Pre-warm the cache every few minutes using the passages from the most recent question","ok":false,"why":"The next question retrieves different passages, so the warmed entry is not matched."},
+{"t":"Lower effort so that the model reads the 60,000 tokens of passages much more quickly","ok":false,"why":"Effort governs how much the model generates and thinks, not how fast input is processed."},
+{"t":"Send only the top-ranked passages, and check answer quality against the current eval","ok":true,"why":"Much less uncached input has to be processed before output, and the eval shows the rest is rarely used."}
+],
+"takeaway":"When content cannot be cached, send less of it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Latency regression from effort default after model change","difficulty":"medium",
+"stem":"A team swapped a model ID in a latency-sensitive service. Quality is fine, but total time rose sharply and usage shows far more output tokens, much of it thinking. The request never set an effort level. What should the team do first?",
+"options":[
+{"t":"Set effort explicitly and sweep levels on their evals to find the fastest acceptable one","ok":true,"why":"Defaults and thinking per level differ by model, so relying on the default can change latency at a model swap."},
+{"t":"Lower max_tokens until response times return to the level that was seen before the swap","ok":false,"why":"Thinking counts toward the cap, so answers would be truncated or missing."},
+{"t":"Add a system prompt line telling the new model not to think before it answers requests","ok":false,"why":"A prompt is weaker than the effort setting, which exists to control this."},
+{"t":"Roll back to the old model ID and remain on it until the new one becomes faster","ok":false,"why":"This gives up the upgrade before testing the setting that most likely explains the change."}
+],
+"takeaway":"Set effort explicitly and retest it whenever the model changes.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"6.2","angle":"Rate limit retries inflating tail latency","difficulty":"medium",
+"stem":"A service's p99 latency jumps during a few minutes each hour, when a reporting job starts hundreds of calls at once on the same key. Model generation time for each successful request is the same as in quiet periods. What is the best change?",
+"exhibit":{"title":"Slow request log","lang":"text","code":"attempt 1  429 rate_limit_error  retry-after: 12\nattempt 2  429 rate_limit_error  retry-after: 20\nattempt 3  200  generation 3.1s\ntotal elapsed 35.6s"},
+"options":[
+{"t":"Retry immediately without waiting, so that the slow requests get through sooner","ok":false,"why":"Ignoring retry-after adds rejected traffic and can prolong the limiting for everyone."},
+{"t":"Throttle or reschedule the reporting job so it leaves capacity for interactive calls","ok":true,"why":"The time is spent waiting on rate limits caused by the burst. Smoothing it, or batching it, removes the waits."},
+{"t":"Move interactive calls to a faster model tier so that each one occupies less time","ok":false,"why":"Generation is 3 seconds of 36, so a faster model hardly changes the tail."},
+{"t":"Lower max_tokens on interactive calls so that they are less likely to be rate limited","ok":false,"why":"A lower cap has no output rate limit benefit and risks truncating replies."}
+],
+"takeaway":"Check retry and queue time before tuning the model for tail latency.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+
+{"objective":"6.2","angle":"Consolidate chatty tools into one task-level tool","difficulty":"medium",
+"stem":"To answer nearly every question, a logistics agent calls get_order, then get_shipment with the returned ID, then get_carrier_status with the next ID. Each step is a separate model turn. All three systems are internal and respond quickly, and the order of steps never varies. What change most reduces latency?",
+"exhibit":{"title":"Typical request","lang":"text","code":"model turn -> get_order            model 1.6s  tool 0.1s\nmodel turn -> get_shipment         model 1.5s  tool 0.2s\nmodel turn -> get_carrier_status   model 1.7s  tool 0.1s\nmodel turn -> answer               model 1.9s"},
+"options":[
+{"t":"Prompt Claude to call all three tools in parallel within the first turn of the loop","ok":false,"why":"Each call needs an ID from the previous one, so they cannot be issued together."},
+{"t":"Offer one tool that takes an order ID and returns order, shipment and carrier status","ok":true,"why":"The chain runs in code, replacing three model turns with one, since the sequence is nearly always the same."},
+{"t":"Speed up the three internal services so that each of the tool results returns sooner","ok":false,"why":"The services are already fast. The cost is in the repeated model round trips."},
+{"t":"Cache the tool definitions so that each of the three model turns begins more quickly","ok":false,"why":"This trims a little per turn but all the round trips remain."}
+],
+"takeaway":"When a chain of calls is fixed, run it inside one tool.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"6.2","angle":"Prefetch known data instead of a tool round trip","difficulty":"easy",
+"stem":"A banking chat opens from a specific account page, and every conversation begins with Claude calling get_account for that account before it can respond. The application already knows the account ID and the user's permissions. How can the first reply be made faster?",
+"options":[
+{"t":"Force the get_account call with tool_choice so that the model decides on it sooner","ok":false,"why":"The model turn and the tool round trip still happen before any answer."},
+{"t":"Cache the get_account tool definition so that the first turn begins with less delay","ok":false,"why":"A single definition is small, and the extra round trip remains."},
+{"t":"Fetch the record before the call and include it in the first request's context","ok":true,"why":"The data is certain to be needed and the app may access it, so a whole model turn is avoided."},
+{"t":"Fetch every account the user holds and include them all in the system prompt","ok":false,"why":"This adds input and exposes data the conversation does not need."}
+],
+"takeaway":"If the app knows what Claude will ask for, provide it up front.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Voice reply latency through incremental speech synthesis","difficulty":"hard",
+"stem":"A voice assistant waits for the whole Claude response before starting speech synthesis, so callers hear silence for 6 seconds. First text arrives at 0.9 seconds, the speech engine accepts sentence-sized chunks, and replies often run to eight sentences though callers want two or three. Which two changes help most? (Select TWO.)",
+"options":[
+{"t":"Send each sentence to speech synthesis as it streams in","ok":true,"why":"Speech can begin shortly after the first sentence instead of after the whole reply."},
+{"t":"Instruct the model to reply in two or three spoken sentences","ok":true,"why":"Callers want short replies, and less generation shortens the whole exchange."},
+{"t":"Cache the system prompt to lower time to the first token","ok":false,"why":"First text already arrives at 0.9 seconds, so there is little to gain there."},
+{"t":"Set a low max_tokens so that replies stop after a few lines","ok":false,"why":"This cuts callers off mid-sentence instead of producing short complete replies."},
+{"t":"Synthesize a filler phrase and keep waiting for the full text","ok":false,"why":"This masks silence but leaves the real answer just as late."}
+],
+"takeaway":"Pipe streamed text onward as it arrives and keep spoken replies short.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"}
+]

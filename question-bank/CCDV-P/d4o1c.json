@@ -1,0 +1,707 @@
+[
+ {
+  "objective": "4.1",
+  "angle": "mid-stream error leaves partial output saved",
+  "difficulty": "medium",
+  "stem": "A report generator streams responses and writes text to a database as it arrives, then marks each row complete. A few stored reports end mid-sentence. The stream log for one of them is shown. What is the fault in the harness?",
+  "options": [
+   {
+    "t": "It treats a 200 status as success without waiting for the stream to complete properly",
+    "ok": true,
+    "why": "Errors can arrive after a 200. The harness should commit output only once the stream ends normally with a stop reason."
+   },
+   {
+    "t": "It sets max_tokens too low, so long reports are cut before the model can finish them",
+    "ok": false,
+    "why": "A length limit ends the stream normally with a max_tokens stop reason, not with an overloaded error."
+   },
+   {
+    "t": "It lacks a retry for HTTP 529 responses, so overloaded requests are dropped by the client",
+    "ok": false,
+    "why": "No 529 status was returned. The failure arrived inside an already successful stream."
+   },
+   {
+    "t": "It streams at all, since non-streaming requests would remove every kind of partial output",
+    "ok": false,
+    "why": "Non-streaming avoids partial text but not truncation by stop reason, and the real defect is skipping the completion check."
+   }
+  ],
+  "takeaway": "A stream is successful only when it ends properly, not when it starts with 200.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming",
+  "exhibit": {
+   "title": "Stream log",
+   "lang": "text",
+   "code": "HTTP 200\nevent: message_start\nevent: content_block_start\nevent: content_block_delta   (x412)\nevent: error  {\"type\":\"overloaded_error\"}\n-- connection closed --\ndb: report 5531 status=COMPLETE"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "retried turn duplicates a side effect",
+  "difficulty": "medium",
+  "stem": "A customer received the same confirmation email three times. The harness retries a failed step by restarting the whole turn from the user's message. The trace is shown. Which two changes each reduce the chance of a repeat send? (Select TWO.)",
+  "options": [
+   {
+    "t": "Persist each tool result, and resume a retried turn from the last completed step",
+    "ok": true,
+    "why": "The restart threw away a completed action. Resuming with its recorded result means the send is not requested again."
+   },
+   {
+    "t": "Lengthen the client timeout on model calls so that fewer of them are abandoned",
+    "ok": false,
+    "why": "This lowers how often restarts happen, but each restart would still send again."
+   },
+   {
+    "t": "Give send_email a key tied to the business event, so the tool ignores repeats",
+    "ok": true,
+    "why": "An idempotent tool stops a duplicate even if the harness or the model does ask for the send a second time."
+   },
+   {
+    "t": "Instruct Claude to check whether it already sent the email before calling the tool",
+    "ok": false,
+    "why": "A restarted turn has no record of the earlier send, so the model cannot know."
+   },
+   {
+    "t": "Add exponential backoff and jitter between the attempts that restart a turn",
+    "ok": false,
+    "why": "Backoff helps an overloaded service, but every delayed restart would still repeat the send."
+   }
+  ],
+  "takeaway": "Retries must not replay side effects: resume from recorded results and make actions idempotent.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions",
+  "exhibit": {
+   "title": "Turn trace",
+   "lang": "text",
+   "code": "attempt 1  send_email -> sent ok\n           model call -> timeout\nattempt 2  send_email -> sent ok\n           model call -> timeout\nattempt 3  send_email -> sent ok\n           model call -> end_turn"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "different serving model explains mid-conversation change",
+  "difficulty": "medium",
+  "stem": "Users of a legal drafting tool say the assistant's style sometimes changes abruptly partway through a conversation. The system prompt is constant. The service sits behind a team-built gateway with a fallback rule, and it logs each response body. What should the developer check first?",
+  "options": [
+   {
+    "t": "The model field of each response on both sides of the point where the style changes",
+    "ok": true,
+    "why": "A gateway fallback may have served some turns with another model, and each response names the model that produced it."
+   },
+   {
+    "t": "The conversation length at the change, to see whether long histories alter the style",
+    "ok": false,
+    "why": "Length could matter, but a known fallback rule is a direct cause that the existing logs can confirm at once."
+   },
+   {
+    "t": "The user messages at the change, in case users asked for a different style without noticing",
+    "ok": false,
+    "why": "Worth a look later, but it does not use the clearest lead, which is that routing can switch models."
+   },
+   {
+    "t": "The sampling settings on each request, to confirm that the gateway has not altered them",
+    "ok": false,
+    "why": "Sampling variation rarely produces an abrupt and lasting style change, and a model switch is more likely."
+   }
+  ],
+  "takeaway": "Log and check which model served each turn whenever routing or fallback exists.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "4.1",
+  "angle": "reasoning extraction refusal needs prompt change",
+  "difficulty": "hard",
+  "stem": "A grading tool began getting refusals. Its prompt says \"Write out your full internal reasoning, word for word, before the grade.\" The stop_details category is reasoning_extraction. The code retries refusals on a fallback model, and those retries often fail too. What is the right fix?",
+  "options": [
+   {
+    "t": "Add several more fallback models to the chain so that one of them will accept the request",
+    "ok": false,
+    "why": "The cause is in the request itself. Shopping for a model that accepts it is unreliable and leaves the prompt wrong."
+   },
+   {
+    "t": "Change the prompt so that it asks for a short justification of each grade, based on the rubric",
+    "ok": true,
+    "why": "This category is resolved by changing what is asked. A rubric-based justification gives graders what they need."
+   },
+   {
+    "t": "Retry on the original model with backoff, since refusals in this category are often transient",
+    "ok": false,
+    "why": "A refusal is a decision about the content, not a transient error, so the same request is usually declined again."
+   },
+   {
+    "t": "Set thinking display to summarized and keep the prompt's demand for word-for-word reasoning",
+    "ok": false,
+    "why": "Summaries could give visibility, but the prompt still asks for the reasoning to be reproduced and will still be declined."
+   }
+  ],
+  "takeaway": "A reasoning_extraction refusal is fixed in the prompt, not by changing models.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "4.1",
+  "angle": "refused turn left in history poisons later turns",
+  "difficulty": "medium",
+  "stem": "In a chat product, after one message was refused mid-stream, every later message in that conversation is refused too, even harmless ones. New conversations work. The harness appends each user message and whatever partial reply streamed to the history. What should it do after a refusal?",
+  "options": [
+   {
+    "t": "Keep the whole history, and add a system note saying that later messages are unrelated to the declined one",
+    "ok": false,
+    "why": "The declined content remains in the context, so later requests are still judged with it present."
+   },
+   {
+    "t": "Keep the history and lower effort, so that the model reacts less strongly to earlier text",
+    "ok": false,
+    "why": "Effort does not control safety classifiers, and the declined turn would still be sent."
+   },
+   {
+    "t": "Remove the declined turn from the history, and show the user a notice instead of the partial text",
+    "ok": true,
+    "why": "While the declined turn stays in history, later requests keep being refused. Removing it restores the conversation."
+   },
+   {
+    "t": "Start a new conversation for every message, so that no refusal can carry over to the next",
+    "ok": false,
+    "why": "This avoids the symptom but destroys the multi-turn context that every user of the chat relies on."
+   }
+  ],
+  "takeaway": "After a refusal, drop the declined turn from history before continuing.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals"
+ },
+ {
+  "objective": "4.1",
+  "angle": "context window stop mistaken for a length limit",
+  "difficulty": "medium",
+  "stem": "A long-running analysis agent began returning cut-off answers late in sessions, although short sessions on the same prompts are fine. A developer doubled max_tokens, with no effect. The stop_reason on the failing responses is model_context_window_exceeded. What does this indicate and what should change?",
+  "options": [
+   {
+    "t": "The output limit is still too small, so max_tokens should be raised to the model maximum",
+    "ok": false,
+    "why": "A max_tokens stop has its own stop reason. This one says the whole window filled up."
+   },
+   {
+    "t": "A server tool loop hit its cap, so the content should be sent back to continue the turn",
+    "ok": false,
+    "why": "That situation is reported as pause_turn, not as a full context window."
+   },
+   {
+    "t": "Input has filled the context window, so compact or clear history earlier in long sessions",
+    "ok": true,
+    "why": "The response ran out of window space. Reducing carried history leaves room for output."
+   },
+   {
+    "t": "The provider throttled output, so requests should back off and retry after a short wait",
+    "ok": false,
+    "why": "Throttling appears as a 429 error, not as a successful response with this stop reason."
+   }
+  ],
+  "takeaway": "Read the exact stop reason: a full window is solved by managing history, not max_tokens.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "4.1",
+  "angle": "harness truncation hides the error at the end",
+  "difficulty": "easy",
+  "stem": "A CI repair agent keeps \"fixing\" warnings while the build still fails, and reports progress to the developer after each attempt. To save tokens, the harness passes the model only the start of each build log, as shown. What should change?",
+  "options": [
+   {
+    "t": "Tell the agent in the system prompt to focus on errors and to ignore any warnings it sees",
+    "ok": false,
+    "why": "The errors are not in what it sees, so it cannot focus on them."
+   },
+   {
+    "t": "Have the harness return the error lines and the tail of the log, noting what was omitted",
+    "ok": true,
+    "why": "Truncation was removing the only relevant part. Keeping errors and the tail preserves the signal at similar cost."
+   },
+   {
+    "t": "Move the agent to a larger model tier that is better at inferring the cause from warnings",
+    "ok": false,
+    "why": "Inference from unrelated warnings is guesswork while the actual error text is being withheld."
+   },
+   {
+    "t": "Raise the maximum number of turns so the agent has more attempts to get the build to pass",
+    "ok": false,
+    "why": "More attempts with the same missing evidence would repeat the same mistaken fixes."
+   }
+  ],
+  "takeaway": "Truncate tool output by relevance, not by position, and say what was cut.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/custom-tools",
+  "exhibit": {
+   "title": "Harness log",
+   "lang": "text",
+   "code": "build.log size        61,204 chars\nchars sent to model   5,000 (first)\nline 14    warning: unused variable 'tmp'\nline 22    warning: deprecated call\nline 1180  error: undefined symbol 'init_db'\nexit code 1"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "relative dates resolved without the current date",
+  "difficulty": "easy",
+  "stem": "A scheduling assistant sometimes books \"next Friday\" in the wrong week or even the wrong year. The calendar tool accepts ISO dates and books exactly what it is given. Neither the system prompt nor any tool result states today's date. What is the fix?",
+  "options": [
+   {
+    "t": "Supply the current date and the user's time zone in the context that is sent with each request",
+    "ok": true,
+    "why": "The model cannot know today's date unless told. Providing it removes the guess behind the wrong bookings."
+   },
+   {
+    "t": "Have the calendar tool reject any booking date that falls more than a year away from the current day",
+    "ok": false,
+    "why": "This catches the wrong year but not the wrong week, which would still be booked."
+   },
+   {
+    "t": "Ask users to type full dates so that the assistant never has to work out a relative one",
+    "ok": false,
+    "why": "It pushes work to users to avoid supplying one fact that the application already has."
+   },
+   {
+    "t": "Add few-shot examples that show how to turn phrases like next Friday into ISO dates",
+    "ok": false,
+    "why": "Examples teach the format, but without today's date the arithmetic has no starting point."
+   }
+  ],
+  "takeaway": "Give the model the facts it cannot know, such as the current date.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.1",
+  "angle": "segment failures into cohorts before choosing a fix",
+  "difficulty": "medium",
+  "stem": "A contract-extraction service misses fields in 4% of documents. The team is debating a larger model, a longer prompt, or better OCR. Each trace records page count, language, file type and which fields were missed. No one has yet looked at the failures together. What should be done first?",
+  "options": [
+   {
+    "t": "Test the larger model on the whole eval set, and adopt it if the overall miss rate goes down enough",
+    "ok": false,
+    "why": "It may help, but without knowing where misses occur it could pay more for a problem it cannot solve."
+   },
+   {
+    "t": "Read three failing traces closely and fix whatever caused the problem in those cases",
+    "ok": false,
+    "why": "Three cases are too few to tell whether they represent the bulk of the 4%."
+   },
+   {
+    "t": "Rewrite the prompt to describe each missed field in more detail with worked examples",
+    "ok": false,
+    "why": "A prompt change is cheap, but it assumes the cause is instructions, which no evidence yet shows."
+   },
+   {
+    "t": "Group the failures by page count, language, file type and field to see where they cluster",
+    "ok": true,
+    "why": "The data is already recorded. Clusters will show which of the three theories, if any, fits the bulk of misses."
+   }
+  ],
+  "takeaway": "Cluster failing traces before picking a remedy; the pattern points to the cause.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "eval failures caused by a wrong grader",
+  "difficulty": "hard",
+  "stem": "After a prompt change, a support bot's offline pass rate fell from 91% to 78%, mostly on refund questions. The new prompt asks for amounts with currency codes, such as \"USD 40\". The grader checks that the answer contains the expected string, such as \"$40\". What should happen first?",
+  "options": [
+   {
+    "t": "Roll back the prompt change, since a drop of thirteen points is too large to accept",
+    "ok": false,
+    "why": "The drop may be a measurement artifact. Rolling back before reading failures could discard a good change."
+   },
+   {
+    "t": "Read the failing answers, and if amounts are right, update the grader to compare values",
+    "ok": true,
+    "why": "The new format cannot match the old strings. Checking the failures confirms it, and a value check fixes the measurement."
+   },
+   {
+    "t": "Revise the prompt to use the dollar sign again so the existing grader can stay unchanged",
+    "ok": false,
+    "why": "This changes product behavior to satisfy a brittle test, when the currency codes were a deliberate choice."
+   },
+   {
+    "t": "Run the eval several more times, since sampling variation may explain the lower score",
+    "ok": false,
+    "why": "A large drop concentrated on amounts matches the format change, and reruns would not alter string matching."
+   }
+  ],
+  "takeaway": "Before trusting a score drop, check that the grader can recognize a correct answer.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "schema-valid output carries the wrong value",
+  "difficulty": "medium",
+  "stem": "An extraction job uses structured outputs, and every response matches the schema. Finance nevertheless finds in its monthly review that invoice_total sometimes holds the subtotal before tax, although the invoices show both figures clearly. Which two changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Describe invoice_total as the final amount due, including tax, in the schema",
+    "ok": true,
+    "why": "The model is choosing between two real figures. A precise definition tells it which one the field means."
+   },
+   {
+    "t": "Turn on strict schema enforcement again, since the guarantee has evidently failed",
+    "ok": false,
+    "why": "The responses match the schema. Shape was enforced; a number satisfies it whichever number it is."
+   },
+   {
+    "t": "Extract subtotal and tax as fields too, and check in code that they add up",
+    "ok": true,
+    "why": "An arithmetic check catches the remaining mistakes deterministically before finance sees them."
+   },
+   {
+    "t": "Raise max_tokens so that the line with the final total is not cut off",
+    "ok": false,
+    "why": "Truncated output would break the JSON or report max_tokens, and these responses match the schema."
+   },
+   {
+    "t": "Make invoice_total a string so that the model can copy the printed figure exactly",
+    "ok": false,
+    "why": "The model would still pick the wrong printed figure, now in a less usable type."
+   }
+  ],
+  "takeaway": "Structured outputs guarantee shape, not correctness of the values.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "4.1",
+  "angle": "server update changes tool definitions silently",
+  "difficulty": "medium",
+  "stem": "An agent that had been stable began passing a city name where it used to pass an airport code. The team changed nothing. Its tools come from a third-party MCP server that the agent lists at startup. What should be checked first?",
+  "options": [
+   {
+    "t": "Whether the model ID is being redirected to a newer model than the one configured",
+    "ok": false,
+    "why": "A configured model ID stays fixed, while tool definitions fetched at startup can change without any local edit."
+   },
+   {
+    "t": "Whether users have recently started to type city names more often than airport codes",
+    "ok": false,
+    "why": "The agent used to convert to codes, so user wording alone would not change what it passes."
+   },
+   {
+    "t": "Whether raising effort makes the agent return to passing airport codes to the tool",
+    "ok": false,
+    "why": "Trying settings before looking at what changed may mask the cause and leave the changed definition in place."
+   },
+   {
+    "t": "Whether the tool's description and input schema differ from the last known version",
+    "ok": true,
+    "why": "A restart re-reads the server's tool list. A changed schema or description would explain the new argument style."
+   }
+  ],
+  "takeaway": "Tool definitions from external servers are part of your prompt; record and diff them.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+  "exhibit": {
+   "title": "Call log",
+   "lang": "text",
+   "code": "Mon  search_flights {\"origin\": \"LHR\"}       ok\nTue  agent restarted, tools listed from server\nWed  search_flights {\"origin\": \"London\"}    error"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "continue picks up another job's session",
+  "difficulty": "hard",
+  "stem": "Two nightly Agent SDK jobs run in the same directory: an inventory audit at 1:00 and a pricing review at 2:00. Each is meant to pick up its own previous conversation and uses the continue option. The audit's output has started to discuss pricing decisions. What is the fix?",
+  "options": [
+   {
+    "t": "Store each job's session ID and resume that specific session on its next run",
+    "ok": true,
+    "why": "continue takes the latest session in the directory, which is the other job's. Resuming by ID selects the right history."
+   },
+   {
+    "t": "Fork the latest session on each run so that neither job writes into the other one's history",
+    "ok": false,
+    "why": "A fork still copies the most recent history, so the audit would still start from pricing context."
+   },
+   {
+    "t": "Add a system prompt line telling the audit to disregard any discussion of pricing",
+    "ok": false,
+    "why": "The audit would still lack its own history, and ignoring the wrong one is unreliable."
+   },
+   {
+    "t": "Start both jobs fresh every night so that no conversation history is carried over",
+    "ok": false,
+    "why": "The jobs are meant to keep their own history, which this throws away."
+   }
+  ],
+  "takeaway": "continue means the latest session in the directory; resume by ID when several jobs share it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "4.1",
+  "angle": "session history disagrees with files on disk",
+  "difficulty": "hard",
+  "stem": "A developer resumes an Agent SDK session after reverting yesterday's changes with git. The agent reports that the new validation is already in place and builds on it, although the code is gone. The conversation shows the edit succeeding. What explains this, and what should be done?",
+  "options": [
+   {
+    "t": "The session was corrupted by the revert, so it should be deleted and the task restarted",
+    "ok": false,
+    "why": "The session is intact. It records what happened in the conversation, which git does not touch."
+   },
+   {
+    "t": "Sessions store the conversation, not files, so tell the agent to re-read the current code",
+    "ok": true,
+    "why": "The history is accurate about the past but stale about disk. Re-reading brings its view up to date."
+   },
+   {
+    "t": "File checkpointing should have synced the session, so enable it before resuming again",
+    "ok": false,
+    "why": "Checkpointing restores files the agent edited. It does not update the conversation after an outside git revert."
+   },
+   {
+    "t": "The model is hallucinating an edit, so add a rule requiring proof before claiming success",
+    "ok": false,
+    "why": "The edit really did succeed yesterday, as the conversation shows. The files changed afterwards."
+   }
+  ],
+  "takeaway": "Resumed history can be stale; verify the filesystem after outside changes.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "4.1",
+  "angle": "dependent calls executed concurrently by harness",
+  "difficulty": "medium",
+  "stem": "A custom harness runs all tool calls from one response concurrently. Sometimes an upload fails with \"folder not found\". In those traces the response contained create_folder and then upload_file into that folder. When the calls happen in separate responses, uploads succeed. What is the best fix?",
+  "options": [
+   {
+    "t": "Disable parallel tool use on every request so that one tool call is made per response",
+    "ok": false,
+    "why": "This works but slows every turn, including the many where calls are independent."
+   },
+   {
+    "t": "Make upload_file sleep briefly before it starts so the folder has time to be created",
+    "ok": false,
+    "why": "A fixed delay is a race that still fails when folder creation is slow."
+   },
+   {
+    "t": "Run state-changing calls in the order given, and run independent reads concurrently",
+    "ok": true,
+    "why": "The harness chose concurrency. Ordering calls that depend on each other fixes this without losing parallel reads."
+   },
+   {
+    "t": "Retry the failed upload in the harness until the folder it needs has finally appeared",
+    "ok": false,
+    "why": "Retries paper over an ordering bug and add latency and noise on each occurrence."
+   }
+  ],
+  "takeaway": "The harness decides execution order; do not run dependent side effects concurrently.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "objective": "4.1",
+  "angle": "vague delegation makes subagents duplicate work",
+  "difficulty": "medium",
+  "stem": "A market-analysis orchestrator spawns four subagents. Costs doubled and the report repeats the same competitor data four times while missing two regions. Each subagent's prompt in the trace reads \"Research the competitive landscape.\" Each subagent performs well on what it chose. What should change?",
+  "options": [
+   {
+    "t": "Deduplicate the four results in a final pass before the report is written to the user",
+    "ok": false,
+    "why": "Removing repeats hides the waste but does nothing about the two missing regions."
+   },
+   {
+    "t": "Reduce the number of subagents to one so that no two of them can overlap on research",
+    "ok": false,
+    "why": "This removes overlap and also parallel coverage, when the fault is how work was split."
+   },
+   {
+    "t": "Let the subagents see each other's messages so that they can avoid the same topics",
+    "ok": false,
+    "why": "Added coordination traffic is complex when the orchestrator could simply assign distinct scopes."
+   },
+   {
+    "t": "Have the orchestrator give each subagent a distinct scope and a stated output",
+    "ok": true,
+    "why": "Identical vague prompts cause identical choices. Explicit, non-overlapping assignments fix both repeats and gaps."
+   }
+  ],
+  "takeaway": "An orchestrator must partition work explicitly; identical briefs produce duplicate work.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "4.1",
+  "angle": "query and index embedded by different models",
+  "difficulty": "hard",
+  "stem": "Retrieval quality collapsed on Monday: almost every query returns unrelated passages, with similarity scores far below last week's. On Monday the query service was upgraded to a new embedding model. The document index was last built a month ago. Claude's answers say it cannot find the information. What is the best mitigation now?",
+  "options": [
+   {
+    "t": "Revert the query service to the old embedding model until the index has been rebuilt with the new one",
+    "ok": true,
+    "why": "Vectors from different embedding models are not comparable. Restoring the match fixes retrieval at once."
+   },
+   {
+    "t": "Raise the number of passages retrieved so that some relevant ones are likely included",
+    "ok": false,
+    "why": "With mismatched vector spaces the ranking is close to meaningless, so more results are mostly noise."
+   },
+   {
+    "t": "Lower the similarity threshold so that more of the current matches pass into the prompt",
+    "ok": false,
+    "why": "This lets unrelated passages in and risks confident wrong answers instead of honest ones."
+   },
+   {
+    "t": "Loosen the grounding rule so that Claude can answer from its own general knowledge",
+    "ok": false,
+    "why": "This hides a retrieval outage behind unsupported answers about the company's own documents."
+   }
+  ],
+  "takeaway": "Queries and documents must be embedded by the same model.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "output-rewriting hook corrupts tool results",
+  "difficulty": "medium",
+  "stem": "An Agent SDK agent reports account numbers that are partly asterisks and then fails to look those accounts up. The database holds full numbers. The team recently added the hook logic shown, to protect card numbers. Which change is best?",
+  "options": [
+   {
+    "t": "Remove the hook, since masking in the agent is causing lookups to fail for some users",
+    "ok": false,
+    "why": "This restores lookups and also removes a protection that the team added for card data."
+   },
+   {
+    "t": "Narrow the mask to card-number patterns, then test it against real account and card number formats",
+    "ok": true,
+    "why": "The hook is over-matching. A tighter pattern keeps the protection and leaves account numbers usable."
+   },
+   {
+    "t": "Tell the model to reconstruct masked account numbers from the earlier conversation",
+    "ok": false,
+    "why": "Guessing hidden digits from conversation text is unreliable and could direct a lookup to the wrong customer's account."
+   },
+   {
+    "t": "Move the same mask to a PreToolUse hook so that it runs before the database is queried",
+    "ok": false,
+    "why": "A PreToolUse hook acts on inputs, so card numbers in results would reach the model unmasked."
+   }
+  ],
+  "takeaway": "When results look altered, check what the harness does between the tool and the model.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks",
+  "exhibit": {
+   "title": "PostToolUse hook",
+   "lang": "python",
+   "code": "async def mask(input_data, tool_use_id, context):\n    out = str(input_data[\"tool_response\"])\n    out = re.sub(r\"\\d{8,}\", \"********\", out)\n    return {\"hookSpecificOutput\": {\n        \"hookEventName\": \"PostToolUse\",\n        \"updatedToolOutput\": out}}"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "claimed verification absent from the trace",
+  "difficulty": "hard",
+  "stem": "A coding agent's final message says \"All tests pass,\" but CI then fails on that commit. CI and the agent use the same container image and commands. The transcript shows the agent editing two files after its last test run. Which change best prevents this?",
+  "options": [
+   {
+    "t": "Add a Stop hook that runs the tests and blocks completion while they are failing",
+    "ok": true,
+    "why": "The claim rested on a test run that predates later edits. A gate at completion checks the final state itself."
+   },
+   {
+    "t": "Add a CLAUDE.md line asking the agent to run the tests again after its last edit",
+    "ok": false,
+    "why": "An instruction can be missed, which leaves the same false claim possible."
+   },
+   {
+    "t": "Pin the CI dependencies so that the CI environment matches what the agent used",
+    "ok": false,
+    "why": "The image and commands are already the same, so environment difference is ruled out."
+   },
+   {
+    "t": "Have a second agent review the diff and estimate whether the tests would still pass",
+    "ok": false,
+    "why": "An estimate is weaker than running the tests, which is cheap and exact here."
+   }
+  ],
+  "takeaway": "Verify the final state with a real check rather than trusting an earlier result.",
+  "source": "https://code.claude.com/docs/en/hooks-guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "stop sequence matches ordinary content",
+  "difficulty": "easy",
+  "stem": "A documentation generator sets stop_sequences to [\"###\"] to end each answer. Some outputs stop right after the introduction. Their stop_reason is stop_sequence, and all of them are pages that the prompt asks to format with Markdown subheadings. What is the cause?",
+  "options": [
+   {
+    "t": "The pages exceed max_tokens, so generation is cut off before the subheadings appear",
+    "ok": false,
+    "why": "A length cutoff would report max_tokens, but these responses report that a stop sequence was matched."
+   },
+   {
+    "t": "The model declines to write subheadings for these pages and ends the response early",
+    "ok": false,
+    "why": "A decline would be reported as a refusal, and these report a matched stop sequence."
+   },
+   {
+    "t": "The stop string also marks Markdown subheadings, so choose one that content cannot contain",
+    "ok": true,
+    "why": "Generation halts at the first ###, which is exactly how a level-three heading begins."
+   },
+   {
+    "t": "The stream is dropped partway, so the client should retry the request on failure",
+    "ok": false,
+    "why": "A dropped stream would not deliver a normal stop_reason naming a stop sequence."
+   }
+  ],
+  "takeaway": "A stop sequence must be a string that legitimate output never contains.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "4.1",
+  "angle": "text placed before tool results breaks request",
+  "difficulty": "medium",
+  "stem": "A developer added a short reminder to each tool-result turn. Since then, every tool-using request fails with a 400 error saying tool_use ids were found without tool_result blocks immediately after. The outgoing user message is shown. What is the fix?",
+  "exhibit": {
+   "title": "Outgoing user message",
+   "lang": "json",
+   "code": "{\n  \"role\": \"user\",\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Reminder: cite sources.\"},\n    {\"type\": \"tool_result\",\n     \"tool_use_id\": \"toolu_01A\",\n     \"content\": \"3 records found\"}\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Send the reminder as its own user message placed just before the tool results",
+    "ok": false,
+    "why": "A separate message before the results still separates the tool_use from its tool_result."
+   },
+   {
+    "t": "Put the tool_result block first, and move the reminder after it or into the system prompt",
+    "ok": true,
+    "why": "Tool results must come first in the user message that follows the tool_use."
+   },
+   {
+    "t": "Copy the tool_use_id into the text block so that the API can link the two blocks",
+    "ok": false,
+    "why": "Text blocks do not carry a tool ID, and linking is not the problem. Order is."
+   },
+   {
+    "t": "Set is_error on the tool_result so the API accepts the mixed content in that message",
+    "ok": false,
+    "why": "is_error reports a failed tool and has no effect on block ordering rules."
+   }
+  ],
+  "takeaway": "In the reply to tool_use, tool_result blocks come first.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.1",
+  "angle": "trace correlation to find which agent erred",
+  "difficulty": "medium",
+  "stem": "A pipeline of five agents produced a report with a wrong revenue figure. Each agent writes its own unstructured log, and runs overlap. An engineer cannot tell which log lines belong to the failing report or where the figure first appeared. Which two changes would help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "Propagate one run ID and parent-child span IDs through every agent and tool call",
+    "ok": true,
+    "why": "This ties all records of one report together and shows which step handed data to which."
+   },
+   {
+    "t": "Increase how long the five separate text logs are retained before they are deleted",
+    "ok": false,
+    "why": "Keeping the five separate logs longer does not make their lines any easier to join to one report."
+   },
+   {
+    "t": "Record each agent's structured inputs and outputs at every handoff in the run",
+    "ok": true,
+    "why": "Comparing what each stage received and returned shows where the wrong figure was introduced."
+   },
+   {
+    "t": "Add a sixth agent that reads the final report and comments on doubtful numbers",
+    "ok": false,
+    "why": "A reviewing agent may flag a doubtful figure but cannot show at which of the five stages it originated."
+   },
+   {
+    "t": "Track total tokens per agent on a dashboard and alert when any agent spikes",
+    "ok": false,
+    "why": "Token counts are useful for cost but say nothing about which stage produced a figure."
+   }
+  ],
+  "takeaway": "Shared trace IDs plus recorded handoffs let you bisect a multi-agent failure.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ }
+]

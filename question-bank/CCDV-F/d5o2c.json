@@ -1,0 +1,194 @@
+[
+{"objective":"5.2","angle":"Routing easy and hard requests to different tiers","difficulty":"medium",
+"stem":"A bank's assistant sees the traffic shown. Both tiers have been tested on a labeled sample. Running everything on the Opus tier costs too much. A cheap classifier can tell the two groups apart. Which TWO steps are sensible? (Select TWO.)",
+"exhibit":{"title": "Traffic and eval results", "lang": "text", "code": "group              share   Haiku    Opus\nbalance, branch     90%    pass     pass\nmortgage scenarios  10%    fail     pass"},
+"options":[
+{"t":"Route each request to a tier according to the classifier's group","ok":true,"why":"Most tokens are billed at the low rate while the hard 10% gets the capability it needs."},
+{"t":"Evaluate the classifier's misroutes, especially hard cases sent low","ok":true,"why":"A mortgage case sent to the small tier fails silently, so routing accuracy is part of quality."},
+{"t":"Send all requests to the larger tier and lower its effort to minimum","ok":false,"why":"It still pays the higher rate on every request and may weaken the hard cases."},
+{"t":"Send all requests to the smaller tier twice and keep the longer answer","ok":false,"why":"Length is no measure of correctness and the small tier fails the hard group."},
+{"t":"Ask users to choose a model from a menu before each question","ok":false,"why":"Users cannot judge which tier a question needs, and many would pick the wrong one."}
+],
+"takeaway":"Route by difficulty when you can detect it, and test the router.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Advisor pattern for rare hard decision points","difficulty":"hard",
+"stem":"A Sonnet-tier coding agent completes most of each task well. It stalls at occasional architecture decisions, where traces show it looping. A higher tier handles those points, but running it for entire tasks breaks the budget, and the decisions cannot be predicted from the ticket. What fits best?",
+"options":[
+{"t":"Keep the executor and let it consult a stronger advisor when stuck","ok":true,"why":"It buys the stronger model only at the decision points, which appear mid-task and cannot be routed up front."},
+{"t":"Classify each ticket beforehand and send hard ones to the higher tier","ok":false,"why":"The stem says the hard decisions cannot be predicted from the ticket."},
+{"t":"Run the higher tier for every task but cap each at fewer turns","ok":false,"why":"Capping turns risks abandoning tasks while still paying the higher rate throughout."},
+{"t":"Raise the executor's effort to max for every turn of every task","ok":false,"why":"It adds cost on all the turns that already work, to address occasional ones."}
+],
+"takeaway":"Escalate at the moment of difficulty when you cannot predict it.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"5.2","angle":"Orchestrator with cheaper workers beyond one window","difficulty":"medium",
+"stem":"An archive must scan a collection of records far larger than any context window for mentions of a family name, with each record judged independently. A top-tier model running the whole job in sequence is slow and costly. What design fits best?",
+"options":[
+{"t":"A capable orchestrator splits the records and cheaper workers scan parts","ok":true,"why":"The work exceeds one window and splits cleanly, so bulk tokens can be billed at a lower rate."},
+{"t":"A single top-tier call with all records placed in the context window","ok":false,"why":"The collection does not fit in any window, so the single request would simply be rejected."},
+{"t":"A single small model that processes parts in one very long conversation","ok":false,"why":"Carrying earlier parts forward grows the context until it no longer fits and wastes tokens."},
+{"t":"The top-tier model on a random sample, assuming the rest look alike","ok":false,"why":"The task is to find mentions across the collection, which sampling would miss."}
+],
+"takeaway":"Delegate independent bulk parts to cheaper workers when work exceeds a window.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"5.2","angle":"Single model lower effort beats multi-model chain","difficulty":"hard",
+"stem":"A developer proposes the design shown for drafting a grant report. The report is one dependent chain of sections, all source material fits in one context window, and the current single top-tier model meets quality but costs somewhat too much. What should be tried first?",
+"exhibit":{"title": "Proposed design", "lang": "text", "code": "orchestrator: top tier\n  -> worker A (small): background\n  -> worker B (small): methods (needs A)\n  -> worker C (small): budget (needs B)\nsources: 90k tokens in total"},
+"options":[
+{"t":"Lower the effort on the single model and check quality on samples","ok":true,"why":"Dependent work that fits one window gains little from delegation, and lower effort is a one-line change."},
+{"t":"Build the orchestrator with workers so most tokens cost less","ok":false,"why":"A dependent chain forces context to be passed between workers, adding overhead and risk."},
+{"t":"Give each section to a separate small model and merge the results","ok":false,"why":"The sections depend on each other, so independent drafting would break consistency."},
+{"t":"Move the whole job to the smallest tier at its highest effort","ok":false,"why":"It changes model capability drastically when only a modest saving is needed."}
+],
+"takeaway":"For one coherent task, try lower effort before a multi-model design.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"5.2","angle":"Cheap first attempt, rerun verified failures higher","difficulty":"medium",
+"stem":"A service generates SQL queries that a test harness can execute and check against expected results. Running everything at high effort passes 93% but costs too much. Failures can be retried out of sight, and a few extra seconds are acceptable. What should the developer test?",
+"options":[
+{"t":"Run at low effort and re-run only the failed checks at high","ok":true,"why":"A reliable checker lets most queries finish cheaply while hard ones still get the deeper attempt."},
+{"t":"Run at low effort and accept whatever it produces the first time","ok":false,"why":"It gives up pass rate although a checker could catch failures, leaving known failures for users to find."},
+{"t":"Run at high effort and retry failures again at the same level","ok":false,"why":"It keeps the high cost on every query, which is the problem."},
+{"t":"Ask the model to predict difficulty and choose its own effort","ok":false,"why":"Self-prediction is weaker evidence than actually running the check the team has."}
+],
+"takeaway":"With a dependable checker, try cheap first and escalate failures.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"5.2","angle":"Use batch instead of downgrading quality-critical overnight work","difficulty":"medium",
+"stem":"A health insurer reviews claim files overnight and reads results the next morning. Only the Opus tier meets the accuracy bar. Finance asks for a lower bill, and someone suggests moving to the Sonnet tier. What is the better proposal?",
+"options":[
+{"t":"Keep the Opus tier and send the reviews through Message Batches","ok":true,"why":"Batch pricing is half off and the overnight schedule tolerates its delay, with quality unchanged."},
+{"t":"Move to the Sonnet tier, since nightly reviews are not time-critical","ok":false,"why":"Timing is flexible but accuracy is not, and this tier fails the bar."},
+{"t":"Move to the Sonnet tier and have staff recheck a sample each day","ok":false,"why":"Sampling catches only some errors in files the model is known to get wrong."},
+{"t":"Keep the Opus tier and stop reviewing the least valuable claims","ok":false,"why":"It reduces the business work when a discount with no quality trade-off exists."}
+],
+"takeaway":"If work can wait, take the batch discount before trading away quality.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"5.2","angle":"Start efficiency-first when prototyping simple tasks","difficulty":"easy",
+"stem":"A startup is prototyping a feature that tags user-submitted photos of receipts with a spending category. No model has been tried yet and nothing is in production. It expects high volume, the task is simple, and iteration speed matters. Which starting approach fits?",
+"options":[
+{"t":"Begin with the Haiku tier and move up only where tests show gaps","ok":true,"why":"High-volume simple work suits a fast, cheap model, and testing shows whether more is needed."},
+{"t":"Begin with the top tier and keep it, to avoid any later change","ok":false,"why":"It pays a large premium before any evidence the task needs it."},
+{"t":"Fine-tune a custom model before trying any current model tier","ok":false,"why":"It is heavy work before the simplest option has been tested, and it slows the quick iteration the startup wants."},
+{"t":"Begin with all tiers in parallel and vote on every single receipt","ok":false,"why":"It multiplies cost and complexity for a simple classification, with no evidence one model falls short."}
+],
+"takeaway":"For simple, high-volume work, start small and upgrade on evidence.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Capability-first to establish whether task is feasible","difficulty":"hard",
+"stem":"A research lab is unsure whether a model can do a new task: reconciling conflicting results across long study reports. There is no baseline, volume is tiny during the pilot, and leadership needs to know whether the idea works at all. Which model should the developer start with?",
+"options":[
+{"t":"A highly capable tier, then try cheaper setups once it works","ok":true,"why":"With feasibility unknown and volume small, the strongest model separates \"cannot be done\" from \"model too weak\"."},
+{"t":"The Haiku tier, then upgrade step by step until something works","ok":false,"why":"Suits simple high-volume work; here early failures would not show whether the idea is feasible."},
+{"t":"The Sonnet tier at low effort to keep pilot spending minimal","ok":false,"why":"Spend is already tiny, and a constrained setting could cause a false negative."},
+{"t":"Whichever tier has the lowest price per token on the list","ok":false,"why":"Price does not help answer whether the task is possible, which is what leadership needs to learn first."}
+],
+"takeaway":"When feasibility is the question, test with capability first.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Highest tier when lower tier at max effort falls short","difficulty":"medium",
+"stem":"A team's Opus-tier agent runs very long research tasks. Evals at xhigh and max effort still miss key findings on the hardest ones, after prompt work. Those tasks are few but valuable, and cost is secondary for them. What should the developer evaluate?",
+"options":[
+{"t":"The highest-capability model tier on those hardest research tasks","ok":true,"why":"Effort and prompting are exhausted and the tasks are demanding long-horizon work, which the top tier targets."},
+{"t":"The Sonnet tier with more subagents running in parallel","ok":false,"why":"More weaker workers do not supply the reasoning that the stronger tier lacks here."},
+{"t":"The same model with a larger max_tokens on each response","ok":false,"why":"Nothing says responses are truncated; findings are being missed, so a higher output limit changes nothing."},
+{"t":"The same model with a second identical run for each task","ok":false,"why":"A repeat may vary but tends to miss the same hard findings."}
+],
+"takeaway":"Move to the top tier when evals show the next one topping out.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Long-prompt price tier changes small model economics","difficulty":"hard",
+"stem":"A request returns about 1k output tokens. The service handles a steady stream of similar requests. Trimming the input is shown not to hurt quality. Using the Haiku prices shown, what does trimming do to the input cost per request?",
+"exhibit":{"title": "Prices and prompt sizes", "lang": "text", "code": "USD per million   input   output\nprompt <= 100k    $0.10   $0.50\nprompt >  100k    $0.50   $2.50\ninput today:   140,000 tokens\nafter trim:     95,000 tokens"},
+"options":[
+{"t":"It falls from $0.070 to $0.0095, because the lower rate then applies","ok":true,"why":"140k at $0.50 is $0.070, while 95k at $0.10 is $0.0095. Crossing under 100k changes the rate on every token."},
+{"t":"It falls from $0.070 to $0.0475, in line with the fewer tokens sent","ok":false,"why":"This keeps the higher rate, but a prompt of 95k tokens is billed at the lower one."},
+{"t":"It falls from $0.014 to $0.0095, in line with the fewer tokens sent","ok":false,"why":"A 140k prompt is billed at the higher rate, so the starting cost is $0.070."},
+{"t":"It falls from $0.070 to $0.0345, since 100k stay at the higher rate","ok":false,"why":"A prompt under the threshold has no higher-rate portion; the whole prompt gets the lower rate."}
+],
+"takeaway":"Where price depends on prompt length, crossing the threshold reprices everything.",
+"source":"https://platform.claude.com/docs/en/about-claude/pricing"},
+
+{"objective":"5.2","angle":"Platform availability is a binding model constraint","difficulty":"easy",
+"stem":"A government contractor must call Claude through a particular cloud provider in a specific region. The contract does not allow calling any other endpoint. A developer has picked a model from the public comparison page and started designing around it. What should be confirmed first?",
+"options":[
+{"t":"That the model and needed features are offered on that platform there","ok":true,"why":"Availability and feature support differ by platform, and the contract fixes the platform."},
+{"t":"That the model has the highest benchmark score in its price range","ok":false,"why":"A top score is useless if the model cannot be called where required."},
+{"t":"That the system prompt has been tuned for the chosen model","ok":false,"why":"Tuning is wasted if the model turns out to be unavailable, so availability has to be settled before any tuning."},
+{"t":"That the eval set has at least a thousand labeled examples","ok":false,"why":"Useful later, but it does not tell whether this model can be used."}
+],
+"takeaway":"Check hard platform constraints before designing around a model.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Data retention requirement filters model choice","difficulty":"medium",
+"stem":"A hospital network has a zero data retention arrangement, and its legal team treats it as non-negotiable. The summaries are built from identifiable patient notes. A newly released top-tier model scores best on the clinical summarization evals. What must the developer check before recommending it?",
+"options":[
+{"t":"Whether that model's data retention requirements fit the arrangement","ok":true,"why":"Some models carry retention requirements, so eligibility must be confirmed before quality matters."},
+{"t":"Whether its eval scores still lead after a second run of the set","ok":false,"why":"Worth doing, but it cannot override a binding legal condition, so it is not the first question here."},
+{"t":"Whether zero data retention can be switched off for that one feature","ok":false,"why":"Legal treats the arrangement as non-negotiable, so the developer cannot plan around turning it off."},
+{"t":"Whether removing patient names makes the retention terms irrelevant","ok":false,"why":"Clinical text remains sensitive, and the arrangement still applies to what is sent."}
+],
+"takeaway":"Compliance terms can rule out a model regardless of its scores.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Required feature support limits model candidates","difficulty":"medium",
+"stem":"An assistant's design depends on changing effort between turns while keeping its large cache. Effort must rise on some turns and fall on others. A developer's preferred cheaper candidate passes the quality evals but the docs show it does not support per-message effort. What is the right conclusion?",
+"options":[
+{"t":"Either pick a supporting model or redesign to a fixed effort level","ok":true,"why":"The design requirement is not met as written, so the model or the design has to change."},
+{"t":"Use it and change top-level effort, since the cache will be unaffected","ok":false,"why":"A top-level change can invalidate cached content, which the design is meant to avoid."},
+{"t":"Use it and send per-message effort, which it will silently ignore","ok":false,"why":"Unsupported models reject the request with an error rather than ignore it."},
+{"t":"Use it, since passing quality evals settles the choice of model","ok":false,"why":"Quality is one requirement; a needed feature is another, and the design cannot work without this one."}
+],
+"takeaway":"Selection must cover required features as well as quality.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort-per-message"},
+
+{"objective":"5.2","angle":"Fast mode when quality needs tier but speed lags","difficulty":"hard",
+"stem":"An emergency-logistics planner needs Opus-tier quality; cheaper tiers fail its evals, and so does lower effort. Answers are long and arrive too slowly for dispatchers, who have budget to pay a premium. The model in use supports fast mode. What should the developer try?",
+"options":[
+{"t":"Turn on fast mode to get higher output speed at a premium price","ok":true,"why":"It speeds output without giving up the model, and the stem says premium cost is acceptable."},
+{"t":"Drop to the Sonnet tier, which responds faster at lower cost","ok":false,"why":"The evals show cheaper tiers fail the quality requirement, so faster wrong answers would not help dispatchers."},
+{"t":"Lower effort on the current model to cut time spent thinking","ok":false,"why":"Lower effort already fails the evals, so dispatchers would get quicker but unacceptable answers."},
+{"t":"Send the requests through Message Batches to process them sooner","ok":false,"why":"Batches trade latency for a discount and can take hours, which is the opposite of what dispatchers need."}
+],
+"takeaway":"When quality is fixed and money is not, buy speed rather than downgrade.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Measure latency breakdown before switching tiers","difficulty":"hard",
+"stem":"Users of an internal policy assistant say it is \"slow\", and a manager wants a smaller tier. Staff use it many times a day to check travel and leave rules. Quality on the current tier is well liked. The request path is shown. What should the developer do first?",
+"exhibit":{"title": "Request path (no timings recorded)", "lang": "text", "code": "1. retrieve policy passages\n2. model call (not streamed)\n3. export answer to PDF\n4. return PDF to browser"},
+"options":[
+{"t":"Time each stage of the request to see where the delay is","ok":true,"why":"Any of three stages could be slow, and changing the model helps only if the model call dominates."},
+{"t":"Switch to the smaller tier and ask users whether it feels faster","ok":false,"why":"It risks liked quality without knowing the model is the bottleneck, and the delay may come from retrieval or export."},
+{"t":"Lower effort on the current tier to shorten the model's responses","ok":false,"why":"Cheaper than switching, but it is still a fix for an unmeasured cause."},
+{"t":"Stream the model's output so users see text appear more quickly","ok":false,"why":"It helps if generation is the wait, but retrieval or export may be the delay."}
+],
+"takeaway":"Find the slow stage before choosing a remedy.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"5.2","angle":"Missing context, not model tier, causes errors","difficulty":"medium",
+"stem":"A warranty bot on a Sonnet-tier model gives wrong coverage periods. A trial on the Opus tier gives different wrong periods. The request logs show the warranty terms are never included; only the product name is. What should the developer do?",
+"options":[
+{"t":"Include the relevant warranty terms in each request","ok":true,"why":"Neither model has the facts. Supplying them addresses the cause on whichever tier is used."},
+{"t":"Move to the highest tier, which has broader background knowledge","ok":false,"why":"No model knows this company's terms reliably from training, so a bigger model would still be guessing."},
+{"t":"Raise effort so the model reasons harder about coverage periods","ok":false,"why":"Reasoning cannot derive facts that are absent, such as periods that appear nowhere in the request."},
+{"t":"Average the answers of both tiers when the periods disagree","ok":false,"why":"Two guesses do not produce the correct period, because both lack the warranty terms."}
+],
+"takeaway":"Fix missing information before upgrading the model.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"5.2","angle":"Requirements, not reputation, justify staying smaller","difficulty":"medium",
+"stem":"A manager wants a larger tier for a parking-permit assistant because \"residents deserve the best\". The assistant answers residents' questions about permit rules and fees. The developer believes the current smaller tier should stay. Which TWO pieces of evidence most directly support staying? (Select TWO.)",
+"options":[
+{"t":"It meets the agreed accuracy threshold on a current eval set","ok":true,"why":"The quality requirement is demonstrably satisfied on relevant cases, which is the main test of fitness."},
+{"t":"It meets the latency target at a cost that fits the budget","ok":true,"why":"The other binding constraints are also satisfied, which a larger tier might not."},
+{"t":"It has a newer release date than the larger tier in question","ok":false,"why":"Recency does not show fitness for this task, or that residents get accurate permit answers."},
+{"t":"Developers on the team find its writing style pleasant to read","ok":false,"why":"A team preference is not evidence about residents' requirements, who care whether permit answers are right."},
+{"t":"It has the same context window size as the larger tier","ok":false,"why":"Equal window size says nothing about quality, latency or cost on permit questions."}
+],
+"takeaway":"Justify a tier with requirements met, not with prestige.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"}
+]

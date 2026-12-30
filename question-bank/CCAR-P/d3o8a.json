@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "3.8",
+  "angle": "tier spend cap 429 is not a retryable limit",
+  "difficulty": "medium",
+  "stem": "A production service with a tested rules-based degraded mode began failing every request. Its handler treats all 429 responses as rate limits and retries with exponential backoff, so queues are growing. The exhibit shows a typical response, which carries no retry-after header. What should the handler do?",
+  "exhibit": {
+   "title": "Error response",
+   "lang": "json",
+   "code": "{\"type\": \"error\",\n \"error\": {\n  \"type\": \"rate_limit_error\",\n  \"message\": \"You have reached your API usage limits: ...\",\n  \"details\": {\n   \"error_code\": \"enforced_spend_limit_reached\"}}}"
+  },
+  "options": [
+   {
+    "t": "Stop retrying, alert an operator and switch to the degraded mode",
+    "ok": true,
+    "why": "A tier spend cap keeps failing until access resumes, so retries cannot help and a person must act on the limit."
+   },
+   {
+    "t": "Lengthen the backoff ceiling to an hour and keep the requests queued",
+    "ok": false,
+    "why": "Access stays paused until the limit is raised or the month turns over, so queued work only ages while nobody is told."
+   },
+   {
+    "t": "Add jitter so that the queued retries do not all arrive together",
+    "ok": false,
+    "why": "Jitter helps with transient overload, but no arrival pattern gets past an exhausted spend cap."
+   },
+   {
+    "t": "Spread requests across several API keys belonging to the organization",
+    "ok": false,
+    "why": "The cap applies to the organization, so other keys under it hit the same limit."
+   }
+  ],
+  "takeaway": "Read the error code: a spend-cap 429 needs action, not backoff.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "3.8",
+  "angle": "ramp limit hit by sudden burst under rate limits",
+  "difficulty": "hard",
+  "stem": "A marketing service is idle most of the day, then at 09:00 sends its whole campaign at once and receives many 429 errors. Dashboards show input and output tokens per minute well under the organization's limits. The campaign must finish by noon, which steady sending easily allows. What should you change?",
+  "exhibit": {
+   "title": "Error detail",
+   "lang": "json",
+   "code": "{\"error\": {\n  \"type\": \"rate_limit_error\",\n  \"details\": {\n    \"error_code\": \"ramp_limit_exceeded\"}}}"
+  },
+  "options": [
+   {
+    "t": "Start at a low rate and increase it in steps, honoring retry-after on errors",
+    "ok": true,
+    "why": "The limit is on how fast usage grows. A gradual ramp stays under it and still finishes well before noon."
+   },
+   {
+    "t": "Request a higher rate-limit tier so that the 09:00 burst fits within it",
+    "ok": false,
+    "why": "Usage is already well under the rate limits, and the ramp limit depends on recent peak usage."
+   },
+   {
+    "t": "Retry each failed request immediately until the whole campaign has been accepted",
+    "ok": false,
+    "why": "Immediate retries keep the burst going and add load while the limit is still in force."
+   },
+   {
+    "t": "Split the campaign across more worker processes to send it through faster",
+    "ok": false,
+    "why": "Adding more concurrent workers sharpens the very burst that the ramp limit is rejecting at 09:00."
+   }
+  ],
+  "takeaway": "A ramp-limit 429 calls for growing traffic gradually.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "3.8",
+  "angle": "idempotency key must be stable across retry attempts",
+  "difficulty": "medium",
+  "stem": "A booking tool sends an idempotency key with each reservation request. Customers are still sometimes booked twice after timeouts. The log shows one such case. The reservation service's documentation says it honors such keys and returns the original result for a repeated one. What is the fix?",
+  "exhibit": {
+   "title": "Tool server log",
+   "lang": "text",
+   "code": "12:01:05 book req=R77 attempt=1 key=4f1c... timeout\n12:01:09 book req=R77 attempt=2 key=a93e... 200 OK\nservice: two reservations created for R77"
+  },
+  "options": [
+   {
+    "t": "Derive the key from the booking request and reuse it on every attempt",
+    "ok": true,
+    "why": "Each attempt currently has a new key, so the service sees two different operations. A stable key lets it deduplicate."
+   },
+   {
+    "t": "Lengthen the timeout so that the first attempt has time to return",
+    "ok": false,
+    "why": "This makes retries rarer, but any later timeout still creates a duplicate."
+   },
+   {
+    "t": "Stop retrying the booking call and report every timeout as a failure",
+    "ok": false,
+    "why": "The first attempt may have succeeded, so reporting failure invites the customer to book again."
+   },
+   {
+    "t": "Run a nightly job that finds double bookings and cancels the extras",
+    "ok": false,
+    "why": "This cleans up after the harm and can cancel legitimate repeat bookings."
+   }
+  ],
+  "takeaway": "An idempotency key identifies the operation, not the attempt.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "3.8",
+  "angle": "refusal returns HTTP 200 and bypasses retry handlers",
+  "difficulty": "medium",
+  "stem": "A pipeline has retries and model fallback wired into its HTTP error handler. A small share of documents come out with empty summaries, with no errors logged and no fallback triggered. Those responses have status 200 and an empty content array. What should you add?",
+  "options": [
+   {
+    "t": "A stop_reason check that detects refusals and routes them to a fallback path",
+    "ok": true,
+    "why": "A refusal is a successful HTTP response, so error handlers never see it. The code must inspect stop_reason."
+   },
+   {
+    "t": "A lower retry threshold so that transient failures trigger fallback sooner",
+    "ok": false,
+    "why": "These responses are not HTTP failures, so changing error thresholds never touches them."
+   },
+   {
+    "t": "A retry that resends the same request to the same model until text appears",
+    "ok": false,
+    "why": "If this is a refusal, the same model usually declines again, and the cause stays unrecorded."
+   },
+   {
+    "t": "A higher max_tokens so that the summaries have enough room to be written",
+    "ok": false,
+    "why": "Truncation returns partial text with its own stop reason; it does not explain empty content with nothing handled."
+   }
+  ],
+  "takeaway": "Check stop_reason; HTTP success does not mean you got an answer.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "3.8",
+  "angle": "nested retry layers multiply load during overload",
+  "difficulty": "hard",
+  "stem": "During an overload event, one user request produced up to 48 API calls. The service uses the SDK with its default two retries, inside a wrapper that makes four attempts, inside a queue that redelivers each job four times. What change addresses the cause?",
+  "options": [
+   {
+    "t": "Add random jitter to the delays in the wrapper so that attempts spread out",
+    "ok": false,
+    "why": "Jitter helps synchronized clients, but each request can still produce 48 calls."
+   },
+   {
+    "t": "Raise the queue's visibility timeout so that jobs are redelivered later",
+    "ok": false,
+    "why": "This delays the multiplication without reducing how many attempts a job can generate."
+   },
+   {
+    "t": "Give one layer ownership of retries and bound total attempts per job",
+    "ok": true,
+    "why": "Three, four and four attempts multiply. Retrying in one place with an overall budget removes the amplification."
+   },
+   {
+    "t": "Remove retries from all three layers so that each job makes one call",
+    "ok": false,
+    "why": "This stops amplification but turns every brief transient error into a failed job."
+   }
+  ],
+  "takeaway": "Stacked retries multiply; retry in one layer with a total budget.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "3.8",
+  "angle": "circuit breaker for sustained downstream tool outage",
+  "difficulty": "medium",
+  "stem": "An agent's shipping-rate tool depends on a carrier API that has been returning errors for two hours. Each call retries with backoff for 40 seconds before failing, the agent often tries it again, and chat sessions pile up. Published rate tables give a usable estimate. What should you add?",
+  "options": [
+   {
+    "t": "A circuit breaker that fails fast and serves the estimate until recovery",
+    "ok": true,
+    "why": "Sustained failure makes waiting pointless. Failing fast frees sessions, and the labeled estimate keeps service usable."
+   },
+   {
+    "t": "A longer backoff schedule so that the carrier has more time to recover",
+    "ok": false,
+    "why": "Longer waits make sessions pile up further while the outage is measured in hours."
+   },
+   {
+    "t": "A prompt instruction telling the agent to call the rate tool just once",
+    "ok": false,
+    "why": "This trims repeat calls but every new session still waits 40 seconds to learn the carrier is down."
+   },
+   {
+    "t": "A fallback model that takes over whenever the shipping tool returns errors",
+    "ok": false,
+    "why": "The failing component is the carrier API, which a different model would call in the same way."
+   }
+  ],
+  "takeaway": "When a dependency stays down, stop calling it for a while and degrade gracefully.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "3.8",
+  "angle": "invalid request errors should not be retried",
+  "difficulty": "easy",
+  "stem": "After a release, 8% of requests fail with 400 invalid_request_error saying a tool_use block has no matching tool_result. The retry wrapper resends each one five times with backoff, and all five fail. The history is assembled by the application, and most conversations are unaffected. What should happen?",
+  "options": [
+   {
+    "t": "Add jitter to the backoff so that retried requests are accepted more often",
+    "ok": false,
+    "why": "The payload is missing a tool result, so it is invalid no matter how the attempts are timed."
+   },
+   {
+    "t": "Increase the retry count, since intermittent failures eventually succeed",
+    "ok": false,
+    "why": "Only some conversations fail, but each failing payload is identical on every attempt."
+   },
+   {
+    "t": "Treat it as not retryable and fix how the message history is assembled",
+    "ok": true,
+    "why": "A 400 reflects a malformed request, here a missing tool result, so only changing the request can succeed."
+   },
+   {
+    "t": "Fail over to a second model when the first returns this error five times",
+    "ok": false,
+    "why": "The same malformed history violates the API's rules whichever model is named."
+   }
+  ],
+  "takeaway": "Retry transient errors; fix requests that are invalid.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "3.8",
+  "angle": "reconcile unknown outcome before retrying non-idempotent action",
+  "difficulty": "hard",
+  "stem": "A tool sends wire instructions to a legacy bank gateway that does not accept idempotency keys. The gateway does offer a lookup by the client's reference number. Calls occasionally time out with the outcome unknown. Duplicate transfers are unacceptable, and delays of a few minutes are fine. What should the tool do on timeout?",
+  "options": [
+   {
+    "t": "Resend the instruction with exponential backoff until a success response arrives",
+    "ok": false,
+    "why": "Without deduplication at the gateway, each resend after a silent success can move money again."
+   },
+   {
+    "t": "Return a plain error so that the model can decide whether to send it again",
+    "ok": false,
+    "why": "The model has no more knowledge of the outcome than the tool, and a resend could duplicate."
+   },
+   {
+    "t": "Attach a new idempotency header to the resend so the gateway can detect it",
+    "ok": false,
+    "why": "The stem says the gateway does not accept idempotency keys, so the header would be ignored."
+   },
+   {
+    "t": "Look up the reference first, and resend only on confirmed absence",
+    "ok": true,
+    "why": "The lookup turns an unknown outcome into a known one before any second side effect. Delay is acceptable."
+   }
+  ],
+  "takeaway": "If the target cannot deduplicate, find out what happened before trying again.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "3.8",
+  "angle": "informative tool errors let the model recover",
+  "difficulty": "easy",
+  "stem": "When a calendar tool fails, the integration drops the tool_result and sends the model a new user message saying \"continue\". Requests then fail or the model claims the meeting was booked. The tool can tell that the room is already taken. What should the integration return?",
+  "options": [
+   {
+    "t": "A tool_result with empty content so that the loop is able to carry on",
+    "ok": false,
+    "why": "An empty result reads like success and invites the model to claim a booking."
+   },
+   {
+    "t": "A tool_result marked is_error that states the room is already taken",
+    "ok": true,
+    "why": "The result matches the call, and the specific reason lets the model offer another room or time."
+   },
+   {
+    "t": "A retry of the same booking inside the tool until the room becomes free",
+    "ok": false,
+    "why": "The room conflict is not transient, so retrying inside the tool only stalls the conversation with the user."
+   },
+   {
+    "t": "An exception that ends the session and asks the user to start over",
+    "ok": false,
+    "why": "This discards a recoverable situation that the model could resolve with the user."
+   }
+  ],
+  "takeaway": "Report tool failures as error results with actionable detail.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "3.8",
+  "angle": "select controls for overload errors at peak",
+  "difficulty": "medium",
+  "stem": "A checkout assistant receives occasional 529 overloaded_error responses at peak. Its client retries instantly, five times. The product requires that shoppers get some help even during a bad spell. Peaks last from seconds to several minutes. Which TWO changes should you make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Retry with exponential backoff and jitter under a capped total wait",
+    "ok": true,
+    "why": "Spaced, randomized retries give the service room to recover and avoid synchronized waves, within the shopper's patience."
+   },
+   {
+    "t": "Route to a tested fallback path once the retry budget is exhausted",
+    "ok": true,
+    "why": "Retries alone cannot guarantee help, so a fallback meets the requirement during longer spells."
+   },
+   {
+    "t": "Raise the organization's rate-limit tier so that overloads stop occurring",
+    "ok": false,
+    "why": "A 529 reflects service-wide load, not the organization hitting its own limits."
+   },
+   {
+    "t": "Lower max_tokens so that each response places less load on the service",
+    "ok": false,
+    "why": "This may truncate answers and does not address an overload across all users."
+   },
+   {
+    "t": "Send duplicate requests in parallel and use whichever one returns first",
+    "ok": false,
+    "why": "This multiplies load on a service that is already overloaded and pays for work that gets thrown away."
+   }
+  ],
+  "takeaway": "For overload, back off with jitter and have somewhere to go when retries run out.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ }
+]

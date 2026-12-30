@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "4.2",
+  "angle": "first move after regression follows a prompt deploy",
+  "difficulty": "easy",
+  "stem": "Twenty minutes after a prompt release, a retail assistant began quoting a 90-day return window instead of 30. The previous prompt version is stored and can be restored in one step with no data changes. Customers are chatting now. What should the on-call developer do first?",
+  "options": [
+   {
+    "t": "Roll back to the previous prompt version, then investigate the new one away from live traffic",
+    "ok": true,
+    "why": "Harm is ongoing, the release is the obvious trigger, and reverting is instant and safe. Diagnosis can follow."
+   },
+   {
+    "t": "Edit the new prompt to restate the 30-day window clearly, and deploy that fix straight to production",
+    "ok": false,
+    "why": "An untested hotfix can introduce a second regression while a known good version is one step away."
+   },
+   {
+    "t": "Collect twenty failing transcripts and find the sentence in the prompt that caused the error",
+    "ok": false,
+    "why": "That analysis is needed, but doing it first leaves customers receiving wrong policy meanwhile."
+   },
+   {
+    "t": "Run the full offline eval suite on the new prompt to confirm that the regression is real",
+    "ok": false,
+    "why": "Live evidence already shows wrong answers. Waiting for a suite run delays a safe, immediate mitigation."
+   }
+  ],
+  "takeaway": "When a safe rollback exists and harm is ongoing, restore first and diagnose second.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "disable the risky action, keep read paths",
+  "difficulty": "medium",
+  "stem": "A support agent has started issuing refunds to customers who only asked about refund policy. The cause is unknown, and rolling back the last two releases did not stop it. Order-status questions, which are most of the traffic, are answered correctly. What is the best immediate mitigation?",
+  "options": [
+   {
+    "t": "Take the whole assistant offline and show a maintenance message until the cause is found",
+    "ok": false,
+    "why": "This stops the harm but also removes the order-status help that is working and is most of the traffic."
+   },
+   {
+    "t": "Add a firm instruction that refunds require an explicit request, and watch the refund log",
+    "ok": false,
+    "why": "A prompt line is probabilistic and untested, and money would keep leaving while it is evaluated."
+   },
+   {
+    "t": "Disable the refund tool in the harness, and send all refund requests to human agents for now",
+    "ok": true,
+    "why": "This removes the harmful capability with certainty while the healthy part of the service keeps running."
+   },
+   {
+    "t": "Lower the maximum refund amount so each wrong refund costs less while the team investigates",
+    "ok": false,
+    "why": "Smaller wrong refunds are still wrong refunds. The action should stop while its trigger is unknown."
+   }
+  ],
+  "takeaway": "Contain by removing the harmful capability, not necessarily the whole service.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "degraded mode during provider overload",
+  "difficulty": "medium",
+  "stem": "A claims intake app is receiving 529 overloaded_error on a large share of calls. Customers can submit claims without the AI summary, which adjusters use later in the week. Every retry layer is retrying immediately, several times. What is the best mitigation?",
+  "options": [
+   {
+    "t": "Raise the retry count so that more claim submissions eventually get their summary inline",
+    "ok": false,
+    "why": "More immediate retries add load to an overloaded service and make customers wait longer."
+   },
+   {
+    "t": "Accept claims without summaries, queue them, and retry later with backoff and jitter",
+    "ok": true,
+    "why": "The summary is not needed at submission. Deferring it keeps intake working and stops the retry pressure."
+   },
+   {
+    "t": "Reject new submissions with a clear message until the overload errors have fully stopped",
+    "ok": false,
+    "why": "Claims can be accepted without the summary, so blocking intake causes needless harm."
+   },
+   {
+    "t": "Move all traffic at once to another model that has not been tested on claim summaries",
+    "ok": false,
+    "why": "An untested model may give bad summaries to adjusters when deferral carries far less risk."
+   }
+  ],
+  "takeaway": "Degrade the non-essential feature and back off, rather than hammering an overloaded dependency.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "4.2",
+  "angle": "turn the incident into a regression case",
+  "difficulty": "easy",
+  "stem": "An assistant gave a patient a wrong medication refill date because it read a date as day-month rather than month-day. The prompt is now fixed and verified by hand. What should the team add so that this cannot silently return?",
+  "options": [
+   {
+    "t": "A comment in the prompt file that records the incident and asks editors to keep the date rule",
+    "ok": false,
+    "why": "A comment helps readers but nothing fails if a later edit breaks date handling."
+   },
+   {
+    "t": "A dashboard panel that counts how many refill questions the assistant answers each day",
+    "ok": false,
+    "why": "Counting refill questions shows volume, which does not reveal whether the dates in them are being interpreted correctly."
+   },
+   {
+    "t": "Eval cases built from the failing inputs, plus other ambiguous dates, run on every future change",
+    "ok": true,
+    "why": "A regression case encodes the failure and blocks any future prompt or model change that reintroduces it."
+   },
+   {
+    "t": "A quarterly manual review in which a pharmacist reads a sample of refill conversations",
+    "ok": false,
+    "why": "Useful as oversight, but months can pass between a regression and its discovery."
+   }
+  ],
+  "takeaway": "Every incident should leave behind a test that fails if it comes back.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "stakeholder update while cause is unknown",
+  "difficulty": "medium",
+  "stem": "A contract assistant has been omitting clauses for some customers for an hour. The team has switched the feature off but does not yet know the cause or how many documents were affected. The sales lead asks for a message to customers. Which message is best?",
+  "options": [
+   {
+    "t": "We have paused the feature while we fix a minor display issue, and no action is needed",
+    "ok": false,
+    "why": "It calls missing clauses a display issue and tells customers not to check, which could cause real harm."
+   },
+   {
+    "t": "We will send a full explanation once our investigation is complete and the cause is confirmed",
+    "ok": false,
+    "why": "Customers may be relying on affected summaries now and need to know to check them."
+   },
+   {
+    "t": "A model error dropped clauses from some documents; it is now contained and it will not happen again",
+    "ok": false,
+    "why": "The cause is unknown, so blaming the model and promising no recurrence are unsupported."
+   },
+   {
+    "t": "Some summaries may miss clauses. The feature is off; please recheck recent ones. Update by 3pm",
+    "ok": true,
+    "why": "It states the known impact, the containment, what the customer should do and when to expect more, without guessing."
+   }
+  ],
+  "takeaway": "Say what is affected, what you did, what users should do and when you will update.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "postmortem seeks system causes, not a culprit",
+  "difficulty": "medium",
+  "stem": "An engineer edited a tool description directly in production, and the agent began calling the wrong tool. A draft postmortem gives the root cause as \"engineer did not follow the process\" and the action as \"remind everyone to be careful\". The team's process for tool changes is an unwritten habit. What is the best revision?",
+  "options": [
+   {
+    "t": "Record why one unreviewed edit could reach users, and add versioning, review and an eval gate",
+    "ok": true,
+    "why": "The system allowed an untested change to go live. Controls on the path prevent the next person doing the same."
+   },
+   {
+    "t": "Keep the same root cause, and add a written checklist that each engineer must sign before making edits",
+    "ok": false,
+    "why": "A signed checklist still depends on attention and does not test the change before it reaches users."
+   },
+   {
+    "t": "Restrict production access to two senior engineers who know the tool definitions well",
+    "ok": false,
+    "why": "Fewer editors reduces exposure, but seniors can also break behavior when nothing tests their edits."
+   },
+   {
+    "t": "Conclude that the model is too sensitive to wording and move to a model that is less so",
+    "ok": false,
+    "why": "Tool descriptions are meant to steer selection. The gap is that changes to them went untested."
+   }
+  ],
+  "takeaway": "A useful postmortem fixes what let the mistake reach users, not the person who made it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "monitoring gap when failures return success codes",
+  "difficulty": "hard",
+  "stem": "For two days a research assistant refused many legitimate biology questions. Users noticed first, while the team's dashboard stayed green throughout. It tracks HTTP error rate, p95 latency and tokens per request. Which monitoring addition would most directly have caught this?",
+  "exhibit": {
+   "title": "Dashboard, incident window",
+   "lang": "text",
+   "code": "metric              normal     incident\nhttp_error_rate     0.3%       0.3%\np95_latency_s       6.1        4.8\navg_output_tokens   740        610\nrequests/hour       2,200      2,150"
+  },
+  "options": [
+   {
+    "t": "A tighter alert on HTTP error rate, so that smaller rises page the on-call developer",
+    "ok": false,
+    "why": "The error rate did not move at all, because a refusal is returned as a successful response."
+   },
+   {
+    "t": "A rate of refusal stop reasons, broken down by category and feature, with an alert",
+    "ok": true,
+    "why": "It measures the failure itself. Latency and token shifts were too mild and indirect to signal it."
+   },
+   {
+    "t": "An alert on p95 latency falling well below its usual value for more than an hour",
+    "ok": false,
+    "why": "Latency dipped somewhat, but many harmless changes do that, so it is a weak and ambiguous signal."
+   },
+   {
+    "t": "A daily report of total token spend compared with the average of the previous week",
+    "ok": false,
+    "why": "A small drop in output would barely move spend, and a daily report is slow."
+   }
+  ],
+  "takeaway": "Track refusals and other stop reasons directly; HTTP success can hide failed answers.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "4.2",
+  "angle": "rollback must restore coupled artifacts together",
+  "difficulty": "hard",
+  "stem": "A release changed a tool's input schema, the tool's handler and the system prompt that describes the tool. Error rates spiked, so an engineer restored only the previous prompt. Errors continued, now as rejected arguments. What is the best next step?",
+  "options": [
+   {
+    "t": "Restore the new prompt and patch the handler to accept whatever arguments arrive",
+    "ok": false,
+    "why": "A permissive handler written under pressure can accept bad data and replaces one unknown with another."
+   },
+   {
+    "t": "Leave the old prompt in place and wait to see whether the errors die down on their own",
+    "ok": false,
+    "why": "The prompt and schema disagree on every affected call, so waiting cannot resolve the mismatch."
+   },
+   {
+    "t": "Restore prompt, schema and handler together to the last release that worked",
+    "ok": true,
+    "why": "The three were changed as one unit. A partial rollback leaves a combination that was never tested."
+   },
+   {
+    "t": "Add an instruction in the old prompt describing the new schema field by field",
+    "ok": false,
+    "why": "This creates yet another untested combination during an incident instead of returning to a known good one."
+   }
+  ],
+  "takeaway": "Version prompts, schemas and handlers as one release, and roll them back together.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "preserve evidence before it expires or changes",
+  "difficulty": "medium",
+  "stem": "A serious wrong-answer incident has just been mitigated by rollback. Detailed traces are kept for only 72 hours, and the document index is rebuilt every night. The team will investigate next week. Which two actions matter most today? (Select TWO.)",
+  "options": [
+   {
+    "t": "Copy the failing traces, with exact requests and responses, to durable restricted storage",
+    "ok": true,
+    "why": "They expire before the investigation starts and are the direct record of what the model received."
+   },
+   {
+    "t": "Restart the service so that next week's investigation starts from a clean process state",
+    "ok": false,
+    "why": "A restart can destroy in-memory evidence and helps nothing once the rollback has worked."
+   },
+   {
+    "t": "Snapshot the current index and record the prompt, model and tool versions in use then",
+    "ok": true,
+    "why": "Tonight's rebuild would erase the data state that produced the answers, making reproduction impossible."
+   },
+   {
+    "t": "Delete the bad conversations from user histories so that nobody reads wrong answers again",
+    "ok": false,
+    "why": "This destroys evidence, and affected users may need to be told what they were shown."
+   },
+   {
+    "t": "Write the final root cause now, while everyone's memory of the incident is fresh",
+    "ok": false,
+    "why": "A timeline can be noted now, but a root cause without analysis is a guess."
+   }
+  ],
+  "takeaway": "Capture traces and data versions before retention and rebuilds erase them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "verify recovery before closing the incident",
+  "difficulty": "hard",
+  "stem": "A quality incident showed as wrong product codes in answers. The team rolled back at 2:00, and at 2:10 an engineer proposed closing the incident, as the channel notes show. Each code can be checked automatically against the catalog. What should happen?",
+  "options": [
+   {
+    "t": "Close it, since the rollback restored a version that had run correctly for several weeks",
+    "ok": false,
+    "why": "The old version was good before, but data or caches may have changed, so recovery is unconfirmed."
+   },
+   {
+    "t": "Keep it open for a fixed week so that any slow recurrence has time to show itself",
+    "ok": false,
+    "why": "A week is far more than needed when errors are frequent and automatically checkable."
+   },
+   {
+    "t": "Ask support to report any further complaints, and close if none arrive by end of day",
+    "ok": false,
+    "why": "Silence from users is slow and weak evidence when every code can be checked directly."
+   },
+   {
+    "t": "Monitor the automated code check on live answers until the error rate is back at baseline",
+    "ok": true,
+    "why": "Three queries would often all pass even at 12% errors. The live metric shows within an hour whether it recovered."
+   }
+  ],
+  "takeaway": "Close an incident on measured recovery, not on a few spot checks.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Incident channel",
+   "lang": "text",
+   "code": "baseline wrong-code rate      0.4%\nincident wrong-code rate      12%\n14:00  rollback complete\n14:10  manual spot check: 3 queries, 3 correct\ntraffic                       ~600 answers/hour"
+  }
+ }
+]

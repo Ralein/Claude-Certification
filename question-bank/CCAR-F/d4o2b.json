@@ -1,0 +1,879 @@
+[
+ {
+  "objective": "4.2",
+  "scenario": 6,
+  "angle": "examples resolve locale-ambiguous dates using document context",
+  "difficulty": "medium",
+  "stem": "Supplier invoices use dates such as `03/04/26`, and the extractor reads some suppliers' dates with day and month swapped. Each invoice shows the supplier's country, which settles the order. The prompt asks for ISO dates and has no examples. What should you add?",
+  "exhibit": {
+   "title": "Two extractions",
+   "lang": "text",
+   "code": "Supplier: Leeds, United Kingdom\nprinted: 03/04/26  ->  2026-03-04   (wrong)\n\nSupplier: Austin, United States\nprinted: 03/04/26  ->  2026-03-04   (right)"
+  },
+  "options": [
+   {
+    "t": "A pair of examples from different countries that shows the country deciding the date order",
+    "ok": true,
+    "why": "The same printed string yields different dates, and a contrasting pair shows which clue to use and how."
+   },
+   {
+    "t": "A schema `format` of date on the field so that swapped or invalid dates are caught",
+    "ok": false,
+    "why": "A swapped day and month still forms a valid date here, so format checking cannot detect it."
+   },
+   {
+    "t": "An instruction to prefer the month-first reading whenever a date could be read two ways",
+    "ok": false,
+    "why": "This fixes one group of suppliers and makes the other wrong every time."
+   },
+   {
+    "t": "A request to double-check each date carefully before returning the extracted record",
+    "ok": false,
+    "why": "Checking again without knowing the deciding clue can repeat the same reading."
+   }
+  ],
+  "takeaway": "Use contrasting examples to show which context resolves an ambiguous format.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 6,
+  "angle": "delimit examples so they are not treated as input",
+  "difficulty": "medium",
+  "stem": "Some extraction results contain a company and amount that appear in none of the submitted documents. The values match a sample document pasted into the prompt, which is followed directly by the real document with no separation. What is the best fix?",
+  "exhibit": {
+   "title": "Prompt layout",
+   "lang": "text",
+   "code": "Extract the vendor and amount.\nAcme Ltd invoice ... total 4,200.00\n{\"vendor\": \"Acme Ltd\", \"amount\": 4200.00}\nNorthwind statement ... balance due 310.50"
+  },
+  "options": [
+   {
+    "t": "Delete the sample so that no example values are ever present in the prompt",
+    "ok": false,
+    "why": "This removes the leak but also the demonstration, when marking its boundaries would keep both."
+   },
+   {
+    "t": "Wrap the sample in example tags and the real file in separate document tags",
+    "ok": true,
+    "why": "Clear delimiters tell Claude which text demonstrates the task and which text to extract from."
+   },
+   {
+    "t": "Replace Acme Ltd with obviously fake values so that any leak is easy to spot",
+    "ok": false,
+    "why": "This helps detect contamination afterward but the two documents still run together."
+   },
+   {
+    "t": "Reject any result whose vendor is Acme Ltd before it reaches the database",
+    "ok": false,
+    "why": "This filters one symptom and would also reject a genuine invoice from that vendor."
+   }
+  ],
+  "takeaway": "Mark examples and live input with distinct tags.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 6,
+  "angle": "target the failing document type shown by evals",
+  "difficulty": "medium",
+  "stem": "Evaluation on 300 documents shows 97% field accuracy on contracts, 96% on invoices and 61% on insurance claim forms. The prompt has three examples: two contracts and one invoice. You can afford a little more prompt length. What should you do first?",
+  "options": [
+   {
+    "t": "Add one more contract example, because contracts are the largest share of the traffic",
+    "ok": false,
+    "why": "Contracts already score 97%, so another example there has little room to help."
+   },
+   {
+    "t": "Add an instruction asking Claude to take extra care whenever it reads a claim form",
+    "ok": false,
+    "why": "Care does not show how claim forms are laid out or which box maps to which field."
+   },
+   {
+    "t": "Add an example of a claim form, chosen to reflect the errors seen in the evaluation",
+    "ok": true,
+    "why": "The gap is concentrated in the one type with no example, so covering its failures is the targeted fix."
+   },
+   {
+    "t": "Move to a larger model tier for all three document types and rerun the evaluation",
+    "ok": false,
+    "why": "A costlier change for all traffic is premature when one type is simply undemonstrated."
+   }
+  ],
+  "takeaway": "Add examples where the evaluation shows failures.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 6,
+  "angle": "examples that contradict instructions get imitated",
+  "difficulty": "medium",
+  "stem": "Outputs often break two rules that the prompt states clearly, and loaders fail on them. The instructions and the single example are shown. Which two fixes address the cause? (Select TWO.)",
+  "exhibit": {
+   "title": "Prompt excerpt",
+   "lang": "text",
+   "code": "Rules:\n- Dates must be ISO 8601 (YYYY-MM-DD).\n- Amounts must be plain numbers.\n\n<example>\nDoc: \"Paid $1,250 on May 3, 2026\"\nOutput: {\"date\": \"May 3, 2026\",\n         \"amount\": \"$1,250\"}\n</example>"
+  },
+  "options": [
+   {
+    "t": "Change the example's date to `2026-05-03` so that it follows the date rule",
+    "ok": true,
+    "why": "The example currently demonstrates the wrong date format, and a concrete demonstration is readily copied."
+   },
+   {
+    "t": "Change the example's amount to the number `1250` without symbol or comma",
+    "ok": true,
+    "why": "The example shows a formatted string, which directly conflicts with the plain-number rule."
+   },
+   {
+    "t": "Repeat both rules after the example so that they are read last",
+    "ok": false,
+    "why": "The contradiction stays in the prompt, so the model still receives two conflicting signals."
+   },
+   {
+    "t": "Add a sentence saying the example shows content and not formatting",
+    "ok": false,
+    "why": "A disclaimer is weaker than simply making the demonstration correct."
+   },
+   {
+    "t": "Delete both rules and let the example alone define the format",
+    "ok": false,
+    "why": "The example is the wrong part. This would make the bad formats the official ones."
+   }
+  ],
+  "takeaway": "Audit examples against the instructions, because the model copies what it sees.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 6,
+  "angle": "schema fixes shape while examples teach semantic choice",
+  "difficulty": "hard",
+  "stem": "Outputs are schema-valid through structured outputs, yet `ship_to` often holds the billing address. Documents label the delivery address in many ways, such as \"site\", \"consignee\" or a handwritten note. The field description says \"shipping address.\" What is most likely to help?",
+  "options": [
+   {
+    "t": "Make the schema stricter, with separate required parts for street, city and postcode",
+    "ok": false,
+    "why": "A billing address has the same parts, so a finer structure does not decide which address to take."
+   },
+   {
+    "t": "Retry whenever the two address fields are identical, since they should always differ",
+    "ok": false,
+    "why": "The two can legitimately match, and a wrong but different value would pass."
+   },
+   {
+    "t": "List every label seen so far and tell Claude to take the address next to one of them",
+    "ok": false,
+    "why": "Labels vary without limit and handwritten notes have none, so a list misses new forms."
+   },
+   {
+    "t": "Add examples with varied labels that show how to tell the delivery address apart",
+    "ok": true,
+    "why": "The problem is meaning, not shape. Varied examples teach the judgment and carry to new labels."
+   }
+  ],
+  "takeaway": "Structured output guarantees form; examples help choose the right content.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 6,
+  "angle": "imbalanced example labels bias classification",
+  "difficulty": "medium",
+  "stem": "A document classifier labels uncertain files as \"invoice\" far more often than the true mix warrants. Of its eight examples, shown by label below, most are invoices. Receipts and credit notes are common in production. What should you change?",
+  "exhibit": {
+   "title": "Labels of the eight examples",
+   "lang": "text",
+   "code": "1 invoice   5 invoice\n2 invoice   6 receipt\n3 invoice   7 invoice\n4 invoice   8 credit_note"
+  },
+  "options": [
+   {
+    "t": "Rebalance the examples so that the common types and their look-alikes are covered",
+    "ok": true,
+    "why": "A set dominated by one label nudges doubtful cases toward it and barely shows the alternatives."
+   },
+   {
+    "t": "Add an instruction that \"invoice\" should be chosen only when Claude is fully certain",
+    "ok": false,
+    "why": "This fights the bias with vague wording and still shows little of the other types."
+   },
+   {
+    "t": "Reorder the examples so that the receipt and credit note appear first and last",
+    "ok": false,
+    "why": "Order does not change that six of the eight demonstrations show one label."
+   },
+   {
+    "t": "Make `document_type` an enum so that only the three known labels can be returned",
+    "ok": false,
+    "why": "An enum limits the choices but does nothing about which of them is favored."
+   }
+  ],
+  "takeaway": "Check the label mix of your examples, not only their content.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 6,
+  "angle": "do not add examples when zero-shot already meets target",
+  "difficulty": "hard",
+  "stem": "A new extraction prompt with clear instructions and a schema scores 99.1% on a representative labeled set, above the 98% target. The remaining errors are scattered with no common pattern. A colleague wants to add twelve examples before launch \"because few-shot improves consistency.\" What should you do?",
+  "options": [
+   {
+    "t": "Add all twelve, since examples are a recognized way to make output consistent",
+    "ok": false,
+    "why": "Examples solve observed inconsistency. Here the target is met and no pattern calls for them."
+   },
+   {
+    "t": "Add three examples drawn from the most common document type, as a safe middle way",
+    "ok": false,
+    "why": "The common type is not where a problem has been seen, and narrow examples can skew behavior."
+   },
+   {
+    "t": "Ship without them now, and add targeted examples later if a recurring failure pattern appears",
+    "ok": true,
+    "why": "The measured result meets the goal, and unneeded examples add cost and a risk of copying their traits."
+   },
+   {
+    "t": "Delay the launch until examples have been written for every remaining error",
+    "ok": false,
+    "why": "Scattered one-off errors give examples little to teach, and the target is already met."
+   }
+  ],
+  "takeaway": "Add examples to fix a measured problem, not by habit.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 5,
+  "angle": "contrasting examples make review comments actionable",
+  "difficulty": "easy",
+  "stem": "Review comments often say things like \"consider improving error handling here.\" Developers cannot act on them. The prompt already asks for \"specific, actionable feedback.\" What addition is most likely to help?",
+  "options": [
+   {
+    "t": "A request to make every comment longer so that there is room to explain the concern",
+    "ok": false,
+    "why": "Longer vague comments are still vague."
+   },
+   {
+    "t": "An example of a vague comment next to its rewrite naming the failure and the fix",
+    "ok": true,
+    "why": "It shows what specific means in practice, which the adjective alone has not conveyed."
+   },
+   {
+    "t": "A stronger sentence insisting that every comment must be truly and fully actionable",
+    "ok": false,
+    "why": "Repeating the adjective with emphasis does not show what qualifies."
+   },
+   {
+    "t": "A rule that rejects comments containing the words consider, improve or maybe",
+    "ok": false,
+    "why": "Banning words changes phrasing without adding the missing failure and fix."
+   }
+  ],
+  "takeaway": "Show a weak output beside a strong one to define quality.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 5,
+  "angle": "stop examples being treated as an exhaustive checklist",
+  "difficulty": "hard",
+  "stem": "A review prompt has two examples, both SQL injection findings. Since adding them, the reviewer finds injection reliably but has stopped reporting path traversal and missing authorization checks, which it caught before. Which two changes would help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "Use examples from different vulnerability classes, not two of the same kind",
+    "ok": true,
+    "why": "Variety stops one class from standing for the whole task and shows the common structure of a finding."
+   },
+   {
+    "t": "State the general goal and say the examples illustrate it rather than limit it",
+    "ok": true,
+    "why": "An explicit principle tells the model to apply the same judgment to problems not shown."
+   },
+   {
+    "t": "Add three more SQL injection examples using other database libraries",
+    "ok": false,
+    "why": "This deepens the narrow focus that appears to have caused the loss."
+   },
+   {
+    "t": "Raise the effort level so that other vulnerability types are considered",
+    "ok": false,
+    "why": "The regression followed a prompt change, which should be corrected rather than compensated for."
+   },
+   {
+    "t": "Tell the reviewer to report SQL injection less often than it does now",
+    "ok": false,
+    "why": "Injection findings are wanted. The problem is the categories that went missing."
+   }
+  ],
+  "takeaway": "Diverse examples plus a stated principle help the model generalize.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 5,
+  "angle": "draw examples from the target language and codebase",
+  "difficulty": "medium",
+  "stem": "A review prompt borrowed from another team has four examples from a Python web service. On your Go services, comments suggest exception handling and decorators, which do not fit. The instructions themselves are language neutral. What is the best fix?",
+  "options": [
+   {
+    "t": "Add a line saying that the repository under review is written in Go, not Python",
+    "ok": false,
+    "why": "The model can see the code is Go. The Python-shaped demonstrations still steer its suggestions."
+   },
+   {
+    "t": "Add two Go examples after the four Python ones so that both languages are present",
+    "ok": false,
+    "why": "Python would still be the majority pattern in a prompt used on Go code."
+   },
+   {
+    "t": "Replace the examples with ones from your Go code that show your conventions",
+    "ok": true,
+    "why": "Examples should mirror the real use case, and these pull suggestions toward another language's idioms."
+   },
+   {
+    "t": "Remove all the examples and accept whatever comment format the model then chooses",
+    "ok": false,
+    "why": "This also gives up the consistency examples provide, when relevant ones can be written."
+   }
+  ],
+  "takeaway": "Examples should look like the inputs the prompt will actually see.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 5,
+  "angle": "repository test examples convey house test style",
+  "difficulty": "easy",
+  "stem": "Generated tests are correct but look unlike the team's: they use different setup helpers, naming and assertion style. The conventions are hard to put into words, but several existing tests show them well. Which two actions would help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "Point to a few representative existing tests as the models to follow",
+    "ok": true,
+    "why": "Real tests show the helpers, naming and assertions together, which is hard to describe in prose."
+   },
+   {
+    "t": "Choose representative tests that differ in what they exercise",
+    "ok": true,
+    "why": "Variety helps the model copy the shared style rather than the details of one particular scenario."
+   },
+   {
+    "t": "Ask for tests written in a clean and professional style",
+    "ok": false,
+    "why": "These words do not identify this team's helpers or naming."
+   },
+   {
+    "t": "Paste the whole test directory into every generation prompt",
+    "ok": false,
+    "why": "This floods the context when a few well-chosen files convey the conventions."
+   },
+   {
+    "t": "Rename the generated tests with a script after they are written",
+    "ok": false,
+    "why": "Renaming leaves the setup helpers and assertion style unchanged."
+   }
+  ],
+  "takeaway": "Show a few varied, representative tests when style is hard to describe.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 5,
+  "angle": "example of stating what could not be verified",
+  "difficulty": "medium",
+  "stem": "A reviewer sees only the diff. It states flatly that callers \"will crash\" after a signature change, even when it has not seen any caller. Developers want the risk raised but its basis made clear. What should the prompt include?",
+  "options": [
+   {
+    "t": "A rule to leave out any finding that depends on code outside of the diff",
+    "ok": false,
+    "why": "This removes the risk notices developers still want to receive."
+   },
+   {
+    "t": "A request to phrase every finding in tentative words to avoid overclaiming",
+    "ok": false,
+    "why": "Hedging everything hides the difference between verified defects and unchecked risks."
+   },
+   {
+    "t": "A numeric confidence from 1 to 10 attached to each finding that is posted",
+    "ok": false,
+    "why": "A number does not tell the developer what was or was not examined."
+   },
+   {
+    "t": "An example finding that names the risk and says callers were not inspected",
+    "ok": true,
+    "why": "It demonstrates how to raise the concern while separating what was seen from what was inferred."
+   }
+  ],
+  "takeaway": "Demonstrate how to report a risk and the limits of the evidence for it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 5,
+  "angle": "evaluate example changes on held-out cases",
+  "difficulty": "hard",
+  "stem": "You added five examples built from five past pull requests that the reviewer had handled badly. Rerun on those five, it now produces ideal comments. The team asks whether review quality has improved. What is the sound next step?",
+  "options": [
+   {
+    "t": "Report that it has improved, since all five known failures are now handled correctly",
+    "ok": false,
+    "why": "The prompt contains those answers, so success on them shows little about new pull requests."
+   },
+   {
+    "t": "Compare the old and new prompts on labeled pull requests that were not used as examples",
+    "ok": true,
+    "why": "Held-out cases show whether the behavior generalizes and whether the examples harmed anything else."
+   },
+   {
+    "t": "Add five more examples from other failures and rerun those to confirm the gain",
+    "ok": false,
+    "why": "This repeats the same circular test on a larger set."
+   },
+   {
+    "t": "Ask the reviewer to assess whether its comments have improved since the change",
+    "ok": false,
+    "why": "Self-assessment is not evidence about quality on unseen changes."
+   }
+  ],
+  "takeaway": "Do not judge examples by the cases they were made from.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 1,
+  "angle": "example of declining with a useful alternative",
+  "difficulty": "medium",
+  "stem": "When a return is outside the window, the agent's refusals swing between curt one-liners and long apologies that hint an exception may be possible. Policy is firm, and store credit can be offered. Instructions already say to be kind and clear. What should you add?",
+  "options": [
+   {
+    "t": "An instruction to sound warmer and more sympathetic whenever a request is refused",
+    "ok": false,
+    "why": "More warmth could lengthen the apologies and the hints of an exception."
+   },
+   {
+    "t": "An escalation rule so that every out-of-window return goes to a human agent",
+    "ok": false,
+    "why": "Policy already decides these cases, so escalating them wastes people and lowers first-contact resolution."
+   },
+   {
+    "t": "An example refusal that states the rule, offers store credit and implies no exception",
+    "ok": true,
+    "why": "It shows the intended balance of kindness, firmness and next step, which the adjectives left open."
+   },
+   {
+    "t": "A rule limiting every refusal to one sentence so that replies stay consistent",
+    "ok": false,
+    "why": "This produces the curt style and leaves no room for the alternative."
+   }
+  ],
+  "takeaway": "Demonstrate the exact balance you want in a difficult reply.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 1,
+  "angle": "examples on both sides of an escalation boundary",
+  "difficulty": "hard",
+  "stem": "The prompt lists escalation criteria, including \"policy does not cover the request.\" The agent still misjudges near cases: it escalates a standard damaged-item replacement but answers a competitor price-match request, which policy never mentions. What is most likely to help?",
+  "options": [
+   {
+    "t": "Examples of both near cases, each showing the decision and the reason for it",
+    "ok": true,
+    "why": "The rule exists but its boundary is misread. Contrasting cases with reasons show how covered differs from uncovered."
+   },
+   {
+    "t": "Several examples of escalations, so the agent learns what an escalation looks like",
+    "ok": false,
+    "why": "Only one side of the boundary is shown, which can make over-escalation worse."
+   },
+   {
+    "t": "A blocking hook on `escalate_to_human` until replacement tools have been tried",
+    "ok": false,
+    "why": "This may slow one wrong escalation but does nothing about the price match the agent answered."
+   },
+   {
+    "t": "A self-rated confidence score that sends low-scoring cases to a human agent",
+    "ok": false,
+    "why": "The agent is wrong in both directions, and its own confidence is a poor guide."
+   }
+  ],
+  "takeaway": "Show cases just inside and just outside the boundary, with reasons.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 1,
+  "angle": "example fixes the shape of human handoff summaries",
+  "difficulty": "easy",
+  "stem": "Human agents say handoff notes from `escalate_to_human` are uneven. Some are a single line and others replay the whole chat. They want the customer, issue, actions taken and recommended next step. The prompt already lists these four items. What should you add?",
+  "options": [
+   {
+    "t": "A pasted copy of the full conversation attached to every escalation for completeness",
+    "ok": false,
+    "why": "This is the replay agents complain about and buries the four things they need."
+   },
+   {
+    "t": "One or two sample handoff notes showing the four items at the wanted length",
+    "ok": true,
+    "why": "The list names the content but not the depth, which a sample note shows directly."
+   },
+   {
+    "t": "A maximum character limit on the tool's summary so that notes cannot run long",
+    "ok": false,
+    "why": "A limit can truncate important content and does not fix single-line notes."
+   },
+   {
+    "t": "A sentence asking the agent to write summaries that are thorough yet concise",
+    "ok": false,
+    "why": "Both words are open to interpretation, which is the current problem."
+   }
+  ],
+  "takeaway": "A sample output fixes length and depth that a field list leaves open.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 1,
+  "angle": "demonstrate asking when a request is ambiguous",
+  "difficulty": "medium",
+  "stem": "A customer with two open orders writes \"cancel it, please.\" The agent picks the newer order and cancels it, although the prompt says to \"clarify when needed.\" Similar guesses happen with multiple subscriptions and addresses. What is the best change to the prompt?",
+  "options": [
+   {
+    "t": "Add an example where the agent, seeing two matches, asks which one before acting",
+    "ok": true,
+    "why": "It shows what \"needed\" means: several matches for a consequential action. The agent can apply that to other objects."
+   },
+   {
+    "t": "Add an example where the agent confidently resolves a request for a single order",
+    "ok": false,
+    "why": "This shows the unambiguous case, which the agent already handles."
+   },
+   {
+    "t": "Add a rule to always choose the most recent item when a request does not name one",
+    "ok": false,
+    "why": "This makes the risky guess official."
+   },
+   {
+    "t": "Add a rule to ask a clarifying question before every action on any customer account",
+    "ok": false,
+    "why": "This adds friction to clear requests and lowers first-contact resolution."
+   }
+  ],
+  "takeaway": "Show the situation that calls for a question, not just the advice to ask.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 2,
+  "angle": "input-output pairs for a transformation described inconsistently",
+  "difficulty": "easy",
+  "stem": "A developer asks Claude to convert log messages to the team's new structured style. Two paragraphs of description have produced three different interpretations across files. The developer can show the intended result for a few lines. What should they do?",
+  "options": [
+   {
+    "t": "Rewrite the description with more precise wording and a glossary of the terms used",
+    "ok": false,
+    "why": "Prose has already been read three ways, and more of it may still leave room."
+   },
+   {
+    "t": "Give a few before-and-after pairs, including an unusual message, and apply that",
+    "ok": true,
+    "why": "Concrete pairs show the transformation exactly, including how to treat the awkward case."
+   },
+   {
+    "t": "Convert one file at a time and correct each result by hand in follow-up messages",
+    "ok": false,
+    "why": "This works slowly and leaves each new file open to the same misreadings."
+   },
+   {
+    "t": "Ask for plan mode so that Claude proposes an approach before editing the files",
+    "ok": false,
+    "why": "A plan in prose can be as ambiguous as the description it is based on."
+   }
+  ],
+  "takeaway": "When prose is read inconsistently, show input and output pairs.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 2,
+  "angle": "skill examples teach a commit message convention",
+  "difficulty": "hard",
+  "stem": "A team skill writes commit messages from the rules shown. Claude follows the format but guesses the scope differently, using file names, folders or features. The team scopes by product area, which takes judgment. What should they add to the skill?",
+  "exhibit": {
+   "title": "SKILL.md excerpt",
+   "lang": "markdown",
+   "code": "---\ndescription: Write a commit message for staged changes\n---\nFormat: type(scope): summary\n- scope: the affected area\n- summary: imperative, under 60 characters"
+  },
+  "options": [
+   {
+    "t": "Commit examples that pair a staged change with its chosen scope and say why that product area applies",
+    "ok": true,
+    "why": "The rule's word \"area\" is the gap. Reasoned examples show how to map changes to product areas."
+   },
+   {
+    "t": "A hook that rejects any commit message not matching the `type(scope): summary` form",
+    "ok": false,
+    "why": "The format is already followed. A pattern cannot tell whether the scope is the right area."
+   },
+   {
+    "t": "A rule that the scope is always the top-level folder of the first changed file",
+    "ok": false,
+    "why": "This is consistent but wrong for a team that scopes by product area."
+   },
+   {
+    "t": "The same format rules repeated in `CLAUDE.md` so that they are always loaded",
+    "ok": false,
+    "why": "Loading the same vague rule more often does not clarify what an area is."
+   }
+  ],
+  "takeaway": "Where a rule needs judgment, add examples with the reasoning.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 2,
+  "angle": "deterministic formatting belongs to a formatter not examples",
+  "difficulty": "hard",
+  "stem": "Generated files sometimes differ from house style in import order and indentation. A teammate proposes adding well-formatted sample files to `CLAUDE.md`. The repository already has a formatter that encodes these rules exactly, and every file must comply. What should you do?",
+  "options": [
+   {
+    "t": "Add the sample files, since examples are the most reliable way to fix consistency",
+    "ok": false,
+    "why": "Examples improve imitation but cannot guarantee every file, and they load into every session."
+   },
+   {
+    "t": "Add the formatter's full rule list to `CLAUDE.md` as short written instructions",
+    "ok": false,
+    "why": "Instructions are still followed probabilistically and duplicate the formatter's configuration."
+   },
+   {
+    "t": "Run the existing formatter from a hook each time after Claude edits or writes a file",
+    "ok": true,
+    "why": "Exact, required, mechanical rules are best applied by the tool that defines them, on every edit."
+   },
+   {
+    "t": "Ask Claude to review each file against the style guide before it finishes",
+    "ok": false,
+    "why": "Self-review costs effort and can still miss a misplaced import."
+   }
+  ],
+  "takeaway": "Use examples for judgment and tools for mechanical rules.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 2,
+  "angle": "keep long task-specific examples out of always-loaded memory",
+  "difficulty": "medium",
+  "stem": "A team's worked examples for writing database migrations are excellent and improve those tasks. They take 250 lines of `CLAUDE.md`, so they load into every session, and unrelated work has begun to imitate their transaction style. What should the team do?",
+  "options": [
+   {
+    "t": "Delete the examples and replace them with a short summary of the migration rules",
+    "ok": false,
+    "why": "The examples work well for migrations, and a summary would likely lose the consistency they provide."
+   },
+   {
+    "t": "Move the examples into a migration skill, so they load when that task comes up",
+    "ok": true,
+    "why": "This keeps the useful demonstrations for migrations and stops them occupying and influencing unrelated sessions."
+   },
+   {
+    "t": "Add a note above the examples saying that they apply to migration work and nothing else",
+    "ok": false,
+    "why": "A note may reduce imitation, but all 250 lines still load into every session."
+   },
+   {
+    "t": "Move the examples into a separate file and import it into `CLAUDE.md` with `@path`",
+    "ok": false,
+    "why": "Imports are expanded at launch, so the examples would still be in every session's context."
+   }
+  ],
+  "takeaway": "Put task-specific examples where they load only for that task.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 3,
+  "angle": "example fixes claim-to-source structure from subagents",
+  "difficulty": "medium",
+  "stem": "The report subagent cannot tell which source supports which claim, because the analysis subagent returns flowing paragraphs with a list of links at the end. Its prompt asks it to \"keep track of sources.\" No code parses this handoff. What should you add to the analysis prompt?",
+  "options": [
+   {
+    "t": "An example output where each claim carries its source, date and supporting quote",
+    "ok": true,
+    "why": "It shows the pairing that must survive the handoff, which the general request never described."
+   },
+   {
+    "t": "A request to list the links in the same order as the paragraphs that used them",
+    "ok": false,
+    "why": "Order does not map individual claims to individual sources within a paragraph."
+   },
+   {
+    "t": "A request to mention source names in the text wherever it seems useful to do so",
+    "ok": false,
+    "why": "Leaving it to usefulness keeps the attribution uneven."
+   },
+   {
+    "t": "A step in which the report subagent searches again to find support for each claim",
+    "ok": false,
+    "why": "This redoes research and may attach a different source from the one actually used."
+   }
+  ],
+  "takeaway": "Show the claim-and-source structure you need passed downstream.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 3,
+  "angle": "example keeps conflicting statistics with attribution",
+  "difficulty": "medium",
+  "stem": "When two credible sources give different market sizes, the synthesis subagent sometimes averages them and sometimes picks one silently. The instruction says to \"handle conflicts appropriately.\" Readers want to see both figures and why they might differ. What should you add?",
+  "options": [
+   {
+    "t": "An instruction to use the figure from whichever source was published most recently",
+    "ok": false,
+    "why": "This hides one figure, and readers asked to see both."
+   },
+   {
+    "t": "An instruction to give the range between the two figures without naming sources",
+    "ok": false,
+    "why": "A bare range loses attribution and the reason the figures differ."
+   },
+   {
+    "t": "An example that reports both figures, attributes each and notes their methods",
+    "ok": true,
+    "why": "It defines appropriate handling concretely, and the pattern carries to other conflicts."
+   },
+   {
+    "t": "A second synthesis subagent whose result is used when the first one disagrees",
+    "ok": false,
+    "why": "A second agent with the same vague instruction can average or pick just as silently."
+   }
+  ],
+  "takeaway": "Show how a conflict should appear in the output.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 3,
+  "angle": "example task briefs improve coordinator delegation",
+  "difficulty": "medium",
+  "stem": "The coordinator's delegations are often one line, such as \"search for battery recycling.\" Subagents then miss constraints the user gave. The coordinator's prompt says to \"delegate clearly\" and already explains that subagents do not see the conversation. What is most likely to help?",
+  "options": [
+   {
+    "t": "A sample brief showing goal, user constraints, scope limits and return format",
+    "ok": true,
+    "why": "The coordinator knows context must be passed but not what a sufficient brief looks like. A sample shows it."
+   },
+   {
+    "t": "A request that each delegation be at least 200 words long so nothing is left out",
+    "ok": false,
+    "why": "Length can be padded and does not ensure the user's constraints are included."
+   },
+   {
+    "t": "A larger tool budget for subagents so they can discover the constraints themselves",
+    "ok": false,
+    "why": "Subagents cannot discover what the user said to the coordinator by searching."
+   },
+   {
+    "t": "A second reminder that subagents start with no knowledge of the conversation",
+    "ok": false,
+    "why": "The prompt already says this, and repeating it does not show what to write."
+   }
+  ],
+  "takeaway": "Show the coordinator what a complete task brief looks like.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 4,
+  "angle": "have Claude draft varied examples, then review them",
+  "difficulty": "easy",
+  "stem": "You have one excellent example of the boilerplate the agent should generate, a simple read endpoint. You want several more that cover writes, pagination and errors, and writing them all by hand would take days. What is a sensible way to get them?",
+  "options": [
+   {
+    "t": "Copy the one example several times and rename the resource in each of the copies",
+    "ok": false,
+    "why": "Renamed copies add no variety, so writes, pagination and errors remain undemonstrated."
+   },
+   {
+    "t": "Ask Claude to draft varied examples from it, then check each one before adding it",
+    "ok": true,
+    "why": "Claude can extend a good seed to new cases quickly, and human review keeps mistakes out of the prompt."
+   },
+   {
+    "t": "Ask Claude to draft many examples and add them all straight into the prompt unread",
+    "ok": false,
+    "why": "Any mistake in an unchecked example would be copied into generated code."
+   },
+   {
+    "t": "Keep the single example and ask the agent to adapt it to whatever case comes up",
+    "ok": false,
+    "why": "A lone read endpoint gives no guidance on the team's handling of writes or errors."
+   }
+  ],
+  "takeaway": "Claude can help expand an example set, but review what it drafts.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 4,
+  "angle": "plain instruction suffices for one simple rule",
+  "difficulty": "medium",
+  "stem": "The agent reports file locations with absolute paths from the build machine. Engineers want paths relative to the repository root. A colleague is preparing six worked examples of correct path reporting for the system prompt. The rule has no exceptions or judgment calls. What should you do?",
+  "options": [
+   {
+    "t": "Use the six examples, since examples are more reliable than instructions",
+    "ok": false,
+    "why": "Six demonstrations are heavy for a rule that one sentence states completely, and nothing shows it failing."
+   },
+   {
+    "t": "State the rule in one clear sentence, then check real output before adding anything more",
+    "ok": true,
+    "why": "A simple unambiguous rule is well served by a direct instruction. Add more only if it proves insufficient."
+   },
+   {
+    "t": "Add a post-processing script that rewrites all paths in the agent's prose",
+    "ok": false,
+    "why": "This is extra code for a behavior the agent has never yet been told about."
+   },
+   {
+    "t": "Use one example per programming language found in the repository",
+    "ok": false,
+    "why": "The path rule does not depend on language, so these examples add length without information."
+   }
+  ],
+  "takeaway": "Start with a clear instruction when a rule needs no judgment.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "4.2",
+  "scenario": 4,
+  "angle": "reasoned examples generalize deletion-safety judgment",
+  "difficulty": "hard",
+  "stem": "An agent judges whether helpers are safe to delete. With a list of five forbidden patterns, it handles those but approves deleting a function registered through a new event mechanism. New indirect mechanisms appear often. What change is most likely to help?",
+  "options": [
+   {
+    "t": "Extend the list to include the new event mechanism and every other one found so far",
+    "ok": false,
+    "why": "The list is always one step behind, and new mechanisms appear often."
+   },
+   {
+    "t": "Tell the agent never to approve any deletion so that no runtime reference is missed",
+    "ok": false,
+    "why": "This removes the judgment engineers want from the agent."
+   },
+   {
+    "t": "Show a few worked cases that reason about how each function can be reached",
+    "ok": true,
+    "why": "Demonstrating the reasoning teaches a question to ask of any new mechanism, not a list to match."
+   },
+   {
+    "t": "Add many examples of obviously unused helpers that are safe to remove",
+    "ok": false,
+    "why": "Easy cases do not show how to detect indirect references."
+   }
+  ],
+  "takeaway": "Teach the reasoning through examples so it applies to unseen patterns.",
+  "source": "Exam guide"
+ }
+]

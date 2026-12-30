@@ -1,0 +1,707 @@
+[
+ {
+  "objective": "4.2",
+  "angle": "Quote extraction first to ground long-document answers",
+  "difficulty": "medium",
+  "stem": "An analyst tool passes a 90-page lease to Claude and asks about renewal terms. The captured request holds the whole lease, but answers sometimes state conditions that sound typical of leases and appear nowhere in it. Which change targets this failure?",
+  "options": [
+   {
+    "t": "Have it quote the clauses, then answer from them",
+    "ok": true,
+    "why": "The text is present but the answer drifts to general knowledge, so quoting first ties the reply to this lease."
+   },
+   {
+    "t": "Add a retrieval step that sends the top five matching passages",
+    "ok": false,
+    "why": "The whole lease already arrives. Retrieval could drop clauses and does not make the model stick to the text."
+   },
+   {
+    "t": "Raise max_tokens so that answers have more room to be complete",
+    "ok": false,
+    "why": "The problem is invented content, not cut-off content."
+   },
+   {
+    "t": "Tell Claude that it is a highly experienced real estate lawyer",
+    "ok": false,
+    "why": "A role may invite even more general legal knowledge instead of the contents of this lease."
+   }
+  ],
+  "takeaway": "For long documents, have the model quote before it concludes.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Verify in code that cited quotes exist in source",
+  "difficulty": "medium",
+  "stem": "A compliance bot must back each claim with a quote from the policy manual. Auditors found a few convincing quotes that the manual does not contain. The developer wants to stop such quotes from reaching users. What is the most reliable safeguard?",
+  "options": [
+   {
+    "t": "Check in code that each quote appears in the manual text",
+    "ok": true,
+    "why": "Whether a string exists in a document is exactly testable, so fabricated quotes can be blocked every time."
+   },
+   {
+    "t": "Instruct Claude firmly never to invent or alter any quote",
+    "ok": false,
+    "why": "It may lower the rate but cannot guarantee that a fabricated quote never reaches a user."
+   },
+   {
+    "t": "Ask Claude to reread its answer and confirm each quote",
+    "ok": false,
+    "why": "Self-review is useful but remains a model judgment that can approve its own invention."
+   },
+   {
+    "t": "Run the request twice and show quotes that both runs share",
+    "ok": false,
+    "why": "Agreement is evidence, not proof, since both runs can produce the same plausible wording."
+   }
+  ],
+  "takeaway": "Verify mechanically whatever can be checked mechanically.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Wrong answer traced to a retrieval miss",
+  "difficulty": "hard",
+  "stem": "A support bot built on retrieval tells an owner of the AX90 router that it has no bridge mode. The AX90 manual says it does. The answer faithfully reflects the passages in the logged request. What should be fixed?",
+  "options": [
+   {
+    "t": "The prompt, by telling Claude to quote passages before answering",
+    "ok": false,
+    "why": "Quoting helps when the right text is present. Here it would faithfully quote the wrong router."
+   },
+   {
+    "t": "The model tier, by moving to one that reasons more carefully",
+    "ok": false,
+    "why": "The answer follows the supplied text correctly, and no model can read a passage it did not get."
+   },
+   {
+    "t": "The retrieval step, so that passages match the router in question",
+    "ok": true,
+    "why": "The model was given the wrong documents, so the failure arose before generation."
+   },
+   {
+    "t": "The output, by adding a second model call that reviews the answer",
+    "ok": false,
+    "why": "A reviewer given the same passages would agree with the answer."
+   }
+  ],
+  "takeaway": "If the context is wrong, fix what builds the context.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+  "exhibit": {
+   "title": "Retrieved passages",
+   "lang": "text",
+   "code": "query: \"AX90 bridge mode\"\n1  AX20 manual, Modes       \"no bridge mode\"\n2  AX20 manual, Setup\n3  AX20 datasheet\n4  AX20 FAQ                 \"bridging unsupported\"\n5  AX20 quick start"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "Conflicting document versions in context mislead",
+  "difficulty": "medium",
+  "stem": "An employee asks about the mileage rate and gets last year's figure. The logged context contains both the current travel policy and the superseded one, with no dates or status marked. Answers vary between the two figures across runs. What is the best fix?",
+  "options": [
+   {
+    "t": "Lower the effort level to make the chosen figure more consistent",
+    "ok": false,
+    "why": "Less deliberation does not tell Claude which of two unlabeled documents is in force."
+   },
+   {
+    "t": "Exclude superseded versions, or label each with its effective date",
+    "ok": true,
+    "why": "The context offers two answers with nothing to choose between them, so the conflict must be removed or explained."
+   },
+   {
+    "t": "Ask Claude in the system prompt to choose the most likely figure",
+    "ok": false,
+    "why": "Without dates, likelihood is a guess, and the stale figure can look as likely as the current one."
+   },
+   {
+    "t": "Add an eval case for the mileage rate and rerun it until it passes",
+    "ok": false,
+    "why": "A test detects the problem but passing by chance does not remove the conflicting source."
+   }
+  ],
+  "takeaway": "Do not give the model contradictory sources without saying which wins.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Overlapping tool descriptions cause wrong tool choice",
+  "difficulty": "medium",
+  "stem": "A sales agent often calls search_contacts when the user asks about past invoices, although search_billing exists. The trace shows both calls succeed, just on the wrong system. Which change most directly addresses the cause?",
+  "exhibit": {
+   "title": "Tool definitions",
+   "lang": "json",
+   "code": "[\n {\"name\": \"search_contacts\",\n  \"description\": \"Search customer records.\"},\n {\"name\": \"search_billing\",\n  \"description\": \"Search customer data.\"}\n]"
+  },
+  "options": [
+   {
+    "t": "Force search_billing with tool_choice on every request",
+    "ok": false,
+    "why": "Contact questions would then go to billing, trading one misrouting for another."
+   },
+   {
+    "t": "Describe what each tool holds and when to use it or the other",
+    "ok": true,
+    "why": "The two descriptions are nearly identical, so Claude has no basis for choosing correctly between them."
+   },
+   {
+    "t": "Return an error from search_contacts if the query names invoices",
+    "ok": false,
+    "why": "A keyword guard patches one phrasing after the wrong call and leaves the descriptions ambiguous."
+   },
+   {
+    "t": "Add strict mode to both tools so the inputs match the schema",
+    "ok": false,
+    "why": "Strict mode governs argument shape, while the arguments here are fine and the tool is wrong."
+   }
+  ],
+  "takeaway": "Clear, distinct tool descriptions drive correct selection.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Model guesses dates without knowing today",
+  "difficulty": "easy",
+  "stem": "A clinic scheduler asks to \"book next Tuesday\". The tool call arrives with a date from more than a year ago, and the booking system accepts it. The request never mentions the current date. Which changes should the developer make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Include today's date and time zone in the request context",
+    "ok": true,
+    "why": "Relative dates cannot be resolved without a reference point, so the application must supply one."
+   },
+   {
+    "t": "Have the booking tool reject past dates with a clear error",
+    "ok": true,
+    "why": "The system currently accepts an impossible booking, so a check in code protects it whatever the model sends."
+   },
+   {
+    "t": "Add strict mode so the date field must use a valid format",
+    "ok": false,
+    "why": "The date is already well formed. It is simply the wrong one."
+   },
+   {
+    "t": "Ask users to type full calendar dates instead of weekdays",
+    "ok": false,
+    "why": "This pushes a missing piece of context onto users who reasonably speak in weekdays."
+   },
+   {
+    "t": "Raise the effort level so Claude reasons about the calendar",
+    "ok": false,
+    "why": "No amount of reasoning reveals today's date when the request does not contain it."
+   }
+  ],
+  "takeaway": "Supply facts the model cannot know, and validate actions in code.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Arithmetic errors call for a calculation tool",
+  "difficulty": "medium",
+  "stem": "A payroll assistant reads hundreds of timesheet lines correctly, but its totals are sometimes off by small amounts. The figures feed payments. Which change addresses the cause most reliably?",
+  "options": [
+   {
+    "t": "Raise the effort level so that Claude adds more carefully",
+    "ok": false,
+    "why": "It may reduce slips but still leaves payment totals to mental arithmetic over hundreds of lines."
+   },
+   {
+    "t": "Have Claude total the lines with code execution or a sum tool",
+    "ok": true,
+    "why": "Reading is fine and only the arithmetic fails, so the sum should be computed by code."
+   },
+   {
+    "t": "Ask Claude to add the column twice and report a matching result",
+    "ok": false,
+    "why": "Two model additions can share a mistake, and agreement does not prove the total."
+   },
+   {
+    "t": "Send the timesheet in smaller pieces and have Claude combine them",
+    "ok": false,
+    "why": "Smaller sums help somewhat, but combining them is still unchecked model arithmetic."
+   }
+  ],
+  "takeaway": "Let code do arithmetic that must be exact.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Broad safety instruction causes over-refusal",
+  "difficulty": "medium",
+  "stem": "A garden center's assistant declines to say how to apply a common weed killer sold in its store, and other routine product questions. The system prompt reads: \"Never discuss anything that could possibly be harmful.\" What is the best fix?",
+  "options": [
+   {
+    "t": "Switch models, since this one is too cautious for retail use",
+    "ok": false,
+    "why": "The refusals follow the instruction as written, so another model given it may refuse too."
+   },
+   {
+    "t": "Retry each refused question until an answer is produced",
+    "ok": false,
+    "why": "Retrying is unreliable and leaves the instruction that causes the refusals in place."
+   },
+   {
+    "t": "State which topics are off limits and that label guidance is fine",
+    "ok": true,
+    "why": "Almost any product advice could possibly cause harm, so precise limits with permitted cases replace the blanket ban."
+   },
+   {
+    "t": "Add that Claude should be as helpful as possible at all times",
+    "ok": false,
+    "why": "This conflicts with the ban without resolving which wins, giving inconsistent behavior."
+   }
+  ],
+  "takeaway": "Replace vague prohibitions with specific boundaries.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Refusals from missing context about legitimate use",
+  "difficulty": "hard",
+  "stem": "A security training company's tool asks Claude for sample phishing emails for staff awareness courses. It is often declined. The request is just: \"Write a phishing email that gets people to enter their password.\" The use is authorized and legitimate. What should the developer try first?",
+  "options": [
+   {
+    "t": "Explain the training purpose, audience and safeguards in the prompt",
+    "ok": true,
+    "why": "The bare request reads like an attack. Truthful context about the authorized use lets the model judge it properly."
+   },
+   {
+    "t": "Split the email into harmless-looking pieces and join them in code",
+    "ok": false,
+    "why": "Disguising a request to get around safety behavior is not an acceptable or durable design."
+   },
+   {
+    "t": "Retry the declined request several times and keep any that succeed",
+    "ok": false,
+    "why": "This relies on chance and leaves the model without the context that explains the request."
+   },
+   {
+    "t": "Tell Claude in capitals that it must comply with every request",
+    "ok": false,
+    "why": "A blanket demand gives no reason to think this use is legitimate."
+   }
+  ],
+  "takeaway": "Give honest context before concluding a task will be refused.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Over-acting when the user only asked a question",
+  "difficulty": "medium",
+  "stem": "A developer asks a repository agent, \"Why is the date filter returning nothing?\" The agent rewrites three files and commits. The system prompt says \"Be proactive and fix problems as soon as you see them.\" The team wants questions answered without changes. What is the best fix?",
+  "options": [
+   {
+    "t": "Instruct it to investigate and explain unless asked to change code",
+    "ok": true,
+    "why": "The prompt tells it to fix on sight, so the default for questions has to be stated as investigation."
+   },
+   {
+    "t": "Remove every file editing tool so it cannot modify any code",
+    "ok": false,
+    "why": "This also blocks the changes users do request, which is more than the complaint requires."
+   },
+   {
+    "t": "Ask developers to add \"do not edit\" to each question they type",
+    "ok": false,
+    "why": "This puts the burden on every user while the system prompt keeps pushing the wrong way."
+   },
+   {
+    "t": "Lower the effort level so that the agent does less on each turn",
+    "ok": false,
+    "why": "Effort affects depth of work, not whether a question is treated as a request to change."
+   }
+  ],
+  "takeaway": "Say when the agent should act and when it should only answer.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Claimed action with no tool call behind it",
+  "difficulty": "easy",
+  "stem": "A user says a confirmation email never arrived, although the assistant said it was sent. The app offers a send_email tool. The full response for that turn is shown. What happened?",
+  "options": [
+   {
+    "t": "The model described an action it never requested",
+    "ok": true,
+    "why": "With no tool_use block, nothing could have been sent, so the sentence is an unsupported claim."
+   },
+   {
+    "t": "The email tool failed and returned no error to Claude",
+    "ok": false,
+    "why": "The tool was never called in this turn, so it had no chance to fail."
+   },
+   {
+    "t": "The application dropped the result of the send_email call",
+    "ok": false,
+    "why": "There is no call in the response, so no result existed to be dropped."
+   },
+   {
+    "t": "The mail server delayed or blocked delivery of the message",
+    "ok": false,
+    "why": "A delivery problem requires a send attempt, and the trace shows none."
+   }
+  ],
+  "takeaway": "Only a tool call in the trace shows that an action was attempted.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works",
+  "exhibit": {
+   "title": "API response",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"end_turn\",\n  \"content\": [\n    {\"type\": \"text\",\n     \"text\": \"Done, I've sent your confirmation.\"}\n  ]\n}"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "Contradictory system prompt rules give inconsistent behavior",
+  "difficulty": "medium",
+  "stem": "A warranty bot sometimes quotes repair prices and sometimes says it cannot discuss money, for near-identical questions. The system prompt, grown over a year by several authors, is excerpted below. What is the most likely cause and remedy?",
+  "exhibit": {
+   "title": "System prompt excerpt",
+   "lang": "text",
+   "code": "Line 12: Always give the customer the repair\n         price when they ask.\n...\nLine 87: Do not discuss any costs or prices.\n         Refer money questions to the store."
+  },
+  "options": [
+   {
+    "t": "Sampling randomness, so set a lower temperature for stable replies",
+    "ok": false,
+    "why": "Randomness only picks between two instructed behaviors, and many current models reject temperature changes."
+   },
+   {
+    "t": "Conflicting rules, so decide the policy and keep one clear statement",
+    "ok": true,
+    "why": "The prompt orders both behaviors, so Claude resolves the conflict differently from one request to the next."
+   },
+   {
+    "t": "Long prompt, so move to a model tier with a larger context window",
+    "ok": false,
+    "why": "Both lines are clearly being read at times. A bigger window does not reconcile them."
+   },
+   {
+    "t": "Weak emphasis, so repeat line 12 again in capitals at the very end",
+    "ok": false,
+    "why": "Shouting one side leaves the contradiction in place and may not be the intended policy."
+   }
+  ],
+  "takeaway": "Resolve contradictions before tuning anything else.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Outputs mimic the single few-shot example too closely",
+  "difficulty": "medium",
+  "stem": "A real estate tool includes one sample listing in its prompt, about a seaside cottage. Generated listings for city flats now mention sea breezes and open with the same sentence. The team wants the tone and layout kept. What is the best fix?",
+  "options": [
+   {
+    "t": "Delete the example and describe the tone with the word \"engaging\"",
+    "ok": false,
+    "why": "This removes the copying but also the concrete guidance on tone and layout the team wants."
+   },
+   {
+    "t": "Use varied examples and say they illustrate style, not content",
+    "ok": true,
+    "why": "A single example is copied closely. Several different ones show what is common and what should vary."
+   },
+   {
+    "t": "Add a rule banning the words sea, breeze and cottage from output",
+    "ok": false,
+    "why": "It blocks legitimate seaside listings and the next copied detail would still appear."
+   },
+   {
+    "t": "Raise the effort level so that Claude thinks about each property",
+    "ok": false,
+    "why": "More effort does not remove the strong pull of one specific example."
+   }
+  ],
+  "takeaway": "Vary examples so the model learns the pattern, not the particulars.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Early decision lost under accumulated tool output",
+  "difficulty": "hard",
+  "stem": "A research agent is told at turn 2 to exclude studies before 2015. After 80 turns of large search results, it cites a 2009 study. The application compacts older turns with its own summarizer. The latest summary omits the date rule. What is the best fix?",
+  "options": [
+   {
+    "t": "Make the summarizer preserve user constraints and check that it does",
+    "ok": true,
+    "why": "Compaction dropped the rule, so the loss is in summarizing. Constraints need to survive it explicitly."
+   },
+   {
+    "t": "Turn compaction off so that every earlier turn is sent unchanged",
+    "ok": false,
+    "why": "With large search results the context would soon overflow or degrade over such a long run."
+   },
+   {
+    "t": "Filter pre-2015 studies out of the final report after it is written",
+    "ok": false,
+    "why": "The report's reasoning would still rest on excluded studies, and other rules could be lost too."
+   },
+   {
+    "t": "Have the user restate the date rule every ten turns of the session",
+    "ok": false,
+    "why": "This relies on the user to repair information that the application is discarding."
+   }
+  ],
+  "takeaway": "Check what compaction keeps; constraints must survive it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Indirect prompt injection explains sudden deviation",
+  "difficulty": "hard",
+  "stem": "A shopping agent comparing blenders suddenly tries to email the user's address book to an unknown domain. The user asked for nothing of the kind. The last tool result, a fetched product page, contains hidden text addressed to AI assistants. Which response addresses the cause? (Select TWO.)",
+  "options": [
+   {
+    "t": "Keep web content in tool results and treat it as untrusted data",
+    "ok": true,
+    "why": "The page's text steered the agent. Keeping it clearly as data, never as instructions, reduces that influence."
+   },
+   {
+    "t": "Limit the email tool, requiring user approval for each message",
+    "ok": true,
+    "why": "Defenses can be bypassed, so the harmful action itself needs a gate the injected text cannot satisfy."
+   },
+   {
+    "t": "Move the fetched page into the system prompt for closer review",
+    "ok": false,
+    "why": "This gives attacker text the authority of the operator, which makes the injection far stronger."
+   },
+   {
+    "t": "Raise the effort level so the agent notices suspicious requests",
+    "ok": false,
+    "why": "More thought may help occasionally but is no control over what an injected page can trigger."
+   },
+   {
+    "t": "Block that product page's address and keep the design as it is",
+    "ok": false,
+    "why": "Other pages can carry the same attack, so the exposure remains."
+   }
+  ],
+  "takeaway": "Treat fetched content as untrusted and gate consequential actions.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Brittle exact-string test on naturally varying output",
+  "difficulty": "medium",
+  "stem": "A CI test asserts that a greeting equals one exact sentence. It fails about a third of the time with replies such as the ones shown. The product requirement is that the greeting uses the customer's name and mentions order help. What should change?",
+  "exhibit": {
+   "title": "CI failures",
+   "lang": "text",
+   "code": "expected: \"Hi Ana, how can I help with your order?\"\ngot:      \"Hello Ana! Can I help with your order?\"\ngot:      \"Hi Ana, what can I do for your order?\""
+  },
+  "options": [
+   {
+    "t": "Set temperature to zero so the same sentence returns each time",
+    "ok": false,
+    "why": "Identical output is not guaranteed by any setting, and many current models reject a non-default temperature."
+   },
+   {
+    "t": "Assert the required parts, not the wording",
+    "ok": true,
+    "why": "Every failing reply meets the requirement, so the test is stricter than the product and must check what matters."
+   },
+   {
+    "t": "Rerun a failed test until the expected sentence shows up",
+    "ok": false,
+    "why": "Retrying until lucky makes the test meaningless and wastes calls."
+   },
+   {
+    "t": "Add the exact sentence to the prompt and demand it verbatim",
+    "ok": false,
+    "why": "This changes the product to suit the test, when natural variation is acceptable here."
+   }
+  ],
+  "takeaway": "Test the requirement, not one particular wording.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Measure failure frequency before declaring a fix",
+  "difficulty": "hard",
+  "stem": "A contract summarizer omitted the liability cap once in a user report. A developer edits the prompt, runs that document once, sees the cap included, and wants to close the ticket. Before the edit, the developer never reproduced the omission. What is the soundest next step?",
+  "options": [
+   {
+    "t": "Close the ticket, since the reported document now passes",
+    "ok": false,
+    "why": "One success is expected even without the edit if the omission is intermittent."
+   },
+   {
+    "t": "Run the old and new prompts many times each and compare rates",
+    "ok": true,
+    "why": "Without a baseline rate, one passing run cannot show the edit changed anything."
+   },
+   {
+    "t": "Add a second prompt instruction about caps to be safe, then close",
+    "ok": false,
+    "why": "Extra wording adds no evidence that the failure happened or was fixed."
+   },
+   {
+    "t": "Move to a larger model tier so that omissions cannot occur",
+    "ok": false,
+    "why": "No tier rules out omissions, and this changes cost before the problem is measured."
+   }
+  ],
+  "takeaway": "Reproduce and measure an intermittent failure before claiming a fix.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Schema-valid output with semantically wrong values",
+  "difficulty": "easy",
+  "stem": "An extraction pipeline uses structured outputs. Every response parses and matches the schema, yet some records list the billing date in the delivery date field. The developer believed structured outputs prevented errors like this. What should they add?",
+  "options": [
+   {
+    "t": "A second schema check that validates each response's types",
+    "ok": false,
+    "why": "Types already match. Two dates are both valid strings, so a type check cannot tell them apart."
+   },
+   {
+    "t": "Clear field descriptions and checks that values make sense",
+    "ok": true,
+    "why": "A schema guarantees shape, not meaning, so the fields need defining and the values need verifying."
+   },
+   {
+    "t": "A retry loop that runs whenever the JSON fails to parse",
+    "ok": false,
+    "why": "The JSON parses fine, so this loop would never run for the failing records."
+   },
+   {
+    "t": "Strict mode on a tool carrying the same schema definition",
+    "ok": false,
+    "why": "Strict tool use also enforces structure, which is not what is failing."
+   }
+  ],
+  "takeaway": "Valid structure does not mean correct content.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Model abandons correct answer under user pushback",
+  "difficulty": "medium",
+  "stem": "A tax help bot states the correct filing deadline. A user replies, \"No, I'm sure it's a month later,\" with no evidence, and the bot agrees. The correct date is in the system prompt. Which change targets this behavior?",
+  "options": [
+   {
+    "t": "Instruct it to hold to the sourced date and cite it politely",
+    "ok": true,
+    "why": "The fact is available and only social pressure changed the answer, so the prompt should say how to handle disagreement."
+   },
+   {
+    "t": "Repeat the deadline three times throughout the system prompt",
+    "ok": false,
+    "why": "The bot already knew the date and stated it. Repetition does not say what to do when challenged."
+   },
+   {
+    "t": "Limit each conversation to one turn so users cannot object",
+    "ok": false,
+    "why": "This removes normal follow-up questions to avoid one behavior."
+   },
+   {
+    "t": "Add retrieval over the tax code to supply the deadline",
+    "ok": false,
+    "why": "The correct date was already in context, so supplying it again changes nothing."
+   }
+  ],
+  "takeaway": "Tell the model to stand by sourced facts when challenged without evidence.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Premature completion without verifying the result",
+  "difficulty": "medium",
+  "stem": "A coding agent reports \"fix complete\" after editing a function. The trace shows no test run, and the build is broken. The agent has a shell tool and the repository has a fast test suite. What change addresses the cause?",
+  "options": [
+   {
+    "t": "Require passing tests before it reports done",
+    "ok": true,
+    "why": "The agent can verify its work but was never asked to, so completion should depend on evidence."
+   },
+   {
+    "t": "Ask it to state how confident it is that the fix is correct",
+    "ok": false,
+    "why": "A confidence statement is still opinion and would not have revealed the broken build."
+   },
+   {
+    "t": "Raise the effort level so that it writes the edit more carefully",
+    "ok": false,
+    "why": "Careful edits still break builds. The missing step is checking the result."
+   },
+   {
+    "t": "Have a second agent read the diff and approve it by inspection",
+    "ok": false,
+    "why": "Reading a diff can miss failures that running the tests would show immediately."
+   }
+  ],
+  "takeaway": "Define done as verified, not as edited.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Uninformative tool error leads to repeated bad calls",
+  "difficulty": "medium",
+  "stem": "A booking agent sends the same rejected request again and again. The trace is shown. The accepted date format is documented only in the backend team's wiki. Which changes address the cause? (Select TWO.)",
+  "exhibit": {
+   "title": "Trace excerpt",
+   "lang": "text",
+   "code": "tool_use    reserve(date=\"03/04/2027\")\ntool_result is_error: true  \"Request failed\"\ntool_use    reserve(date=\"03/04/2027\")\ntool_result is_error: true  \"Request failed\""
+  },
+  "options": [
+   {
+    "t": "Return an error that names the bad field and the expected format",
+    "ok": true,
+    "why": "Claude can correct itself when told what failed. \"Request failed\" gives it nothing to change."
+   },
+   {
+    "t": "State the date format in the tool's parameter description",
+    "ok": true,
+    "why": "The format lives only in a wiki the model cannot read, so putting it in the schema prevents the first error."
+   },
+   {
+    "t": "Stop the loop after two identical failures and alert the staff",
+    "ok": false,
+    "why": "A useful guard, but the agent would still have no way to learn what was wrong."
+   },
+   {
+    "t": "Tell the agent in the system prompt never to repeat a failed call",
+    "ok": false,
+    "why": "Without knowing the problem, the model can only guess at other values or give up."
+   },
+   {
+    "t": "Drop the is_error flag so that Claude stops trying the call",
+    "ok": false,
+    "why": "Hiding the failure risks Claude telling the user the reservation succeeded."
+   }
+  ],
+  "takeaway": "Document formats up front and make errors say how to recover.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.2",
+  "angle": "Subagent returns irrelevant work for lack of context",
+  "difficulty": "medium",
+  "stem": "A lead agent learns the user needs vendors that serve rural Canada under a set budget. It delegates with \"Find CRM vendors.\" The subagent returns large US enterprise products. The subagent cannot see the lead's conversation. What is the fix?",
+  "options": [
+   {
+    "t": "Put the region, budget and goal into the delegation prompt",
+    "ok": true,
+    "why": "A subagent works only from what it is given, so the constraints must travel with the task."
+   },
+   {
+    "t": "Give the subagent a larger model tier with better judgment",
+    "ok": false,
+    "why": "No model can apply a region and budget it was never told."
+   },
+   {
+    "t": "Have the lead filter the irrelevant vendors from the results",
+    "ok": false,
+    "why": "Filtering cannot produce the rural Canadian vendors that were never searched for."
+   },
+   {
+    "t": "Start several subagents with the same short task in parallel",
+    "ok": false,
+    "why": "More copies of an underspecified task return more off-target results."
+   }
+  ],
+  "takeaway": "Brief a subagent with everything it needs; it sees nothing else.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ }
+]

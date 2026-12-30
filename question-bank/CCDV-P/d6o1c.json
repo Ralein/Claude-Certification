@@ -1,0 +1,184 @@
+[
+{"objective":"6.1","angle":"Per-customer cost attribution when customers share one key","difficulty":"medium",
+"stem":"A software firm serves 900 customers through one backend service, one API key and one workspace. Finance now needs the monthly Claude cost of each customer. The team has the organization's usage and cost reports available through the admin API. What should they implement?",
+"options":[
+{"t":"Group the organization usage report by API key and workspace, then read off each customer's row","ok":false,"why":"All customers share one key and workspace, so these dimensions cannot separate them."},
+{"t":"Log each response's usage fields with the customer ID in the service and price them by token type","ok":true,"why":"Only the backend knows which customer a call served. Recording usage at that point gives cost per customer, checked against the totals."},
+{"t":"Divide the monthly cost report by each customer's share of requests recorded by the web server","ok":false,"why":"Requests differ greatly in size, cache use and output, so request share can misallocate cost badly."},
+{"t":"Create an API key for each of the 900 customers and group the usage report by key afterwards","ok":false,"why":"This would add secret management for 900 keys to solve something the service can record itself from each response."}
+],
+"takeaway":"Attribute cost to end customers in your application, from each response's usage.",
+"source":"https://platform.claude.com/docs/en/manage-claude/usage-cost-api"},
+
+{"objective":"6.1","angle":"Computing one request's cost from usage fields","difficulty":"easy",
+"stem":"A team is building a cost model. Their model lists $4 per million input tokens and $20 per million output tokens. A 5-minute cache write costs 1.25x the input price and a cache read costs 0.05x. What cost should the model record for this response?",
+"exhibit":{"title":"Response usage","lang":"json","code":"{\n  \"input_tokens\": 1000,\n  \"cache_creation_input_tokens\": 4000,\n  \"cache_read_input_tokens\": 100000,\n  \"output_tokens\": 2000\n}"},
+"options":[
+{"t":"$0.044, from the input tokens and output tokens, with cached tokens already paid for","ok":false,"why":"Cache writes and reads are billed on each request that reports them, on top of the uncached input."},
+{"t":"$0.064, from uncached input, the cache write and output, with cache reads costing nothing","ok":false,"why":"Reads are heavily discounted but not free. The 100,000 read tokens add $0.02."},
+{"t":"$0.084, from uncached input, the cache write, the cache read and the output tokens","ok":true,"why":"0.004 plus 0.020 for the write, 0.020 for the reads and 0.040 for output gives $0.084."},
+{"t":"$0.464, from all 105,000 input tokens at the base input price, plus the output tokens","ok":false,"why":"This ignores the cache read price and overstates the cost more than five times."}
+],
+"takeaway":"Price each usage field at its own rate and add them up.",
+"source":"https://platform.claude.com/docs/en/about-claude/pricing"},
+
+{"objective":"6.1","angle":"Context editing clears in larger batches to protect cache","difficulty":"hard",
+"stem":"A long research agent uses context editing to clear old tool results, and without clearing its sessions would exceed the context window. After tuning, clearing now happens on almost every turn, a few thousand tokens each time, and cache writes dominate the bill. What should the team change?",
+"options":[
+{"t":"Turn context editing off, since each clear breaks the cache and costs more than it saves","ok":false,"why":"Without clearing, these sessions exceed the context window, so removing it trades a cost problem for failures."},
+{"t":"Move cache breakpoints to the 1-hour lifetime, so that the rewritten prefix survives longer","ok":false,"why":"The entries are not expiring. The prefix changes on each clear, and 1-hour writes cost even more."},
+{"t":"Clear fewer tool results on each pass, so that each edit changes as little history as possible","ok":false,"why":"Any edit to earlier content invalidates what follows it. Smaller clears would make edits even more frequent."},
+{"t":"Clear rarely and in large batches, so each cache rewrite buys many turns of reuse","ok":true,"why":"Each clear costs a cache write. Removing a large amount at once means many later turns read the new prefix cheaply."}
+],
+"takeaway":"When editing context, clear in a few large batches because every clear costs a cache write.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Lower effort on current model before switching tiers","difficulty":"medium",
+"stem":"A contract review service must cut cost by about a third this month. Its prompts and caching are tuned for the current model, and an eval sweep shows that low effort on that model matches today's accuracy. An engineer proposes moving to a cheaper tier that has not been evaluated. What should the team do first?",
+"options":[
+{"t":"Move to the cheaper tier now, since its list price per token alone gives more than the needed saving","ok":false,"why":"Its accuracy and cost per task are unmeasured, and failed reviews could cost more than the price difference."},
+{"t":"Lower effort on the current model, confirm the saving on live traffic, and evaluate other tiers later","ok":true,"why":"Evals already show quality holds, the change is small and reversible, and the saving can be measured directly against the target."},
+{"t":"Add a router that sends the shorter contracts to the cheaper tier and the longer ones to the current model","ok":false,"why":"It adds two paths to evaluate and maintain, with no evidence that length predicts difficulty."},
+{"t":"Keep the settings and move all reviews to the batch service to take the 50% discount","ok":false,"why":"Nothing says reviews can wait up to 24 hours, so this may break how the service is used."}
+],
+"takeaway":"Take the measured, smaller change first and evaluate a model switch on its own merits.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Newer tokenizer invalidates token counts from old model","difficulty":"medium","stem":"A team plans to move from a model released before Claude 4.7 to a current one. Their forecast multiplies last month's token counts by the new list prices, which are lower per token, and promises finance that saving. Prompts and traffic will not change. What should they correct?","options":[{"t":"Recount representative requests on the new model, since the same text now yields more tokens","ok":true,"why":"Claude 4.7 and later produce about 30% more tokens for the same text, so old counts overstate the saving."},{"t":"Halve the forecast output tokens, since newer models write much shorter answers than older ones","ok":false,"why":"There is no general rule of that size. Output length has to be measured on the team's own prompts."},{"t":"Add the long context surcharge, since newer models bill large prompts at a higher rate","ok":false,"why":"Apart from Haiku 5.5, current models price the full context window at the standard rate."},{"t":"Keep last month's counts, since tokens measure the text and are the same for every model","ok":false,"why":"Tokenizers differ between model generations, so identical text can give different counts."}],"takeaway":"Recount tokens on the target model before forecasting a migration.","source":"https://platform.claude.com/docs/en/about-claude/pricing"},
+
+{"objective":"6.1","angle":"Remove an advisor that is never consulted","difficulty":"medium",
+"stem":"A team added an advisor tool so that a smaller model can consult a stronger one. Over 200 representative tasks the consult count is zero, the score is unchanged and cost is up 12%. The smaller model alone already meets the team's quality target. What should they do?",
+"options":[
+{"t":"Add a system prompt asking the model to consult on every task so that the advisor is used","ok":false,"why":"Forced consultations add stronger-model cost to reach a quality target that is already met."},
+{"t":"Raise the executor's effort so that it reasons more carefully about when to ask for advice","ok":false,"why":"This spends more tokens to revive a component the team does not need at its target."},
+{"t":"Switch the executor to the stronger model and remove the advisor from the request","ok":false,"why":"This raises the price of every token when the smaller model already meets the target."},
+{"t":"Remove the advisor tool and run the smaller model alone, keeping the eval to watch quality","ok":true,"why":"The tool definition costs tokens on every request and delivers nothing here. The eval guards against future drift."}
+],
+"takeaway":"A second model must pay for itself; if the first meets the target and never asks, remove it.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Orchestrator overhead on a dependent chain fitting one context","difficulty":"hard",
+"stem":"A team built an incident-analysis workflow as an orchestrator with several subagents. Each step needs the previous step's findings, the whole case fits easily in one context window, and run costs are three times the forecast. Quality is acceptable. Which change should they evaluate first?",
+"options":[
+{"t":"Give every subagent the full case file up front so that fewer follow-up delegations are needed","ok":false,"why":"This duplicates the input into each subagent's context and raises cost further."},
+{"t":"Run the subagents in parallel so the orchestrator waits less and spends fewer tokens","ok":false,"why":"The steps depend on each other, and running them together does not reduce the tokens each one uses."},
+{"t":"Replace it with one agent on the orchestrator's model, tried at the current and lower effort","ok":true,"why":"Delegation pays mainly for independent or oversized work. For a dependent chain that fits, one agent avoids repeated context and handoffs."},
+{"t":"Keep the structure and move the orchestrator itself to the smallest tier to cut its price","ok":false,"why":"The planning and synthesis role is the hardest part, and weakening it risks quality while the duplicated context remains."}
+],
+"takeaway":"For a dependent chain that fits one context, test a single agent before tuning a multi-agent design.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Large data file queried by code instead of pasted","difficulty":"easy",
+"stem":"An analyst tool pastes a 90,000-token sales CSV into every question, such as \"total revenue by region last quarter.\" Each call is expensive and many totals are wrong. The CSV changes once a day, and the platform supports file uploads and code execution. What is the better design?",
+"options":[
+{"t":"Upload the CSV once with the Files API and let Claude compute answers with code execution","ok":true,"why":"Code computes exact aggregates and the table stays out of the prompt, which lowers input cost and improves accuracy."},
+{"t":"Cache the pasted CSV with a breakpoint so that follow-up questions read it at a low price","ok":false,"why":"This lowers input price but the model would still add up thousands of rows by reading them, so errors remain."},
+{"t":"Summarize the CSV into a few paragraphs once and answer all questions from that summary","ok":false,"why":"A summary drops the rows needed for new groupings and filters, so exact totals become impossible."},
+{"t":"Move the question answering to a stronger tier that reads long tables more carefully","ok":false,"why":"This costs more per token and still relies on mental arithmetic over the whole table."}
+],
+"takeaway":"Let code compute over data files rather than paying to read them into the prompt.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Handling expired and invalid items from a batch","difficulty":"medium",
+"stem":"A 50,000-request extraction batch ends with most results succeeded, 1,500 marked expired and 200 marked errored with invalid_request_error because their documents were malformed. The downstream system needs every record, and the team wants complete results without paying twice. What should the pipeline do?",
+"options":[
+{"t":"Resubmit the whole batch so that results come back together in the original request order","ok":false,"why":"This pays again for tens of thousands of successes, and batch results are not guaranteed to be in order anyway."},
+{"t":"Resubmit the 1,700 unsuccessful requests unchanged, matching them by their line position","ok":false,"why":"The malformed ones will fail the same way, and position is unreliable because results can arrive in any order."},
+{"t":"Wait for the expired requests to finish, since they stay queued after the batch has ended","ok":false,"why":"Expired requests were never sent to the model and are not processed later."},
+{"t":"Match by custom_id, resubmit the expired ones, and fix the malformed ones before resubmitting","ok":true,"why":"Expired requests are unbilled and safe to resend, invalid ones need correction, and custom_id is the reliable key."}
+],
+"takeaway":"Reconcile batch results by custom_id and handle each failure type differently.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.1","angle":"Which workloads can move to the batch API","difficulty":"medium",
+"stem":"A bank is reviewing its Claude spend and wants batch pricing wherever it fits. The options list some of its workloads, and none of them can be redesigned or rescheduled this quarter. Which two can move to the Message Batches API? (Select TWO.)",
+"options":[
+{"t":"A monthly re-tagging of 300,000 archived emails, due at the end of the week","ok":true,"why":"The requests are independent and can easily wait a day, which is what batch pricing is designed for."},
+{"t":"A weekly market brief where each request uses server-side web search and is read days later","ok":true,"why":"Server tools run within a batched request, and the reading time leaves plenty of room for the processing window."},
+{"t":"A reconciliation agent that calls the bank's ledger tool several times within each case","ok":false,"why":"A batched request cannot pause for your code to run a tool and continue the same conversation."},
+{"t":"A card fraud explanation shown to a phone agent while the customer is on the line","ok":false,"why":"A person is waiting, and batch results have no latency guarantee."},
+{"t":"A trade surveillance summary that must reach compliance within one hour of market close","ok":false,"why":"Batches often finish within an hour but may take up to 24, which a firm deadline cannot accept."}
+],
+"takeaway":"Batch suits independent requests that can wait and need no client-side tool loop.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.1","angle":"Audit stale prompt instructions after a model upgrade","difficulty":"medium",
+"stem":"After a model upgrade, a support agent's accuracy is unchanged but cost per ticket rose 30%. Traces show it re-fetching the same order twice and writing long recaps. The prompt still says \"verify everything twice\" and \"be maximally thorough,\" added for the old model. What should the team do first?",
+"options":[
+{"t":"Lower max_tokens on each turn so that the agent cannot write such long recaps","ok":false,"why":"A cap truncates rather than changes behavior, and it does nothing about the repeated order lookups."},
+{"t":"Revise those instructions to state what to check, then rerun the eval on cost and accuracy","ok":true,"why":"The traces match the old instructions, which newer models follow literally. Removing the cause is targeted and measurable."},
+{"t":"Return to the old model, since its cost per ticket was lower at the same accuracy","ok":false,"why":"This gives up the upgrade before testing whether leftover instructions, not the model, cause the extra work."},
+{"t":"Cache the order lookup results in the application so that the second fetch costs less","ok":false,"why":"The extra model turn and its tokens still occur even if the tool itself answers from a cache."}
+],
+"takeaway":"Re-audit prompts when the model changes; over-eager instructions cost money.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"US-only inference multiplier explaining forecast variance","difficulty":"medium",
+"stem":"A healthcare company's invoice runs about 10% above its token-based forecast in every category, including cache reads. Legal requires inference to stay in the United States. List prices and token counts in the forecast are confirmed correct. What explains the gap, and what should change?",
+"exhibit":{"title":"Request settings","lang":"json","code":"{\n  \"model\": \"claude-sonnet-5-6\",\n  \"max_tokens\": 4000,\n  \"inference_geo\": \"us\",\n  \"cache_control\": {\"type\": \"ephemeral\"}\n}"},
+"options":[
+{"t":"US-only inference carries a 1.1x price multiplier, so the forecast should include it","ok":true,"why":"The multiplier applies to every token category, matching the uniform gap, and the legal requirement means the setting stays."},
+{"t":"US-only inference is billed like global, so look for untracked cache writes in the usage","ok":false,"why":"US-only routing does carry a premium, and missing writes would not raise every category by the same share."},
+{"t":"US-only inference adds 10%, so switch the requests to global routing to remove the gap","ok":false,"why":"The cause is right, but the legal requirement rules out global routing."},
+{"t":"Automatic caching adds a 10% service fee, so replace it with explicit cache breakpoints","ok":false,"why":"Automatic caching is priced like explicit breakpoints and has no extra service fee."}
+],
+"takeaway":"Include data residency multipliers in cost forecasts.",
+"source":"https://platform.claude.com/docs/en/about-claude/pricing"},
+
+{"objective":"6.1","angle":"Validate a new router on live traffic before cutover","difficulty":"medium",
+"stem":"A travel company's router beats the current single model on a 200-case offline set and cuts estimated cost 40%. Live traffic includes many rare itinerary problems that the offline set barely covers, and a bad answer can strand a traveler. What is the right next step?",
+"options":[
+{"t":"Cut over fully now, since the offline result is strong and every week of delay wastes money","ok":false,"why":"The offline set underrepresents the cases that matter most, and failures there are costly to travelers."},
+{"t":"Grow the offline set to 2,000 synthetic cases and cut over once the router passes them","ok":false,"why":"Synthetic cases may still miss the real rare mix. Live traffic is available to check against."},
+{"t":"Shadow the router on a slice of live traffic, comparing outcomes and cost, then expand","ok":true,"why":"Shadow traffic shows real rare cases and real cost without exposing travelers to the router's answers."},
+{"t":"Send all travelers through the router and roll back if the number of complaints rises","ok":false,"why":"Complaints arrive late and only after travelers have been harmed."}
+],
+"takeaway":"Prove a routing change on real traffic without user exposure before cutting over.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Two independent hard limits against runaway agent spend","difficulty":"easy",
+"stem":"CI jobs built on the Agent SDK occasionally loop for hours and run up large bills. The team wants enforced limits that do not depend on the model choosing to stop: one on each run and one on total monthly spend. Which two controls should they set? (Select TWO.)",
+"options":[
+{"t":"A per-run maximum on turns or dollar budget in the agent's options","ok":true,"why":"The harness stops the run when the limit is reached, whatever the model intends."},
+{"t":"A monthly spend limit on the workspace whose keys the CI jobs use","ok":true,"why":"The platform rejects requests past the limit, bounding the total even if many runs misbehave."},
+{"t":"A system prompt rule telling the agent to stop once a task seems costly","ok":false,"why":"This is guidance the model may not follow, and it has no reliable view of the dollars spent."},
+{"t":"A smaller max_tokens value so that each response in the loop is shorter","ok":false,"why":"It caps one response and not the number of turns, so a loop continues."},
+{"t":"A daily review of the usage report by the engineer on call for CI","ok":false,"why":"Review is useful, but it detects spend after the fact and enforces nothing."}
+],
+"takeaway":"Bound agent spend with a per-run limit and a platform spend limit.",
+"source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
+
+{"objective":"6.1","angle":"Breakpoint placement for shared and per-tenant content","difficulty":"hard",
+"stem":"Each request holds 20,000 tokens of instructions shared by all tenants, then a 30,000-token handbook specific to the tenant, then the question. All tenants use one workspace. Single tenants often pause for more than five minutes, but across all tenants requests arrive every few seconds. Which caching layout fits?",
+"options":[
+{"t":"One breakpoint after the handbook, so that the whole stable prefix is written as one entry","ok":false,"why":"No entry is written at the end of the shared part, so other tenants cannot reuse the instructions."},
+{"t":"Breakpoints after the shared instructions and after the handbook, in that order","ok":true,"why":"The shared entry stays warm from all tenants' traffic, and each handbook entry is reused whenever that tenant returns within five minutes."},
+{"t":"Put the handbook first and the shared instructions second, with one breakpoint at the end","ok":false,"why":"The prefix would then differ from the first token for every tenant, so nothing is shared."},
+{"t":"One breakpoint after the question, letting the cache match as much of each request as it can","ok":false,"why":"Each question is new, so writes happen at a changing position and no shared entry is created."}
+],
+"takeaway":"Order content from most shared to least, with a breakpoint at each sharing boundary.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.1","angle":"Twenty-block lookback window in fast-growing conversations","difficulty":"hard",
+"stem":"A due-diligence assistant keeps one breakpoint on the last block of the conversation. Each turn appends a user message with 28 separate document blocks, then the question. Cache reads on history are zero although turns are a minute apart and earlier content is unchanged. What fixes this?",
+"exhibit":{"title":"Block positions","lang":"text","code":"turn 1 request: blocks 1-30, breakpoint on 30\nturn 2 request: blocks 1-60, breakpoint on 60\nturn 2 usage:   cache_read_input_tokens = 0"},
+"options":[
+{"t":"Use the 1-hour cache lifetime so that the first turn's entry is still present on turn two","ok":false,"why":"The entry has not expired after one minute. The lookup simply never reaches its position."},
+{"t":"Move the only breakpoint to block 1 so that the beginning of the conversation is read","ok":false,"why":"This would cache almost nothing, leaving nearly all history billed as fresh input."},
+{"t":"Move the documents into the system prompt and replace them there on each new turn","ok":false,"why":"Changing the system prompt each turn invalidates it and all messages after it."},
+{"t":"Keep a second breakpoint where the previous request's breakpoint sat, on each new turn","ok":true,"why":"The lookback checks at most 20 positions per breakpoint. A breakpoint at block 30 finds the entry written there."}
+],
+"takeaway":"If a turn adds more than about 20 blocks, add a breakpoint near the previous cache write.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.1","angle":"Skip caching when the prefix is rarely reused","difficulty":"medium",
+"stem":"A compliance job sends one request every three hours with a 12,000-token policy prefix that is marked for caching. No other traffic shares the prefix, and the schedule cannot change. Usage shows a cache write on every run and no reads. What should the team do?",
+"options":[
+{"t":"Extend the cache to one hour so that the entry has a much better chance of being reused","ok":false,"why":"Runs are three hours apart, so the entry still expires, and each write would cost more."},
+{"t":"Send a keep-alive request every four minutes so that the entry stays warm between runs","ok":false,"why":"That is about 45 extra requests per gap to save on a single read of the prefix."},
+{"t":"Remove the cache breakpoint, since every write pays a premium that is never recovered","ok":true,"why":"A write costs more than normal input, and with no reads inside the lifetime caching only adds cost."},
+{"t":"Keep the breakpoint, since a cache write is billed the same as ordinary input tokens","ok":false,"why":"Writes are billed above the base input price, so these runs are paying extra for nothing."}
+],
+"takeaway":"Caching pays only when the prefix is read again within its lifetime.",
+"source":"https://platform.claude.com/docs/en/about-claude/pricing"}
+]

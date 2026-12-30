@@ -1,0 +1,144 @@
+[
+{
+"objective":"8.3",
+"angle":"single-app internal function stays a plain custom tool",
+"difficulty":"easy",
+"stem":"A small team's booking app calls the Messages API. Claude needs to check room availability through a function that already exists in the app's backend. No other application or team needs it, and the team that owns the app also owns the function. What is the best way to expose it?",
+"options":[
+{"t":"Define a custom tool in the request and run the function in the app","ok":true,"why":"One consumer and one owner, and the code already runs in the app, so a tool definition adds the capability with the fewest moving parts."},
+{"t":"Wrap the function in a remote MCP server and attach it through the connector","ok":false,"why":"A server pays off when several clients share a capability. Here it adds hosting, a public endpoint and authentication for one caller."},
+{"t":"Write a Skill that documents the function and how to read its results","ok":false,"why":"A Skill supplies instructions. It does not give a Messages API request a way to reach a function inside the app's backend."},
+{"t":"Add the current availability table to the system prompt on each request","ok":false,"why":"Availability is live and depends on the dates asked about, so a pasted table is bulky and goes stale between turns."}
+],
+"takeaway":"For one app calling its own code, a custom tool is usually enough.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+},
+{
+"objective":"8.3",
+"angle":"capability must appear inside claude.ai for staff",
+"difficulty":"medium",
+"stem":"A logistics firm's dispatchers work all day in claude.ai on a Team plan and will not switch to another interface. They need Claude to look up live shipment status from an internal REST API that engineering can expose over HTTPS with authentication. What should engineering build?",
+"options":[
+{"t":"A remote MCP server over the API, added to the workspace as a custom connector","ok":true,"why":"The capability has to live where dispatchers already work. A connector lets claude.ai discover and call the server's tools against live data."},
+{"t":"A custom tool defined in Messages API requests from a new dispatch web app","ok":false,"why":"This works technically, but the tool exists only in that app. The dispatchers stay in claude.ai and would never see it."},
+{"t":"A Skill uploaded to claude.ai with a script that calls the shipment API","ok":false,"why":"A Skill is mainly instructions and files. Its network access depends on settings, and it is a weak home for an authenticated live integration."},
+{"t":"A nightly export of shipment records uploaded to a shared claude.ai Project","ok":false,"why":"Dispatchers need live status. A nightly copy can be many hours old and grows the Project's context with records nobody asked about."}
+],
+"takeaway":"Put the capability where users work; a remote MCP connector brings live systems into claude.ai.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/remote-mcp-servers"
+},
+{
+"objective":"8.3",
+"angle":"server web search for current cited public information",
+"difficulty":"easy",
+"stem":"A research assistant built on the Messages API must answer questions about news from the past week and show users where each claim came from. The team has no search infrastructure and does not want to run any. No special filtering or logging rules apply. Which choice fits best?",
+"options":[
+{"t":"Enable the server-side web search tool in the request","ok":true,"why":"Anthropic runs the search, results arrive with citations, and the team operates nothing. That matches both the freshness and sourcing needs."},
+{"t":"Define a custom search tool that calls a commercial search API","ok":false,"why":"This is sound when you must control the search, but it means running the integration and building source attribution yourself."},
+{"t":"Enable the server-side web fetch tool with citations turned on","ok":false,"why":"Web fetch retrieves URLs already present in the conversation. It does not discover this week's news from a user's question."},
+{"t":"Upload a weekly batch of news articles through the Files API","ok":false,"why":"The team would have to gather articles itself, and anything published after the latest upload would be missing from answers."}
+],
+"takeaway":"For fresh public facts with citations and no infrastructure, use the server web search tool.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+},
+{
+"objective":"8.3",
+"angle":"code execution for analyzing a user's uploaded file",
+"difficulty":"medium",
+"stem":"Users of an analytics feature upload a CSV of up to 200,000 rows and ask varied, unpredictable questions such as correlations, outliers and monthly totals. Answers must be computed exactly. Everything needed is in the file, and the team has no sandbox of its own. What should they use?",
+"options":[
+{"t":"The code execution tool, with the file uploaded and attached to the request","ok":true,"why":"Claude can write and run whatever analysis each question needs in Anthropic's sandbox. No internet is required because the data is in the file."},
+{"t":"A set of custom tools, one for each statistic the team expects users to request","ok":false,"why":"Questions are unpredictable, so fixed functions will miss many of them, and the team must write and host every one."},
+{"t":"The CSV pasted into a long context window so Claude can read all the rows","ok":false,"why":"Reading 200,000 rows costs a great deal and arithmetic done by reading is not exact, however large the window is."},
+{"t":"A Skill that teaches Claude statistical methods and how to report each result","ok":false,"why":"Claude already knows the methods. A Skill shapes procedure and does not by itself run code over the file."}
+],
+"takeaway":"Open-ended exact analysis of an attached file is a job for code execution.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool"
+},
+{
+"objective":"8.3",
+"angle":"Skill when expertise is missing but access is not",
+"difficulty":"medium",
+"stem":"An engineering consultancy's API app gets all the site data it needs in each request. Reports still miss the firm's 30-page inspection method, its severity scale and its template files. Several workflows share this material, though most requests involve no report. Which mechanism fits?",
+"options":[
+{"t":"A custom Skill holding the method, severity scale and template files","ok":true,"why":"The gap is expertise and files, not access. A Skill loads them only when a report is needed and is reusable across workflows."},
+{"t":"An MCP server that exposes the method and templates as callable tools","ok":false,"why":"A server suits reaching an external system. Serving static guidance this way adds a service to run without adding any new ability."},
+{"t":"A system prompt containing the full method and templates on every request","ok":false,"why":"It would work, but most requests involve no report, so they would all carry 30 pages of unused material."},
+{"t":"A custom tool named for reports that returns the severity scale when called","ok":false,"why":"This delivers one fragment on demand and leaves the method and templates out. It recreates a small part of what Skills provide."}
+],
+"takeaway":"Use a Skill for reusable know-how that is only sometimes needed.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+},
+{
+"objective":"8.3",
+"angle":"adopt vendor-maintained MCP server for broad changing API",
+"difficulty":"medium",
+"stem":"A team's Claude agent must work across a project-management product: issues, sprints, comments, attachments and more. The vendor publishes and maintains an official remote MCP server, and its API changes often. A developer proposes hand-writing custom tools against the REST API. What should you recommend?",
+"options":[
+{"t":"Connect the vendor's server and enable the tools the agent needs","ok":true,"why":"The agent needs broad coverage of a changing API, so letting the owner maintain the integration avoids constant rework by the team."},
+{"t":"Write the custom tools so the team controls every schema and result","ok":false,"why":"Control matters for a narrow or special need. Here the team would maintain many wrappers against an API that keeps changing."},
+{"t":"Write a Skill that describes each REST endpoint and its parameters","ok":false,"why":"Descriptions alone do not execute calls or handle authentication, and they would drift each time the vendor changes the API."},
+{"t":"Give the agent a shell tool and let it compose HTTP requests itself","ok":false,"why":"This reaches the API but puts credentials and request building in the model's hands, with weak control over what it changes."}
+],
+"takeaway":"When the service owner maintains a good MCP server and you need its breadth, use it.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+},
+{
+"objective":"8.3",
+"angle":"one narrow call beats adopting a large server",
+"difficulty":"hard",
+"stem":"A checkout bot needs exactly one thing from a carrier: the delivery estimate for a postcode, returned as a single date. The carrier's MCP server offers 58 tools, including label creation and account changes, and returns large raw records. Its REST estimate endpoint has been stable for years. What should the team do?",
+"options":[
+{"t":"Write one custom tool that calls the estimate endpoint and returns the date","ok":true,"why":"With one stable read, a small tool gives a minimal result and exposes no write actions, at very little maintenance cost."},
+{"t":"Connect the carrier's server with every tool enabled so new needs are covered","ok":false,"why":"This adds 57 unneeded definitions and risky write actions to a checkout bot, for requirements nobody has stated."},
+{"t":"Connect the carrier's server and allowlist the single estimate tool it offers","ok":false,"why":"Allowlisting fixes the tool count and would win if results were compact, but this server still returns large raw records to the model."},
+{"t":"Write a Skill explaining which of the carrier's 58 tools to call for estimates","ok":false,"why":"Guidance may improve selection, but every definition stays loaded, write actions stay reachable and results stay large."}
+],
+"takeaway":"For one stable call with a shaped result, a custom tool can beat a full vendor server.",
+"source":"Exam guide"
+},
+{
+"objective":"8.3",
+"angle":"existing authenticated CLI beats adding an MCP server",
+"difficulty":"hard",
+"stem":"Developers using Claude Code want it to read CI runs and open pull requests on their code host. The host's command-line tool is already installed and signed in on every laptop and covers both tasks. The team complains that sessions fill up quickly. No central audit of tool calls is required. What should they do first?",
+"options":[
+{"t":"Let Claude use the existing CLI through Bash","ok":true,"why":"The CLI already does the job with existing sign-in and adds no tool listing to context, which suits a team short on context."},
+{"t":"Add the host's MCP server to the project's .mcp.json file","ok":false,"why":"It offers structured tools and would be reasonable without a working CLI, but it adds tool listings and a second sign-in."},
+{"t":"Write a custom MCP server that wraps only the two needed operations","ok":false,"why":"This is small in context but means building and maintaining code that duplicates what the installed CLI already provides."},
+{"t":"Package a plugin containing the host's MCP server and a usage Skill","ok":false,"why":"A plugin helps distribute a setup, but it still adds the server and more descriptions to sessions that are already filling up."}
+],
+"takeaway":"If a capable CLI is already there, it is often the most context-efficient integration.",
+"source":"https://code.claude.com/docs/en/costs"
+},
+{
+"objective":"8.3",
+"angle":"API Skill script cannot reach external services",
+"difficulty":"hard",
+"stem":"A team uploaded a Skill through the Skills API. It defines a good quote-writing procedure, but its script also fetches today's exchange rate from an external service, and that step fails in every run, as shown. The script works on a developer's laptop. What should they change?",
+"exhibit":{"title":"Script output in the container","lang":"text","code":"$ python scripts/get_rate.py EUR USD\nTraceback (most recent call last):\n  ...\nConnectionError: failed to resolve host\n  'rates.example.com'\nexit status 1"},
+"options":[
+{"t":"Fetch the rate with a client tool in the app, and keep the procedure in the Skill","ok":true,"why":"API Skill containers have no network access. The app can make the call, while the Skill still carries the writing procedure."},
+{"t":"Have the script install an HTTP client library and retry the request with backoff","ok":false,"why":"The host cannot be resolved because the container has no network. Retries fail too, and runtime package installation is not available."},
+{"t":"Bundle a file of exchange rates in the Skill and upload a new version monthly","ok":false,"why":"This removes the error but not the requirement. The quote needs today's rate, and a bundled file is soon out of date."},
+{"t":"Upload the same Skill again with the service's address listed in its description","ok":false,"why":"The description only guides when Claude uses the Skill. It grants no network permission to the code execution container."}
+],
+"takeaway":"API Skills run without network access; do live calls through a tool.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+},
+{
+"objective":"8.3",
+"angle":"reasons that justify an MCP server over app tools",
+"difficulty":"medium",
+"stem":"A developer has a working custom tool for searching the company's parts catalog inside one app. A colleague suggests rebuilding it as an MCP server. Which two facts would best justify doing so? (Select TWO.)",
+"options":[
+{"t":"Three other teams want to use it from their own MCP-capable clients","ok":true,"why":"One server can serve many clients without each team copying the schema and handler into its own application."},
+{"t":"The catalog team wants to ship changes without releasing each client app","ok":true,"why":"A server lets the owning team maintain the tools and their descriptions in one place, independently of the applications using them."},
+{"t":"The search is called in nearly every conversation the app handles","ok":false,"why":"Call frequency does not change where the capability should live. A heavily used in-app tool works well as it is."},
+{"t":"Claude sometimes passes a part name where a part number is expected","ok":false,"why":"This is a description or schema problem. Moving the same definition behind MCP would carry the confusion with it."},
+{"t":"Some search results are large and use much of the context window","ok":false,"why":"Response shaping fixes this in either design. A server returning the same records fills the context just as much."}
+],
+"takeaway":"Choose MCP for reuse across clients and independent ownership, not to fix a weak tool.",
+"source":"Exam guide"
+}
+]

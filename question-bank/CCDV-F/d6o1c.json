@@ -1,0 +1,170 @@
+[
+{"objective":"6.1","angle":"Measure what fills context before choosing a fix","difficulty":"easy",
+"stem":"A developer says Claude Code sessions in one repo \"feel full almost immediately\". Suggestions from the team include trimming CLAUDE.md, removing MCP servers, and switching models. Nobody has checked where the tokens go. What should the developer do first?",
+"options":[
+{"t":"Cut CLAUDE.md in half, since it loads at the start of each session","ok":false,"why":"It may or may not be the large item. Cutting it without looking risks losing useful rules for little gain."},
+{"t":"Disconnect the MCP servers one at a time until sessions feel better","ok":false,"why":"This is slow trial and error based on feel, when the breakdown of context usage can be read directly."},
+{"t":"Run /context to see what is taking up space, then act on the largest","ok":true,"why":"It shows the breakdown across system prompt, tools, memory files and messages, so the fix can target the real source."},
+{"t":"Move to a model with a larger window and see whether complaints stop","ok":false,"why":"This may hide the symptom while the same unknown load is still sent, and paid for, on every turn."}
+],
+"takeaway":"Look at the context breakdown before deciding what to cut.",
+"source":"https://code.claude.com/docs/en/context-window"},
+
+{"objective":"6.1","angle":"Move rarely needed procedure from CLAUDE.md to skill","difficulty":"medium",
+"stem":"A repo's CLAUDE.md holds a 400-line release procedure that is used about once a month. Every session loads it, and developers notice that Claude sometimes overlooks the short coding rules above it. The procedure must stay available when someone is releasing. What is the best change?",
+"options":[
+{"t":"Move the procedure into a skill that Claude loads when a release is requested","ok":true,"why":"Only the skill's description stays in context until it is used, so everyday sessions shrink and the procedure remains on hand."},
+{"t":"Import the procedure from a separate file with an at-sign line in CLAUDE.md","ok":false,"why":"Imports are expanded into context at launch, so the file is tidier but every session still loads all 400 lines."},
+{"t":"Delete the procedure and have developers paste it in when they are releasing","ok":false,"why":"This frees context but makes availability depend on someone finding and pasting the right version every time."},
+{"t":"Move the coding rules to the bottom of the file so that they are read last","ok":false,"why":"Reordering does not reduce the 400 lines loaded every session, which is what dilutes attention to the short rules."}
+],
+"takeaway":"Load occasional procedures on demand instead of in every session.",
+"source":"https://code.claude.com/docs/en/skills"},
+
+{"objective":"6.1","angle":"Scope area rules so unrelated work skips them","difficulty":"medium",
+"stem":"A repository's instructions include 150 lines of Terraform conventions that apply only to files under infra/. Most developers work on the web app, yet every session loads those lines. The conventions should apply automatically whenever Terraform files are being worked on. What should the team do?",
+"options":[
+{"t":"Keep them in the root CLAUDE.md under a heading that says Terraform only","ok":false,"why":"A heading helps reading but the lines still load into every web session, which is the waste described."},
+{"t":"Turn them into a skill that developers invoke by name before editing infra","ok":false,"why":"This saves context but relies on a person remembering to invoke it, while the requirement is automatic application."},
+{"t":"Put them in a rules file with paths frontmatter that matches infra/ files","ok":true,"why":"A path-scoped rule loads when matching files are involved, so it applies automatically and costs web sessions nothing."},
+{"t":"Keep them in CLAUDE.local.md on the machines of the infrastructure team","ok":false,"why":"It would not be shared through the repo, and anyone else editing Terraform would miss the conventions."}
+],
+"takeaway":"Use path-scoped rules for conventions tied to one area of the code.",
+"source":"https://code.claude.com/docs/en/memory"},
+
+{"objective":"6.1","angle":"Healthy session needs no context intervention","difficulty":"medium",
+"stem":"A developer is three hours into one feature in Claude Code. /context shows 18% of the window in use, answers match earlier decisions, and the next step depends on details from early in the session. A colleague advises compacting every hour as good practice. What should the developer do?",
+"options":[
+{"t":"Compact now, keeping the early details by naming them in the instructions","ok":false,"why":"A focused summary still loses some detail, and there is no pressure or drift that would justify taking that risk."},
+{"t":"Carry on as is, and revisit if usage climbs or answers start to drift","ok":true,"why":"There is ample room, behavior is correct and early detail is needed, so any intervention would only risk losing it."},
+{"t":"Start a fresh session from a short written summary of the work so far","ok":false,"why":"Restarting suits confused or unrelated history. This history is accurate and directly needed for the next step."},
+{"t":"Clear older tool output by hand with /rewind and summarize the early part","ok":false,"why":"It condenses exactly the early details the next step depends on, to solve a space problem that does not exist."}
+],
+"takeaway":"Context management answers a symptom; with none, leave the session alone.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"6.1","angle":"Accumulated thinking blocks: clear older ones","difficulty":"hard",
+"stem":"An agent loop with adaptive thinking runs many user turns on an Opus-tier model. Tool results are small. A breakdown shows thinking blocks from earlier turns are now the largest share of input, and earlier reasoning is rarely referenced. Which configuration change targets this?",
+"exhibit":{"title":"Input breakdown, turn 30","lang":"text","code":"system + tools        6,000\nuser and text blocks  21,000\ntool results           9,000\nprior thinking       118,000"},
+"options":[
+{"t":"Enable tool result clearing with keep set to the last few tool uses","ok":false,"why":"Tool results are only 9,000 tokens here, so clearing them leaves the dominant block untouched."},
+{"t":"Lower max_tokens so that each turn has less room to produce thinking","ok":false,"why":"This squeezes future output and risks truncated answers, while the 118,000 tokens already in history remain."},
+{"t":"Turn on prompt caching so that the prior thinking is billed at a lower rate","ok":false,"why":"Caching changes price, not size. The thinking blocks would still occupy the same share of the window."},
+{"t":"Add the thinking-block clearing strategy, keeping only the recent turns","ok":true,"why":"These models keep earlier thinking by default. Clearing older blocks removes the largest share and leaves messages intact."}
+],
+"takeaway":"When old thinking dominates input, clear it with the thinking strategy.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"},
+
+{"objective":"6.1","angle":"Agent winds down early fearing context limit","difficulty":"medium",
+"stem":"A custom harness compacts context automatically and lets an agent continue indefinitely. In long refactoring jobs, the agent nevertheless starts wrapping up early, saying it should conclude before it runs out of room, and leaves modules unfinished. What is the best fix?",
+"options":[
+{"t":"Disable compaction so that the agent sees the true size of its remaining space","ok":false,"why":"Without compaction the long job really would run out of room, which turns an imagined limit into a real one."},
+{"t":"Tell the agent in its prompt that context is compacted and work may continue","ok":true,"why":"The agent does not know about the harness. Stating it, and asking it to save progress, removes the reason to stop early."},
+{"t":"Lower the compaction threshold so that each summary happens much sooner","ok":false,"why":"More frequent summaries lose more detail and still leave the agent unaware that it may keep going."},
+{"t":"Split the refactor by hand into jobs small enough to fit within one window","ok":false,"why":"It works around the harness at ongoing manual cost, when the agent only lacks a fact about its environment."}
+],
+"takeaway":"Tell the model how its harness manages context so it does not stop early.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.1","angle":"Fresh context for reviewing own long work","difficulty":"medium",
+"stem":"After a long session implementing a payment reconciliation feature, a developer asks the same session to review the diff against the spec. It approves, repeating the assumptions it made while building. A human then finds a missed edge case. How should review be set up next time?",
+"options":[
+{"t":"Ask the same session to review twice and compare the two sets of findings","ok":false,"why":"Both passes read the same history and reasoning, so they are likely to share the same blind spot."},
+{"t":"Compact the session first so the review starts from a condensed history","ok":false,"why":"The summary is written from the same reasoning and tends to carry the same assumptions into the review."},
+{"t":"Run the review in a fresh context that is given only the diff and the spec","ok":true,"why":"A reviewer without the build history must judge the code against the spec itself, not against the author's assumptions."},
+{"t":"Tell the building session to be far more critical of its own decisions","ok":false,"why":"A stronger instruction leaves the reasoning that produced the gap in context, where it keeps shaping the judgment."}
+],
+"takeaway":"Review with a context that has not seen how the work was reasoned about.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"6.1","angle":"Fork a session to explore an alternative","difficulty":"easy",
+"stem":"An Agent SDK application has a session that holds a careful analysis of a data model. The developer wants to try two different migration designs from that same analysis, without either attempt seeing the other or altering the original session. Which session option supports this?",
+"options":[
+{"t":"Continue the latest session in the directory for each of the two designs","ok":false,"why":"Continuing appends to the same history, so the second design would see the first and the original would change."},
+{"t":"Start two new sessions and summarize the analysis in each opening prompt","ok":false,"why":"A hand summary loses detail of the careful analysis that both attempts are supposed to build on."},
+{"t":"Fork the session once per design, leaving the original history unchanged","ok":true,"why":"Each fork starts with a copy of the analysis and diverges independently, and the source session is not modified."},
+{"t":"Resume the original session and ask it to present both designs side by side","ok":false,"why":"Both designs would share one context and influence each other, and the original session would be altered."}
+],
+"takeaway":"Fork when you want several directions from one shared starting context.",
+"source":"https://code.claude.com/docs/en/agent-sdk/sessions"},
+
+{"objective":"6.1","angle":"Naive truncation drops original task constraints","difficulty":"medium",
+"stem":"A chat-based travel planner stays under the context limit by sending only the last 20 messages. In long chats it books options that ignore the budget and accessibility needs the traveler gave in the first message. Nothing else is wrong. What should the developer change?",
+"options":[
+{"t":"Rely on the API to remember the first message, since it saw it earlier","ok":false,"why":"The Messages API is stateless. Anything left out of the request is unknown to the model on that call."},
+{"t":"Keep the stated constraints in a fixed block that every request includes","ok":true,"why":"The truncation removes them. Carrying them forward explicitly preserves them however long the chat becomes."},
+{"t":"Raise the window from 20 to 40 messages before older ones are dropped","ok":false,"why":"Longer chats would still push the first message out, so the failure only appears later."},
+{"t":"Ask the model to confirm the budget again whenever it is about to book","ok":false,"why":"It pushes the burden onto the traveler, and the model may not know which needs are missing to ask about."}
+],
+"takeaway":"Whatever you trim, carry durable requirements forward deliberately.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"6.1","angle":"Trimming history must keep tool call pairs","difficulty":"medium",
+"stem":"To reduce context, a developer's code drops the oldest messages once history passes a size limit. Soon some requests fail with a 400 error. The start of one failing messages array is shown. What is the cause and fix?",
+"exhibit":{"title":"Failing request (first items)","lang":"json","code":"[\n {\"role\": \"user\", \"content\": [\n   {\"type\": \"tool_result\",\n    \"tool_use_id\": \"toolu_07\",\n    \"content\": \"42 rows\"}]},\n {\"role\": \"assistant\", \"content\": \"Found 42.\"},\n {\"role\": \"user\", \"content\": \"Export them.\"}\n]"},
+"options":[
+{"t":"The result is too large, so shorten its content before sending the history","ok":false,"why":"The content is two words. The problem is that the call it answers is no longer in the array."},
+{"t":"A history may not open with a user message, so prepend an assistant one","ok":false,"why":"Starting with a user message is normal. This one is invalid because it carries a result with no matching call."},
+{"t":"The tool id has expired, so run the tool again and send the new result","ok":false,"why":"Tool use ids do not expire. A new result would still need the assistant call that it answers."},
+{"t":"The matching tool_use was trimmed off, so trim call and result together","ok":true,"why":"Each tool_result must match a tool_use in the preceding assistant turn, so the pair has to be kept or removed as one."}
+],
+"takeaway":"Never cut history between a tool call and its result.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+
+{"objective":"6.1","angle":"Old screenshots accumulate in computer-use loop","difficulty":"medium",
+"stem":"A UI testing agent takes a screenshot after every action. By step 80, images dominate the context. The agent only needs the current screen and a few recent ones, plus its notes on which checks have passed, which it writes as text in its replies. What is the best change?",
+"options":[
+{"t":"Clear old tool results by rule, keeping the few most recent screenshots","ok":true,"why":"The screenshots are tool results that go stale at once, while the pass notes are assistant text and remain."},
+{"t":"Compact the conversation every five steps so that images become summaries","ok":false,"why":"Frequent summarizing adds calls and can blur which checks passed, to remove output that a simple rule can drop."},
+{"t":"Restart the agent every twenty steps with a new conversation each time","ok":false,"why":"The pass notes would be lost at each restart unless more machinery is built to carry them over."},
+{"t":"Skip screenshots after some actions so that fewer images are produced","ok":false,"why":"The agent would act without seeing the result of some steps, which weakens the testing itself."}
+],
+"takeaway":"Stale screenshots are prime candidates for tool result clearing.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-editing"},
+
+{"objective":"6.1","angle":"Exact values kept in application state, not summary","difficulty":"hard",
+"stem":"A loan-servicing assistant holds very long conversations and uses compaction. The agreed payment amount, rate and due date must be exact in every later turn, and an auditor requires that they match the system of record. These values are set through the application's own tools. What design is safest?",
+"options":[
+{"t":"Write a compaction prompt that orders the summarizer to copy all figures","ok":false,"why":"It improves the odds but still relies on generated text, which cannot be guaranteed to match the system of record."},
+{"t":"Inject the current values from the system of record into requests","ok":true,"why":"The application already holds the authoritative values, so sending them directly does not depend on what any summary preserved."},
+{"t":"Disable compaction and use a large window so that figures are never condensed","ok":false,"why":"Very long chats can still overflow, and an older agreed value may remain in history after the record changes."},
+{"t":"Ask the model to restate the figures each turn so they stay in recent history","ok":false,"why":"Repeating them can propagate an earlier mistake, and it never checks them against the record."}
+],
+"takeaway":"Facts that must be exact should come from the source of truth, not from conversation memory.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/compaction"},
+
+{"objective":"6.1","angle":"Verify compaction preserves needed facts before shipping","difficulty":"hard",
+"stem":"A team plans to turn on compaction for a clinical scheduling agent. A lead asks, \"How will we know it did not drop something that matters?\" The team has transcripts of long past cases and knows which facts later turns depended on. What should they do before rollout?",
+"options":[
+{"t":"Enable it for all users and watch support tickets for reports of forgotten facts","ok":false,"why":"Patients and staff would find the failures first, even though past transcripts make it possible to find them beforehand."},
+{"t":"Read a few generated summaries and approve them if they look clear and complete","ok":false,"why":"A summary can read well and still omit a specific fact. Reading a few does not test the dependencies that are known."},
+{"t":"Replay long transcripts through compaction and test the later dependencies","ok":true,"why":"It measures the actual risk, whether later turns still have the facts they need, on realistic cases before users are affected."},
+{"t":"Set the threshold near the window limit so that compaction rarely takes place","ok":false,"why":"Rare compaction is still untested compaction, and the lead's question remains open for the long cases."}
+],
+"takeaway":"Test a context technique against the facts later turns need before relying on it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/compaction"},
+
+{"objective":"6.1","angle":"Select two: recover a drifting long coding session","difficulty":"hard",
+"stem":"In a six-hour Claude Code session, early decisions were reversed, three unrelated bugs were handled along the way, and Claude now applies an outdated naming scheme. The current task will continue tomorrow and needs today's final decisions. Which two actions best restore reliable behavior? (Select TWO.)",
+"options":[
+{"t":"Write the final decisions and remaining steps to a file in the repo","ok":true,"why":"It captures the current truth outside the muddled history, so it survives into a new session and can be reviewed."},
+{"t":"Start tomorrow in a fresh session that begins by reading that record","ok":true,"why":"A clean context without reversed decisions or unrelated bugs removes the source of the drift."},
+{"t":"Resume today's session tomorrow so that no detail at all is lost","ok":false,"why":"Resuming brings back the reversed decisions and unrelated work that are causing the outdated behavior."},
+{"t":"Add each reversed decision to CLAUDE.md along with its old value","ok":false,"why":"It puts outdated schemes into every future session for everyone and grows a file that should stay short."},
+{"t":"Raise the auto-compact window so that compaction happens later","ok":false,"why":"More uncompacted history keeps the outdated material in view for longer and does nothing about drift."}
+],
+"takeaway":"Save the current truth, then continue from a clean context.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"6.1","angle":"Select two: prune an overlong CLAUDE.md","difficulty":"easy",
+"stem":"A project's CLAUDE.md has grown to 700 lines, and Claude now misses some important rules in it. It includes long API reference text copied from docs, and advice such as \"write clean code\". Which two edits best improve adherence? (Select TWO.)",
+"options":[
+{"t":"Remove generic advice that Claude would follow without being told","ok":true,"why":"Such lines take up context and attention while changing nothing, which makes the real rules easier to miss."},
+{"t":"Replace the copied reference text with pointers to read when needed","ok":true,"why":"A short pointer keeps the material reachable without loading long documentation into every session."},
+{"t":"Mark every rule as important so that each one gets equal attention","ok":false,"why":"When everything is emphasized nothing stands out, and the file stays just as long."},
+{"t":"Split the file into several files that are all imported at launch","ok":false,"why":"Imports load at launch, so the same amount of text is still placed in context."},
+{"t":"Repeat the most-missed rules at both the top and bottom of the file","ok":false,"why":"Duplication makes the file longer and leaves the noise that is hiding those rules."}
+],
+"takeaway":"A shorter CLAUDE.md with only what matters is followed more reliably.",
+"source":"https://code.claude.com/docs/en/memory"}
+]

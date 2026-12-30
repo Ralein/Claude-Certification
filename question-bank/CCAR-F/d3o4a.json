@@ -1,0 +1,336 @@
+[
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "clear single-function crash fix goes direct",
+ "difficulty": "easy",
+ "stem": "The stack trace below comes with a bug report. The expected behavior is to treat a missing `discount` as zero. A developer asks how to run Claude Code for this fix. The function has a single caller. Which approach fits?",
+ "options": [
+  {
+   "t": "Use direct execution and ask for the fix plus a test for the missing field",
+   "ok": true,
+   "why": "Cause, location and expected behavior are all known, so a separate planning step would add delay without reducing risk."
+  },
+  {
+   "t": "Use plan mode first, so that Claude can map every caller of the invoice module",
+   "ok": false,
+   "why": "The fix keeps the function's contract and only handles a missing input, so a survey of callers is unneeded."
+  },
+  {
+   "t": "Use plan mode, because any change to billing code calls for an approved design",
+   "ok": false,
+   "why": "The subject area alone does not create design choices; this change has one obvious, contained solution."
+  },
+  {
+   "t": "Delegate to an Explore subagent to investigate the codebase before editing",
+   "ok": false,
+   "why": "Exploration helps when the location or cause is unknown, and the stack trace already gives both."
+  }
+ ],
+ "takeaway": "A well-understood, contained fix is a direct-execution task.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Stack trace",
+  "lang": "text",
+  "code": "TypeError: Cannot read properties of undefined\n  (reading 'toFixed')\n    at formatInvoice (src/billing/format.ts:42:31)\n    at renderRow (src/billing/table.ts:18:12)\n// line 42: invoice.discount.toFixed(2)"
+ }
+},
+
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "plan the migration, then execute the approved plan",
+ "difficulty": "medium",
+ "stem": "A team must replace its date library. About 45 files use it, some relying on local-time parsing that the new library does not do by default. The team wants to avoid a half-migrated state and also wants Claude to make the edits. What is the best workflow?",
+ "options": [
+  {
+   "t": "Investigate and agree on a strategy in plan mode, then exit plan mode and execute that plan",
+   "ok": true,
+   "why": "Planning surfaces the parsing differences and ordering before edits, and execution then follows the agreed approach."
+  },
+  {
+   "t": "Execute directly file by file, letting failing tests reveal which parsing differences matter",
+   "ok": false,
+   "why": "Behavior differences found midway can force rework across files already changed, leaving the half state they want to avoid."
+  },
+  {
+   "t": "Stay in plan mode for the whole task, so that every edit is reviewed before anything changes",
+   "ok": false,
+   "why": "Plan mode is for research and proposals; the edits are made after a plan is approved."
+  },
+  {
+   "t": "Run direct execution with a long prompt spelling out each of the 45 files and its edit",
+   "ok": false,
+   "why": "Writing that prompt requires the investigation to be done already by hand, which is what planning delegates."
+  }
+ ],
+ "takeaway": "Combine plan mode for investigation with direct execution for implementation.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 2,
+ "angle": "many files but mechanical change needs no plan",
+ "difficulty": "hard",
+ "stem": "A logging function `logEvt` must be renamed to `logEvent` in 38 files. The new signature is identical, there are no dynamic references, and the type checker and tests run in under two minutes. A developer proposes plan mode \"because it touches so many files\". What should you advise?",
+ "options": [
+  {
+   "t": "Execute directly and run the type checker and tests to confirm that no reference was missed",
+   "ok": true,
+   "why": "There are no design choices and verification is fast and reliable, so the file count alone does not justify planning."
+  },
+  {
+   "t": "Plan first, since any change over a few dozen files carries architectural consequences",
+   "ok": false,
+   "why": "A rename with an identical signature changes no structure or dependency, whatever the file count."
+  },
+  {
+   "t": "Plan first, then approve each file's edit one at a time to keep the rename under close control",
+   "ok": false,
+   "why": "Manual approval of 38 identical edits adds effort while the type checker already catches misses."
+  },
+  {
+   "t": "Split the rename into 38 separate sessions so that each file is changed with fresh context",
+   "ok": false,
+   "why": "This creates a broken intermediate state and repeats setup for a task one session handles easily."
+  }
+ ],
+ "takeaway": "Decide by ambiguity and design impact, not by the number of files.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "Explore subagent isolates verbose discovery output",
+ "difficulty": "medium",
+ "stem": "An engineer must add audit logging to a legacy service. First Claude has to find every write path, which means reading dozens of large files. In earlier attempts the context filled with file contents and the design discussion lost track of requirements. What should change?",
+ "options": [
+  {
+   "t": "Delegate the discovery to the Explore subagent, which returns a summary of the write paths",
+   "ok": true,
+   "why": "The verbose reading happens in the subagent's own context, and only the findings come back to the main conversation."
+  },
+  {
+   "t": "Skip discovery and implement the logging in the files whose names suggest that they write data",
+   "ok": false,
+   "why": "This saves context but risks missing write paths, which defeats an audit requirement."
+  },
+  {
+   "t": "Paste all the service's source files into the first message, so that nothing needs to be read later",
+   "ok": false,
+   "why": "This consumes even more of the main context before any design discussion starts."
+  },
+  {
+   "t": "Keep discovery in the main conversation and run `/clear` once the reading phase has finished",
+   "ok": false,
+   "why": "Clearing would discard the discoveries together with the clutter, so the reading would have to be repeated."
+  }
+ ],
+ "takeaway": "Use the Explore subagent to keep noisy discovery out of the main context.",
+ "source": "https://code.claude.com/docs/en/sub-agents"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 4,
+ "angle": "small diff with competing infrastructure choices needs plan",
+ "difficulty": "hard",
+ "stem": "An engineer asks for \"a cache on the profile lookup\", probably a change of under 30 lines. The service runs as six instances. The cache could be in-process, a shared cache server the team would need to provision, or a database view. Stale profiles affect permissions. How should Claude proceed?",
+ "options": [
+  {
+   "t": "Plan first: compare the three approaches and their effects on staleness, then have one chosen",
+   "ok": true,
+   "why": "The diff is small, but the approaches differ in infrastructure and correctness, which is a decision to make before editing."
+  },
+  {
+   "t": "Execute directly with an in-process cache, since the change is small and easy to revise",
+   "ok": false,
+   "why": "With six instances and permission data, that choice can serve stale access rights, so it is not a casual default."
+  },
+  {
+   "t": "Execute directly with all three variants behind flags, then benchmark them in staging",
+   "ok": false,
+   "why": "This builds and provisions before anyone has decided whether a shared server is acceptable."
+  },
+  {
+   "t": "Execute directly and add a short time-to-live, so that any stale data soon corrects itself",
+   "ok": false,
+   "why": "A time limit does not decide where the cache lives or whether brief stale permissions are acceptable."
+  }
+ ],
+ "takeaway": "Line count does not measure risk; competing designs with different consequences call for a plan.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "CI fix job left in plan mode makes no edits",
+ "difficulty": "easy",
+ "stem": "A CI job is meant to fix formatting errors and commit the result. It finishes successfully, its log describes the changes that should be made, and the working tree is unchanged. No error appears anywhere in the job output. What is the cause?",
+ "exhibit": {
+  "title": "Job step",
+  "lang": "bash",
+  "code": "claude -p \"Fix all formatting errors in src/\" \\\n  --permission-mode plan \\\n  --output-format json"
+ },
+ "options": [
+  {
+   "t": "The job runs in plan mode, which researches and proposes instead of editing files",
+   "ok": true,
+   "why": "Plan mode holds back file edits until a plan is approved, and no one is there to approve it in this job."
+  },
+  {
+   "t": "The `-p` flag makes the session read-only, so edits need a separate interactive run",
+   "ok": false,
+   "why": "Print mode can edit files when its permissions allow; it only removes the interactive interface."
+  },
+  {
+   "t": "JSON output replaces tool execution with a structured description of intended edits",
+   "ok": false,
+   "why": "The output format controls how the result is reported and has no effect on whether tools run."
+  },
+  {
+   "t": "The prompt names a folder, and Claude edits only files that are listed one by one",
+   "ok": false,
+   "why": "Claude can find and edit files under a named folder; explicit file lists are not required."
+  }
+ ],
+ "takeaway": "Do not use plan mode for unattended jobs that are expected to change files.",
+ "source": "https://code.claude.com/docs/en/permission-modes"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 5,
+ "angle": "choosing which two pipeline tasks merit planning",
+ "difficulty": "medium",
+ "stem": "A developer is about to hand Claude Code four pipeline tasks. Each task is described in a ticket, and the developer wants to avoid rework without adding planning to work that does not need it. Which TWO should start in plan mode? (Select TWO.)",
+ "options": [
+  {
+   "t": "Moving 25 interdependent build workflows to a different CI provider",
+   "ok": true,
+   "why": "Many connected files and differing provider features call for a designed migration before edits."
+  },
+  {
+   "t": "Deciding how to shard a slow test suite when tests share a database",
+   "ok": true,
+   "why": "Several sharding designs exist with different isolation consequences, so the approach should be chosen first."
+  },
+  {
+   "t": "Raising one job's timeout from 10 to 20 minutes after a known slowdown",
+   "ok": false,
+   "why": "This is a single clear setting change with no alternative designs to weigh."
+  },
+  {
+   "t": "Fixing a misspelled environment variable name reported by a failed run",
+   "ok": false,
+   "why": "The cause and fix are both known, so direct execution is appropriate."
+  },
+  {
+   "t": "Adding a lint step that copies the pattern of the three lint steps beside it",
+   "ok": false,
+   "why": "The established pattern settles the design, so there is little to plan."
+  }
+ ],
+ "takeaway": "Plan when there are interdependencies or real design choices; execute when the change is settled.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 1,
+ "angle": "integration approach with different operational requirements",
+ "difficulty": "medium",
+ "stem": "The support agent must learn when a refund settles. It could receive webhooks from the payment provider, which needs a new public endpoint, or poll the provider on a schedule, which needs a job runner the team lacks. The ticket says only \"show settlement status.\" What should the developer do first in Claude Code?",
+ "options": [
+  {
+   "t": "Use plan mode to examine the code and compare the two designs before any edit",
+   "ok": true,
+   "why": "The approaches need different infrastructure, so choosing between them is an architectural decision that comes first."
+  },
+  {
+   "t": "Use direct execution to build the polling version, which keeps the change inside the app",
+   "ok": false,
+   "why": "Polling still needs a job runner the team lacks, so this commits to an unexamined infrastructure choice."
+  },
+  {
+   "t": "Use direct execution to build the webhook version, since event-driven designs are preferred",
+   "ok": false,
+   "why": "A general preference ignores that a new public endpoint may not be acceptable here."
+  },
+  {
+   "t": "Use plan mode only if the first implementation attempt fails its integration tests",
+   "ok": false,
+   "why": "The ambiguity is visible in the ticket now, and switching after failure means reworking the wrong design."
+  }
+ ],
+ "takeaway": "When integration options differ in infrastructure, plan before building.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 3,
+ "angle": "known local fix in multi-agent system goes direct",
+ "difficulty": "hard",
+ "stem": "In the research system, the report agent crashes when a source has no publication date. A test already reproduces it, the fix is a fallback to \"n.d.\" in one formatter, and the source schema marks the date optional. The lead asks whether to plan it, since the system is complex. What is best?",
+ "options": [
+  {
+   "t": "Fix it directly in the formatter and confirm with the reproducing test",
+   "ok": true,
+   "why": "The system is large, but the change is contained, specified by the schema and already verifiable."
+  },
+  {
+   "t": "Plan it, because changes in multi-agent systems have effects across agents",
+   "ok": false,
+   "why": "Handling an optional field as the schema allows changes no contract between the agents."
+  },
+  {
+   "t": "Plan it, and have Explore trace how dates flow through all the agents",
+   "ok": false,
+   "why": "That investigation suits an unclear data problem; here the failing line and fix are known."
+  },
+  {
+   "t": "Make the date required in the source schema so the formatter need not change",
+   "ok": false,
+   "why": "This is a contract change that would affect the producing agents and reject valid sources."
+  }
+ ],
+ "takeaway": "Judge the change itself, not the size of the system around it.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.4",
+ "scenario": 6,
+ "angle": "schema change with downstream consumers needs planning",
+ "difficulty": "medium",
+ "stem": "The extraction schema stores each party as one free-text string. It must become a structured object with name, role and address. Three downstream services parse the current string, and stored records use the old shape. A developer is about to start editing. What should they do?",
+ "options": [
+  {
+   "t": "Start in plan mode to map the consumers and decide how old records and readers will move over",
+   "ok": true,
+   "why": "The change breaks a shared contract and has several migration options, which should be settled before edits."
+  },
+  {
+   "t": "Edit the schema directly, then fix each downstream service as its tests begin to fail",
+   "ok": false,
+   "why": "This breaks consumers first and discovers the compatibility strategy after the fact."
+  },
+  {
+   "t": "Edit directly and add the new object next to the old string without examining the consumers",
+   "ok": false,
+   "why": "Keeping both may be a good design, but which side readers trust and how records migrate is still undecided."
+  },
+  {
+   "t": "Edit directly with extra examples in the extraction prompt so that new output parses well",
+   "ok": false,
+   "why": "Better extraction output does nothing for existing records or services that expect a string."
+  }
+ ],
+ "takeaway": "Contract changes with existing consumers and data deserve a plan before the first edit.",
+ "source": "Exam guide"
+}
+]

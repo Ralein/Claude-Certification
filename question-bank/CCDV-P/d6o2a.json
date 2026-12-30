@@ -1,0 +1,115 @@
+[
+{"objective":"6.2","angle":"Good first token but slow total points to output length","difficulty":"easy",
+"stem":"A contract tool streams answers to a screen. The service target is a complete answer in under 8 seconds, because lawyers copy the whole text into another system. Time to first token is well within expectations. Which area should the team work on first?",
+"exhibit":{"title":"Median latency, last week","lang":"text","code":"time to first token     0.9 s\ntotal response time    21.0 s\noutput tokens          1,900\ninput tokens           3,200 (mostly cached)"},
+"options":[
+{"t":"Reduce generated output, by asking for tighter answers and checking how much thinking is used","ok":true,"why":"Nearly all the time is spent producing 1,900 tokens. Shortening generation moves total time, which is what this target measures."},
+{"t":"Cache the remaining input as well, so that the model can begin working through the contract sooner","ok":false,"why":"The first token already arrives in 0.9 seconds and input is mostly cached, so little time remains there."},
+{"t":"Pre-warm the cache at service start so that the first user of each day avoids a cold write","ok":false,"why":"This helps one cold request. The median shows slowness in generation on ordinary requests."},
+{"t":"Show a progress spinner with staged messages so that the wait feels shorter to the lawyers","ok":false,"why":"Lawyers need the complete text to copy, so perceived activity does not bring it any sooner."}
+],
+"takeaway":"Separate time to first token from total time, then fix the part that is slow.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Streaming for a human reader waiting on a blank screen","difficulty":"easy",
+"stem":"A help-center chat shows nothing for about 9 seconds and then displays the whole answer at once. Users abandon the chat during the wait. Answer quality and length are considered right by the support lead. What is the most effective change?",
+"options":[
+{"t":"Stream the response and render text as it arrives, so users can start reading within moments","ok":true,"why":"The reader is a person and the content is wanted as is. Streaming cuts the wait for visible text without changing the answer."},
+{"t":"Lower max_tokens so that answers finish sooner and the blank period shrinks noticeably for every user","ok":false,"why":"This truncates answers the support lead considers the right length, and users still see nothing until the end."},
+{"t":"Move to the fastest model tier so that the whole answer is generated in much less time","ok":false,"why":"This risks the approved quality to solve a problem that is mainly how the response is delivered."},
+{"t":"Send the request through the Batches API so that the service can handle more users at once","ok":false,"why":"Batch processing is asynchronous with no latency guarantee, which would make a chat far slower."}
+],
+"takeaway":"When a person is reading, streaming is the first latency fix to reach for.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
+
+{"objective":"6.2","angle":"Streaming gains nothing when a program needs complete JSON","difficulty":"medium",
+"stem":"A fraud service calls Claude and acts only after parsing the complete JSON verdict, which includes a long free-text rationale that analysts rarely open. The call must finish within 2 seconds and takes 6. Evals show the verdict is equally accurate without the rationale. What should the team change?",
+"options":[
+{"t":"Enable streaming and parse the JSON incrementally, so that processing can begin much earlier","ok":false,"why":"The service acts only on the complete verdict, so receiving fragments earlier does not move the point of action."},
+{"t":"Drop the rationale from this call and generate it later only for cases that an analyst opens","ok":true,"why":"Total time is what counts, and removing the long unneeded text cuts generation with no measured loss of accuracy."},
+{"t":"Raise the client timeout to 8 seconds so that the service stops failing on slow responses","ok":false,"why":"This hides the failures while the call still misses the 2-second requirement."},
+{"t":"Lower max_tokens to fit the time budget while keeping the same response format as today","ok":false,"why":"A cap cuts the JSON off partway, so it cannot be parsed, and the model does not shorten its rationale."}
+],
+"takeaway":"For machine consumers, reduce total generation; streaming does not help.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.2","angle":"Run independent read-only tool calls concurrently","difficulty":"medium",
+"stem":"A travel assistant must answer faster. The trace shows one assistant turn with three lookups that use separate read-only services and do not depend on each other. The application executes them in a loop, one after another. What should change?",
+"exhibit":{"title":"Tool execution trace","lang":"text","code":"assistant turn: tool_use x3\n  get_flights    start 0.0s  end 2.1s\n  get_hotels     start 2.1s  end 4.0s\n  get_weather    start 4.0s  end 5.6s\nsend 3 tool_result blocks  5.6s"},
+"options":[
+{"t":"Set disable_parallel_tool_use so that each lookup gets its own turn and can be streamed","ok":false,"why":"That forces one call per response, adding model round trips and making the wait longer."},
+{"t":"Return each tool_result in its own user message as soon as that lookup has finished","ok":false,"why":"All results for one turn belong together in a single user message, and splitting them does not start tools sooner."},
+{"t":"Execute the three calls concurrently and return all results together in the next user message","ok":true,"why":"The lookups are independent and read-only, so tool time falls from 5.6 seconds to about the slowest, 2.1 seconds."},
+{"t":"Add a system prompt line asking Claude to request all needed lookups in the same turn","ok":false,"why":"Claude already asked for all three in one turn. The delay is in how the application runs them."}
+],
+"takeaway":"When one turn holds independent calls, run them together.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+
+{"objective":"6.2","angle":"Parallelize reads but keep dependent writes ordered","difficulty":"hard",
+"stem":"An operations agent often returns several tool calls in one turn. A mix includes read-only status checks and two writes, where \"rotate_credential\" must complete before \"restart_service\". The team wants lower latency without causing outages. How should the harness execute such a turn?",
+"options":[
+{"t":"Run every call concurrently, since Claude only returns calls together when they are independent","ok":false,"why":"Returning calls together is no guarantee of safety, and here one write must finish before the other starts."},
+{"t":"Run every call one at a time in the order returned, which keeps any hidden dependency safe","ok":false,"why":"This is safe but leaves the latency of the independent reads on the table, which the team wants to reduce."},
+{"t":"Run the reads concurrently, run dependent writes in order, and report a skip if one fails","ok":true,"why":"Independent reads can overlap, ordering protects the writes, and every tool_use still receives a tool_result."},
+{"t":"Disable parallel tool use so that Claude sends one call per turn and can check each result","ok":false,"why":"Each call then costs a full model round trip, which slows the reads that could have run together."}
+],
+"takeaway":"Choose execution order by side effects and dependencies, not by how calls arrive.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+
+{"objective":"6.2","angle":"Show summarized thinking when quality needs high effort","difficulty":"hard",
+"stem":"An engineering assistant runs at high effort, and evals show lower effort misses real defects. Users complain that the streamed window stays empty for 40 seconds before the answer starts, and some cancel. Thinking display is left at the default. What should the team change?",
+"options":[
+{"t":"Lower the effort to medium so that thinking is shorter and the answer text starts much earlier","ok":false,"why":"This would shorten the silence, but the evals show it loses defect detection that the team needs."},
+{"t":"Set the thinking display to summarized and show the stream of reasoning summaries to users","ok":true,"why":"The default omits thinking text. Summaries give visible progress during reasoning with no change in quality or cost."},
+{"t":"Cap max_tokens lower so that the model must move from thinking to the answer sooner","ok":false,"why":"Thinking counts toward the cap, so this risks truncating the answer and does not guide the model."},
+{"t":"Disable streaming and show one message when the whole response is ready to be displayed","ok":false,"why":"This removes the partial feedback that exists and leaves users waiting longer for any text."}
+],
+"takeaway":"When effort must stay high, surface thinking summaries to fill the wait.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking"},
+
+{"objective":"6.2","angle":"Lower effort on simple lookups dominated by thinking","difficulty":"medium",
+"stem":"A retail bot handles order-status questions using one tool and runs at high effort. Its replies are one sentence, and evals on 500 real questions score the same at low and at high effort. The target is under 3 seconds. What should the team do?",
+"exhibit":{"title":"Typical trace after the tool result","lang":"text","code":"thinking        0.0s - 4.1s\nanswer text     4.1s - 4.5s   (24 tokens)\ntool call time  0.2s"},
+"options":[
+{"t":"Stream the reply so that the one-sentence answer appears on screen as it is being written","ok":false,"why":"The delay comes before any answer text, so streaming a single sentence saves very little."},
+{"t":"Add a prompt instruction telling the model to answer immediately and never deliberate at all","ok":false,"why":"A prompt is a weaker control than the effort setting, and it cannot be relied on to shorten thinking."},
+{"t":"Run these requests at low effort, which the evals show keeps the same answer quality","ok":true,"why":"Effort steers how much thinking happens. Measured parity means latency falls without a quality trade."},
+{"t":"Cache the tool definition with a breakpoint so that the model can start on replies sooner","ok":false,"why":"A single short tool definition takes little time to read. The trace shows time goes to thinking."}
+],
+"takeaway":"Match effort to task difficulty as measured by evals.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"6.2","angle":"Cache breakpoint on long document for faster follow-ups","difficulty":"medium",
+"stem":"A policy assistant lets users ask several questions in a row about the same 150-page manual. Each request puts the manual first and the new question last. Every answer takes many seconds to start, and usage shows no cache reads or writes. What should the team add?",
+"options":[
+{"t":"A breakpoint at the end of the manual, so that follow-ups read it from cache and start sooner","ok":true,"why":"The manual is the stable prefix. Reading it from cache cuts processing before the first token on later questions."},
+{"t":"A breakpoint at the end of the question, so that the whole request is stored for later reuse","ok":false,"why":"The question changes every time, so a write there produces entries that no later request matches."},
+{"t":"A second copy of the key sections after the question, so that the model finds them faster","ok":false,"why":"Extra input adds processing time and does not create any reusable cached prefix."},
+{"t":"A shorter system prompt, so that less text has to be processed before the manual is read","ok":false,"why":"The manual dominates the input, so trimming a few lines barely changes the time to first token."}
+],
+"takeaway":"Put a cache breakpoint at the end of large stable content to reduce time to first token.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.2","angle":"Pre-warm the cache before the first user arrives","difficulty":"hard",
+"stem":"A trading-desk tool loads a 100,000-token rulebook. Its first question each morning is painfully slow, while later ones are fast because traffic is steady all day. The desk opens at a known time. The request has a system breakpoint and no forced tool choice. What is the best fix?",
+"options":[
+{"t":"Switch on automatic caching and send a warmup request just before the desk opens","ok":false,"why":"Automatic caching moves the breakpoint to the last block, the warmup text, so real questions would not match that entry."},
+{"t":"Send a max_tokens 0 request with the same prefix and settings shortly before opening","ok":true,"why":"It writes the cache at the system breakpoint without generating output, so the first real question reads it."},
+{"t":"Use the 1-hour cache lifetime so that the entry from yesterday is still there in the morning","ok":false,"why":"Overnight is far longer than one hour, so yesterday's entry will have expired."},
+{"t":"Stream the first answer of the day so that the user sees something while the cache is built","ok":false,"why":"Nothing can stream until the rulebook has been processed, which is the slow part here."}
+],
+"takeaway":"Pre-warm a large cached prefix with a zero-output request before predictable first use.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.2","angle":"Two changes that shorten time to first token","difficulty":"medium",
+"stem":"A chat assistant has a 40,000-token system prompt that is not cached and runs at xhigh effort for every message. There are no tools. Time to first visible token is 12 seconds. Evals show medium effort matches quality on this workload. Which two changes address the delay? (Select TWO.)",
+"options":[
+{"t":"Cache the system prompt with a breakpoint at its end","ok":true,"why":"The large stable prefix is then read from cache, cutting processing time before generation starts."},
+{"t":"Lower effort to medium, as the evals support","ok":true,"why":"Less thinking before the answer brings the first visible text sooner with the same measured quality."},
+{"t":"Lower max_tokens to shorten each response","ok":false,"why":"A cap affects when output is cut off, not how long processing and thinking take before it begins."},
+{"t":"Submit each message through the Batches API","ok":false,"why":"Batch processing is asynchronous and would delay replies far beyond 12 seconds."},
+{"t":"Run tool calls concurrently in the application","ok":false,"why":"The assistant has no tools, so there is nothing to run concurrently."}
+],
+"takeaway":"Before the first token, attack input processing and thinking time.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"}
+]

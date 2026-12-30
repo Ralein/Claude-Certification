@@ -1,0 +1,171 @@
+[
+{"objective":"6.2","angle":"Code-based grading for mechanical format requirements","difficulty":"easy",
+"stem":"A prompt must return a subject line under 60 characters that contains the order number. Format regressions have appeared twice after edits. The team wants a check that runs on every change at little cost. Which grading method fits?",
+"options":[
+{"t":"A code check of each subject's length and of the order number","ok":true,"why":"Both requirements are exact and mechanical, so code grades them quickly, cheaply and consistently."},
+{"t":"An LLM judge that rates each subject's quality from one to five","ok":false,"why":"A judge is slower, costs more and can miscount characters. Quality scoring is not what is being checked."},
+{"t":"A weekly human review of a sample of the generated subjects","ok":false,"why":"It is slow and partial, and does not run on every change."},
+{"t":"A second call asking the model whether it followed the format","ok":false,"why":"Self-report is less reliable than measuring the string, and adds a model call for a trivial test."}
+],
+"takeaway":"Grade exact requirements with code, and keep judges for judgment.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.2","angle":"On model upgrade, retest and prune compensating instructions","difficulty":"hard",
+"stem":"A prompt accumulated workarounds for an older model, including \"always add detail\" and \"double-check every step\". On a newer model, evals show over-long answers, repeated verification and higher latency, while accuracy is unchanged. The team must ship on the newer model. What is the best approach?",
+"options":[
+{"t":"Add new instructions that cap the length and forbid any verification","ok":false,"why":"This stacks counter-rules on top of the old ones, leaving contradictions and possibly suppressing checks that still help."},
+{"t":"Keep the prompt unchanged and lower the effort setting to offset it","ok":false,"why":"Effort may reduce some work, but the instructions still explicitly request the behavior the evals flag."},
+{"t":"Remove the workarounds one at a time, checking each against the evals","ok":true,"why":"The newer model no longer needs them. Removing each and measuring shows which caused the excess without losing accuracy."},
+{"t":"Return to the older model until the prompt can be written again in full","ok":false,"why":"The team must ship on the newer model, and a full rewrite is not needed to remove identifiable workarounds."}
+],
+"takeaway":"Instructions written to compensate for one model should be re-tested on the next.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.2","angle":"Rigid step script limits reasoning on varied problems","difficulty":"hard",
+"stem":"A debugging assistant's prompt dictates eleven fixed steps. Adaptive thinking is on. Evals show it does well on the bug type the steps were written for, but on other bug types it works through irrelevant checks and misses the cause. What revision should be tried?",
+"options":[
+{"t":"Add more numbered steps that cover each of the other bug types","ok":false,"why":"The script grows longer and still cannot anticipate every bug, while irrelevant steps multiply."},
+{"t":"State the goal and constraints, and ask it to think the problem through","ok":true,"why":"A general instruction lets the model choose an approach per bug, which fits varied problems better than one fixed script."},
+{"t":"Tell the model to complete each step fully before moving to the next","ok":false,"why":"Stricter adherence to a script suited to one bug type would make the other types worse."},
+{"t":"Add a worked example that follows the eleven steps on the known bug","ok":false,"why":"It reinforces the single path that already works and pulls other cases further toward it."}
+],
+"takeaway":"For varied reasoning tasks, state goals rather than a rigid procedure.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.2","angle":"Ask for self-check against concrete criteria","difficulty":"medium",
+"stem":"A prompt asks Claude to build shift rosters under five stated limits. Evals show that about one roster in ten breaks a limit, such as rest hours, although the rules are stated clearly and Claude applies them correctly when asked afterward. What addition is most likely to help?",
+"options":[
+{"t":"A sentence saying that the rosters are very important to staff wellbeing","ok":false,"why":"Motivation does not prompt a concrete verification of the finished roster against each limit."},
+{"t":"A second copy of the five limits placed after the list of employees","ok":false,"why":"The rules are already clear and understood. Restating them does not add a checking step."},
+{"t":"A role statement naming Claude an expert in workforce scheduling","ok":false,"why":"A role shapes perspective, but the errors are slips that a verification step would catch."},
+{"t":"A step to check the draft against each limit and fix it before replying","ok":true,"why":"The model knows the rules and can spot violations, so asking it to verify against them catches the slips."}
+],
+"takeaway":"Ask the model to check its work against specific criteria before answering.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.2","angle":"Truncated output is not a wording problem","difficulty":"easy",
+"stem":"Evals show that long translation outputs are missing their final section. A developer plans to add \"translate the entire document, do not skip anything\" to the prompt. A typical failing response is shown. What should they do instead?",
+"exhibit":{"title": "Failing response", "lang": "json", "code": "{\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": {\n    \"input_tokens\": 9800,\n    \"output_tokens\": 4096\n  }\n}"},
+"options":[
+{"t":"Raise max_tokens, or split the document into smaller pieces","ok":true,"why":"The output hit the limit. Only more output room, or less output per request, lets the translation finish."},
+{"t":"Add the instruction, and also place it at the end of the prompt","ok":false,"why":"No instruction can get past the output limit, however prominently it is placed."},
+{"t":"Add an example showing a long document translated completely","ok":false,"why":"The model is not choosing to stop. An example also adds input without raising the output cap."},
+{"t":"Lower the effort setting so fewer tokens go to the whole reply","ok":false,"why":"It might save some room but gives no assurance the longest documents fit under the same cap."}
+],
+"takeaway":"Check the stop reason before treating a failure as a prompt problem.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"6.2","angle":"Missing information needs context, not stronger wording","difficulty":"medium",
+"stem":"A shipping assistant gives wrong delivery estimates. The prompt says \"give accurate delivery dates\". A typical request is shown. What is the fix?",
+"exhibit":{"title": "Request sent to the model", "lang": "text", "code": "system: You are a shipping assistant.\n        Give accurate delivery dates.\nuser:   order_date: 3 March (16:40)\n        destination: Lisbon\n        question: When will it arrive?"},
+"options":[
+{"t":"Tell the model to reason carefully step by step about delivery dates","ok":false,"why":"Careful reasoning over missing facts still ends in a guess about transit times and cutoffs."},
+{"t":"Supply transit times and the cutoff, through context or a lookup tool","ok":true,"why":"The model cannot know these values. Providing them addresses the actual gap between intended and actual output."},
+{"t":"Add examples of correct estimates for a few common destinations","ok":false,"why":"Examples cannot cover every route and would invite copying dates from unrelated cases."},
+{"t":"Tell the model to answer only when it is certain of the delivery date","ok":false,"why":"It would mostly refuse, since it never has the needed data, leaving customers without estimates."}
+],
+"takeaway":"When the facts are not in the request, no rewording will produce them.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.2","angle":"Rule needing a guarantee belongs in code","difficulty":"hard",
+"stem":"A sales assistant must never quote a discount above 15%; a higher quote is legally binding on the company. The prompt states the limit clearly, and evals show compliance in 998 of 1,000 adversarial cases. Legal says any breach is unacceptable. What should the developer do?",
+"options":[
+{"t":"Rewrite the limit with stronger wording and add it to the prompt twice","ok":false,"why":"It may raise the pass rate, but prompt wording cannot guarantee zero breaches, which Legal requires."},
+{"t":"Add varied examples of the assistant refusing larger discount requests","ok":false,"why":"Examples can improve behavior on similar attempts and still leave a chance of breach on new ones."},
+{"t":"Return quotes as structured fields and have code reject any above 15%","ok":true,"why":"A deterministic check before anything reaches the customer enforces the limit whatever the model produces."},
+{"t":"Accept the current rate, since 99.8% meets the usual evaluation bar","ok":false,"why":"Legal has said no breach is acceptable, and each one binds the company."}
+],
+"takeaway":"Prompts shape behavior; code enforces limits that must never be crossed.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.2","angle":"Style preference fixed with prompt, not filtering code","difficulty":"hard",
+"stem":"A brand manager dislikes replies that open with \"Great question\". It appears in about 5% of eval cases. An occasional slip is harmless. An engineer proposes a second model call that rewrites every reply before it is sent. What is the best response?",
+"options":[
+{"t":"Add the rewrite call, since it is the only way to remove every case","ok":false,"why":"It roughly doubles calls and latency to guarantee something that does not need a guarantee."},
+{"t":"Strip the phrase with a regular expression applied to every reply","ok":false,"why":"It handles one wording, can leave broken sentences and misses close variants of the same opener."},
+{"t":"Force the reply into a schema with a field for the opening sentence","ok":false,"why":"A schema cannot judge flattery, and it adds structure and parsing to a plain conversational reply."},
+{"t":"Add a prompt line asking replies to start directly with the answer","ok":true,"why":"This is a low-stakes style preference, so a short positive instruction, verified on the evals, is proportionate."}
+],
+"takeaway":"Match the strength of the fix to the cost of the failure.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.2","angle":"Define boundary and show contrasting examples","difficulty":"medium",
+"stem":"A classifier sorts messages into \"complaint\" and \"cancellation\". The prompt lists the two labels with no definitions, and reviewers agree on a clear rule for the cases that are being confused. What revision helps most?",
+"exhibit":{"title": "Eval errors by message type", "lang": "text", "code": "message type                  errors / cases\nplain complaint                 1 / 120\nplain cancellation request      0 / 90\nangry and hints at leaving     23 / 40"},
+"options":[
+{"t":"Write the reviewers' rule into the prompt with contrasting examples","ok":true,"why":"The model has no way to know the boundary. Stating it and showing near cases on both sides closes that gap."},
+{"t":"Add many more examples of clear complaints and clear cancellations","ok":false,"why":"Easy cases are already handled. They give no guidance for messages that sit between the labels."},
+{"t":"Ask the model to weigh both labels carefully before choosing one","ok":false,"why":"Careful weighing without the reviewers' criterion still leaves the choice to guesswork."},
+{"t":"Add a third label for unclear messages and route those to people","ok":false,"why":"It hands off cases for which reviewers already have a clear rule that the model could apply."}
+],
+"takeaway":"Put the decision rule in the prompt and illustrate the edge cases.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.2","angle":"Later operator instruction via mid-conversation system message","difficulty":"medium",
+"stem":"Partway through long support chats, the application learns that the customer's account is under fraud review and new limits apply. The model in use supports mid-conversation system messages, and the long cached prefix is valuable. How should the limits be added?",
+"options":[
+{"t":"Edit the top-level system prompt to include the limits from then on","ok":false,"why":"It works as operator guidance, but changes the prefix and loses the valuable cache for the whole history."},
+{"t":"Put the limits in a user turn written as if the customer had typed them","ok":false,"why":"It gives operator rules only user-level standing and misrepresents who said them."},
+{"t":"Append a system role message at the point where the limits begin","ok":true,"why":"It carries operator authority from that point on while leaving the cached prefix unchanged."},
+{"t":"Start a new conversation with a new system prompt that has the limits","ok":false,"why":"The customer's history is lost and the cache is rebuilt, neither of which is necessary."}
+],
+"takeaway":"Add late operator instructions where they arise, without rewriting the cached prefix.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages"},
+
+{"objective":"6.2","angle":"Check that a fix did not overcorrect","difficulty":"medium",
+"stem":"A banking bot gave investment advice, so a developer added strict wording against it. All 20 advice cases in the eval set now pass. A day after release, users report that the bot refuses to explain what a savings account is. What did the revision process miss?",
+"options":[
+{"t":"Cases that attack the advice rule using many more phrasings and tricks","ok":false,"why":"They would confirm the refusals even more strongly and still not test the questions that should be answered."},
+{"t":"A much larger model tier that would read the new wording with more nuance","ok":false,"why":"A model change does not replace testing, and the wording itself may be broader than intended."},
+{"t":"A requirement that the added rule be placed at the very top of the prompt","ok":false,"why":"Position would not narrow what the rule covers, and might make the over-refusal stronger."},
+{"t":"Cases for nearby questions that should still be answered normally","ok":true,"why":"Only positive cases show whether a restriction has spread to legitimate requests, so both sides must be tested."}
+],
+"takeaway":"Test what a new restriction should block and what it must still allow.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.2","angle":"Single example's content leaks into outputs","difficulty":"medium",
+"stem":"A prompt for incident summaries includes one example about a database failover that lasted 14 minutes. The layout is followed well, but some new summaries mention a failover or 14 minutes when the incident had neither. The team needs the layout preserved. What is the best change?",
+"options":[
+{"t":"Delete the example and ask for summaries in any sensible layout","ok":false,"why":"It stops the leak but abandons the layout that the team needs preserved."},
+{"t":"Use a placeholder template or several unlike examples, clearly tagged","ok":true,"why":"Placeholders or varied content show the structure without offering one set of facts to copy."},
+{"t":"Raise the effort setting so that facts are checked more carefully","ok":false,"why":"It may catch some slips, but the single concrete example stays as a source of borrowed details."},
+{"t":"Add a note that the database failover in the example is not real","ok":false,"why":"The note draws attention to the same details and leaves them as the only concrete content shown."}
+],
+"takeaway":"Show structure with placeholders or varied examples so facts are not copied.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.2","angle":"Give the LLM judge a specific rubric","difficulty":"medium",
+"stem":"A team grades tone with an LLM judge asked, \"Is this reply good? Score 1 to 10.\" The same reply scores anywhere from 5 to 9, so prompt revisions cannot be compared. What is the best change?",
+"options":[
+{"t":"Define observable pass and fail criteria, and check against human labels","ok":true,"why":"A specific rubric reduces variation, and comparison with human judgments shows that the judge measures the intended thing."},
+{"t":"Run the judge ten times per reply and average the scores it returns","ok":false,"why":"Averaging smooths noise at higher cost but leaves \"good\" undefined, so the number may not mean anything."},
+{"t":"Widen the scale to 1 to 100 so that small differences can be seen","ok":false,"why":"A finer scale with no criteria gives more apparent precision and at least as much variation."},
+{"t":"Replace the judge with a code check for polite words in each reply","ok":false,"why":"Tone cannot be reduced to keywords, so the check would be stable but wrong."}
+],
+"takeaway":"An LLM grader needs concrete criteria and its own validation.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.2","angle":"Select two: build a revision eval set","difficulty":"easy",
+"stem":"A team is about to start revising the prompt for a claims intake assistant and wants an eval set first. So far they have ten tidy examples that a developer wrote. Which two additions will most improve its value? (Select TWO.)",
+"options":[
+{"t":"Real inputs sampled to reflect the mix seen in production","ok":true,"why":"Revisions judged on realistic traffic are far more likely to hold up after release."},
+{"t":"Edge cases such as empty fields and off-topic messages","ok":true,"why":"Failures concentrate at the edges, and tidy examples do not exercise them."},
+{"t":"Forty rewordings of the ten tidy examples already written","ok":false,"why":"They raise the count while testing essentially the same easy situations."},
+{"t":"The same examples that appear inside the prompt as few-shot","ok":false,"why":"The model has been shown these, so passing them says little about unseen input."},
+{"t":"Only the cases the current prompt is already known to pass","ok":false,"why":"Such a set cannot reveal gaps or show that any revision improved them."}
+],
+"takeaway":"An eval set should mirror real inputs and deliberately include edge cases.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.2","angle":"Select two: limit and fence pasted user content","difficulty":"medium",
+"stem":"A feedback analyzer inserts whatever users paste into its prompt. Some pastes are enormous logs that crowd out the instructions, and others contain tag-like text that mimics the prompt's own structure. Which two preprocessing steps address these problems? (Select TWO.)",
+"options":[
+{"t":"Enforce a length limit, truncating with a visible marker","ok":true,"why":"It stops one paste from dominating the request, and the marker tells the model the text is incomplete."},
+{"t":"Escape tag characters and wrap the paste in its own tags","ok":true,"why":"Pasted markup can no longer imitate the prompt's structure, and the content's boundary is explicit."},
+{"t":"Raise max_tokens to make more room for the large pastes","ok":false,"why":"max_tokens governs the reply length. It does not limit how much pasted text enters the request."},
+{"t":"Move the pasted text into the system prompt for safety","ok":false,"why":"Untrusted content would gain operator standing, making imitation more dangerous."},
+{"t":"Reject any paste containing the word \"instructions\"","ok":false,"why":"Ordinary feedback often uses the word, and the structural problem remains for other text."}
+],
+"takeaway":"Bound the size of user input and neutralize anything that imitates your delimiters.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"}
+]

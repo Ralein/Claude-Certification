@@ -1,0 +1,317 @@
+[
+{
+"objective": "4.2",
+"angle": "Success criterion from outcome, not ticket closure",
+"difficulty": "medium",
+"stem": "A software company wants a release gate for its support bot. The business goal is that customers get their problem solved without needing a human agent. A product manager proposes \"share of conversations closed without escalation\" and shares the data below. Which success criterion best serves the release decision?",
+"exhibit": {
+"title": "Last week, support bot",
+"lang": "text",
+"code": "conversations                          5,000\nclosed without escalation              4,300  (86%)\n  of those, emailed support on the\n  same issue within 48 hours           1,510"
+},
+"options": [
+{
+"t": "Share of chats closed without escalation, with a higher target than today's figure",
+"ok": false,
+"why": "A customer who gives up also counts as closed without escalation, so raising the target can reward a more frustrating bot."
+},
+{
+"t": "Share of issues resolved with no repeat contact within a set window",
+"ok": true,
+"why": "It tracks the stated goal. About a third of closed chats led to an email, so closure counts abandonment as success; repeat contact removes that."
+},
+{
+"t": "Average rating from a judge model on how helpful each closed conversation appears",
+"ok": false,
+"why": "A transcript can look helpful while the fix fails to work. The follow-up emails reveal outcomes that a judge of the chat cannot see."
+},
+{
+"t": "Median number of turns per conversation, with shorter conversations scoring better",
+"ok": false,
+"why": "Brevity is not resolution. A bot that ends chats quickly without solving anything would improve on this measure."
+}
+],
+"takeaway": "Define success by the outcome the business wants, not by an event that failure also produces.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Asymmetric error costs shape the pass criterion",
+"difficulty": "medium",
+"stem": "A payments firm uses Claude to flag merchant applications for manual review. Missing a fraudulent merchant costs about $40,000; reviewing a clean one costs about $15 and reviewers have spare capacity. The team needs a criterion for approving a new prompt. Which one follows from the business?",
+"options": [
+{
+"t": "Overall accuracy on a representative sample must not fall below the current prompt",
+"ok": false,
+"why": "Accuracy weighs both errors equally, although one costs thousands of times more. A prompt could trade missed fraud for fewer false flags."
+},
+{
+"t": "Precision on flagged merchants must rise, so reviewers waste less of their time",
+"ok": false,
+"why": "Review time is cheap and capacity is spare. Optimizing precision tends to flag less and miss more fraudulent merchants."
+},
+{
+"t": "Recall on fraudulent merchants must meet a floor, with flag volume within capacity",
+"ok": true,
+"why": "Misses dominate the cost, so recall is the gate. The capacity bound stops a trivial prompt that flags everyone."
+},
+{
+"t": "A single F1 score must improve, balancing missed fraud against unnecessary reviews",
+"ok": false,
+"why": "F1 balances precision and recall symmetrically. The stated costs are far from symmetric, so an F1 gain may lose money."
+}
+],
+"takeaway": "Let the cost of each error type decide which metric gates and which only bounds.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Evaluate the step the change actually touches",
+"difficulty": "medium",
+"stem": "A loan process has five steps: a rules engine screens applications, Claude extracts income figures from payslips, a scoring model rates risk, an officer decides, and a template letter is sent. The team wants to move extraction to a cheaper Claude tier. Which evaluation should support that decision?",
+"options": [
+{
+"t": "Final officer decisions on a month of applications, compared with last year's decisions",
+"ok": false,
+"why": "Officer judgment and applicant mix add large variation. Extraction errors would be diluted and slow to appear in final decisions."
+},
+{
+"t": "Field-level accuracy of extracted income on verified payslips, run on both tiers",
+"ok": true,
+"why": "Only extraction changes. Comparing both tiers against verified values isolates the effect and ties it to the figures downstream steps use."
+},
+{
+"t": "A judge rating of both tiers' written explanations of how they read each payslip",
+"ok": false,
+"why": "The process consumes numbers, not explanations. A persuasive account can accompany a wrong income figure."
+},
+{
+"t": "An end-to-end run of all five steps, scored on whether a letter is produced",
+"ok": false,
+"why": "Letters are produced even when the income figure is wrong, so completion cannot separate the two tiers."
+}
+],
+"takeaway": "For a model change, evaluate the step that changes, against what its consumers need.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Stratify by risk so rare critical cases count",
+"difficulty": "hard",
+"stem": "A telehealth intake assistant routes messages. In production, 95% are appointment or billing questions and 1% describe possible emergencies. The release gate is a random sample of 200 production messages with one overall score. A new prompt is up for release, and the clinical lead says any missed emergency is unacceptable. What should the test design be?",
+"options": [
+{
+"t": "Keep a random sample but enlarge it until it holds a handful of emergencies",
+"ok": false,
+"why": "It takes thousands of messages to get a few dozen emergencies, and one overall score would still bury a miss among routine cases."
+},
+{
+"t": "A set made mostly of emergencies, reporting one overall score for the release",
+"ok": false,
+"why": "This tests emergencies well but no longer reflects the routine traffic, and one blended score hides which group regressed."
+},
+{
+"t": "A random sample weighted to production mix, with a stricter overall threshold",
+"ok": false,
+"why": "With about two emergencies in 200, a stricter overall threshold still cannot establish how often emergencies are caught."
+},
+{
+"t": "A dedicated emergency set with its own gate, plus a representative routine sample",
+"ok": true,
+"why": "The rare class gets enough cases and a separate blocking rule, while the representative sample still shows everyday performance."
+}
+],
+"takeaway": "Oversample rare critical cases and gate them separately; keep a representative set for the rest.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Exact match suits categorical routing decisions",
+"difficulty": "easy",
+"stem": "A utility company uses Claude to assign each incoming email to one of seven department codes. Staff have already labeled 3,000 past emails with the correct code. The team wants an automated check to run on every prompt change. Which grading method fits best?",
+"options": [
+{
+"t": "A judge model that rates on a 1 to 5 scale how reasonable each assigned code seems",
+"ok": false,
+"why": "A known correct code exists. A scaled opinion adds cost and variance, and may rate a wrong but plausible code highly."
+},
+{
+"t": "Exact match against the labeled code, reported per department",
+"ok": true,
+"why": "The answer is one of seven known values, so code grading is fast, repeatable and shows which departments suffer."
+},
+{
+"t": "Human review of a fresh sample of one hundred routed emails after each change",
+"ok": false,
+"why": "Labels already exist. Manual review is slower, covers less and cannot run automatically on every prompt change."
+},
+{
+"t": "Text similarity between the model's explanation and the past staff reply to the email",
+"ok": false,
+"why": "The decision is which code was chosen. Similarity of explanatory text does not show whether the routing was right."
+}
+],
+"takeaway": "When the right answer is a known label, grade with code.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Fix pass thresholds before running the comparison",
+"difficulty": "easy",
+"stem": "A team must decide by Friday whether to upgrade the model behind a claims summarizer. An engineer suggests running both models on the eval set and then discussing whether the new numbers look good enough. A director has previously reversed such decisions. What should happen before the run?",
+"options": [
+{
+"t": "Run the new model first to learn its scores, then set targets that are realistic",
+"ok": false,
+"why": "Targets chosen after seeing results can be fitted to whatever the model did, which is what invites later reversal."
+},
+{
+"t": "Expand the eval set as far as possible, so that the scores are beyond any dispute",
+"ok": false,
+"why": "A larger set reduces noise but still leaves no agreed rule for what result justifies upgrading."
+},
+{
+"t": "Agree with the decision owner on the metrics and the values that mean go or no-go",
+"ok": true,
+"why": "A rule fixed in advance turns the run into a decision and reflects what the director will accept."
+},
+{
+"t": "Ask a judge model to recommend which of the two sets of outputs should be shipped",
+"ok": false,
+"why": "A recommendation does not state what the business requires, and the director has no agreed basis for accepting it."
+}
+],
+"takeaway": "Write the go or no-go rule with the decision owner before seeing results.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Cold start: expert cases until real traffic exists",
+"difficulty": "medium",
+"stem": "A city is launching a Claude assistant for a new permit program that opens in six weeks. There are no past questions or tickets. Two permit officers can give a few hours each. The release gate must be in place at launch. What is the best way to build it?",
+"options": [
+{
+"t": "Draft cases from the rules with the officers, then add real questions after launch",
+"ok": true,
+"why": "It gives a grounded gate now, using scarce experts where they matter, and plans to replace assumptions with the deployed distribution."
+},
+{
+"t": "Delay the gate until a month of production questions has been logged and labeled",
+"ok": false,
+"why": "The gate is required at launch, and releasing untested for a month puts wrong permit guidance in front of residents."
+},
+{
+"t": "Use a public question-answering benchmark as the gate for the first release",
+"ok": false,
+"why": "A general benchmark does not cover this program's rules, so passing it says little about the decisions residents face."
+},
+{
+"t": "Generate thousands of synthetic questions and answers with no officer review",
+"ok": false,
+"why": "Volume helps, but unreviewed reference answers about new rules may be wrong, so the gate could certify incorrect guidance."
+}
+],
+"takeaway": "With no traffic yet, build from the rules with experts and refresh from production soon after.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Shadow mode before an agent takes real actions",
+"difficulty": "hard",
+"stem": "A logistics firm will let an agent rebook missed shipments, which charges carriers and notifies customers. It passes a 150-case offline set. Operations leaders note that live exceptions are messier than the set, and a wrong booking cannot be undone. They want evidence on real traffic before granting write access. What should the next test stage be?",
+"options": [
+{
+"t": "Release to one low-volume region with write access, and review bookings each week",
+"ok": false,
+"why": "Real bookings would already be made and cannot be undone. Weekly review finds errors after customers and carriers are affected."
+},
+{
+"t": "Add 1,000 synthetic exception cases to the offline set and raise the pass bar",
+"ok": false,
+"why": "Synthetic cases still reflect the authors' idea of exceptions. The leaders asked for evidence from live, messy traffic."
+},
+{
+"t": "Run it on live exceptions with writes disabled, comparing proposals to staff actions",
+"ok": true,
+"why": "Shadow running tests the real distribution while no booking is made, giving a direct comparison with what staff actually did."
+},
+{
+"t": "Split live exceptions randomly between the agent and staff, and compare outcomes",
+"ok": false,
+"why": "A live split gives strong evidence but requires the agent to book for real, which is the access not yet justified."
+}
+],
+"takeaway": "For irreversible actions, gather live evidence in shadow before granting write access.",
+"source": "Exam guide"
+},
+{
+"objective": "4.2",
+"angle": "Baseline from current human performance, not perfection",
+"difficulty": "hard",
+"stem": "A hospital billing team codes claims by hand; audits show 6% contain a coding error. Claude would draft codes, and a coder would accept or change them. A committee has proposed a release criterion of zero errors, and after three months no version has met it. Which criterion and test should replace it?",
+"exhibit": {
+"title": "Latest evaluation on 500 audited claims",
+"lang": "text",
+"code": "workflow                         claims with an error\ncoder alone (current process)          30   (6.0%)\nClaude draft, unreviewed               41   (8.2%)\nClaude draft + coder review            17   (3.4%)"
+},
+"options": [
+{
+"t": "Require the unreviewed drafts to have fewer errors than a coder working alone",
+"ok": false,
+"why": "Drafts are never submitted unreviewed in this design, so this gates a process that will not exist and blocks a gain."
+},
+{
+"t": "Require the reviewed workflow to beat the current error rate, by claim severity",
+"ok": true,
+"why": "The deployed process is draft plus review, at 3.4% against 6%. Severity reporting guards against trading minor errors for serious ones."
+},
+{
+"t": "Keep the zero-error rule for high-value claims and drop all criteria for the rest",
+"ok": false,
+"why": "Zero errors exceeds what the current process achieves, and leaving other claims ungated removes evidence that quality holds."
+},
+{
+"t": "Require drafts to match the coder's own choice on at least 90% of the claims",
+"ok": false,
+"why": "Agreement with a process that errs 6% of the time counts corrections of human mistakes as failures."
+}
+],
+"takeaway": "Judge the workflow as deployed against the baseline it replaces.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.2",
+"angle": "Mandatory disclosure is a hard gate, not averaged",
+"difficulty": "medium",
+"stem": "A debt-collection assistant must, by regulation, state a specific disclosure in its first message. The team also scores empathy, accuracy of balances and plan suggestions, and releases when the weighted total improves. Compliance asks how the gate should treat the disclosure and the balances. Which two points apply? (Select TWO.)",
+"options": [
+{
+"t": "Make the disclosure a pass-or-fail check that must pass on every test case",
+"ok": true,
+"why": "A legal requirement cannot be traded against empathy. Any missing disclosure should block release however high the total is."
+},
+{
+"t": "Give the disclosure the largest weight in the total so that it dominates the score",
+"ok": false,
+"why": "A large weight still lets a few omissions be offset by gains elsewhere, so a noncompliant version could ship."
+},
+{
+"t": "Verify stated balances in code against the account record for each test case",
+"ok": true,
+"why": "Balances have one correct value, so an exact comparison is reliable and repeatable, unlike an impression of accuracy."
+},
+{
+"t": "Have a judge model rate how compliant the whole conversation feels on a scale",
+"ok": false,
+"why": "A required statement is present or absent. A scaled impression blurs that and can pass a conversation that omitted it."
+},
+{
+"t": "Drop the empathy score, since regulators do not require the assistant to be kind",
+"ok": false,
+"why": "Empathy still serves the business. Adding hard requirements does not mean removing the other quality measures."
+}
+],
+"takeaway": "Non-negotiable requirements are blocking checks; known values are verified in code.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

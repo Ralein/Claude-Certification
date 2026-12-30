@@ -1,0 +1,105 @@
+[
+{"objective":"8.2","angle":"application-selected context belongs in MCP resources","difficulty":"easy",
+"stem":"An architecture firm is building an MCP server over its project archive. In the firm's desktop app, a user ticks specific drawing notes in a side panel, and the app attaches them to the conversation before anything is asked. Which MCP feature should expose the notes?",
+"options":[
+{"t":"Resources, which the host application decides how to select and include","ok":true,"why":"Resources are application-controlled context, matching a panel where the app attaches chosen items."},
+{"t":"Tools, which the model calls whenever it judges that a note is needed","ok":false,"why":"Tools are model-controlled, but here the choice is made in the app before the model sees anything."},
+{"t":"Prompts, which a user invokes as templates for a repeated type of request","ok":false,"why":"Prompts package instructions for a task; they are not the mechanism for attaching chosen data."},
+{"t":"Elicitation, which lets the server ask the user for further information","ok":false,"why":"Elicitation is the server requesting input during an operation, not the app attaching stored content."}
+],
+"takeaway":"Application-chosen data maps to resources.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/resources"},
+{"objective":"8.2","angle":"user-invoked workflow template belongs in MCP prompts","difficulty":"easy",
+"stem":"A newsroom's editors run the same corrections procedure many times a day. They want to pick it by name from a menu, enter an article number, and have a fixed set of instructions start the conversation. The newsroom already has an MCP server. What should it add?",
+"options":[
+{"t":"A prompt that takes the article number as an argument","ok":true,"why":"Prompts are user-controlled templates that a person selects explicitly and fills with arguments."},
+{"t":"A tool that returns the instructions when the model calls it","ok":false,"why":"A tool is chosen by the model, while the editors want to start the procedure themselves."},
+{"t":"A resource containing the procedure as a plain text document","ok":false,"why":"A resource supplies context that the application includes; it is not a parameterized workflow the user launches."},
+{"t":"A longer server description that lists the correction steps","ok":false,"why":"A description is not a selectable menu item and cannot take an article number."}
+],
+"takeaway":"Things a user launches on purpose are prompts.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/prompts"},
+{"objective":"8.2","angle":"stdio transport for a local single-user server","difficulty":"easy",
+"stem":"A game developer wants Claude Code to run a small MCP server that reads build files on the developer's own laptop. Nobody else will use it, and the developer does not want to run a listening service or manage ports. Which transport fits?",
+"options":[
+{"t":"stdio, with Claude Code launching the server as a child process","ok":true,"why":"The client starts the process and talks over standard streams, so it reads local files with no network service."},
+{"t":"Streamable HTTP, bound to all network interfaces on the laptop","ok":false,"why":"This runs a listening service, which was not wanted, and exposes it to other machines."},
+{"t":"HTTP with server-sent events, using a long-lived event stream","ok":false,"why":"That is the legacy transport, and it also requires running a network service."},
+{"t":"A WebSocket server that the developer starts before each session","ok":false,"why":"It needs a separately started listener and port, when a subprocess would do the job."}
+],
+"takeaway":"Local, single-user servers that need the machine's files suit stdio.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio"},
+{"objective":"8.2","angle":"remote Streamable HTTP for a centrally maintained shared server","difficulty":"hard",
+"stem":"Forty support staff at a telecom need the same CRM tools in several Claude applications. One platform team must update the tools without touching anyone's machine, and the CRM credentials may not be copied to laptops. How should the MCP server be run?",
+"options":[
+{"t":"As one hosted service over Streamable HTTP with per-user authorization","ok":true,"why":"Updates happen in one place, the CRM credentials stay on the server, and each user is identified."},
+{"t":"As a stdio package that each laptop installs and runs from a shared repository","ok":false,"why":"Every machine would need updating and would have to hold credentials for the CRM."},
+{"t":"As a stdio server on a file share that all of the laptops launch directly","ok":false,"why":"The process still runs on each laptop, so the credentials must be available there."},
+{"t":"As a plugin that bundles the server and the CRM key for one-step install","ok":false,"why":"Distribution is easier, but the shared key would be copied to all forty laptops."}
+],
+"takeaway":"Centrally maintained servers with protected credentials belong behind HTTP.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"},
+{"objective":"8.2","angle":"stdout logging corrupts stdio message stream","difficulty":"medium",
+"stem":"A new stdio MCP server connects, then the client reports parse errors and drops it as soon as a tool runs. The handler was recently given some diagnostic output, shown below. What is the correct fix?",
+"exhibit":{"title":"Tool handler","lang":"python","code":"def lookup_parcel(parcel_id):\n    print(\"looking up\", parcel_id)\n    row = db.get(parcel_id)\n    print(\"found\", row)\n    return format_result(row)"},
+"options":[
+{"t":"Send the diagnostics to stderr, keeping stdout for protocol messages","ok":true,"why":"Over stdio, stdout may carry only valid MCP messages, while stderr is free for logging."},
+{"t":"Wrap each diagnostic in JSON before printing it to standard output","ok":false,"why":"Arbitrary JSON is still not a valid MCP message, so the stream remains corrupted."},
+{"t":"Flush standard output after each print so that messages do not merge","ok":false,"why":"Flushing changes timing but the stray lines still appear among protocol messages."},
+{"t":"Move the server to Streamable HTTP so that parsing is more tolerant","ok":false,"why":"This is a large change that avoids the cause; the protocol parser is not at fault."}
+],
+"takeaway":"On stdio, never write anything but MCP messages to stdout.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio"},
+{"objective":"8.2","angle":"no token passthrough to upstream API","difficulty":"medium",
+"stem":"An HTTP MCP server for an HR system receives a bearer token from each client. To save work, the developer proposes forwarding that token unchanged to the payroll API, which happens to accept tokens from the same identity provider. What should the server do instead?",
+"options":[
+{"t":"Verify the token was issued for this server, then get its own payroll token","ok":true,"why":"Token passthrough is forbidden. The server must check the audience and use a separate credential for the upstream API."},
+{"t":"Forward the token, after checking its signature and that it has not expired","ok":false,"why":"A valid signature does not show the token was meant for this server, and it is still passed through."},
+{"t":"Forward the token over mutual TLS and log every payroll call for audit","ok":false,"why":"Transport security and logs do not change that a token is used beyond its intended audience."},
+{"t":"Ask each user to paste a payroll token as an argument to the tools","ok":false,"why":"Secrets would enter the model's context, and users would handle raw credentials."}
+],
+"takeaway":"Accept only tokens meant for your server, and never relay them upstream.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations"},
+{"objective":"8.2","angle":"MCP connector cannot reach local stdio server","difficulty":"medium",
+"stem":"A developer built a stdio MCP server for a parts catalog and used it happily from Claude Code. Their web service now calls the Messages API directly and should use the same tools through the API's MCP connector, with no MCP client of its own. What has to change?",
+"options":[
+{"t":"Host the server at a public HTTPS URL and reference it in mcp_servers","ok":true,"why":"The connector connects from Anthropic's side and supports only publicly reachable HTTP servers."},
+{"t":"Put the command that starts the server in the mcp_servers entry","ok":false,"why":"The connector takes a URL. It does not launch local processes."},
+{"t":"Commit a .mcp.json file next to the web service's source code","ok":false,"why":"That file configures Claude Code, and Messages API requests do not read it."},
+{"t":"List the server's tools in mcp_toolset and keep running it on stdio","ok":false,"why":"The toolset configures which tools are enabled; it cannot make a stdio process reachable."}
+],
+"takeaway":"The Messages API connector needs a public HTTP server, not a local process.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"},
+{"objective":"8.2","angle":"tool execution errors use isError results","difficulty":"medium",
+"stem":"An MCP flight server rejects past departure dates with the response below. Testers see the client show a generic failure, and Claude rarely corrects the date and tries again. How should the server report this case?",
+"exhibit":{"title":"Server response","lang":"json","code":"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 3,\n  \"error\": {\n    \"code\": -32602,\n    \"message\": \"bad date\"\n  }\n}"},
+"options":[
+{"t":"As a tool result with isError true that explains which date is acceptable","ok":true,"why":"Input validation problems are tool execution errors, which clients pass to the model so it can self-correct."},
+{"t":"As the same JSON-RPC error, with a much longer message about the date","ok":false,"why":"Protocol errors are for malformed requests or unknown tools and may never reach the model."},
+{"t":"As a successful result with no flights, so that Claude asks the user again","ok":false,"why":"This hides that the date was invalid and suggests no flights exist."},
+{"t":"As an HTTP 400 status with the explanation in the response body text","ok":false,"why":"A transport failure is even further from the model than a protocol error."}
+],
+"takeaway":"Report problems the model can fix inside the tool result, flagged with isError.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"explicit state handle instead of connection state","difficulty":"hard",
+"stem":"A furniture retailer's MCP server keeps each shopper's cart in a variable tied to the HTTP connection. After upgrading to protocol revision 2026-07-28 and adding a second server instance, add_item often reports an empty cart. What is the right design?",
+"options":[
+{"t":"Return a cart ID from a create tool and require it on later calls","ok":true,"why":"The protocol has no session, so state must be named explicitly and stored where any instance can find it."},
+{"t":"Configure the load balancer to keep each client IP on one instance","ok":false,"why":"Stickiness may mask it, but still ties state to a connection the protocol does not guarantee."},
+{"t":"Issue a session header at initialization and look carts up by it","ok":false,"why":"This revision removed protocol-level sessions and the handshake that established them."},
+{"t":"Have the model send the whole cart contents back with each call","ok":false,"why":"The model would have to copy data accurately every turn, and the server could not trust it."}
+],
+"takeaway":"Carry state with explicit handles, because MCP requests stand alone.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+{"objective":"8.2","angle":"protect a local HTTP server from browser attacks","difficulty":"medium",
+"stem":"A developer's MCP server runs on their laptop over Streamable HTTP and can modify local files. A security reviewer warns that a malicious website open in the developer's browser could reach it through DNS rebinding. Which two changes address this? (Select TWO.)",
+"options":[
+{"t":"Reject requests whose Origin header is present and not allowed","ok":true,"why":"Validating Origin is required precisely to stop web pages from driving a local server."},
+{"t":"Listen on 127.0.0.1 rather than on all network interfaces","ok":true,"why":"Binding to localhost keeps other machines on the network from reaching the server at all."},
+{"t":"Serve responses as event streams instead of single JSON objects","ok":false,"why":"The response format has no bearing on who is allowed to send requests."},
+{"t":"Mark the file-writing tools with a destructive annotation","ok":false,"why":"Annotations describe behavior to clients and do not block any incoming request."},
+{"t":"Return tools in a fixed order from each tools/list response","ok":false,"why":"Stable ordering helps caching and does nothing for security."}
+],
+"takeaway":"Local HTTP servers should check Origin and bind to localhost.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http"}
+]

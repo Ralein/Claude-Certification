@@ -1,0 +1,512 @@
+[
+ {
+  "objective": "3.3",
+  "angle": "cluster structural features when content cannot be stored",
+  "difficulty": "medium",
+  "stem": "A health-services agent may not store prompts, responses or tool contents. Traces hold tool names, durations, error types, stop reasons, token counts and turn numbers. Failures have increased and the team wants to find patterns across thousands of runs. What is the best approach?",
+  "options": [
+   {
+    "t": "Compare failed and successful runs on structural features",
+    "ok": true,
+    "why": "Tool sequences, errors, stop reasons and turn counts often separate failure patterns, and they need no restricted content."
+   },
+   {
+    "t": "Turn on content capture for a week so a model can cluster text",
+    "ok": false,
+    "why": "This stores exactly the data the constraint forbids, even if only for a short period."
+   },
+   {
+    "t": "Wait for detailed user reports and analyze their descriptions",
+    "ok": false,
+    "why": "Reports cover few failures and describe symptoms, while the stored structural data already covers every run."
+   },
+   {
+    "t": "Read the token counts of each failed run one after another",
+    "ok": false,
+    "why": "Reading runs individually does not surface fleet patterns and ignores the other structural fields available."
+   }
+  ],
+  "takeaway": "Structural telemetry alone can reveal many failure cohorts.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.3",
+  "angle": "consistent sampling decision across services for complete traces",
+  "difficulty": "hard",
+  "stem": "An agent's request passes through a gateway, the agent service and two tool services, each sampling 10% of spans independently at random. Analysts find almost no trace with all four parts. The overall storage volume is acceptable. What should the team change?",
+  "options": [
+   {
+    "t": "Make one keep decision per trace ID and have every service follow it too",
+    "ok": true,
+    "why": "Independent choices leave roughly one in ten thousand traces complete. A shared decision keeps whole traces at similar volume."
+   },
+   {
+    "t": "Raise each service to 50% sampling so more traces have every part",
+    "ok": false,
+    "why": "Even then only about one trace in sixteen is complete, and stored volume rises fivefold."
+   },
+   {
+    "t": "Keep sampling as it is and join partial traces by their timestamps",
+    "ok": false,
+    "why": "Missing spans cannot be joined, and timestamp matching would pair unrelated requests."
+   },
+   {
+    "t": "Sample only at the tool services, since tools cause most slow requests",
+    "ok": false,
+    "why": "This drops the gateway and agent spans, so the causal chain is still incomplete."
+   }
+  ],
+  "takeaway": "Sampling decisions must be shared across a trace, not made per service.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "keep metrics unsampled while sampling traces",
+  "difficulty": "easy",
+  "stem": "To cut cost, a team samples 1% of traces. It now also computes daily token totals and error rates from those traces, and the numbers jump around and disagree with billing. It still wants cheap trace storage. What is the best fix?",
+  "options": [
+   {
+    "t": "Emit counters for every request and use the sampled traces to investigate",
+    "ok": true,
+    "why": "Aggregated counters are cheap and complete, giving exact totals and rates, while sampled traces provide detail."
+   },
+   {
+    "t": "Multiply the sampled totals by one hundred and smooth over seven days",
+    "ok": false,
+    "why": "Scaling a 1% sample stays noisy, especially for rare errors, and smoothing delays detection."
+   },
+   {
+    "t": "Raise trace sampling to 100% so that every total is computed exactly",
+    "ok": false,
+    "why": "This gives up the cheap storage the team wants, though counters would give the totals for far less."
+   },
+   {
+    "t": "Keep only error traces so that the error rate is computed from all errors",
+    "ok": false,
+    "why": "Without the successes there is no denominator, so no rate can be computed from those traces."
+   }
+  ],
+  "takeaway": "Count everything with metrics; sample the detailed traces.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.3",
+  "angle": "growing unclassified bucket signals new failure mode",
+  "difficulty": "medium",
+  "stem": "A team labels failed traces weekly into a fixed list of known causes plus Other. Known categories have shrunk after fixes, while Other has grown, as shown. They want to learn what is in it and hear sooner next time. Which two actions help? (Select TWO.)",
+  "options": [
+   {
+    "t": "Read a sample of Other traces and add the categories they reveal",
+    "ok": true,
+    "why": "A swelling catch-all means the taxonomy no longer describes what is failing, and reading it exposes new patterns."
+   },
+   {
+    "t": "Alert when the share of failures labeled Other passes a set level",
+    "ok": true,
+    "why": "Watching that share flags an outdated taxonomy within a week or two instead of after a month."
+   },
+   {
+    "t": "Force the labeler to choose a known cause so that Other disappears",
+    "ok": false,
+    "why": "That hides new failures inside old categories and corrupts the trend of each known cause."
+   },
+   {
+    "t": "Keep tracking known causes and report Other as miscellaneous noise",
+    "ok": false,
+    "why": "A third of failures would remain unexplained and unaddressed, however neatly the rest is reported."
+   },
+   {
+    "t": "Treat the growth as harmless, since known causes have been falling",
+    "ok": false,
+    "why": "Shrinking categories explain some of the rise, but a third of failures is too much to leave unread."
+   }
+  ],
+  "takeaway": "A growing Other bucket means your failure taxonomy needs another look.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Share of labeled failures",
+   "lang": "text",
+   "code": "week   bad_args  timeout  wrong_doc  Other\n1         45%      30%        20%      5%\n3         35%      22%        21%     22%\n5         30%      18%        17%     35%"
+  }
+ },
+ {
+  "objective": "3.3",
+  "angle": "review success-status traces for silent failures",
+  "difficulty": "hard",
+  "stem": "A team reviews only traces that have an error span. Customers report that the agent sometimes says an order was canceled when it was not. In those sessions, no span has an error status. What change to the review process would catch this?",
+  "exhibit": {
+   "title": "Trace of a complaint",
+   "lang": "text",
+   "code": "span              status  detail\nllm_request       OK\ntool find_order   OK      order found\nllm_request       OK      \"Your order is canceled.\"\n(no cancel_order span)"
+  },
+  "options": [
+   {
+    "t": "Query successful traces where a claimed action has no matching tool call",
+    "ok": true,
+    "why": "The failure is a false claim with no error anywhere. Comparing claims against tool spans finds it across all runs."
+   },
+   {
+    "t": "Add an error status to any tool span that takes much longer than it normally would",
+    "ok": false,
+    "why": "The problem run has no cancel tool span at all, so marking slow tools cannot reveal it."
+   },
+   {
+    "t": "Raise the sampling rate on traces that contain a failed tool execution",
+    "ok": false,
+    "why": "These runs have no failed executions, so they would still be left out of the review."
+   },
+   {
+    "t": "Alert when the model request spans report a status other than success",
+    "ok": false,
+    "why": "The model requests all succeeded; they simply returned a confident statement that happened to be false."
+   }
+  ],
+  "takeaway": "Errors that look like success need checks on what the run actually did.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "random samples for prevalence, targeted samples for discovery",
+  "difficulty": "medium",
+  "stem": "A team reviews 100 traces a week, all of them chosen because they were long, expensive or thumbed down by a user. From these it reports that 40% of all conversations have a problem, and leadership is alarmed. What should the team change?",
+  "options": [
+   {
+    "t": "Keep targeted picks for discovery, add random ones for rates",
+    "ok": true,
+    "why": "Targeted picks are useful for discovery but overstate prevalence. Only a random sample supports a rate for all traffic."
+   },
+   {
+    "t": "Replace the targeted set with a random one so that rates are accurate",
+    "ok": false,
+    "why": "A random set would estimate rates but find far fewer rare or costly problems, losing the discovery value."
+   },
+   {
+    "t": "Report the 40% but note it applies to conversations in the last week",
+    "ok": false,
+    "why": "A time caveat does not fix that the sample was chosen for signs of trouble."
+   },
+   {
+    "t": "Review 300 targeted traces a week so the 40% figure is more precise",
+    "ok": false,
+    "why": "More of the same selection tightens a biased number without making it representative."
+   }
+  ],
+  "takeaway": "Choose sampling by purpose: targeted to find problems, random to size them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "empty retrieval cohort linked to fabricated answers",
+  "difficulty": "easy",
+  "stem": "A product assistant occasionally invents specifications. Traces record the number of passages retrieved for each answer and a sampled judge verdict on whether the answer is supported. The team wants to know whether retrieval is involved. Which analysis is most direct?",
+  "options": [
+   {
+    "t": "Compare unsupported-answer rates for requests with zero versus some passages",
+    "ok": true,
+    "why": "If answers with nothing retrieved are far more often unsupported, the model is filling a retrieval gap."
+   },
+   {
+    "t": "Compare the average number of retrieved passages week over week",
+    "ok": false,
+    "why": "A stable or shifting average does not show which answers lacked support."
+   },
+   {
+    "t": "Compare answer lengths for supported and unsupported answers",
+    "ok": false,
+    "why": "Length may differ but does not test whether retrieval results relate to fabrication."
+   },
+   {
+    "t": "Compare retrieval latency for supported and unsupported answers",
+    "ok": false,
+    "why": "How long retrieval took does not show whether it returned usable passages."
+   }
+  ],
+  "takeaway": "Cross failures with the upstream signal you suspect, using fields already recorded.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "3.3",
+  "angle": "oversized tool result cohort by size attribute",
+  "difficulty": "medium",
+  "stem": "An analytics agent sometimes gives answers that ignore part of the data. Tool result events record each result's size in bytes. A tool wrapper is known to cut results above a fixed size before returning them. Which fleet query would test whether this is the cause?",
+  "exhibit": {
+   "title": "Sampled events",
+   "lang": "text",
+   "code": "tool         tool_result_size_bytes  run verdict\nrun_query    3,900                   correct\nrun_query    100,000                 incomplete\nrun_query    100,000                 incomplete\nrun_query    12,400                  correct"
+  },
+  "options": [
+   {
+    "t": "Failure rate of runs with a result at the cap versus runs below it",
+    "ok": true,
+    "why": "Results sitting exactly at the cap were truncated. Comparing their failure rate with the rest tests the link directly."
+   },
+   {
+    "t": "Average result size of every tool, ranked from largest to smallest",
+    "ok": false,
+    "why": "This shows which tools return much data but not whether truncated results go with wrong answers."
+   },
+   {
+    "t": "Count of tool calls that returned an error result during failed runs",
+    "ok": false,
+    "why": "Truncation returns a successful result, so it would not show up as a tool error."
+   },
+   {
+    "t": "Average input tokens of failed runs compared with successful runs",
+    "ok": false,
+    "why": "Token totals mix many factors and cannot identify which results were cut."
+   }
+  ],
+  "takeaway": "A value pinned at a limit is a cohort worth comparing.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.3",
+  "angle": "control for tenant mix confounding a model comparison",
+  "difficulty": "hard",
+  "stem": "Traces show runs on model A succeed 90% of the time and runs on model B 80%. Routing sends each tenant wholly to one model, and B mostly serves tenants with complex legacy integrations. A lead wants to move everyone to A. What should the team do?",
+  "options": [
+   {
+    "t": "Run both models on the same tasks, including hard tenants",
+    "ok": true,
+    "why": "Model and tenant difficulty are tied together in the traces, so only comparing on the same tasks isolates the model."
+   },
+   {
+    "t": "Move everyone to model A, since the success gap is large and consistent",
+    "ok": false,
+    "why": "A's tenants have easier work, so the gap may come from the tasks, not the model."
+   },
+   {
+    "t": "Collect another month of traces to make both success rates more precise",
+    "ok": false,
+    "why": "More data narrows the estimates but leaves tenant and model just as confounded."
+   },
+   {
+    "t": "Weight each model's rate by its number of runs before comparing them",
+    "ok": false,
+    "why": "Weighting by volume does not separate the effect of the model from that of its tenants."
+   }
+  ],
+  "takeaway": "When groups differ in more than one way, compare on matched tasks.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.3",
+  "angle": "spurious cohorts from slicing many attributes",
+  "difficulty": "medium",
+  "stem": "An analyst slices 40 trace attributes looking for groups with unusual failure rates. One slice, requests from a particular browser version on Tuesdays, shows twice the average rate across 23 runs. The analyst wants to open a bug. What is the best next step?",
+  "options": [
+   {
+    "t": "Check whether the pattern holds in a fresh period before acting on it",
+    "ok": true,
+    "why": "Trying many slices produces extreme small groups by chance. Independent data shows whether this one is real."
+   },
+   {
+    "t": "Open the bug now, since a doubled failure rate is a very large effect",
+    "ok": false,
+    "why": "With only 23 runs chosen after many comparisons, a doubling could easily be chance noise."
+   },
+   {
+    "t": "Slice further by operating system to narrow down where it happens",
+    "ok": false,
+    "why": "Subdividing 23 runs yields even smaller groups and produces still more chance patterns."
+   },
+   {
+    "t": "Discard attributes with many values so that fewer slices are examined",
+    "ok": false,
+    "why": "This limits future exploration without testing whether the observed pattern is actually real."
+   }
+  ],
+  "takeaway": "Confirm patterns found by searching with data you did not search.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "turn failure cohorts into representative regression evals",
+  "difficulty": "easy",
+  "stem": "Trace analysis found a cohort of 900 failed runs where the agent misread date ranges. The team fixed the prompt and wants protection against recurrence. Running all 900 in every CI build is too slow. What should they add to the regression suite?",
+  "options": [
+   {
+    "t": "A small set covering the distinct variations seen, with expected results",
+    "ok": true,
+    "why": "Representative cases cover the ways the failure appeared at a fraction of the runtime, and they guard future changes."
+   },
+   {
+    "t": "The single clearest failing run, with its full transcript replayed",
+    "ok": false,
+    "why": "One case may pass while other variants of the same date problem regress unnoticed."
+   },
+   {
+    "t": "All 900 of the runs, executed on a monthly schedule instead of on every CI build",
+    "ok": false,
+    "why": "Regressions could ship and affect users for weeks before the monthly run catches them."
+   },
+   {
+    "t": "A production alert on failures that mention dates in the user request",
+    "ok": false,
+    "why": "Alerting detects a recurrence after users are already affected rather than preventing the release."
+   }
+  ],
+  "takeaway": "Distill production failure cohorts into compact, varied regression cases.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.3",
+  "angle": "verify fix with identical failure definition before and after",
+  "difficulty": "medium",
+  "stem": "A team's trace query counted a loop as five identical tool calls in a run, and found loops in 4% of runs. After a fix, a colleague reruns it counting eight identical calls and reports loops down to 0.5%. What should happen before anyone claims success?",
+  "options": [
+   {
+    "t": "Recompute both periods using one definition, then compare the two rates",
+    "ok": true,
+    "why": "A stricter threshold alone would lower the count, so only a consistent definition shows the fix's effect."
+   },
+   {
+    "t": "Accept the result, since eight repeats is clearly a more serious loop",
+    "ok": false,
+    "why": "Perhaps, but then the earlier figure must also use eight, or the two numbers cannot be compared."
+   },
+   {
+    "t": "Average the two thresholds and count seven identical calls from now on",
+    "ok": false,
+    "why": "A new third definition still leaves no like-for-like comparison with the baseline."
+   },
+   {
+    "t": "Wait another month of data so the 0.5% figure becomes more reliable",
+    "ok": false,
+    "why": "More data cannot repair a comparison made between two different measures of looping."
+   }
+  ],
+  "takeaway": "Freeze the measurement definition when comparing before and after.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "latency spikes correlated with overload retries by hour",
+  "difficulty": "medium",
+  "stem": "An agent's p95 latency doubles for an hour or two on some afternoons. Model request spans record attempt number and duration, and api_error events record status codes. A lead suspects the team's own database. Which analysis would test that against other explanations?",
+  "options": [
+   {
+    "t": "Split slow-period time by attempts, errors and tool spans",
+    "ok": true,
+    "why": "It attributes the added time to retries, slower model calls or database tools, confirming or ruling out each."
+   },
+   {
+    "t": "Chart database query latency alone during the slow afternoon periods",
+    "ok": false,
+    "why": "This checks only the suspect and cannot show whether most added time comes from elsewhere."
+   },
+   {
+    "t": "Count the runs in each slow afternoon and compare with other afternoons",
+    "ok": false,
+    "why": "Volume may correlate with slowness but does not show where the time inside a run goes."
+   },
+   {
+    "t": "Compare the average output tokens of slow and normal afternoon requests",
+    "ok": false,
+    "why": "Longer answers are one possible cause, but this cannot see retries or tool delays."
+   }
+  ],
+  "takeaway": "Decompose slow periods by component before blaming one.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.3",
+  "angle": "cache miss cohort by server instance after deploy",
+  "difficulty": "hard",
+  "stem": "After a scale-out, the fleet's cache read share fell from 90% to 40%. Each request's trace records the serving instance and a hash of its tools array. The system prompt is identical everywhere. The summary is shown. What is the most likely cause?",
+  "exhibit": {
+   "title": "Per-instance summary",
+   "lang": "text",
+   "code": "instance  tools_hash  requests  cache read share\nweb-1     9f2a        1,200     41%\nweb-2     c771        1,180     39%\nweb-3     1be0        1,210     40%\n(one deploy, same code, 30+ instances)"
+  },
+  "options": [
+   {
+    "t": "Each instance serializes the tool definitions differently, splitting the cache",
+    "ok": true,
+    "why": "Different hashes from the same code point to nondeterministic ordering at startup, giving each instance its own prefix."
+   },
+   {
+    "t": "The cache lifetime is now too short for the lower traffic that each instance receives",
+    "ok": false,
+    "why": "The cache is shared across identical requests from all instances, and the hashes show the prefixes differ."
+   },
+   {
+    "t": "Scaling out raised total traffic past what the prompt cache can hold",
+    "ok": false,
+    "why": "No such capacity effect explains three different hashes for tools that should be identical."
+   },
+   {
+    "t": "The load balancer should pin each user to one instance to restore hits",
+    "ok": false,
+    "why": "Pinning is a workaround that would still leave many separate prefixes being written and re-read."
+   }
+  ],
+  "takeaway": "Group by instance and hash the prefix to catch nondeterministic serialization.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"
+ },
+ {
+  "objective": "3.3",
+  "angle": "group refusals by category and feature to locate cause",
+  "difficulty": "medium",
+  "stem": "A code-security product's refusal rate tripled this week. Its telemetry records each refusal's category, model, query source and prompt version. Which two analyses would most quickly show where the increase comes from? (Select TWO.)",
+  "options": [
+   {
+    "t": "Refusals by query source and prompt version, against request volume",
+    "ok": true,
+    "why": "A rise confined to one subagent or prompt version, after accounting for volume, points at a specific change."
+   },
+   {
+    "t": "Refusals by category and model, compared with the previous week",
+    "ok": true,
+    "why": "Shifts in category or model reveal whether the content being declined or the model serving it changed."
+   },
+   {
+    "t": "HTTP error rates by status code for every endpoint in the product",
+    "ok": false,
+    "why": "Refusals come back on successful responses, so error rates do not contain them."
+   },
+   {
+    "t": "Average output tokens of all requests, compared with the previous week",
+    "ok": false,
+    "why": "Refusals are a small share, so average length is a weak and indirect signal."
+   },
+   {
+    "t": "Total refusals per day, charted across the last three months of data",
+    "ok": false,
+    "why": "This confirms the increase that is already known without breaking it down."
+   }
+  ],
+  "takeaway": "Slice refusals by the attributes that could have changed, relative to volume.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.3",
+  "angle": "compare tool sequences between successful and failed trajectories",
+  "difficulty": "hard",
+  "stem": "A deployment agent fails about 6% of the time with no tool errors. Every tool in failed runs is also used in successful ones, at similar frequency. Individually, traces look reasonable. Which analysis is most likely to reveal the pattern?",
+  "options": [
+   {
+    "t": "Compare the order of tool calls, such as deploy before or after checks",
+    "ok": true,
+    "why": "Frequencies match, so what differs may be sequence. Comparing ordered paths exposes steps done in the wrong order or skipped."
+   },
+   {
+    "t": "Compare how often each tool is called in failed and successful runs",
+    "ok": false,
+    "why": "The stem shows frequencies are similar, so this analysis has already found nothing."
+   },
+   {
+    "t": "Compare the average duration of each tool in failed and successful runs",
+    "ok": false,
+    "why": "With no errors and similar usage, timing is a less likely explanation than the sequence of steps."
+   },
+   {
+    "t": "Compare the total tokens of failed runs with those of successful runs",
+    "ok": false,
+    "why": "Totals might differ slightly but would not show which behavior distinguishes the failures."
+   }
+  ],
+  "takeaway": "When counts match, look at the order of actions.",
+  "source": "Exam guide"
+ }
+]

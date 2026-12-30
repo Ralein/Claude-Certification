@@ -1,0 +1,282 @@
+[
+{"objective":"8.1","angle":"state boundaries between two overlapping search tools","difficulty":"hard",
+"stem":"A law firm's assistant has search_docs for internal memos and search_cases for court rulings. Both descriptions read \"Searches legal material and returns relevant results.\" Logs show the two are picked almost at random. Both must stay, because they have different access rules. What should change?",
+"options":[
+{"t":"State in each description which corpus it covers and when the other applies","ok":true,"why":"The identical text gives no basis for choosing, so spelling out the boundary addresses the cause."},
+{"t":"Merge them into one search tool that queries both sources on each request","ok":false,"why":"The stem says the two have different access rules, so combining them would complicate or break those controls."},
+{"t":"Force search_docs first with tool_choice, then let Claude decide what follows","ok":false,"why":"Case-law questions would pay for a useless memo search, and later choices would still be random."},
+{"t":"Raise the effort level so that Claude reasons longer before picking a tool","ok":false,"why":"More reasoning cannot recover a distinction that neither description contains."}
+],
+"takeaway":"Overlapping tools need descriptions that say where one stops and the other starts.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"return meaningful identifiers instead of opaque internal references","difficulty":"medium",
+"stem":"A warehouse agent uses a tool to plan picking runs and report them to floor staff. Its answers often attach one row's reference to another item, and staff say the values mean nothing to them. What is the best change to the tool?",
+"exhibit":{"title":"Tool result","lang":"json","code":"[\n  {\"ref\": \"0x7F3A9C21\", \"loc_ref\": 88412, \"qty\": 3},\n  {\"ref\": \"0x7F3A9C12\", \"loc_ref\": 88421, \"qty\": 1}\n]"},
+"options":[
+{"t":"Return readable, stable names such as the SKU and the bin label","ok":true,"why":"Meaningful identifiers are easier for the model to keep straight and are what staff can act on."},
+{"t":"Return the same references, but sorted by their numeric location value","ok":false,"why":"Ordering does not make the values meaningful to the model or to the people reading the answer."},
+{"t":"Tell Claude in the system prompt to copy every reference with great care","ok":false,"why":"Care does not turn an internal pointer into something staff recognize, and mix-ups remain likely."},
+{"t":"Add a second tool that translates one reference at a time into a name","ok":false,"why":"This adds a round trip per row for information the first tool could have returned directly."}
+],
+"takeaway":"Return identifiers that mean something to the model and to the user.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"filters and pagination bound large result sets","difficulty":"easy",
+"stem":"A property manager's tool list_tickets returns every maintenance ticket ever filed, now about 9,000. Users typically ask about open tickets for one building. Responses have become slow and some requests exceed the context window. What should the developer do?",
+"options":[
+{"t":"Add building and status filters, with a page limit and a way to get more","ok":true,"why":"The tool then returns a bounded, relevant set, while the model can still page further when it needs to."},
+{"t":"Return only the 50 newest tickets, with no way to request any others","ok":false,"why":"Older open tickets for a building would silently disappear, and the model could not know they exist."},
+{"t":"Compress the full list so that every ticket takes one short line of plain text","ok":false,"why":"This shrinks each record but still grows without limit and sends thousands of irrelevant tickets."},
+{"t":"Let the oldest tool results be cleared from context after each request","ok":false,"why":"Clearing old results does not help when a single result is already too large."}
+],
+"takeaway":"Design list tools with filters, limits and a path to more results.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"empty result is a success, not an error","difficulty":"medium",
+"stem":"A pharmacy assistant tells users that the recall system seems to be down, although its database is healthy and the drugs asked about have never been recalled. What should the handler do in that case?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"tool_use    find_recalls {\"drug\": \"metformin\"}\ntool_result is_error=true  \"no rows\"\ntool_use    find_recalls {\"drug\": \"Metformin HCl\"}\ntool_result is_error=true  \"no rows\""},
+"options":[
+{"t":"Return a normal result saying the search worked and found no recalls","ok":true,"why":"Nothing failed, so reporting a successful empty search lets Claude give the correct answer at once."},
+{"t":"Return is_error true with a message telling Claude that it should not retry","ok":false,"why":"This may stop the retries, but it still labels a correct answer as a failure the model might report."},
+{"t":"Return an empty string so that Claude has nothing at all to react to","ok":false,"why":"A blank result does not say whether the search ran or what it covered, so the model may guess."},
+{"t":"Raise an exception so the application can answer the user by itself","ok":false,"why":"This ends the model's handling of a normal outcome and needs special code for an ordinary answer."}
+],
+"takeaway":"Reserve is_error for failures; an empty answer is still an answer.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"8.1","angle":"enum constrains a parameter with fixed values","difficulty":"easy",
+"stem":"A courier's set_priority tool takes a string parameter priority. The dispatch system accepts exactly three values: standard, express and same_day. Claude sometimes sends \"urgent\" or \"rush\", which the system rejects. What is the best schema change?",
+"options":[
+{"t":"Declare priority as an enum of the three values and explain each one","ok":true,"why":"The allowed values become part of the schema, and the explanations tell Claude how to map a request to one."},
+{"t":"Keep it a free string and add a long list of synonyms to the handler","ok":false,"why":"New wording will keep appearing, and the code would be guessing which level the model meant."},
+{"t":"Replace it with a boolean called urgent that is true for fast delivery","ok":false,"why":"A boolean cannot express three service levels, so one of them would be lost."},
+{"t":"Add an instruction in the system prompt to avoid words like \"rush\"","ok":false,"why":"Banning some words does not tell Claude the three values that the system does accept."}
+],
+"takeaway":"When a parameter has a fixed set of values, say so with an enum.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"input examples clarify nested format-sensitive arguments","difficulty":"medium",
+"stem":"An events company's create_booking tool takes nested objects: rooms, each with time slots and catering codes. Arguments are valid JSON and match the types, but Claude often puts catering at the booking level when the service expects it per slot. The description explains this in prose already. What should the developer try next?",
+"options":[
+{"t":"Add input_examples that show correctly nested bookings with catering per slot","ok":true,"why":"Concrete valid examples show the intended structure for complex nested input better than more prose."},
+{"t":"Flatten the whole input into one string that the handler parses on arrival","ok":false,"why":"This throws away the schema and replaces a nesting error with harder parsing errors."},
+{"t":"Force the tool with tool_choice so that Claude focuses on its structure","ok":false,"why":"Forcing decides that the tool is called, not where Claude places a field inside the input."},
+{"t":"Have the handler move misplaced catering codes onto the first time slot","ok":false,"why":"The code would guess which slot the guest meant, which can order food for the wrong time."}
+],
+"takeaway":"For complex nested inputs, show examples as well as describing them.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"bind approval to previewed action with a token","difficulty":"hard",
+"stem":"A travel agent app has one change_itinerary tool. The app asks the traveler \"Apply changes?\" when Claude first mentions them. In one incident the traveler agreed to a date change, but the call that followed also dropped a paid seat upgrade. Which design prevents this?",
+"options":[
+{"t":"Generate a preview from the call's arguments and execute exactly what was approved","ok":true,"why":"Consent must attach to the concrete action. Approving a chat sentence left the arguments free to differ."},
+{"t":"Ask the traveler to confirm a written summary twice before Claude issues the change call","ok":false,"why":"Two confirmations of a description still leave the later arguments unchecked."},
+{"t":"Instruct Claude to change nothing that the traveler did not explicitly ask for","ok":false,"why":"This is a reasonable instruction but not a guarantee, and nothing checks the call against what was approved."},
+{"t":"Split the tool into change_date and change_seat, each with its own handler","ok":false,"why":"Smaller tools narrow each call, but a call could still differ from the description the traveler approved."}
+],
+"takeaway":"Show users the actual arguments, then run only what they approved.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
+{"objective":"8.1","angle":"report a denied action back as a tool result","difficulty":"medium",
+"stem":"In a custom loop, a manager clicks Reject when Claude calls publish_price_list, noting that the euro column is wrong. The application must keep the conversation going so Claude can fix the list. What should the application send next?",
+"options":[
+{"t":"A tool_result for that call, marked is_error, that gives the manager's reason","ok":true,"why":"Every tool_use needs a matching result, and the reason tells Claude what to correct before trying again."},
+{"t":"A plain user message with the manager's reason and no tool_result block","ok":false,"why":"The pending tool_use has no matching result, so the API rejects the request."},
+{"t":"The previous request again, with the assistant's tool_use block removed","ok":false,"why":"Claude then has no knowledge of the rejection or the reason and will probably repeat the call."},
+{"t":"A tool_result saying the list was published, followed by a correction request","ok":false,"why":"This records something that did not happen and may lead Claude to tell users prices are live."}
+],
+"takeaway":"A denial is still a result: return it with the reason.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"8.1","angle":"prune never-used tools before adding discovery machinery","difficulty":"hard",
+"stem":"A library kiosk agent was given 22 tools copied from a staff application. Three months of traces show the kiosk calls only five, and patrons are not allowed to use the other 17. Claude occasionally tries one of the staff tools. What is the best change?",
+"options":[
+{"t":"Give the kiosk agent a tool list containing just the five patron tools","ok":true,"why":"The other tools are never wanted and not permitted, so removing them ends the wrong calls and saves context."},
+{"t":"Enable tool search and mark the 17 staff tools with defer_loading","ok":false,"why":"Deferred tools can still be discovered and called. Search suits tools that are rarely needed, not forbidden."},
+{"t":"Keep all tools and tell Claude which 17 of them patrons may not use","ok":false,"why":"The definitions stay in context and an instruction can fail, with nothing gained from listing them."},
+{"t":"Keep all tools and have the handlers return an error for staff functions","ok":false,"why":"This blocks execution but still spends context and turns on calls that could never succeed."}
+],
+"takeaway":"The smallest tool set that covers the job is the best starting point.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"namespace tool names across several services","difficulty":"easy",
+"stem":"A consultancy connects its own tools for two trackers. Both have tools named create_issue and search, prefixed only by numbers added to avoid API name clashes: create_issue_1, create_issue_2. Claude files client bugs in the internal tracker. What is the best naming fix?",
+"options":[
+{"t":"Prefix each name with its service, such as jira_create_issue","ok":true,"why":"A meaningful prefix says which system a tool acts on, which the arbitrary numbers do not."},
+{"t":"Keep the numbers, and explain the numbering in the system prompt","ok":false,"why":"The model must remember a mapping on every call, when the name itself could carry it."},
+{"t":"Rename them to longer generic verbs such as create_new_issue_record","ok":false,"why":"Longer names still do not say which tracker each tool writes to."},
+{"t":"Order the list so that the client tracker's tools come before others","ok":false,"why":"Position does not reliably steer choice, and internal issues would then be misfiled instead."}
+],
+"takeaway":"Namespace tool names by service when several systems offer similar actions.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"programmatic tool calling aggregates large intermediate results","difficulty":"hard",
+"stem":"An airline analyst asks which of 60 aircraft exceeded a fuel threshold last month. The only tool returns about 2,000 rows for one aircraft per call. The service cannot be changed, and the team has no data retention restrictions on code execution. Which approach fits best?",
+"options":[
+{"t":"Allow the tool to be called from code execution and filter there","ok":true,"why":"A script can loop over the aircraft and return only the exceeders, so raw rows never enter Claude's context."},
+{"t":"Let Claude request all sixty calls in parallel in a single response","ok":false,"why":"This cuts round trips, but about 120,000 rows would still land in the context."},
+{"t":"Add a tool that filters rows by threshold inside the fuel service","ok":false,"why":"Server-side filtering would be ideal, but the stem says the service cannot be changed."},
+{"t":"Enable tool search so the fuel tool loads only when it is needed","ok":false,"why":"That reduces definition overhead for large catalogs, not the size of the results returned."}
+],
+"takeaway":"Use programmatic tool calling to filter bulky results before they reach the model.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"},
+{"objective":"8.1","angle":"disable parallel calls for order-dependent side effects","difficulty":"hard",
+"stem":"A home-automation agent has lock_door and arm_alarm. Arming while a door is still unlocked triggers a false intrusion report. Claude sometimes requests both in one response, and the app runs them concurrently. The fix should be small. What should the developer do?",
+"options":[
+{"t":"Set disable_parallel_tool_use so that calls arrive one at a time","ok":true,"why":"Claude then sees the door result before asking to arm, which respects the ordering with one setting."},
+{"t":"Mark both tools strict so that their inputs are validated first","ok":false,"why":"Schema validation checks argument shape and says nothing about the order of execution."},
+{"t":"Force arm_alarm with tool_choice once the door has been mentioned","ok":false,"why":"This does not ensure the lock call happened or succeeded before arming."},
+{"t":"Return both results in separate user messages, the lock one first","ok":false,"why":"The actions already ran concurrently, and splitting results also breaks the required message format."}
+],
+"takeaway":"Turn off parallel tool use when actions depend on each other.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+{"objective":"8.1","angle":"all parallel tool results go in one message","difficulty":"medium",
+"stem":"A sports app's loop worked until Claude began requesting two lookups at once. The third request now fails with an error saying a tool_use id has no matching tool_result immediately after it. What is wrong with the history?",
+"exhibit":{"title":"Messages sent","lang":"text","code":"assistant: tool_use id=a (get_score)\n           tool_use id=b (get_table)\nuser:      tool_result tool_use_id=a\nuser:      tool_result tool_use_id=b"},
+"options":[
+{"t":"Both results belong in one user message right after the assistant turn","ok":true,"why":"Results for a turn's tool calls must be returned together, so the call with id b is left unanswered immediately after."},
+{"t":"The two results should be listed in reverse order, with id b before id a","ok":false,"why":"Results are matched by ID, so their order is not what causes the missing-result error."},
+{"t":"Each result needs its own copy of the assistant turn placed before it","ok":false,"why":"Duplicating the assistant turn would repeat tool_use blocks and record calls that did not happen."},
+{"t":"The second lookup needs disable_parallel_tool_use to be valid at all","ok":false,"why":"Parallel calls are supported by default. Only the way results are returned is wrong."}
+],
+"takeaway":"Return every result from one turn in a single user message.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+{"objective":"8.1","angle":"text must follow tool results in user content","difficulty":"easy",
+"stem":"After adding a note about the user's locale to each tool response turn, a retailer's integration started receiving 400 errors. The user content it sends is shown below. What change fixes it?",
+"exhibit":{"title":"User message content","lang":"json","code":"[\n  {\"type\": \"text\",\n   \"text\": \"User locale is fr-CA.\"},\n  {\"type\": \"tool_result\",\n   \"tool_use_id\": \"toolu_01\",\n   \"content\": \"In stock: 4\"}\n]"},
+"options":[
+{"t":"Place the tool_result block first and put the text after it","ok":true,"why":"In a user message that answers tool calls, the result blocks must come first in the content array."},
+{"t":"Send the text as its own user message just before this one","ok":false,"why":"That puts a message between the tool_use and its result, which is also not allowed."},
+{"t":"Change the block's role from user to tool for the result","ok":false,"why":"The Messages API returns tool results in user messages. There is no tool role to use."},
+{"t":"Add is_error false to the result so that it is accepted","ok":false,"why":"is_error only signals failure. It does not change where the block has to appear."}
+],
+"takeaway":"Tool results lead the user message; any text comes after them.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"8.1","angle":"prefer Anthropic-schema tools for standard operations","difficulty":"medium",
+"stem":"A developer building a code-fixing agent on the Messages API plans custom tools named run_command and edit_file, with schemas of their own design. The application will execute them in its own container either way. No unusual behavior is required. What is the better choice?",
+"options":[
+{"t":"Declare the Anthropic-schema bash and text editor tools and execute them","ok":true,"why":"Claude has been trained on these exact signatures, so it calls them more reliably, while execution stays in your container."},
+{"t":"Keep the custom tools and write much longer descriptions for both of them","ok":false,"why":"Good descriptions help, but there is no need to design and tune an interface for standard operations."},
+{"t":"Use the code execution server tool so that nothing runs in your container","ok":false,"why":"That sandbox is separate from the application's container, where the code being fixed lives."},
+{"t":"Merge both into a single custom tool with an action parameter for each","ok":false,"why":"This is still a home-made schema and gains nothing from the trained-in tool signatures."}
+],
+"takeaway":"For common operations, use the trained-in schemas and supply the execution.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
+{"objective":"8.1","angle":"continue a paused server tool loop","difficulty":"easy",
+"stem":"A market research feature enables the web search server tool. On broad questions, some responses end partway through the research with stop_reason \"pause_turn\". The application currently shows that partial text as the answer. What should it do?",
+"options":[
+{"t":"Send the conversation back including the paused response so Claude continues","ok":true,"why":"The server-side loop hit its iteration limit, and resending the content lets the work resume."},
+{"t":"Run the pending searches in application code and return tool_result blocks","ok":false,"why":"Server tools are executed by Anthropic, so the application does not produce results for them."},
+{"t":"Raise max_tokens and send the original request again from the beginning","ok":false,"why":"The stop was not an output limit, and restarting repeats the research already done."},
+{"t":"Treat the response as a refusal and ask the user to rephrase the question","ok":false,"why":"A pause means the work is unfinished, not that the model declined it."}
+],
+"takeaway":"On pause_turn, send the assistant content back to let the loop finish.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
+{"objective":"8.1","angle":"instructive permanent error plus retry cap in loop","difficulty":"medium",
+"stem":"A bank's agent calls freeze_card. For cards issued by a partner, the call can never succeed and returns only \"Error 4031\". Traces show Claude repeating it six or seven times while the customer waits. The developer owns both the handler and the tool loop. Which two changes help most? (Select TWO.)",
+"options":[
+{"t":"Return an error that says this card cannot be frozen here and how to escalate","ok":true,"why":"Claude can stop retrying and tell the customer what to do, because the result now explains the situation."},
+{"t":"Have the loop stop repeats of a failing call after a small limit and hand off","ok":true,"why":"Code bounds the damage from any error the model keeps retrying, including ones nobody has written a message for."},
+{"t":"Retry inside the handler with exponential backoff before returning the result","ok":false,"why":"The failure is permanent for these cards, so retries only add delay."},
+{"t":"Return success to Claude and open a support ticket in the background instead","ok":false,"why":"Claude would tell the customer the card is frozen when it is not, which is dangerous."},
+{"t":"Force freeze_card with tool_choice so the model commits to a single attempt","ok":false,"why":"Forcing requires a call on that request. It does not limit repeats or explain the failure."}
+],
+"takeaway":"Explain permanent errors to the model and bound retries in your own loop.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"8.1","angle":"unambiguous parameter name and description","difficulty":"medium",
+"stem":"An HR assistant's leave lookups fail about half the time. The service accepts only the employee number, which another tool, find_employee, can look up from an email. What should the developer do?",
+"exhibit":{"title":"Definition and recent calls","lang":"text","code":"get_leave_balance(user: string)  \"Gets leave.\"\n\n{\"user\": \"dana@corp.example\"}   -> error\n{\"user\": \"Dana Lee\"}           -> error\n{\"user\": \"E20417\"}             -> ok"},
+"options":[
+{"t":"Rename it employee_number and describe its form and how to find it","ok":true,"why":"The vague name invites guessing. A precise name and description state what is wanted and where to get it."},
+{"t":"Make the handler search by whatever value arrives and use the best match","ok":false,"why":"A name can match several employees, so this could return someone else's balance."},
+{"t":"Add three optional parameters for email, name and employee number","ok":false,"why":"The service accepts only the number, so this adds paths that cannot work directly."},
+{"t":"Set tool_choice to force the lookup tool before each balance question","ok":false,"why":"Forcing a call does not tell Claude which value from it belongs in this parameter."}
+],
+"takeaway":"Name parameters for exactly what they hold and say where the value comes from.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"supply current date so relative dates resolve","difficulty":"easy",
+"stem":"A dentist's booking assistant keeps offering no appointments when patients use relative phrases. The request was made on 14 March 2027, and the schema already describes the date format. What is missing?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"user:     Anything next Tuesday?\ntool_use  find_slots {\"date\": \"2026-02-10\"}\nresult    {\"slots\": [], \"note\": \"date is in the past\"}"},
+"options":[
+{"t":"Today's date and time zone in the context given to Claude","ok":true,"why":"Claude cannot know the current date reliably, so it needs it to turn a relative phrase into a date."},
+{"t":"A pattern in the schema that rejects dates in the wrong format","ok":false,"why":"The dates are correctly formatted; they are simply the wrong days."},
+{"t":"Strict mode on the tool so the date argument is validated","ok":false,"why":"Strict mode checks structure and types, and a past date still satisfies them."},
+{"t":"A higher effort level so that Claude reasons about the calendar","ok":false,"why":"More reasoning cannot supply a fact that is not in the context."}
+],
+"takeaway":"Give the model the facts it needs to fill arguments, starting with today's date.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"description states what the tool does not return","difficulty":"medium",
+"stem":"A broker's get_quote tool returns the last trade price only. When users ask about dividends, Claude calls it, receives a price, and then states a dividend figure that appears nowhere in the result. What change to the tool targets this?",
+"options":[
+{"t":"Say in its description that it returns the price only, with no dividend data","ok":true,"why":"Knowing the limits of the tool, Claude has reason not to call it for dividends or to imply it answered."},
+{"t":"Add to its description an example question about the latest share price","ok":false,"why":"This shows a good use but does not say that dividend information is absent."},
+{"t":"Return the price with more decimal places and the time of the trade","ok":false,"why":"Richer price data does not tell Claude that dividends were never part of the answer."},
+{"t":"Make the ticker parameter an enum listing every symbol that the firm currently covers","ok":false,"why":"This limits which companies can be queried, not which facts about them the tool provides."}
+],
+"takeaway":"A good description says what a tool will not tell you.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"caller-selectable response detail level","difficulty":"medium",
+"stem":"A publisher's get_article tool returns title, author, IDs, revision history and full body, about 8,000 tokens. Some tasks only list titles, while editing tasks need the body and the revision ID to save changes. What design serves both?",
+"options":[
+{"t":"A detail parameter that returns a short form by default and full on request","ok":true,"why":"The model can ask for what the task needs, so listing stays cheap and editing still gets body and IDs."},
+{"t":"Always return the title and author, dropping the body and every identifier","ok":false,"why":"Editing tasks would lose the body and the revision ID they need to save changes."},
+{"t":"Keep returning everything and rely on context editing to clear old results","ok":false,"why":"Each listing call still floods the context before anything is cleared."},
+{"t":"Return the body truncated to 500 tokens in all cases, with the revision ID","ok":false,"why":"An editor working from a truncated body could overwrite the rest of the article."}
+],
+"takeaway":"Let the model choose response detail when tasks need very different amounts.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"truncated output says so and how to continue","difficulty":"medium",
+"stem":"To protect context, a developer capped read_logs. During an outage, Claude reported that there were no timeouts after 02:14, but the log held thousands of later matches. What is the best fix?",
+"exhibit":{"title":"Handler","lang":"python","code":"def read_logs(query):\n    lines = search(query)\n    return \"\\n\".join(lines[:100])"},
+"options":[
+{"t":"State in the result that it was cut off, the total count and how to get more","ok":true,"why":"Claude mistook a partial result for the full one; saying so lets it page or narrow the search."},
+{"t":"Remove the limit so that each search returns every line that matches","ok":false,"why":"This brings back the context overflow the limit was added to prevent."},
+{"t":"Return the last 100 lines of each search instead of the first 100 lines","ok":false,"why":"The result is still silently partial, so the same kind of false conclusion remains possible."},
+{"t":"Raise the limit to 500 lines, which covers most of the routine searches","ok":false,"why":"Larger searches would still be cut without notice, including the ones during outages."}
+],
+"takeaway":"Never truncate silently; tell the model what is missing.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"consolidate safe actions but isolate the destructive one","difficulty":"hard",
+"stem":"A school's admin agent has list_classes, get_class, rename_class and delete_class. Claude mixes up the first three. Policy requires staff approval before any deletion and none for the others, and the approval system can only gate by tool name. Which tool set is best?",
+"options":[
+{"t":"One manage_class tool with an action field for the first three, and delete_class","ok":true,"why":"Consolidating cuts selection confusion, while a separate name keeps deletion gateable by the existing system."},
+{"t":"One manage_class tool with an action field covering all four operations","ok":false,"why":"A name-based gate would then either require approval for reads too or miss deletions."},
+{"t":"Keep all four tools and write longer descriptions that contrast each pair of them","ok":false,"why":"This is workable, but leaves four similar tools where consolidation also meets the approval constraint."},
+{"t":"One run_query tool that accepts any database statement written by Claude","ok":false,"why":"Deletions would be indistinguishable by name and Claude could run far more than these operations."}
+],
+"takeaway":"Group related actions, but keep what needs its own gate separate.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"long-running work returns a job handle","difficulty":"medium",
+"stem":"A film studio's render_preview tool takes eight to twenty minutes. The handler blocks until it finishes, connections drop, and users cannot ask anything else meanwhile. What is the best redesign?",
+"options":[
+{"t":"Return a job ID at once and add a tool that reports the job's status","ok":true,"why":"Each call finishes quickly, the conversation stays usable, and Claude can check progress when it matters."},
+{"t":"Raise every client and proxy timeout to thirty minutes for this request","ok":false,"why":"The user is still blocked, and long idle connections remain fragile."},
+{"t":"Return success at once without any identifier and render in the background","ok":false,"why":"Claude would believe the preview exists and has no way to check or find it later."},
+{"t":"Have Claude call render_preview again every minute until it is finished","ok":false,"why":"Each call would start another render instead of checking the one already running."}
+],
+"takeaway":"For slow operations, start the job and report its status separately.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
+{"objective":"8.1","angle":"measure with traces before redesigning the tool set","difficulty":"hard",
+"stem":"A team's support agent has nine tools and performs acceptably in demos. An engineer proposes merging them into three, saying fewer tools are always better. No one has reviewed traces or has a test set, and no specific failure has been reported. What should happen first?",
+"options":[
+{"t":"Collect real requests, score tool choice and arguments, then decide","ok":true,"why":"Without a baseline nobody can tell whether there is a problem or whether merging would help or harm."},
+{"t":"Merge the tools now, since fewer and more capable tools reduce ambiguity","ok":false,"why":"This is good guidance for observed confusion, but here no failure is known and no test would catch a regression."},
+{"t":"Lengthen all nine descriptions now, since that helps tool performance most","ok":false,"why":"Often a sound change, but its effect could not be judged without a set to compare against."},
+{"t":"Enable tool search now so that definitions no longer crowd the context","ok":false,"why":"Nine tools are a small set, and nothing suggests definitions are causing a problem."}
+],
+"takeaway":"Get a baseline before restructuring tools that show no known failure.",
+"source":"Exam guide"},
+{"objective":"8.1","angle":"server validates semantics that schemas cannot","difficulty":"medium",
+"stem":"An expense agent's strict tool submit_claim guarantees a numeric amount and a currency string. A claim for 45,000 went through where the receipt showed 450.00. Finance has per-category limits and can review unusual claims. Which two changes protect against a repeat? (Select TWO.)",
+"options":[
+{"t":"Check the amount in the handler against the receipt data and category limit","ok":true,"why":"The value was schema-valid but wrong, so your code must check its meaning and can return an error to Claude."},
+{"t":"Hold claims above the category limit until a person in finance approves them","ok":true,"why":"A human gate covers the consequential cases, including errors that automated comparison does not catch."},
+{"t":"Change the amount type to integer so that strict mode rejects a bad value","ok":false,"why":"45,000 is a valid integer too. A type cannot express what the receipt says."},
+{"t":"Ask Claude in the tool description to double-check each amount before use","ok":false,"why":"This may reduce errors but cannot stop an over-limit claim from going through."},
+{"t":"Force the tool with tool_choice so that Claude fills fields more deliberately","ok":false,"why":"Forced use controls the call and skips thinking; it adds no check on the value."}
+],
+"takeaway":"Schema-valid is not correct: validate business rules and gate the outliers in code.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"},
+{"objective":"8.1","angle":"improve triggering with use-when guidance","difficulty":"medium",
+"stem":"A phone company's assistant has a check_outage tool, yet for \"my internet is down\" it usually lists router restart steps and never calls it. The description says \"Returns outage records by postcode.\" The team wants Claude to still decide when a call is useful. Which two changes help? (Select TWO.)",
+"options":[
+{"t":"Extend the description to say to check it when a customer reports lost service","ok":true,"why":"The current text says what comes back but not when it matters, so the trigger should be spelled out."},
+{"t":"Add system prompt guidance to check for outages before suggesting fixes","ok":true,"why":"This sets the order of troubleshooting that the business wants, while Claude still judges which messages qualify."},
+{"t":"Set tool_choice to check_outage on every request in the conversation","ok":false,"why":"That removes Claude's judgment and forces a check on billing and other unrelated questions."},
+{"t":"Mark the tool as strict so that Claude treats it as a required step","ok":false,"why":"Strict mode validates inputs; it has no effect on whether a tool gets called."},
+{"t":"Rename the tool to tool_1 so that it is listed ahead of the other tools","ok":false,"why":"A meaningless name removes the clearest hint about what the tool is for."}
+],
+"takeaway":"Tell the model when to use a tool, not only what it returns.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"}
+]

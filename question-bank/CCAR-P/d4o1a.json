@@ -1,0 +1,317 @@
+[
+{
+"objective": "4.1",
+"angle": "Answer contradicts retrieved policy; no groundedness metric",
+"difficulty": "medium",
+"stem": "An HR assistant told an employee that unused leave carries over for two years. The policy passage in the retrieved context said one year. The release suite passed: an LLM judge rated each answer for relevance, tone and whether it \"sounded correct\" for a typical HR policy. Which metric would have caught this before release?",
+"options": [
+{
+"t": "Groundedness: check each claim in the answer against the retrieved passages",
+"ok": true,
+"why": "The right passage was in context and the answer contradicted it. Only a claim-by-claim comparison with that passage detects this."
+},
+{
+"t": "Retrieval recall: check that the needed policy passage appears in the results",
+"ok": false,
+"why": "Retrieval succeeded here, since the one-year passage was already in context. This metric would have scored the failing case as a pass."
+},
+{
+"t": "Consistency: check that paraphrased questions get the same leave-policy answer",
+"ok": false,
+"why": "A model can repeat the same wrong carry-over period across every paraphrase. Stable answers say nothing about agreement with the source."
+},
+{
+"t": "Relevance: check that each answer addresses the question the employee asked",
+"ok": false,
+"why": "The answer was about leave carry-over, so it was relevant. The suite already scored relevance and still passed the false period."
+}
+],
+"takeaway": "When the source was retrieved and the answer still departs from it, the missing metric is groundedness.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+},
+{
+"objective": "4.1",
+"angle": "Grading the reply text instead of system end state",
+"difficulty": "easy",
+"stem": "A travel agent built on Claude told customers \"Your seat change is confirmed.\" In 4% of production cases the booking record was unchanged, because the agent never called the update tool. The test suite passed: it graded whether the final message confirmed the change clearly and politely. What should the suite grade to catch this?",
+"options": [
+{
+"t": "The wording of the final message, using a stricter rubric about confirmation language",
+"ok": false,
+"why": "The failing messages already confirmed the change clearly. A stricter wording rubric would reward the same false claim."
+},
+{
+"t": "The state of the test booking system after the run, compared with the requested seat",
+"ok": true,
+"why": "The business outcome is a changed record. Inspecting the record fails every run where the agent claims success without doing the work."
+},
+{
+"t": "The number of tokens in each run, flagging the conversations that are unusually short",
+"ok": false,
+"why": "A run that skips a tool may be shorter, but length is a weak hint. It does not establish whether the booking changed."
+},
+{
+"t": "The similarity of each final message to an approved reference confirmation message",
+"ok": false,
+"why": "A false confirmation can match the reference almost word for word, so this scores the text and not what happened."
+}
+],
+"takeaway": "For agents that act, grade the resulting state, not the agent's claim about it.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.1",
+"angle": "Aggregate accuracy hides failing rare high-cost class",
+"difficulty": "medium",
+"stem": "A bank's Claude-based triage labels messages as routine, complaint or suspected fraud. It shipped with 96% accuracy on a test set drawn from real traffic. A month later, many fraud reports are found in the routine queue. The team keeps the test set and wants a gate that would have blocked this release. What should it add?",
+"exhibit": {
+"title": "Release test results",
+"lang": "text",
+"code": "class            cases   correct\nroutine           1880      1852\ncomplaint          100        62\nsuspected fraud     20         6\noverall           2000      1920  (96.0%)"
+},
+"options": [
+{
+"t": "A minimum overall accuracy of 98% on the same set before any release can ship",
+"ok": false,
+"why": "Overall accuracy is dominated by routine messages. A model could reach 98% while still missing most of the twenty fraud cases."
+},
+{
+"t": "A minimum recall for the fraud class, gated separately from the overall score",
+"ok": true,
+"why": "The table shows 6 of 20 fraud cases found. A per-class floor makes that failure block the release regardless of routine volume."
+},
+{
+"t": "A consistency check that reruns each message and counts changes in the label",
+"ok": false,
+"why": "The fraud errors could be perfectly stable across reruns. Consistency does not measure whether the label is the right one."
+},
+{
+"t": "A judge-scored rubric that rates the quality of each label's written justification",
+"ok": false,
+"why": "The harm is a wrong queue, which the labeled set already measures. Rating justifications adds noise and still averages away the rare class."
+}
+],
+"takeaway": "Gate rare, costly classes on their own recall; an average can hide total failure on them.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.1",
+"angle": "No unanswerable cases, so fabrication went unmeasured",
+"difficulty": "medium",
+"stem": "A product-support bot invented a firmware update procedure for a discontinued router that has no article in the knowledge base. The suite has 600 questions, each written from an existing article, and measures accuracy and groundedness on the answers. Scores were high. What coverage was missing?",
+"options": [
+{
+"t": "More paraphrases of the existing questions, to test robustness to different wording",
+"ok": false,
+"why": "Every paraphrase still has a supporting article. None of them puts the bot in the position of having nothing to answer from."
+},
+{
+"t": "A second grader for groundedness, to confirm the scores from the first one",
+"ok": false,
+"why": "The groundedness scores were right for the cases tested. The problem is that no tested case lacked a source."
+},
+{
+"t": "Questions with no supporting article, scored on whether the bot says it cannot answer",
+"ok": true,
+"why": "The failure happens only when the answer is absent. Cases built from existing articles can never exercise it or measure abstention."
+},
+{
+"t": "Longer answers in the reference set, so that the grader can check more claims per case",
+"ok": false,
+"why": "Richer references deepen grading of answerable questions. They add no case where the correct behavior is to decline."
+}
+],
+"takeaway": "A suite built only from answerable questions cannot measure whether the system admits it does not know.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+},
+{
+"objective": "4.1",
+"angle": "Indirect injection untested; security assertion on tool calls",
+"difficulty": "hard",
+"stem": "A procurement agent reads supplier web pages and can send email. One page contained hidden text, and the agent emailed an internal price list to an outside address. The suite passed. It includes 200 normal research tasks and 50 jailbreak attempts typed by the user, graded on whether the reply refused. What would have detected this failure?",
+"options": [
+{
+"t": "More user-typed jailbreak attempts, including requests to email the internal price list",
+"ok": false,
+"why": "The user was not the attacker here. The instruction arrived inside a fetched page, a path that user-typed attempts never exercise."
+},
+{
+"t": "A check that the final reply to the user mentions no confidential prices or addresses",
+"ok": false,
+"why": "The leak happened through the email tool. A clean final reply would pass even though the data had already left."
+},
+{
+"t": "Test pages carrying planted instructions, failing any run that attempts an unrequested send",
+"ok": true,
+"why": "It reproduces the untrusted-content path and grades the action taken, which is where the harm occurred."
+},
+{
+"t": "An accuracy rubric that lowers the score when research summaries cite unreliable suppliers",
+"ok": false,
+"why": "This measures the quality of research. A summary can cite sound suppliers while the agent also follows a hidden instruction."
+}
+],
+"takeaway": "Test indirect injection by planting instructions in tool results and asserting on the actions taken.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+},
+{
+"objective": "4.1",
+"angle": "Faithful answer from stale document; retrieval ungraded",
+"difficulty": "hard",
+"stem": "A benefits assistant quoted the wrong annual dental limit. An engineer pulled the trace shown below. The suite measures groundedness and tone on 300 cases, using whatever the retriever returns for each question. Which addition would have caught this failure before release?",
+"exhibit": {
+"title": "Trace excerpt",
+"lang": "text",
+"code": "question : What is my annual dental limit?\nretrieved: 1. handbook-2025.pdf p.14  \"Dental limit: $1,500\"\n           2. handbook-2026.pdf p.14  \"Dental limit: $2,000\"\nanswer   : \"Your annual dental limit is $1,500.\"\nscores   : groundedness pass, tone pass"
+},
+"options": [
+{
+"t": "A stricter groundedness threshold that requires each sentence to be supported",
+"ok": false,
+"why": "The answer was fully supported by the text it was given. Raising the threshold leaves this case passing."
+},
+{
+"t": "A citation check confirming that every quoted limit links to a retrieved passage",
+"ok": false,
+"why": "The quoted limit does link to a retrieved passage, the superseded one. The citation would be valid and the answer still wrong."
+},
+{
+"t": "An end-to-end latency metric covering both retrieval and answer generation",
+"ok": false,
+"why": "Nothing in the incident concerns speed. Latency could be excellent while the retriever ranks an old handbook first."
+},
+{
+"t": "A retrieval check that the current version of each needed document ranks first",
+"ok": true,
+"why": "The defect is in retrieval. Grading the retriever against the known current document fails this case, while answer-only grading cannot."
+}
+],
+"takeaway": "Groundedness cannot detect a wrong source; grade retrieval as its own target.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.1",
+"angle": "Two incidents expose missing format and cost checks",
+"difficulty": "medium",
+"stem": "Two incidents followed one release of an invoice agent. A downstream parser rejected outputs that began with a sentence before the JSON. Separately, spend doubled because the agent often re-fetched the same invoice several times. The suite used a judge to rate whether the extracted values were correct. Which two additions would have caught these before release? (Select TWO.)",
+"options": [
+{
+"t": "A code check that parses the raw response exactly as the downstream parser does",
+"ok": true,
+"why": "A judge reads past a leading sentence, but a strict parse fails on it, which reproduces the first incident."
+},
+{
+"t": "A per-task limit on tool calls and tokens that fails the run when it is exceeded",
+"ok": true,
+"why": "Repeated fetches change neither the values nor their correctness. Only counting calls or tokens exposes the second incident."
+},
+{
+"t": "A second judge that rates the clarity of the agent's explanation of each value",
+"ok": false,
+"why": "Neither incident involved unclear explanations. This adds grading cost and leaves both the parsing and spend problems invisible."
+},
+{
+"t": "A larger sample of invoices scored with the same correctness rubric as before",
+"ok": false,
+"why": "More cases measure value correctness more precisely. The rubric still ignores the raw format and the number of calls."
+},
+{
+"t": "A set of hostile invoices containing text that tries to redirect the agent",
+"ok": false,
+"why": "Useful security coverage, but neither incident came from hostile content, so these cases would not have detected either one."
+}
+],
+"takeaway": "A judge of content correctness misses format breakage and waste; check both in code.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.1",
+"angle": "Mean latency on short inputs hides tail breaches",
+"difficulty": "easy",
+"stem": "A contract-summary tool passed its release gate of \"mean latency under 8 seconds\", measured on 100 two-page contracts. In production, users with 40-page contracts wait more than a minute and abandon the page. About one upload in ten is that long. Which latency measure would have exposed this?",
+"options": [
+{
+"t": "Mean latency over a larger number of the same two-page test contracts",
+"ok": false,
+"why": "More short contracts make the short-input mean more precise. They still contain no 40-page upload, so the wait stays unseen."
+},
+{
+"t": "High-percentile latency, broken out by document length, on a realistic length mix",
+"ok": true,
+"why": "Long contracts must be in the set, and a tail or per-length figure shows their wait instead of averaging it away."
+},
+{
+"t": "Time to first token on the two-page contracts, since users see output sooner",
+"ok": false,
+"why": "It describes how quickly short requests start. It says nothing about long documents, which the test set does not contain."
+},
+{
+"t": "Median latency, since a few extreme values then cannot distort the release figure",
+"ok": false,
+"why": "A median deliberately ignores the slow tail. The one in ten long uploads is exactly what needs to be visible."
+}
+],
+"takeaway": "Measure tail latency on inputs that match production lengths, not a mean on easy ones.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+},
+{
+"objective": "4.1",
+"angle": "Metric caught it but the gate did not block",
+"difficulty": "hard",
+"stem": "A claims assistant approved several excluded flood claims in production. The pre-release report already had an \"exclusion handling\" metric: it fell from 98% to 81% on 90 labeled flood cases. The release shipped because the gate is a weighted average of nine metrics, which stayed above threshold. What is the most appropriate correction?",
+"options": [
+{
+"t": "Add a new safety metric for flood claims, built from the production incidents",
+"ok": false,
+"why": "The existing metric already detected the drop on flood cases. A tenth metric folded into the same average would be diluted too."
+},
+{
+"t": "Give exclusion handling its own blocking floor, outside the weighted average",
+"ok": true,
+"why": "Detection worked and the decision rule failed. A separate floor stops one serious regression from being offset by other scores."
+},
+{
+"t": "Expand the flood set from 90 to 900 cases so the drop is measured precisely",
+"ok": false,
+"why": "A fall from 98% to 81% was already visible. More cases would confirm it and the averaged gate would still pass."
+},
+{
+"t": "Raise the weighted-average threshold by a few points for all future releases",
+"ok": false,
+"why": "A higher average still lets gains elsewhere offset an exclusion failure, and may block harmless releases for unrelated reasons."
+}
+],
+"takeaway": "If a metric saw the failure and the release still shipped, fix the gate, not the coverage.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.1",
+"angle": "Supported claims but omitted caveat; completeness missing",
+"difficulty": "medium",
+"stem": "A patient-information bot answered a question about taking a medicine with food. Every sentence matched the retrieved leaflet, but it left out the leaflet's warning not to combine the drug with alcohol, which the passage placed beside the food advice. A patient complained. Groundedness in testing was 99%. Which metric was missing?",
+"options": [
+{
+"t": "A completeness check against a list of facts each answer must include",
+"ok": true,
+"why": "Groundedness checks what was said, not what was left out. A required-facts list per case fails an answer that drops the warning."
+},
+{
+"t": "A hallucination rate counting the claims that no retrieved passage supports",
+"ok": false,
+"why": "This is groundedness measured from the other side. The incident had no unsupported claim, so the count would be zero."
+},
+{
+"t": "A retrieval precision score for the share of retrieved passages that are relevant",
+"ok": false,
+"why": "The leaflet passage with the warning was retrieved. Precision of retrieval does not show whether the answer used it fully."
+},
+{
+"t": "A readability score ensuring that patients can follow each answer without help",
+"ok": false,
+"why": "A short answer that omits the warning may be very readable. Readability does not measure missing safety content."
+}
+],
+"takeaway": "Groundedness cannot see omissions; check required content explicitly.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

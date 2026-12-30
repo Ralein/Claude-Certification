@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "3.2",
+  "angle": "task success SLI instead of HTTP success rate",
+  "difficulty": "easy",
+  "stem": "A returns-processing agent reports a 99.9% success rate, measured as API calls returning HTTP 200. Operations staff say roughly one return in ten ends with no label issued and no clear handoff. The team wants a primary service level indicator that would have caught this. What should it measure?",
+  "options": [
+   {
+    "t": "The share of return requests that end in an issued label or a recorded handoff",
+    "ok": true,
+    "why": "It measures the user-visible outcome, so runs where every call succeeds but the task fails are counted as failures."
+   },
+   {
+    "t": "The share of API calls that complete without a rate limit or overload error",
+    "ok": false,
+    "why": "This is still request-level availability. The failing runs have successful calls, so the indicator would stay near its current value."
+   },
+   {
+    "t": "The share of tool calls in each run that return without an error result",
+    "ok": false,
+    "why": "Useful for diagnosis, but a run can have clean tool calls and still stop before issuing the label."
+   },
+   {
+    "t": "The share of runs that finish within the latency target set for returns",
+    "ok": false,
+    "why": "A run can finish quickly with nothing accomplished. Latency is a separate indicator and does not show task completion."
+   }
+  ],
+  "takeaway": "Define the main SLI on the outcome users need, not on transport success.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "separate latency objectives for distinct workload classes",
+  "difficulty": "medium",
+  "stem": "One dashboard shows a single p95 latency for a service that handles both chat replies and overnight contract summaries. The p95 swings from 4 to 90 seconds depending on the mix, and the alert fires whenever summaries run. Chat users notice slowness above 6 seconds. What should the team change?",
+  "options": [
+   {
+    "t": "Define separate latency indicators and targets for chat and summaries",
+    "ok": true,
+    "why": "The two workloads have different user expectations. Splitting them gives a stable chat signal and stops batch work from tripping it."
+   },
+   {
+    "t": "Raise the latency alert threshold to 100 seconds so summaries stop paging",
+    "ok": false,
+    "why": "The alert would go quiet, but a chat slowdown from 4 to 30 seconds would then pass unnoticed."
+   },
+   {
+    "t": "Switch the panel from p95 to the mean so that long summaries weigh less",
+    "ok": false,
+    "why": "A mean still mixes both workloads and hides the slow tail that chat users actually experience."
+   },
+   {
+    "t": "Suppress the latency alert during the hours when summaries are scheduled",
+    "ok": false,
+    "why": "This blinds the team to real chat slowness overnight and breaks again when the summary schedule moves."
+   }
+  ],
+  "takeaway": "Set objectives per workload class; a blended percentile tracks the traffic mix.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.2",
+  "angle": "time to first token indicator for streamed chat",
+  "difficulty": "easy",
+  "stem": "A streaming tutoring chat has an objective on total response time, and it is being met. Students still complain that the app feels unresponsive: nothing appears for several seconds after they send a question, then long answers flow quickly. Which indicator should the team add?",
+  "options": [
+   {
+    "t": "Time from sending the request to the first streamed text the student sees",
+    "ok": true,
+    "why": "The complaint is about the silent wait before anything appears, which total time cannot separate from the streaming that follows."
+   },
+   {
+    "t": "Average output tokens per second during the streamed part of each response",
+    "ok": false,
+    "why": "Text already flows quickly once it starts, so throughput is not what students are experiencing as unresponsive."
+   },
+   {
+    "t": "A stricter total response time objective covering the 99th percentile",
+    "ok": false,
+    "why": "Tighter total time still blends the initial wait with answer length, so it does not isolate the delay."
+   },
+   {
+    "t": "Count of output tokens per answer, with a ceiling on long explanations",
+    "ok": false,
+    "why": "Shorter answers would cut total time but leave the blank wait before the first text unchanged."
+   }
+  ],
+  "takeaway": "For streamed interfaces, measure the wait to first visible output separately.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "objective": "3.2",
+  "angle": "multi-window burn rate alerting over static error threshold",
+  "difficulty": "hard",
+  "stem": "A claims assistant has a 30-day objective of 99% successful tasks. Today it pages whenever the failure rate exceeds 1% over five minutes. That wakes engineers for brief blips that barely matter, yet a steady 0.9% failure rate plus other losses once used up the month's budget unnoticed. What alerting design fits best?",
+  "options": [
+   {
+    "t": "Alert on error budget burn rate over both a short and a long window",
+    "ok": true,
+    "why": "Fast burn over short windows catches outages, and slower burn over long windows catches steady erosion, while brief blips are ignored."
+   },
+   {
+    "t": "Lower the five-minute threshold to 0.5% so slow erosion also pages",
+    "ok": false,
+    "why": "This catches steady failures but pages even more often on harmless blips, which is already a complaint here."
+   },
+   {
+    "t": "Lengthen the single alert window to 24 hours and keep the 1% threshold",
+    "ok": false,
+    "why": "Blips disappear, but a sharp outage could run for hours before the daily average crosses the line."
+   },
+   {
+    "t": "Page only when the 30-day success rate has dropped below the 99% objective",
+    "ok": false,
+    "why": "By then the budget is already spent, so the page arrives too late to protect the objective."
+   }
+  ],
+  "takeaway": "Alert on how fast the error budget is burning, across short and long windows.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Alert history",
+   "lang": "text",
+   "code": "day  window  failure_rate  outcome\n3    5 min   4.0%          paged, self-resolved in 6 min\n9    5 min   1.3%          paged, self-resolved in 5 min\n12-26  all day  0.9%       no page\nplus one outage on day 27; budget exhausted day 28"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "truncation stop reason rate as a leading quality signal",
+  "difficulty": "medium",
+  "stem": "After a template change, a report generator's error rate and latency look normal. Over the following days, more customers say reports end mid-sentence. A record the team already logs for one of these reports is shown. Which signal should have been alerting?",
+  "options": [
+   {
+    "t": "The share of responses whose stop_reason value is max_tokens",
+    "ok": true,
+    "why": "Truncated reports are successful calls that stopped at the output limit, so this rate rises as soon as the template makes outputs too long."
+   },
+   {
+    "t": "The share of responses whose stop_reason is stop_sequence",
+    "ok": false,
+    "why": "A stop sequence means a configured marker was reached, which is a deliberate end and not a sign of hitting the output limit."
+   },
+   {
+    "t": "The rate of 413 request_too_large errors per thousand calls",
+    "ok": false,
+    "why": "That concerns the size of the request sent. These calls succeed, and the error rate is normal."
+   },
+   {
+    "t": "The mean input token count per request versus the prior week",
+    "ok": false,
+    "why": "Input size may change with a template, but it does not directly show that outputs are being cut off."
+   }
+  ],
+  "takeaway": "Watch the stop_reason mix; truncation hides behind successful status codes.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+  "exhibit": {
+   "title": "Logged response",
+   "lang": "json",
+   "code": "{ \"status\": 200,\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": { \"input_tokens\": 6120, \"output_tokens\": 4096 },\n  \"latency_ms\": 41200 }"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "cache read ratio alert to detect silent cost regression",
+  "difficulty": "medium",
+  "stem": "A deploy changed how a large system prompt is assembled. Answers stayed correct and latency rose only slightly. The input cost increase was found three weeks later on the invoice. Typical usage before and after is shown, from fields already collected. Which alert would have caught this soonest?",
+  "options": [
+   {
+    "t": "A drop in the share of input tokens served from the prompt cache",
+    "ok": true,
+    "why": "The changed prefix stops cache reads immediately, so the ratio falls within minutes of the deploy, well before any bill."
+   },
+   {
+    "t": "A rise in output tokens per request compared with the trailing week",
+    "ok": false,
+    "why": "Answers were unchanged, so output size would not move. The added cost came from input that stopped being cached."
+   },
+   {
+    "t": "A monthly budget threshold on total spend for the service workspace",
+    "ok": false,
+    "why": "It would fire eventually, but depends on total volume and can take weeks to cross, much like the invoice."
+   },
+   {
+    "t": "A p95 latency threshold set just above the service's usual response time",
+    "ok": false,
+    "why": "Latency rose only slightly, so a threshold alert would be unreliable and would not point to caching."
+   }
+  ],
+  "takeaway": "Alert on cache read share so prefix breakage is caught in minutes.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+  "exhibit": {
+   "title": "Typical usage per request",
+   "lang": "text",
+   "code": "                              before    after\ninput_tokens                     400      410\ncache_read_input_tokens       30,000        0\ncache_creation_input_tokens        0   30,020\noutput_tokens                    620      615"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "scheduled fixed canary prompts detect behavior change",
+  "difficulty": "hard",
+  "stem": "A contract-intake service sends very uneven traffic: some days it is all leases, others all supplier agreements. Quality metrics on live traffic therefore swing widely. The team wants to know quickly whether the system itself has started behaving differently, independent of what customers send. What should they add?",
+  "options": [
+   {
+    "t": "A fixed set of inputs run on a schedule, with outputs checked against expectations",
+    "ok": true,
+    "why": "Holding inputs constant removes traffic mix as a variable, so a change in results points to the model, prompt or pipeline."
+   },
+   {
+    "t": "A rolling weekly average of live quality scores to smooth out the daily swings",
+    "ok": false,
+    "why": "Smoothing delays detection and still mixes changes in customer documents with changes in the system."
+   },
+   {
+    "t": "A larger random sample of live responses graded each day by a model judge",
+    "ok": false,
+    "why": "More grading reduces sampling noise, but scores still move with which document types happen to arrive."
+   },
+   {
+    "t": "A count of user complaints per thousand documents, reviewed every Monday",
+    "ok": false,
+    "why": "Complaints arrive late and also depend on document mix, so they do not isolate system behavior quickly."
+   }
+  ],
+  "takeaway": "Run a fixed canary set to separate system drift from changing inputs.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.2",
+  "angle": "replay production sample on new model before switching",
+  "difficulty": "hard",
+  "stem": "A team plans to move an email-drafting service to a newer model ID. Their offline suite passes on both. Last time, a model change doubled average draft length and users noticed before the team did. They can replay recent production requests offline, and drafts are never sent without user review. What should they do before switching?",
+  "options": [
+   {
+    "t": "Replay a sample on both models and compare length, stop reasons and judged quality",
+    "ok": true,
+    "why": "Real inputs expose behavioral shifts, such as length, that pass/fail suite checks can miss, before any user is affected."
+   },
+   {
+    "t": "Switch all traffic and watch the length and complaint dashboards closely for a day",
+    "ok": false,
+    "why": "This finds the shift only after users see it, which is what happened last time and can be avoided by replay."
+   },
+   {
+    "t": "Add a max_tokens limit matching the current average draft length, then switch",
+    "ok": false,
+    "why": "A hard limit truncates longer drafts mid-sentence and hides other behavior changes rather than detecting them."
+   },
+   {
+    "t": "Rely on the passing suite and add a length check to it after the switch is done",
+    "ok": false,
+    "why": "The suite already missed this class of change once, and adding the check afterward protects no one now."
+   }
+  ],
+  "takeaway": "Compare output distributions on replayed traffic before changing models.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/migration-guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "per-run cost distribution exposes runaway agent loops",
+  "difficulty": "medium",
+  "stem": "A code-search agent's daily spend is within its budget alert. An engineer then finds a few runs that called the same search tool hundreds of times and cost 50 times the typical run. The total barely moved because volume is high. Which monitoring addition best catches this class of problem?",
+  "options": [
+   {
+    "t": "An alert on high per-run cost or turn count, with the run ID attached",
+    "ok": true,
+    "why": "Looking at individual runs surfaces outliers that a high-volume total absorbs, and the ID lets someone inspect the loop."
+   },
+   {
+    "t": "A lower daily budget threshold, set just above the usual total spend",
+    "ok": false,
+    "why": "Normal volume swings would trip it, and a handful of runaway runs could still fit inside the daily variation."
+   },
+   {
+    "t": "An hourly breakdown of total token usage for each model in the service",
+    "ok": false,
+    "why": "Finer time buckets are still totals. A few expensive runs spread through busy hours remain invisible."
+   },
+   {
+    "t": "A weekly report of the average cost per run across all of the agent's users",
+    "ok": false,
+    "why": "A few extreme runs barely move an average over high volume, and a week is slow for a loop."
+   }
+  ],
+  "takeaway": "Monitor the distribution per run; totals and averages hide runaways.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "3.2",
+  "angle": "refusals need their own indicator beside errors",
+  "difficulty": "medium",
+  "stem": "A pharmacology reference service treats any HTTP 200 as success. After a prompt update, some users receive declines to ordinary dosage questions, and nothing on the dashboard changed. The team wants monitoring that would catch a recurrence, including right after a release at quiet hours. What should they add? (Select TWO.)",
+  "options": [
+   {
+    "t": "A tracked rate of refusal stop reasons, alerted against its usual baseline",
+    "ok": true,
+    "why": "Declines come back as successful responses with their own stop reason, so a dedicated rate makes a rise in live traffic visible."
+   },
+   {
+    "t": "A set of ordinary dosage questions run after each release and checked for declines",
+    "ok": true,
+    "why": "Scripted probes exercise the behavior immediately, even when live traffic is too thin for a rate to mean anything."
+   },
+   {
+    "t": "A tighter alert on the combined rate of 4xx and 5xx responses from the API",
+    "ok": false,
+    "why": "Declines are not error statuses, so no tightening of that alert would register them."
+   },
+   {
+    "t": "A retry that resends declined questions until a non-declined answer arrives",
+    "ok": false,
+    "why": "Retrying the same request tends to repeat the decline, and it is a mitigation attempt, not monitoring."
+   },
+   {
+    "t": "An alert on average output length falling below the level seen last month",
+    "ok": false,
+    "why": "A small share of short declines may barely move the average, and many other changes also shorten outputs."
+   }
+  ],
+  "takeaway": "Monitor refusals as their own outcome class, separate from errors.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ }
+]

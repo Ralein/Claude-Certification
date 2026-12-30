@@ -1,0 +1,114 @@
+[
+{"objective":"4.5","angle":"Superseded policy document retrieved over the current one","difficulty":"easy",
+"stem":"An insurer's claims assistant quotes a $500 deductible. The current policy says $750. The trace shows the top three retrieved chunks all come from last year's policy file, which is still indexed beside the new one. The answer matches those chunks exactly. What is the best corrective action?",
+"options":[
+{"t":"Retire or filter superseded documents in the index so retrieval returns current policy","ok":true,"why":"The model reported its context faithfully. The stale file in the index is what put the wrong figure there."},
+{"t":"Tell the model in the system prompt to double-check every dollar figure it states","ok":false,"why":"Checking against the retrieved chunks would confirm $500, because those chunks are the outdated source."},
+{"t":"Move to a higher model tier so that conflicting policy wording is reasoned about better","ok":false,"why":"No conflict reaches the model here. All three chunks come from the old file, so more reasoning cannot recover $750."},
+{"t":"Require the assistant to quote the retrieved text word for word before giving any figure","ok":false,"why":"Quoting helps grounding, but it would quote the outdated deductible accurately and make the wrong answer look verified."}
+],
+"takeaway":"If the answer faithfully repeats wrong context, fix what retrieval returns, not the model.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"4.5","angle":"Invented answer when context lacks it and abstention discouraged","difficulty":"medium",
+"stem":"A product support bot states a battery warranty period that appears nowhere in company documents. The trace shows retrieval returned general warranty pages that omit batteries, and no document covers them yet. The system prompt says: 'Always give the customer a definite answer.' Which change addresses the root cause?",
+"options":[
+{"t":"Increase the number of retrieved chunks so that more warranty text reaches the model","ok":false,"why":"No document covers battery warranties, so retrieving more chunks only adds unrelated text to the context."},
+{"t":"Allow the bot to say when the documents do not cover a question","ok":true,"why":"The prompt demands certainty the sources cannot support. Allowing the bot to say so removes the pressure to invent a period."},
+{"t":"Re-embed the warranty pages with smaller chunks to make battery queries match better","ok":false,"why":"Chunking affects whether existing text is found. There is no battery text to find, as the stem states."},
+{"t":"Raise the effort setting so the model reasons longer before stating a period","ok":false,"why":"Longer reasoning cannot create a fact that is absent, and the instruction to answer definitely would still apply."}
+],
+"takeaway":"When sources lack the fact, the prompt must allow 'not covered' instead of demanding an answer.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"4.5","angle":"Tool hides backend timeout as an empty result","difficulty":"medium",
+"stem":"A retail agent sometimes tells customers they have no open orders when they do. The model, prompt and tool description have not changed. One failing trace is shown. What is the root cause and fix?",
+"exhibit":{"title":"Trace excerpt","lang":"json","code":"{\"type\":\"tool_use\",\"name\":\"list_orders\",\n \"input\":{\"customer_id\":\"C-4471\",\"status\":\"open\"}}\n// server log: upstream timeout after 10s\n{\"type\":\"tool_result\",\"is_error\":false,\n \"content\":\"{\\\"orders\\\": []}\"}\n{\"type\":\"text\",\n \"text\":\"You have no open orders.\"}"},
+"options":[
+{"t":"The model hallucinated; instruct it to verify empty results by calling the tool a second time","ok":false,"why":"The reply matches the tool result exactly. Re-calling treats a symptom and doubles calls for customers who truly have no orders."},
+{"t":"The tool call was malformed; make the status parameter strict so only valid values are sent","ok":false,"why":"The input shown is well formed and the server log shows a timeout, so argument validation is not the problem."},
+{"t":"The tool reports a timeout as an empty success; return is_error with a message saying lookup failed","ok":true,"why":"The server log shows the failure was converted into an empty list. An error result lets the model say it could not check."},
+{"t":"The model is too small for order questions; route these requests to a higher model tier","ok":false,"why":"Any model would read an empty successful list as no orders. Capability is not the missing piece."}
+],
+"takeaway":"A failed tool call must look like a failure, never like an empty success.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+
+{"objective":"4.5","angle":"Subagent ignores constraints it was never given","difficulty":"medium",
+"stem":"A research orchestrator was told by the user to use only sources published after 2024 and to skip vendor blogs. The final report cites a 2021 vendor blog. The trace shows the search subagent received the prompt 'Find information on heat pump efficiency' and returned that blog. What should change?",
+"options":[
+{"t":"Add the date and source rules to the orchestrator's system prompt in stronger wording","ok":false,"why":"The orchestrator already had the rules from the user. The subagent cannot see them however strongly they are worded upstream."},
+{"t":"Give the subagent a higher model tier so it judges source quality more carefully on its own","ok":false,"why":"A stronger model still cannot guess a date cutoff and a blog exclusion that it was never told about."},
+{"t":"Have the orchestrator discard any cited source that looks old or commercial before writing","ok":false,"why":"This catches some bad results late, after the subagent has wasted its search, and may leave too few sources."},
+{"t":"Require the orchestrator to put the user's source constraints into each delegation prompt","ok":true,"why":"Subagents do not inherit the parent conversation. The trace shows the constraints were lost at the handoff."}
+],
+"takeaway":"A subagent knows only what its delegation prompt says, so pass constraints explicitly.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"4.5","angle":"Missing final sections caused by output token limit","difficulty":"easy",
+"stem":"A contract summarizer should produce five sections. For long contracts, the last two are often missing and the text ends mid-sentence. Short contracts are fine. Logs show these failing responses have stop_reason 'max_tokens'. What is the best fix?",
+"options":[
+{"t":"Raise the output limit for long contracts and treat that stop reason as an incomplete result","ok":true,"why":"The stop reason shows the response hit its cap. More room and a completeness check address exactly that."},
+{"t":"Add a prompt instruction stating that all five sections are mandatory and must be included","ok":false,"why":"The model is not choosing to skip sections. The response is cut off by the limit before it reaches them."},
+{"t":"Split every contract into pieces and summarize each piece with a separate subagent","ok":false,"why":"This is a much larger redesign for a failure that the stop reason attributes to the output cap."},
+{"t":"Switch to a model with a larger context window so long contracts fit with room to spare","ok":false,"why":"The input was accepted. The stop reason points to the output limit, not to the context window."}
+],
+"takeaway":"Read stop_reason before blaming the prompt or the model for missing content.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"4.5","angle":"Model mismatch confirmed after prompt and context verified","difficulty":"hard",
+"stem":"A small-tier model reconciles multi-currency invoices and errs on 18% of cases with three or more linked adjustments. Traces show the correct rates and documents in context. Two prompt rewrites with worked examples did not help, and raising effort to maximum left errors at 16%. A higher tier scores 3% on the same cases. What should the architect conclude?",
+"options":[
+{"t":"The retrieval step is at fault; add a reranker so the most relevant adjustment appears first","ok":false,"why":"The traces already show the correct rates and documents present, so ordering them differently targets a fault that is not shown."},
+{"t":"It is a model mismatch; route the multi-adjustment cases to the higher tier and keep simple ones","ok":true,"why":"Context is right, prompt and effort changes failed, and the higher tier passes on identical cases. That isolates capability."},
+{"t":"It is a prompt failure; continue iterating on examples until the error rate falls within target","ok":false,"why":"Two rewrites and maximum effort barely moved the rate, while the tier comparison shows where the gap lies."},
+{"t":"It is ordinary run-to-run variance; repeat the evaluation before changing any part of the system","ok":false,"why":"A gap between 16% and 3% on the same cases, persisting across several changes, is not plausibly noise."}
+],
+"takeaway":"Call it a model mismatch once context, prompt and effort are ruled out and a stronger tier passes.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"4.5","angle":"Wrong tool chosen because descriptions overlap","difficulty":"medium",
+"stem":"An HR agent answers questions about an employee's remaining leave with generic policy text. Traces show it calls search_hr ('Search HR information') instead of get_leave_balance ('Get HR data'). Each tool returns correct data when called. Failures cluster on balance questions. What is the best first change?",
+"options":[
+{"t":"Add a routing classifier before the agent that picks the tool for every incoming question","ok":false,"why":"A new component adds latency and maintenance when the two descriptions have not yet been made distinguishable."},
+{"t":"Force get_leave_balance through tool_choice whenever the question mentions the word leave","ok":false,"why":"Keyword forcing misfires on leave policy questions, which need search, and leaves the vague descriptions in place."},
+{"t":"Rewrite both descriptions to say what each returns, when to use it and when to use the other","ok":true,"why":"Both descriptions are vague and overlap, which explains the wrong selection. Clearer descriptions are the direct, small fix."},
+{"t":"Merge the two tools into one that returns both the policy text and the balance each time","ok":false,"why":"It hides the selection problem but sends personal balances and long policy text on every question, needed or not."}
+],
+"takeaway":"When the agent picks the wrong tool, check whether the descriptions let it tell them apart.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"4.5","angle":"Insufficient logging blocks isolating retrieval from generation","difficulty":"hard",
+"stem":"A legal research tool produced a wrong filing deadline last week. Logs hold only the user question, the final answer and token counts. The index has since been rebuilt twice. The team disagrees on whether retrieval or the model was at fault, and wants to prevent a repeat. What should the architect do first?",
+"options":[
+{"t":"Re-run last week's question today and treat the retrieved chunks as what the model saw then","ok":false,"why":"The index was rebuilt twice, so today's retrieval is not evidence of last week's context."},
+{"t":"Add a system prompt rule that deadlines must be quoted word for word from a source document","ok":false,"why":"It may help, but it presumes a generation fault. If retrieval supplied the wrong rule, quoting reproduces the error."},
+{"t":"Move to a higher model tier, since a deadline error carries legal risk for the firm","ok":false,"why":"High stakes do not show that capability caused this error, and an upgrade would not reveal the cause of the next one."},
+{"t":"Log retrieved chunk IDs, index version and tool inputs and outputs for every request","ok":true,"why":"Without the context the model saw, the fault cannot be located. This evidence makes the next failure diagnosable."}
+],
+"takeaway":"Capture what the model actually saw; without it, root cause is guesswork.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+
+{"objective":"4.5","angle":"Chunking separates a rule from its exception","difficulty":"hard",
+"stem":"A travel assistant says economy fares are refundable within 24 hours, but basic fares are excluded. The retrieval log is shown. The answer matches the retrieved text. What is the best fix?",
+"exhibit":{"title":"Retrieval log","lang":"text","code":"query: are basic economy fares refundable\nrank 1  fares#12  score 0.83  SENT\n  'Economy fares are refundable within 24 hours.'\nrank 9  fares#13  score 0.41  NOT SENT\n  'This does not apply to basic fares.'\ntop_k: 5"},
+"options":[
+{"t":"Re-chunk by section so each rule stays with its exceptions and carries its heading","ok":true,"why":"The exception is lost at the chunk boundary and ranks low alone. Keeping the section together removes both causes."},
+{"t":"Instruct the model to warn that exceptions may apply whenever it describes a refund rule","ok":false,"why":"A generic warning does not tell the traveler that basic fares are excluded, which is the fact needed."},
+{"t":"Raise the retrieval count from five chunks to six so that one more passage is included","ok":false,"why":"The exception chunk ranks low because it lacks refund wording, so one extra slot gives no assurance it appears."},
+{"t":"Add a verification pass where the model checks each claim against the retrieved chunks","ok":false,"why":"The claim is supported by the retrieved chunk, so verification against that same context would pass it."}
+],
+"takeaway":"If an exception and its rule land in different chunks, fix chunking before prompts.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/search-results"},
+
+{"objective":"4.5","angle":"Evidence that separates generation faults from retrieval faults","difficulty":"medium",
+"stem":"A policy assistant gave several wrong answers. The team must decide which cases point to the generation step rather than retrieval. Which TWO observations support a generation-side fault? (Select TWO.)",
+"options":[
+{"t":"The correct passage was in context, yet the answer stated a different figure","ok":true,"why":"Retrieval delivered the right evidence and the output contradicted it, so the fault lies in how the model used it."},
+{"t":"The correct passage exists in the source library but was absent from the context","ok":false,"why":"The model never saw the evidence, which is the definition of a retrieval failure in this pipeline."},
+{"t":"Answers became correct once the right passage was pasted into the same prompt by hand","ok":false,"why":"This shows the model can use the passage when given it, so the original failure was in supplying it."},
+{"t":"The answer added a condition that appears in none of the complete and relevant passages","ok":true,"why":"Complete evidence was present and the model introduced an unsupported claim, which is a generation-side hallucination."},
+{"t":"Wrong answers began the day the index was rebuilt with a different chunk size","ok":false,"why":"The timing points at the indexing change, so retrieval output should be inspected before blaming generation."}
+],
+"takeaway":"Right evidence in context plus wrong output means generation; missing evidence means retrieval.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"}
+]

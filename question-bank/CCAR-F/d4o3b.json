@@ -1,0 +1,296 @@
+[
+{"objective":"4.3","scenario":6,"angle":"which extraction defect a strict schema prevents","difficulty":"easy",
+"stem":"A team is about to enable strict tool use on its invoice extraction tool and asks which current complaint it can expect to disappear. Each complaint below was logged last week, and nothing else in the pipeline will change. Which two does strict mode resolve? (Select TWO.)",
+"options":[
+{"t":"Line item amounts sometimes do not add up to the extracted total","ok":false,"why":"Both values can be valid numbers while disagreeing, which a schema cannot check."},
+{"t":"The quantity field sometimes arrives as the string \"two\" instead of a number","ok":true,"why":"Strict mode makes tool input follow the declared types, so a string cannot appear where an integer is required."},
+{"t":"Records sometimes arrive with no currency field, although the schema lists it as required","ok":true,"why":"A strict tool call follows the schema, so a required property cannot be left out of the input."},
+{"t":"The vendor's address sometimes lands in the field meant for the customer's address","ok":false,"why":"Both are strings, so the swapped placement satisfies the schema completely."},
+{"t":"The due date sometimes repeats the issue date when both are printed","ok":false,"why":"A wrong but well-formed date passes validation. This is a reading error."}
+],
+"takeaway":"Strict schemas guarantee shape and types, not correct values.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"},
+
+{"objective":"4.3","scenario":6,"angle":"normalization rules alongside schema for inconsistent formats","difficulty":"medium",
+"stem":"Contracts give amounts as \"EUR 1.200,50\", \"$1,200.50\" or \"1.2k\". The schema declares amount as a number. Output is always valid, yet some values are off by a factor of a thousand. Source formats are too varied to parse in code before the model sees them. What should you add?",
+"options":[
+{"t":"A minimum and maximum on the amount field so that implausible values are rejected","ok":false,"why":"Structured outputs do not support numeric constraints, and a range would not tell the model how to read separators."},
+{"t":"A change of amount to a string field so the original text is kept unchanged","ok":false,"why":"Downstream systems need a number, so this moves the interpretation problem to them."},
+{"t":"Prompt rules for reading separators and suffixes, plus a currency field","ok":true,"why":"The schema fixes the type, and explicit normalization rules tell the model how to convert each source style into it."},
+{"t":"A retry that fires whenever the response fails to validate against the schema","ok":false,"why":"The wrong values already validate, so this retry would never run."}
+],
+"takeaway":"Pair a strict schema with written rules for converting messy source formats.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":6,"exhibit":{"title": "Request error", "lang": "json", "code": "{\"type\": \"error\",\n \"error\": {\n  \"type\": \"invalid_request_error\",\n  \"message\": \"discount_percent: maximum,\\n    minimum are not supported\"}}"},
+"angle":"numeric bounds unsupported in strict schema","difficulty":"medium",
+"stem":"A developer adds \"minimum\": 0 and \"maximum\": 100 to a discount_percent field in a strict extraction tool. The next request fails with a 400 error that names these keywords. The business still requires out-of-range discounts to be caught before records are saved. What should the developer do?",
+"options":[
+{"t":"Remove the bounds, describe the range in the field, and check it in code","ok":true,"why":"The strict schema subset rejects numeric constraints, so the description guides the model and code enforces the rule."},
+{"t":"Keep the bounds and turn strict off so the API enforces them as ordinary JSON Schema","ok":false,"why":"Without strict mode the keywords are not enforced on the output, and type conformance is lost too."},
+{"t":"Replace the number with an enum listing every integer from 0 to 100","ok":false,"why":"It bloats the schema and forbids legitimate fractional discounts, to imitate a check code can do simply."},
+{"t":"Retry the same request with backoff until the schema is accepted by the service","ok":false,"why":"A 400 for an unsupported keyword is deterministic, so an unchanged request fails every time."}
+],
+"takeaway":"Enforce ranges in your own code, not in the strict schema.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":6,"angle":"unknown keys modeled as array of pairs","difficulty":"hard",
+"stem":"Product datasheets list technical attributes whose names are not known in advance. The schema declares attributes as an object with additionalProperties false and no listed properties. Every record returns \"attributes\": {}. A downstream loader can accept any structure you choose. What is the best fix?",
+"exhibit":{"title":"Schema fragment","lang":"json","code":"\"attributes\": {\n  \"type\": \"object\",\n  \"properties\": {},\n  \"additionalProperties\": false\n}"},
+"options":[
+{"t":"Set additionalProperties to true so the model can add whatever keys it finds","ok":false,"why":"Structured outputs reject any value other than false, so the request would return an error."},
+{"t":"Use an array of objects, each with a name string and a value string","ok":true,"why":"The keys become data, so any attribute can be reported while every object in the schema stays closed."},
+{"t":"List the hundred most common attribute names as optional properties","ok":false,"why":"This would suit a fixed vocabulary. Here names are unknown, so rare attributes would be silently lost."},
+{"t":"Add a prompt instruction telling Claude to fill the attributes object with all it finds","ok":false,"why":"The schema permits no keys at all, so an instruction cannot put anything into the object."}
+],
+"takeaway":"When keys are unknown, return key and value pairs in an array.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":6,"angle":"field descriptions separate two confusable dates","difficulty":"medium",
+"stem":"Lease agreements print a signature date and a commencement date. The schema has one field, effective_date, with no description, and extractions pick either date depending on layout. The business means the day the tenant's obligations start. What is the most direct fix?",
+"options":[
+{"t":"Make effective_date nullable so the model can decline to answer when two dates appear","ok":false,"why":"Both documents contain the needed date, so returning null discards information the model could extract."},
+{"t":"Require the date format YYYY-MM-DD using a string format on the field","ok":false,"why":"A date format fixes how the value is written, not which printed date is chosen."},
+{"t":"Force the extraction tool with tool_choice so the field is filled each time","ok":false,"why":"The field is already filled. The problem is which of two dates goes into it."},
+{"t":"Rename it commencement_date and describe what counts and what does not","ok":true,"why":"A precise name and description tell the model which date is wanted and rule out the signature date."}
+],
+"takeaway":"Field names and descriptions are part of the prompt, so make them unambiguous.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"4.3","scenario":6,"angle":"separate tools per type versus one giant schema","difficulty":"hard",
+"stem":"One extraction tool covers invoices, contracts and resumes through 60 nullable fields. Evaluations show resume records filled with contract fields. The document type is not known before the call, and exactly one extraction is needed per document. The model in use accepts forced tool use. Which design is best?",
+"options":[
+{"t":"Three focused tools, one per type, with tool_choice any on the call","ok":true,"why":"Each schema holds only relevant fields, and any guarantees a call while the model picks the matching type."},
+{"t":"Keep one tool and add a document_type enum as its first property","ok":false,"why":"It records the type but still shows 60 fields, so irrelevant ones remain available to fill."},
+{"t":"Three tools with tool_choice auto, so the model may skip unclear documents","ok":false,"why":"One extraction is required per document, and auto allows a text reply with no extraction."},
+{"t":"Force the invoice tool first, then retry with another tool if the result looks empty","ok":false,"why":"A forced invoice schema invites invented invoice data, and emptiness is an unreliable way to detect type."}
+],
+"takeaway":"Split unrelated document types into separate schemas and let the model choose.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"4.3","scenario":1,"exhibit":{"title": "Recent routing log", "lang": "text", "code": "message                          intent recorded\n\"this jacket is wrong\"           exchange\n\"this jacket is wrong\"           complaint\n\"not what I wanted, honestly\"    refund"},
+"angle":"unclear enum value for ambiguous customer intent","difficulty":"hard",
+"stem":"A record_intent tool has an enum of refund, exchange or complaint. A program routes on it. Messages such as \"this jacket is wrong\" fit several values, and reviewers cannot tell which were guesses. Those messages should get a clarifying question, and the program can send one. What should change?",
+"options":[
+{"t":"Add an \"other\" value with a detail field for unexpected intents","ok":false,"why":"This suits intents outside the list. These messages fit listed intents, just not one of them for certain."},
+{"t":"Make the intent field optional so the model may leave it out","ok":false,"why":"A missing field does not say whether the message was ambiguous or the field was simply skipped."},
+{"t":"Add an \"unclear\" value and have the program ask a question when it appears","ok":true,"why":"An explicit value lets the model report ambiguity instead of guessing, and gives the program a clear trigger."},
+{"t":"Add a confidence number from 0 to 1 and ask a question below 0.8","ok":false,"why":"The threshold rests on self-rated scores that need calibration, while the need is a simple ambiguous signal."}
+],
+"takeaway":"Give the model an explicit way to say the input is ambiguous.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":1,"angle":"strict mode for correctly typed refund arguments","difficulty":"easy",
+"stem":"Logs show the agent sometimes calls process_refund with amount as \"45.00 USD\" or leaves out the order identifier, and the backend throws an error. The agent then corrects itself on a second try. The team wants these malformed calls to stop occurring. What is the most reliable change?",
+"options":[
+{"t":"Return a clearer error from the backend so the second attempt succeeds","ok":false,"why":"This improves recovery but leaves the malformed first call happening."},
+{"t":"Set strict to true on the tool, with typed and required parameters","ok":true,"why":"Strict tool use makes the input follow the schema, so wrong types and missing required fields are prevented."},
+{"t":"Add examples of correct process_refund calls to the system prompt","ok":false,"why":"Examples make good calls more likely but do not guarantee types or presence."},
+{"t":"Set tool_choice to any on every turn so arguments are produced with care","ok":false,"why":"This forces a call on every turn and does nothing to constrain the argument values."}
+],
+"takeaway":"Use strict tool use when a backend needs correctly typed arguments.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"},
+
+{"objective":"4.3","scenario":1,"angle":"refusal can break the structured output shape","difficulty":"medium",
+"stem":"A service summarizes each closed case using structured outputs, then loads the JSON. One response returned HTTP 200 but the parse step crashed. The response summary is shown. The crash handler currently resends the identical request until parsing works, and it has now run forty times. What is wrong?",
+"exhibit":{"title":"Response summary","lang":"json","code":"{\"stop_reason\": \"refusal\",\n \"content\": [\n  {\"type\": \"text\",\n   \"text\": \"I can't help with that.\"}\n ]}"},
+"options":[
+{"t":"The schema is too strict, so loosening the required fields would let this case parse","ok":false,"why":"The model declined the request. No change to required fields turns a refusal into a summary."},
+{"t":"The response was truncated, so max_tokens should be raised before each resend","ok":false,"why":"Truncation reports max_tokens as the stop reason. This response stopped with a refusal."},
+{"t":"The handler should check stop_reason and route refusals out, not resend","ok":true,"why":"A refusal need not match the schema, and repeating the same request is likely to refuse again."},
+{"t":"Structured outputs were not applied, since applied schemas cannot yield plain text","ok":false,"why":"A schema does not override a refusal, so plain text here does not show the setting was ignored."}
+],
+"takeaway":"Check stop_reason before parsing, and do not blindly retry refusals.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.3","scenario":2,"exhibit":{"title": "Tool input from the failing run", "lang": "json", "code": "{\"class_name\": \"InvoiceTable\",\n \"file_name\": \"invoice_table.tsx\"}"},
+"angle":"read JSON properties by key, not position","difficulty":"easy",
+"stem":"A code generation helper gets a component spec through strict tool use, then reads the input's values by position: the first becomes the file name, the second the class name. It works for weeks, then writes a file named after the class. Both values are present and correct. What should you fix?",
+"options":[
+{"t":"Read each value by its key name, whatever position it happens to have in the object","ok":true,"why":"Properties of strict tool inputs can appear in any order, so position-based reading is unsafe."},
+{"t":"Reorder the schema so the file name property is declared before the class name","ok":false,"why":"Declaration order is not guaranteed to be kept in strict tool inputs."},
+{"t":"Add a prompt instruction to emit properties in the order the schema lists them","ok":false,"why":"This asks for an ordering the contract does not promise, leaving the same fragility."},
+{"t":"Make both properties optional so the model can order them freely","ok":false,"why":"Optional fields do not fix order and add the risk of a missing value."}
+],
+"takeaway":"JSON objects are read by key, never by position.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":2,"angle":"output format versus strict tool for final answer","difficulty":"medium",
+"stem":"A script asks Claude one question about a diff that is already in the prompt, and needs the final reply as JSON with fields summary and risk. No tools need to run. A developer is writing a fake emit_result tool just to get structure. What is the simplest suitable approach?",
+"options":[
+{"t":"Keep the fake tool and set tool_choice to any so that it is called","ok":false,"why":"It works on models that accept forced use, but adds a tool round that nothing needs."},
+{"t":"Set output_config.format to a JSON schema and parse the text reply","ok":true,"why":"JSON outputs constrain the final response itself, which fits a single answer with no actions to take."},
+{"t":"Ask for JSON in the system prompt and strip any surrounding prose in code","ok":false,"why":"This gives no schema guarantee and reintroduces parsing failures."},
+{"t":"Prefill the assistant turn with an opening brace to force a JSON reply","ok":false,"why":"Prefilling the last assistant turn is not supported on current models and returns an error."}
+],
+"takeaway":"Use JSON outputs for a shaped answer and strict tools for shaped arguments.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.3","scenario":2,"angle":"first request slow while schema compiles","difficulty":"medium",
+"stem":"A team adds a large JSON output schema to its scaffolding generator. The first request after deploying a changed schema takes noticeably longer than usual, then later requests with the same schema are quick again. Output is correct every time and no errors appear. What explains this?",
+"options":[
+{"t":"The model is rereading its own earlier answers to learn the new output shape","ok":false,"why":"The API is stateless and earlier answers are not consulted unless they are sent."},
+{"t":"Schema validation fails on the first try and the API retries it silently","ok":false,"why":"Nothing in the evidence shows a failure. The delay is the documented compile step."},
+{"t":"The API first compiles a new schema into a grammar, then caches it for later calls","ok":true,"why":"Compilation happens before generation and the compiled schema is cached, so later calls skip the cost."},
+{"t":"Large schemas are placed in a slower queue until usage volume grows","ok":false,"why":"No such queue exists. The extra time comes from preparing the schema."}
+],
+"takeaway":"Expect one-time compile latency whenever a structured output schema changes.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":3,"angle":"evidence quote field makes claims checkable","difficulty":"medium",
+"stem":"The document analysis subagent returns claims with a document title. Spot checks find a few claims that the named document does not actually state, and checking one means rereading the whole file. The coordinator wants unsupported claims caught cheaply by code. What should each finding include?",
+"options":[
+{"t":"A verbatim quote and its location, so code can confirm the text exists","ok":true,"why":"An exact quote can be matched against the file, which exposes invented support without another model call."},
+{"t":"A confidence score from the subagent so low scoring claims can be removed","ok":false,"why":"Self-rated scores are not evidence, and a confidently stated unsupported claim would pass."},
+{"t":"A longer explanation of why the document supports the claim in question","ok":false,"why":"More model prose cannot be checked by code and can rationalize an unsupported claim."},
+{"t":"A boolean field named verified that the subagent sets after rechecking","ok":false,"why":"The same agent grades itself, and a boolean gives the coordinator nothing to verify."}
+],
+"takeaway":"Ask for quotable evidence that a program can check against the source.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":3,"angle":"free text when the vocabulary is genuinely open","difficulty":"hard",
+"stem":"Each finding records the research method of its source. A developer wants an enum of survey, experiment and case study. Topics range from medicine to archaeology, methods vary without limit, nothing in code branches on the value, and writers quote it in the report. What should the field be?",
+"options":[
+{"t":"An enum of the three methods, requiring the closest match for every source","ok":false,"why":"Forcing the closest match misreports methods such as excavation or meta-analysis in the final report."},
+{"t":"An enum of the three methods plus \"other\", with a companion detail string","ok":false,"why":"This would win if code routed on the value. Here the report only quotes it, so two fields add nothing."},
+{"t":"A string with a short description and a few examples of methods","ok":true,"why":"The values are open ended and only read by writers, so a described string captures them faithfully."},
+{"t":"An enum of fifty methods gathered from earlier research runs","ok":false,"why":"A long list still misses methods from new fields and makes the choice harder."}
+],
+"takeaway":"Use enums for values code depends on, and text for open vocabularies.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":3,"angle":"citations cannot combine with JSON output format","difficulty":"medium",
+"stem":"A developer turns on the Citations feature for the documents given to the analysis subagent and also sets output_config.format with a findings schema. Every request now returns a 400 error. The coordinator still needs structured findings that point back to passages. What should the developer do?",
+"options":[
+{"t":"Raise max_tokens so that the citations and the JSON both fit in one response","ok":false,"why":"The error is about an unsupported combination, not about length."},
+{"t":"Keep both and retry, since the error clears once the schema is compiled","ok":false,"why":"The request is rejected as invalid every time, so retrying cannot help."},
+{"t":"Keep citations and describe the JSON shape in a tool without strict mode","ok":false,"why":"It may run, but it gives up the schema guarantee the coordinator depends on for its pipeline."},
+{"t":"Drop Citations here and add quote and location fields to the schema","ok":true,"why":"The two features are incompatible, and schema fields can carry the passage references while keeping guaranteed structure."}
+],
+"takeaway":"Do not combine Citations with a JSON output format.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.3","scenario":4,"angle":"oneOf unsupported, use anyOf","difficulty":"easy",
+"stem":"A strict tool that records code dependencies declares its target with oneOf, offering either a module object or an external package object. The API returns a 400 error citing the schema. The two shapes must both remain allowed. What is the right change?",
+"options":[
+{"t":"Replace oneOf with anyOf, keeping the same two object shapes as the two alternatives","ok":true,"why":"oneOf is not supported in structured outputs, while anyOf expresses the same alternative here."},
+{"t":"Merge both shapes into one object in which every property is optional","ok":false,"why":"It loses the distinction and lets mixed or empty targets pass."},
+{"t":"Describe the two shapes in the tool description and use a plain string","ok":false,"why":"A string gives up structure that the supported anyOf keeps."},
+{"t":"Use allOf over the two shapes so that both sets of rules are applied","ok":false,"why":"allOf demands both at once, and conflicting schemas are rejected."}
+],
+"takeaway":"Express alternatives with anyOf in strict schemas.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":4,"angle":"recursive tree flattened with parent references","difficulty":"hard",
+"stem":"The agent must return a legacy system's module hierarchy, nested to an unknown depth, through a strict tool. A schema that references itself through $defs is rejected with a 400 error. Downstream code can rebuild a tree from any structure, and complete depth is required. What should the schema be?",
+"options":[
+{"t":"Three hand-written nesting levels, with deeper modules folded into the third","ok":false,"why":"This would suit a known shallow limit. Depth is unknown and must be complete."},
+{"t":"A flat array of modules, where each entry names its parent module by identifier","ok":true,"why":"Recursion is unsupported, and parent references express any depth in a flat list that code can rebuild."},
+{"t":"A single string holding the whole tree as indented text for code to parse","ok":false,"why":"It abandons the structure guarantee and needs a fragile parser."},
+{"t":"The same recursive schema with strict turned off, validated by hand afterwards","ok":false,"why":"It gives up conformance when a flat schema meets the need under strict mode."}
+],
+"takeaway":"Represent arbitrary-depth trees as flat lists with parent links.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":4,"exhibit":{"title": "Forwarded tool schema", "lang": "json", "code": "\"owner\": {\n  \"type\": \"string\",\n  \"nullable\": true\n}"},
+"angle":"nonstandard schema keyword breaks strict tool","difficulty":"medium",
+"stem":"The agent forwards an MCP server's tool definitions to the Messages API and recently set strict to true on them. One tool now causes a 400 error that names the keyword nullable in its schema. The server is maintained by another team. What should your integration do?",
+"options":[
+{"t":"Keep sending the schema unchanged and add the keyword to the system prompt","ok":false,"why":"The API rejects the request before the model runs, so prompt text cannot help."},
+{"t":"Delete every optional property from all schemas before forwarding them","ok":false,"why":"This removes real parameters to fix a single unsupported keyword."},
+{"t":"Rewrite it before forwarding, using a type list that includes null","ok":true,"why":"nullable is not standard JSON Schema, and a type list with null expresses the same meaning in a supported way."},
+{"t":"Retry without tools on a 400 so that the agent can continue answering","ok":false,"why":"The agent would lose its tool capability to hide a fixable schema defect."}
+],
+"takeaway":"Clean nonstandard keywords from schemas before using them with strict tools.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":5,"angle":"string length limits accepted but not enforced","difficulty":"medium",
+"stem":"The review schema sets maxLength 200 on each finding message because the pull request tool truncates longer comments. Requests succeed, yet some messages run to 400 characters. Developers need complete, readable comments. What explains this and what should you do?",
+"options":[
+{"t":"The API accepts maxLength but does not enforce it, so state the limit and check lengths","ok":true,"why":"The model is not constrained by the keyword, so guidance plus a code check and rewrite request is needed."},
+{"t":"The schema is stale in cache, so change its name to force recompilation and enforcement","ok":false,"why":"Recompiling would not enforce a length keyword, which structured outputs ignore."},
+{"t":"Strict mode is off, so turning it on will make the API cut messages at 200 characters","ok":false,"why":"Strict mode does not enforce string lengths, and cutting text would not give readable comments."},
+{"t":"The limit counts tokens rather than characters, so lower maxLength to about 50","ok":false,"why":"The keyword is not measured in tokens. It is simply not enforced."}
+],
+"takeaway":"Check string lengths in your own code.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":5,"angle":"reasoning field declared before the verdict","difficulty":"hard",
+"stem":"A JSON output schema declares a required verdict enum first and a required justification second. Reviews often give a verdict that the justification then argues against. Both fields must stay, the pipeline reads them by key, and the team does not want a second request. What is the best change?",
+"options":[
+{"t":"Keep the order and ask the model in the prompt to be consistent across fields","ok":false,"why":"The verdict is still written before any analysis, which is what allows the mismatch."},
+{"t":"Make justification optional and keep the required verdict as the first property","ok":false,"why":"It hides the disagreement by dropping the reasoning that reviewers need."},
+{"t":"Declare justification before verdict in the schema's properties","ok":true,"why":"Required properties follow schema order in JSON outputs, so the analysis is written first and the verdict follows from it."},
+{"t":"Add a second call that rewrites the justification to match the given verdict","ok":false,"why":"It adds the unwanted request and rationalizes a verdict that may be wrong."}
+],
+"takeaway":"Put analysis fields ahead of the conclusions that depend on them.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":5,"angle":"max_tokens truncation yields incomplete findings JSON","difficulty":"medium",
+"stem":"Large pull requests sometimes make the parse step fail, while small ones never do. The review uses a JSON output schema. In the failing runs the reply ends partway through the findings array, and stop_reason is max_tokens. What is the appropriate fix?",
+"options":[
+{"t":"Repair the text by appending closing brackets and posting the findings parsed","ok":false,"why":"The review would silently miss findings from the part that was never generated."},
+{"t":"Simplify the schema to a single string so that truncated output still parses","ok":false,"why":"Truncation still happens, and a cut string hides that the review is incomplete."},
+{"t":"Add an instruction to the prompt to always close the JSON properly","ok":false,"why":"A token limit stops generation regardless of instructions."},
+{"t":"Raise max_tokens or review fewer files per request, and check stop_reason","ok":true,"why":"The output was cut by the limit, so it needs more room or less work, and the check catches recurrences."}
+],
+"takeaway":"A schema cannot protect output that is cut off by the token limit.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.3","scenario":5,"angle":"make always-available review fields required","difficulty":"hard",
+"stem":"A findings schema marks file and line as optional. Every finding comes from a diff that carries file names and line numbers, yet about 8% of findings omit the line, so their inline comments cannot be posted. No finding is about the pull request as a whole. What should change?",
+"options":[
+{"t":"Mark both file and line as required fields in the schema used for each finding item","ok":true,"why":"The data is always available in the diff, so requiring it costs nothing and removes the omission."},
+{"t":"Make line nullable and required so the model can say when it has none","ok":false,"why":"This suits findings without a location. Here every finding has one, so null would invite skipping."},
+{"t":"Keep line optional and post findings without one as a general comment","ok":false,"why":"It accepts avoidable data loss and makes developers hunt for the location."},
+{"t":"Keep line optional and ask for line numbers more forcefully in the prompt","ok":false,"why":"Guidance may help, but the schema would still allow the omission that requiring prevents."}
+],
+"takeaway":"Require fields that the input always provides.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":5,"exhibit":{"title": "Posted suggestions", "lang": "text", "code": "finding 3   suggested_fix: \"N/A\"\nfinding 7   suggested_fix: \"none\"\nfinding 9   suggested_fix: \"No fix needed\""},
+"angle":"sentinel strings for missing fix versus null","difficulty":"medium",
+"stem":"suggested_fix is a required string. When no fix applies, the model writes \"N/A\", \"none\" or \"No fix needed\", and the script posts these as code suggestions. Fixes are genuinely absent for some findings. What is the best schema change?",
+"options":[
+{"t":"Filter out a list of known placeholder phrases before posting suggestions","ok":false,"why":"New phrasings will slip past the list and be posted as suggestions."},
+{"t":"Make suggested_fix nullable, and describe in the field when to use null","ok":true,"why":"Absence gets one machine-readable value, so the script can skip the suggestion reliably."},
+{"t":"Require the exact string \"N/A\" through a prompt instruction about missing fixes","ok":false,"why":"A magic string relies on compliance and still looks like a real value in a string field."},
+{"t":"Remove suggested_fix and let developers work out repairs from the issue text","ok":false,"why":"It discards useful fixes for the many findings that do have them."}
+],
+"takeaway":"Represent absence with null, not with placeholder text.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"4.3","scenario":5,"angle":"empty findings array cannot show what was skipped","difficulty":"hard",
+"stem":"The review returns a findings array, and an empty array passes the gate. The team learns that for one pull request the reviewer could not read a generated binary and a truncated diff, and returned an empty array, so it looked clean. Which two schema and gate changes close this gap? (Select TWO.)",
+"options":[
+{"t":"Require a files_not_reviewed array, with a reason for each skipped file","ok":true,"why":"Coverage becomes explicit data, so a clean result and an unexamined file no longer look alike."},
+{"t":"Require at least one finding by setting minItems to 1 on the findings array","ok":false,"why":"This pressures the model to invent a problem in genuinely clean changes."},
+{"t":"Fail or flag the gate when files_not_reviewed is not empty","ok":true,"why":"Recording gaps helps only if the gate acts on them instead of passing on empty findings."},
+{"t":"Add a confidence field and pass the gate only when confidence is high","ok":false,"why":"A self-rating does not say which files were missed and may be high regardless."},
+{"t":"Tell the model in the prompt to mention skipped files in a finding message","ok":false,"why":"Coverage mixed into findings is unreliable and hard for the gate to distinguish from defects."}
+],
+"takeaway":"Report coverage separately from findings.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":5,"angle":"promote recurring other values into the enum","difficulty":"easy",
+"stem":"Findings have a category enum with an \"other\" value and a detail string. After a month, 40% of findings are \"other\", and most details describe missing database migrations. Dashboards group by category, so these are invisible as a group. What should you do?",
+"options":[
+{"t":"Remove \"other\" so that each finding must pick one of the existing categories","ok":false,"why":"Migration issues would be mislabeled, which corrupts the dashboards further."},
+{"t":"Have the dashboard group findings by the wording of the detail string","ok":false,"why":"Free text varies from run to run, so grouping on it is unreliable."},
+{"t":"Add a missing_migration enum value, keeping \"other\" for the rest","ok":true,"why":"A recurring pattern has earned its own stable value, while the escape value still catches new ones."},
+{"t":"Replace the enum with free text so migration issues can name themselves","ok":false,"why":"It loses consistent grouping for every category to fix one gap."}
+],
+"takeaway":"Review \"other\" details and promote frequent patterns.",
+"source":"Exam guide"},
+
+{"objective":"4.3","scenario":5,"angle":"auto choice may return prose instead of findings","difficulty":"medium",
+"stem":"The review call offers only a report_findings tool with tool_choice auto, on a model that rejects forced tool use. In about 2% of runs Claude replies with prose such as \"No issues found\" and no tool call, and the script crashes. The pipeline is non-interactive. What should you do?",
+"options":[
+{"t":"Set tool_choice to any so that a call to report_findings is guaranteed","ok":false,"why":"This model rejects forced tool use with a 400 error, so every run would fail."},
+{"t":"Ask for the tool in the prompt and handle a missing call with one follow-up","ok":true,"why":"An explicit request raises compliance, and code still covers the case where no call arrives."},
+{"t":"Treat any reply without a tool call as a clean review and pass the gate","ok":false,"why":"Prose could describe real problems, so this silently passes risky changes."},
+{"t":"Parse the prose reply with a second model call and merge both formats","ok":false,"why":"It adds a second path and cost when asking for the tool addresses the cause."}
+],
+"takeaway":"With auto, request the tool explicitly and check that it was called.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"}
+]

@@ -1,0 +1,312 @@
+[
+ {
+  "objective": "3.6",
+  "angle": "single fixed lookup favors a direct API call",
+  "difficulty": "medium",
+  "stem": "One web application needs the current account balance on every chat turn before Claude replies. No other system needs this lookup, the billing API is stable and documented, and each extra model round trip is noticeable to users. How should the integration be built?",
+  "options": [
+   {
+    "t": "Call the billing API from application code and put the balance in the request",
+    "ok": true,
+    "why": "The need is fixed and known before the model runs, so code can fetch it with no tool round trip or extra server."
+   },
+   {
+    "t": "Wrap the billing API in an MCP server and let the model call its balance tool",
+    "ok": false,
+    "why": "This helps when several clients share an integration. Here it adds a server and a model round trip for data always needed."
+   },
+   {
+    "t": "Define a balance tool in the request and have Claude call it on each turn",
+    "ok": false,
+    "why": "A tool is right when the model must decide whether to look something up. It is needed every time, so the round trip is waste."
+   },
+   {
+    "t": "Hand the question to a billing agent that fetches and explains the balance",
+    "ok": false,
+    "why": "A second model adds latency and cost to what is a single deterministic read."
+   }
+  ],
+  "takeaway": "If the data is always needed and known up front, fetch it in code.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview"
+ },
+ {
+  "objective": "3.6",
+  "angle": "prefer an authenticated CLI for a shell-capable agent",
+  "difficulty": "easy",
+  "stem": "A platform team's coding agent runs in a sandboxed developer container with shell access and an already authenticated cloud provider CLI scoped to a test account. The agent occasionally lists resources and reads logs. A developer proposes adding a large MCP server for the same cloud provider. Context use is already a concern. What should you recommend?",
+  "options": [
+   {
+    "t": "Add the MCP server so that each cloud operation has its own typed definition",
+    "ok": false,
+    "why": "Typed tools can help, but a large server adds many definitions for operations the agent rarely performs and can already do."
+   },
+   {
+    "t": "Let the agent use the CLI it already has, within the existing sandbox and scope",
+    "ok": true,
+    "why": "It covers the occasional tasks without adding tool definitions, and the test-account scope already bounds what it can do."
+   },
+   {
+    "t": "Write a custom HTTP client tool that calls the provider's REST endpoints",
+    "ok": false,
+    "why": "This rebuilds what the CLI already does, including authentication, and adds code to maintain."
+   },
+   {
+    "t": "Create a separate cloud agent that receives requests and reports back results",
+    "ok": false,
+    "why": "Delegating a few list and log commands to another agent adds a model hop with no new capability."
+   }
+  ],
+  "takeaway": "A CLI already present and scoped is often the most context-efficient connection.",
+  "source": "https://code.claude.com/docs/en/costs"
+ },
+ {
+  "objective": "3.6",
+  "angle": "independent reasoning partner calls for agent handoff",
+  "difficulty": "medium",
+  "stem": "A company's procurement assistant must get freight quotes from a logistics partner. The partner runs its own AI agent over private pricing rules, asks clarifying questions about cargo, and may take an hour while a human checks capacity. The partner will not expose internal systems. Which connection mechanism fits?",
+  "options": [
+   {
+    "t": "A synchronous tool that calls the partner and blocks until a quote is returned",
+    "ok": false,
+    "why": "A blocking call cannot comfortably last an hour or carry the back-and-forth of clarifying questions."
+   },
+   {
+    "t": "Direct API access to the partner's pricing database from the procurement assistant",
+    "ok": false,
+    "why": "The partner will not expose its systems, and raw data would still lack its pricing judgment."
+   },
+   {
+    "t": "An asynchronous agent-to-agent handoff with a task identifier and status updates",
+    "ok": true,
+    "why": "The work needs the partner's own reasoning, multiple exchanges and a long wait, all behind the partner's boundary."
+   },
+   {
+    "t": "A copy of the partner's pricing rules placed in the assistant's system prompt",
+    "ok": false,
+    "why": "The rules are private and capacity still needs checking, so local estimates would not be quotes."
+   }
+  ],
+  "takeaway": "Hand off to another agent when the other side owns reasoning, data and long-running work.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "3.6",
+  "angle": "keep credentials in a tool server, outside the sandbox",
+  "difficulty": "hard",
+  "stem": "An agent that processes uploaded files runs code in a sandbox and must update tickets in a helpdesk. Uploaded files are untrusted and may contain instructions aimed at the agent. The helpdesk offers a CLI that reads an API token from an environment variable. Security requires that the agent never be able to read that token. What should you choose?",
+  "options": [
+   {
+    "t": "Install the CLI in the sandbox and set the token variable when the session starts",
+    "ok": false,
+    "why": "Any code in the sandbox can print the environment variable, so an injected instruction could read and leak the token."
+   },
+   {
+    "t": "Install the CLI and add a rule in the system prompt against revealing the token",
+    "ok": false,
+    "why": "A prompt instruction does not stop code from reading the variable, and the requirement is that the agent cannot read it."
+   },
+   {
+    "t": "Store the token in a file inside the sandbox that has restrictive permissions",
+    "ok": false,
+    "why": "A process the agent runs as the same user can read the file, so the exposure remains."
+   },
+   {
+    "t": "Expose ticket updates as a tool served outside the sandbox that holds the token",
+    "ok": true,
+    "why": "The agent sends only the update request. The credential stays in a process the agent's code cannot inspect."
+   }
+  ],
+  "takeaway": "When code must never see a secret, keep the call that uses it outside the sandbox.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "3.6",
+  "angle": "explicit handles carry state across stateless MCP calls",
+  "difficulty": "medium",
+  "stem": "A team is building an MCP server that lets Claude assemble an insurance quote over several calls: create a draft, add drivers, add vehicles, then price it. A developer plans to keep \"the current draft\" in server memory tied to the client connection. The server will run behind a load balancer. What should you specify?",
+  "options": [
+   {
+    "t": "Return a draft identifier from creation and require it on each later call",
+    "ok": true,
+    "why": "MCP treats each request independently, so state is named explicitly and stored where any server instance can find it."
+   },
+   {
+    "t": "Configure the load balancer so each client always reaches the same instance",
+    "ok": false,
+    "why": "Stickiness hides the problem until an instance restarts, and the protocol does not promise a lasting session to tie state to."
+   },
+   {
+    "t": "Have the model resend the entire draft contents as arguments on every call",
+    "ok": false,
+    "why": "This avoids server state but wastes tokens and lets the model alter or drop fields while copying them."
+   },
+   {
+    "t": "Replace the four tools with one tool that accepts the complete quote at once",
+    "ok": false,
+    "why": "This works only if everything is known up front, while the flow gathers drivers and vehicles step by step."
+   }
+  ],
+  "takeaway": "Carry multi-call state in explicit handles, not in the connection.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "3.6",
+  "angle": "MCP connector for remote tools from Messages API",
+  "difficulty": "medium",
+  "stem": "A small team calls the Messages API directly, with no agent framework. They need Claude to use tools from a vendor's publicly reachable MCP server over Streamable HTTP. They use only its tools, with a bearer token, and want to avoid writing and running an MCP client. What should they use?",
+  "options": [
+   {
+    "t": "An MCP client library in their backend that converts each tool to an API tool",
+    "ok": false,
+    "why": "This works and gives more control, but it is exactly the client code they want to avoid for a tools-only remote server."
+   },
+   {
+    "t": "The API's MCP connector, listing the server and enabling a matching toolset",
+    "ok": true,
+    "why": "The server is remote, public and tools-only, which is what the connector supports without any client code."
+   },
+   {
+    "t": "Hand-written tool definitions that mirror the vendor's tools and call its REST API",
+    "ok": false,
+    "why": "This duplicates the vendor's server and must be updated whenever its tools change."
+   },
+   {
+    "t": "A local stdio bridge process that the API connects to on their own machine",
+    "ok": false,
+    "why": "The API cannot connect to a local stdio process, and no bridge is needed for a public HTTP server."
+   }
+  ],
+  "takeaway": "For tools on a public remote MCP server, the API connector avoids running a client.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+ },
+ {
+  "objective": "3.6",
+  "angle": "connector limits require own client for local resources",
+  "difficulty": "hard",
+  "stem": "An on-premises document assistant must use an MCP server that runs as a local stdio process next to the data. The app also needs to attach specific MCP resources chosen by the user in its interface. A teammate suggests the Messages API MCP connector to avoid client code. What should you do?",
+  "options": [
+   {
+    "t": "Use the connector and give the model a tool that returns resource contents",
+    "ok": false,
+    "why": "The connector still cannot reach a stdio process, and a model-called tool would not give users direct control of attachments."
+   },
+   {
+    "t": "Expose the server publicly over HTTP and then use the connector for resources",
+    "ok": false,
+    "why": "This moves on-premises data access onto the internet, and the connector supports tool calls rather than resources."
+   },
+   {
+    "t": "Run an MCP client in the application and feed resources into the messages",
+    "ok": true,
+    "why": "The connector supports only tool calls on publicly reachable HTTP servers. A client of their own handles stdio and resources."
+   },
+   {
+    "t": "Copy the documents into the system prompt and drop the MCP server entirely",
+    "ok": false,
+    "why": "This discards the existing integration and the user's selection, and may not fit for a document collection."
+   }
+  ],
+  "takeaway": "Local servers or non-tool primitives need your own MCP client.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+ },
+ {
+  "objective": "3.6",
+  "angle": "job handle pattern for long-running operations",
+  "difficulty": "medium",
+  "stem": "Claude triggers a data-warehouse export that takes 5 to 40 minutes. The current tool call waits for completion. The exhibit shows what happens. The export service already offers endpoints to submit a job and to check its status. Which redesign is best?",
+  "exhibit": {
+   "title": "Trace",
+   "lang": "text",
+   "code": "10:00:00 tool_use    export_orders(range=\"2025\")\n10:05:00 tool_result is_error: request timed out\n10:05:04 tool_use    export_orders(range=\"2025\")\n10:05:05 warehouse   2 identical jobs running"
+  },
+  "options": [
+   {
+    "t": "Raise the client timeout to one hour so the single call can finish",
+    "ok": false,
+    "why": "A held connection for 40 minutes is fragile, blocks the agent, and any drop again leaves the outcome unknown."
+   },
+   {
+    "t": "Return an error message that tells the model not to call the export again",
+    "ok": false,
+    "why": "This prevents the duplicate but leaves no way to learn whether the first job finished or where its output is."
+   },
+   {
+    "t": "Split the export into monthly calls so that each one finishes before timeout",
+    "ok": false,
+    "why": "Run times vary and may still exceed five minutes, and it changes the output into pieces that need merging."
+   },
+   {
+    "t": "Offer a submit tool that returns a job ID and a separate status-check tool",
+    "ok": true,
+    "why": "Submission returns quickly, the job runs once, and the ID lets the agent or application follow it to completion."
+   }
+  ],
+  "takeaway": "For long operations, return a handle at once and check status separately.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "3.6",
+  "angle": "deterministic remote service does not need an agent",
+  "difficulty": "easy",
+  "stem": "A design proposes that the support agent hand off to a new \"currency agent\", a second Claude instance, whenever an amount must be converted. The conversion is a call to a rates service with two currency codes and a number. No judgment is involved. What should replace the design?",
+  "options": [
+   {
+    "t": "The currency agent on a smaller tier with a short, strict system prompt",
+    "ok": false,
+    "why": "This lowers the price of the extra model call but keeps a model where no reasoning is needed."
+   },
+   {
+    "t": "A conversion tool that calls the rates service and returns the exact result",
+    "ok": true,
+    "why": "A deterministic operation belongs in a tool, which is faster, cheaper and cannot miscalculate the figure."
+   },
+   {
+    "t": "A table of exchange rates in the system prompt that the agent calculates from",
+    "ok": false,
+    "why": "Prompt rates go stale and the model would be doing arithmetic that a service performs exactly."
+   },
+   {
+    "t": "A Skill that explains how to convert currencies using recent published rates",
+    "ok": false,
+    "why": "Written instructions do not supply live rates from the service or guarantee that the arithmetic is correct."
+   }
+  ],
+  "takeaway": "Use a tool for deterministic operations and reserve handoffs for work needing judgment.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "3.6",
+  "angle": "read handoff latency from trace for simple lookups",
+  "difficulty": "hard",
+  "stem": "A retail chat agent has a 4-second response target. Stock checks currently go to an inventory agent owned by the same team, which calls one database query and rephrases the row. The trace is typical. Security rules allow the chat agent read access to stock data. What should you change?",
+  "exhibit": {
+   "title": "Stock question, timings",
+   "lang": "text",
+   "code": "chat agent: decide to hand off        1.1 s\ninventory agent: plan                 1.4 s\ninventory agent: db query             0.1 s\ninventory agent: write summary        1.6 s\nchat agent: write reply               1.3 s"
+  },
+  "options": [
+   {
+    "t": "Give the chat agent a read-only stock query tool and retire the handoff",
+    "ok": true,
+    "why": "The two inventory model turns take 3 seconds around a 0.1-second query. A direct tool removes them, and access is permitted."
+   },
+   {
+    "t": "Keep the handoff but run the inventory agent on a faster tier at low effort",
+    "ok": false,
+    "why": "This shrinks the 3 seconds of overhead but leaves two model turns that add nothing to a database read."
+   },
+   {
+    "t": "Keep the handoff and stream the inventory agent's summary to the customer",
+    "ok": false,
+    "why": "Streaming changes perceived wait, but the planning turn still happens first and the full reply stays over target."
+   },
+   {
+    "t": "Keep the handoff and cache the database query results for a few minutes",
+    "ok": false,
+    "why": "The query is only 0.1 seconds, so caching it cannot help, and stock could be stale."
+   }
+  ],
+  "takeaway": "A handoff that only wraps a query costs model turns a direct tool avoids.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ }
+]

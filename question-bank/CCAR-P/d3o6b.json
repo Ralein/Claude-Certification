@@ -1,0 +1,572 @@
+[
+ {
+  "objective": "3.6",
+  "angle": "code-driven API call for a mandatory deterministic step",
+  "difficulty": "medium",
+  "stem": "A claims workflow must record every approved claim in the finance ledger exactly once, immediately after approval. The ledger has a stable API. In testing, when the model was given a ledger tool, it occasionally finished its reply without calling it. Which connection design should you use?",
+  "options": [
+   {
+    "t": "Keep the ledger tool and strengthen the instruction that it must be called",
+    "ok": false,
+    "why": "Clearer wording lowers the miss rate but cannot make a mandatory step certain."
+   },
+   {
+    "t": "Have application code call the ledger API when the approval is committed",
+    "ok": true,
+    "why": "The step is fixed and requires no judgment, so code can guarantee it runs and control its retries."
+   },
+   {
+    "t": "Move the ledger tool to an MCP server so that other workflows can use it too",
+    "ok": false,
+    "why": "This improves reuse but leaves the model deciding whether the call happens."
+   },
+   {
+    "t": "Add a second agent that reviews each conversation and posts missing entries",
+    "ok": false,
+    "why": "A model-based sweep adds cost and can itself miss or duplicate entries, for a step code can do directly."
+   }
+  ],
+  "takeaway": "Steps that must always happen belong in code, not in a tool the model may skip.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "3.6",
+  "angle": "handle state must be shared across server instances",
+  "difficulty": "medium",
+  "stem": "An MCP server returns a browser-session handle that later tool calls pass back. It was reliable until the team added instances behind a load balancer. Sessions must survive a single instance restarting. Traces show the handle itself is passed back correctly each time. What should you fix?",
+  "exhibit": {
+   "title": "Server logs",
+   "lang": "text",
+   "code": "10:02:11 inst-1 open_browser  -> handle=bs_71\n10:02:19 inst-3 click(bs_71)  -> unknown session\n10:02:24 inst-1 click(bs_71)  -> ok\n10:02:31 inst-4 type(bs_71)   -> unknown session"
+  },
+  "options": [
+   {
+    "t": "Instruct the model to create a new handle whenever a call reports unknown",
+    "ok": false,
+    "why": "A new browser session loses the logged-in page and form progress, so the task restarts and may repeat actions."
+   },
+   {
+    "t": "Pin each client to one instance with a sticky routing rule at the balancer",
+    "ok": false,
+    "why": "It reduces misses but the session still dies with that instance, which the requirement rules out."
+   },
+   {
+    "t": "Keep session state in a shared store or session service keyed by the handle",
+    "ok": true,
+    "why": "Any instance can then resolve the handle, and state no longer depends on one process staying alive."
+   },
+   {
+    "t": "Encode the whole session state into the handle that the model passes back",
+    "ok": false,
+    "why": "A live browser session cannot be serialized into an argument, and large opaque values waste context."
+   }
+  ],
+  "takeaway": "A handle only works if every instance that may receive it can resolve it.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "3.6",
+  "angle": "typed API over fragile CLI text parsing",
+  "difficulty": "hard",
+  "stem": "A nightly unattended job has Claude reconcile cloud invoices from a vendor CLI's table output. Last night's total was far too low and nothing raised an error. The vendor also offers a versioned REST API with a documented schema. What should you do?",
+  "exhibit": {
+   "title": "CLI output before and after an update",
+   "lang": "text",
+   "code": "old:  SERVICE   REGION   AMOUNT   CREDIT\n      compute   us       41200    0\nnew:  SERVICE   REGION   CREDIT   AMOUNT\n      compute   us       0        41200"
+  },
+  "options": [
+   {
+    "t": "Tell the model to verify the column headings before it totals the figures",
+    "ok": false,
+    "why": "This may catch some changes, but correctness still depends on a model interpreting a layout that carries no contract."
+   },
+   {
+    "t": "Pin the CLI version in the job image and keep parsing the table output",
+    "ok": false,
+    "why": "Pinning delays the break but leaves unversioned text as the interface, and upgrades will eventually be forced."
+   },
+   {
+    "t": "Wrap the CLI in an MCP server that passes its table output to the model",
+    "ok": false,
+    "why": "The protocol wrapper does not change the underlying unstructured output or its instability."
+   },
+   {
+    "t": "Call the versioned API from a tool that validates the response structure",
+    "ok": true,
+    "why": "A versioned schema is a stable contract, and validation turns any mismatch into a visible error instead of a wrong total."
+   }
+  ],
+  "takeaway": "For unattended numeric work, depend on a versioned interface and fail loudly.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "3.6",
+  "angle": "central remote server for many users with audit",
+  "difficulty": "medium",
+  "stem": "Two hundred engineers need Claude Code to query an internal deployment system. Security wants one place to patch the integration, per-user sign-in and a central audit log. A working prototype runs as a stdio process that each engineer installs with their own copy of a shared token. What should you do next?",
+  "options": [
+   {
+    "t": "Host it as a remote HTTP MCP server with per-user authentication and logging",
+    "ok": true,
+    "why": "One hosted service gives a single patch point, identifies each caller and records calls centrally."
+   },
+   {
+    "t": "Commit the stdio server configuration to each repository for consistent setup",
+    "ok": false,
+    "why": "This standardizes installation but each engineer still runs a local copy with a shared token and no central log."
+   },
+   {
+    "t": "Publish the stdio server as a plugin so that updates reach every engineer",
+    "ok": false,
+    "why": "Distribution gets easier, but execution, credentials and audit remain on each laptop."
+   },
+   {
+    "t": "Give engineers a wrapper CLI that reads the shared token from a secrets vault",
+    "ok": false,
+    "why": "Better secret storage still leaves one shared identity, so actions cannot be attributed to a person."
+   }
+  ],
+  "takeaway": "Shared, audited, per-user integrations fit a remote server better than local processes.",
+  "source": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "objective": "3.6",
+  "angle": "local stdio server for developer's own machine",
+  "difficulty": "easy",
+  "stem": "A developer wants Claude Code to query a SQLite test database and control a local device simulator on their laptop. Nothing should be reachable from the network, and no one else will use it. An MCP server for the simulator already exists as a command-line program. How should it be connected?",
+  "options": [
+   {
+    "t": "Host it on an internal gateway over HTTP and connect with a bearer token",
+    "ok": false,
+    "why": "A remote host cannot reach the laptop's simulator easily and creates the network exposure the developer wants to avoid."
+   },
+   {
+    "t": "Add it as a local stdio server that Claude Code launches as a subprocess",
+    "ok": true,
+    "why": "The client starts the process on the same machine and talks over standard input and output, with no listening port."
+   },
+   {
+    "t": "Run it as an HTTP server bound to all interfaces and connect to localhost",
+    "ok": false,
+    "why": "Binding to all interfaces exposes the server to the local network for no benefit."
+   },
+   {
+    "t": "Use the Messages API MCP connector with the local program as the server",
+    "ok": false,
+    "why": "The connector needs a publicly reachable HTTP server and cannot launch or reach a local process."
+   }
+  ],
+  "takeaway": "Local, single-user access to local resources is what stdio transport is for.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports"
+ },
+ {
+  "objective": "3.6",
+  "angle": "narrow in-house wrapper over broad unvetted server",
+  "difficulty": "medium",
+  "stem": "An agent needs to add comments to support tickets and nothing else. A community MCP server for the ticket system offers 40 tools including delete and bulk update, comes from an unknown publisher and auto-updates. The ticket system's comment endpoint is simple and well documented. Which connection should you choose?",
+  "options": [
+   {
+    "t": "Use the community server and enable just its comment tool by allowlist",
+    "ok": false,
+    "why": "The allowlist limits what the model calls, but unreviewed auto-updating code still runs with the ticket credential."
+   },
+   {
+    "t": "Use the community server with a token limited to comment permissions",
+    "ok": false,
+    "why": "Scoping helps, yet the unknown code still sees ticket data and the token, and can change without review."
+   },
+   {
+    "t": "Write one small tool that calls the comment endpoint with a scoped token",
+    "ok": true,
+    "why": "The need is a single simple call, so a few lines of owned code avoid third-party code and the extra surface."
+   },
+   {
+    "t": "Give the agent shell access and let it call the endpoint using curl",
+    "ok": false,
+    "why": "A shell with a token can reach every endpoint the token permits and many other things besides."
+   }
+  ],
+  "takeaway": "For one simple operation, a small owned tool can beat a large third-party server.",
+  "source": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "objective": "3.6",
+  "angle": "script bulk operations instead of per-record tool calls",
+  "difficulty": "medium",
+  "stem": "A one-time migration must retag documents using a fixed rule. The agent has an MCP tool that updates one document per call, and the document system also has a bulk API. The rule is unambiguous, and the result must be checkable afterward. What should you change?",
+  "exhibit": {
+   "title": "Run status after 20 minutes",
+   "lang": "text",
+   "code": "documents to retag : 12,000\ncompleted          : 300\ncontext used       : 71%\nIDs skipped so far : 9"
+  },
+  "options": [
+   {
+    "t": "Have the agent write and run a script that applies the rule via the bulk API",
+    "ok": true,
+    "why": "A fixed rule over many records is code's job. The script is fast, complete and checkable, and records stay out of context."
+   },
+   {
+    "t": "Spawn twenty subagents that each update 600 documents using the single tool",
+    "ok": false,
+    "why": "Parallelism speeds it up but still uses model turns for every record and keeps the skipping risk."
+   },
+   {
+    "t": "Enable context editing so old tool results are cleared during the run",
+    "ok": false,
+    "why": "This delays the context limit but still leaves about 12,000 sequential model-driven calls that can skip records."
+   },
+   {
+    "t": "Raise effort so the model tracks which IDs remain more carefully",
+    "ok": false,
+    "why": "More reasoning adds cost per call and still relies on the model as the loop counter."
+   }
+  ],
+  "takeaway": "Use the model to write the bulk operation, not to perform each iteration of it.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "objective": "3.6",
+  "angle": "handoff across organizational data boundary",
+  "difficulty": "medium",
+  "stem": "A hospital's scheduling assistant needs to know whether a patient's procedure is covered. The insurer will not release policy data or rules, but offers its own agent that returns a coverage decision with a reference number, sometimes after asking for more clinical details. Which TWO points should the integration design include? (Select TWO.)",
+  "options": [
+   {
+    "t": "Send only the details the coverage question needs, and answer follow-ups as asked",
+    "ok": true,
+    "why": "The insurer is a separate trust boundary, so minimum necessary disclosure applies to patient data."
+   },
+   {
+    "t": "Give the insurer's agent the full chart so it can avoid asking further questions",
+    "ok": false,
+    "why": "This shares far more patient information with another organization than the coverage decision actually requires."
+   },
+   {
+    "t": "Treat the reply as external input and record the reference number with the decision",
+    "ok": true,
+    "why": "Replies from another organization's agent should not be obeyed as instructions, and the reference supports later audit."
+   },
+   {
+    "t": "Let the insurer's agent call the scheduling tools so it can book approved slots",
+    "ok": false,
+    "why": "This hands an outside agent write access that the coverage question does not require."
+   },
+   {
+    "t": "Cache one decision per procedure type and reuse it for later patients",
+    "ok": false,
+    "why": "Coverage depends on the patient's policy and details, so reuse would produce wrong decisions."
+   }
+  ],
+  "takeaway": "Across organizations, share the minimum and treat the other agent's output as untrusted data.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "3.6",
+  "angle": "no handoff between agents sharing team and context",
+  "difficulty": "hard",
+  "stem": "A team built a \"writer agent\" and a \"CRM agent\". The writer asks the CRM agent for customer facts, and the CRM agent often returns the wrong account because it did not see the conversation. Both are owned by one team, use the same permissions, and each request takes a few seconds. What is the best change?",
+  "options": [
+   {
+    "t": "Require the writer to send the CRM agent the full conversation on each request",
+    "ok": false,
+    "why": "This fixes missing context but doubles tokens and keeps two model loops where there is no boundary between them."
+   },
+   {
+    "t": "Give the writer the CRM lookup tools directly and remove the second agent",
+    "ok": true,
+    "why": "Same owner, same permissions and short tasks leave no reason for a handoff, and the writer already holds the context."
+   },
+   {
+    "t": "Define a stricter handoff schema that requires an account identifier field",
+    "ok": false,
+    "why": "This would help across a real boundary, but here it keeps an extra agent that provides no isolation or expertise."
+   },
+   {
+    "t": "Add a shared memory store that both agents read and write between turns",
+    "ok": false,
+    "why": "This adds synchronization to work around a split that serves no purpose."
+   }
+  ],
+  "takeaway": "Without a boundary, specialization or parallelism to gain, give one agent the tools.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "3.6",
+  "angle": "pass explicit task context to a fresh remote agent",
+  "difficulty": "easy",
+  "stem": "An orchestrator hands billing disputes to a separate dispute agent run by another team. Nothing else is shared between the two systems. The dispute agent has its own billing access but cannot see the orchestrator's conversation. What should the handoff carry?",
+  "exhibit": {
+   "title": "Handoff exchange",
+   "lang": "text",
+   "code": "orchestrator -> dispute agent:\n  \"Please resolve the customer's issue from above.\"\ndispute agent -> orchestrator:\n  \"Which customer, and which charge?\""
+  },
+  "options": [
+   {
+    "t": "A link to the orchestrator's session so the dispute agent can read it later",
+    "ok": false,
+    "why": "The systems share nothing else, so there is no stated way for the other agent to open that session."
+   },
+   {
+    "t": "The same message with a system prompt telling the dispute agent to infer details",
+    "ok": false,
+    "why": "It cannot infer a customer or a charge that it was never given, so it would still have to ask."
+   },
+   {
+    "t": "A self-contained brief with identifiers, the disputed charge and the goal",
+    "ok": true,
+    "why": "A separate agent sees only what it is sent, so the facts and the expected result must be in the message."
+   },
+   {
+    "t": "Every message and tool result from the orchestrator's session, unfiltered",
+    "ok": false,
+    "why": "This would likely contain the facts but buries them and may pass data the other team should not receive."
+   }
+  ],
+  "takeaway": "A handoff must stand alone: identifiers, facts, goal and expected result.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "3.6",
+  "angle": "asynchronous delegation needs durable task tracking",
+  "difficulty": "hard",
+  "stem": "An assistant hands legal questions to a specialist agent whose answers can take hours because a lawyer reviews them. The current design holds the Claude request open while waiting. Deployments restart the service daily, and users lose their pending questions. What design fixes this?",
+  "options": [
+   {
+    "t": "Schedule deployments for the night so that fewer waiting requests are interrupted",
+    "ok": false,
+    "why": "Any restart or network drop still loses in-flight work, and reviews can span the night."
+   },
+   {
+    "t": "Persist a task ID and state, end the turn, and resume when the answer arrives",
+    "ok": true,
+    "why": "The pending work survives restarts, and nothing needs to stay open for hours."
+   },
+   {
+    "t": "Keep the request open with streaming so that the connection stays active",
+    "ok": false,
+    "why": "Streaming does not survive a process restart, and no tokens flow while a lawyer reviews."
+   },
+   {
+    "t": "Retry the whole request from the start whenever a restart interrupts it",
+    "ok": false,
+    "why": "This files the question again, creating duplicate reviews and resetting the wait."
+   }
+  ],
+  "takeaway": "Long-running handoffs need durable state outside the request that started them.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "3.6",
+  "angle": "customer-facing agent gets narrow tool not CLI",
+  "difficulty": "medium",
+  "stem": "A public chat agent for a hosting company must show customers the status of their own servers. An engineer suggests giving it shell access to the internal operations CLI, which works well for staff agents and needs no new code. What should you recommend instead?",
+  "options": [
+   {
+    "t": "The same CLI with a system prompt that limits commands to status queries",
+    "ok": false,
+    "why": "Public users can attempt injection, and a prompt does not bound what the shell can execute."
+   },
+   {
+    "t": "The same CLI behind a filter that blocks commands containing delete or stop",
+    "ok": false,
+    "why": "Deny patterns are easy to get around and do not stop reading other customers' servers."
+   },
+   {
+    "t": "A status tool that takes the customer from the session and returns their servers",
+    "ok": true,
+    "why": "It exposes one read operation, scoped by server-side identity, so users cannot ask for anything else."
+   },
+   {
+    "t": "A copy of the full operations API published as an MCP server for the agent",
+    "ok": false,
+    "why": "This moves the same broad capability behind a protocol without narrowing it."
+   }
+  ],
+  "takeaway": "Broad CLIs suit trusted operators; public agents need narrow, identity-scoped tools.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "3.6",
+  "angle": "adopt maintained vendor server over custom wrapper",
+  "difficulty": "hard",
+  "stem": "A team's internal agent needs about 15 read and write operations in a project tracker. The tracker's vendor runs and maintains an official remote MCP server with per-user sign-in, already approved by security. The tracker API changes several times a year. What should the team do?",
+  "options": [
+   {
+    "t": "Write 15 custom tools against the API to keep full control of the definitions",
+    "ok": false,
+    "why": "This takes on authentication and frequent API changes that the vendor already handles in an approved server."
+   },
+   {
+    "t": "Use the tracker's CLI through shell access so that no server is involved",
+    "ok": false,
+    "why": "It needs a shell and local credentials and gives up the approved per-user sign-in."
+   },
+   {
+    "t": "Use the vendor server and enable just the operations the agent needs",
+    "ok": true,
+    "why": "The vendor tracks API changes, sign-in is per user, and limiting tools keeps context and privilege small."
+   },
+   {
+    "t": "Build an agent that owns the tracker and accept requests through a handoff",
+    "ok": false,
+    "why": "Routine reads and writes need no second reasoner, which would add latency and cost."
+   }
+  ],
+  "takeaway": "Reuse an approved, maintained server and trim it to what the agent needs.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+ },
+ {
+  "objective": "3.6",
+  "angle": "elicitation collects missing user input mid-operation",
+  "difficulty": "medium",
+  "stem": "An MCP server books meeting rooms. Partway through a booking it sometimes finds two sites with the same room name and must have the user, not the model, choose one. The client application supports the relevant MCP client features. Which mechanism should the server use?",
+  "options": [
+   {
+    "t": "Return the two sites as text and let the model pick the likelier one",
+    "ok": false,
+    "why": "The requirement is that the user chooses, and the model's guess could book the wrong building."
+   },
+   {
+    "t": "Ask the user through elicitation and continue with the answer it receives",
+    "ok": true,
+    "why": "Elicitation is the protocol feature for a server to request input from the user during an operation."
+   },
+   {
+    "t": "Expose a prompt template that users can run to set a default site first",
+    "ok": false,
+    "why": "A default chosen in advance does not handle the ambiguity when it appears."
+   },
+   {
+    "t": "Publish the list of sites as a resource for the application to attach",
+    "ok": false,
+    "why": "A resource supplies data but does not obtain a decision during the booking."
+   }
+  ],
+  "takeaway": "When a server needs the user's decision mid-call, use elicitation.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation"
+ },
+ {
+  "objective": "3.6",
+  "angle": "MCP resource for application-chosen reference material",
+  "difficulty": "medium",
+  "stem": "In a design tool, the user picks a brand guide from a sidebar, and the application must include exactly that document with the next request. The guides are served by the company's MCP server, and the model should not decide whether or which guide to load. How should the server expose them?",
+  "options": [
+   {
+    "t": "As a tool named get_brand_guide that the model calls with the guide's name",
+    "ok": false,
+    "why": "Tools are model-controlled, so the model would decide whether to load it and which one."
+   },
+   {
+    "t": "As prompts that the user types as commands before writing the request",
+    "ok": false,
+    "why": "Prompts are user-invoked templates, while this flow has the application attaching a selected document."
+   },
+   {
+    "t": "As one tool that returns every guide so the model can find the right one",
+    "ok": false,
+    "why": "This loads unneeded documents and still depends on the model to call and select."
+   },
+   {
+    "t": "As resources that the application reads and adds to the request",
+    "ok": true,
+    "why": "Resources are application-controlled, so the user's sidebar selection determines exactly what enters the next request's context."
+   }
+  ],
+  "takeaway": "Tools are chosen by the model, resources by the application, prompts by the user.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources"
+ },
+ {
+  "objective": "3.6",
+  "angle": "MCP pays off once several clients need it",
+  "difficulty": "hard",
+  "stem": "An order-lookup integration is currently a tool defined inside one support bot, and it works well. The roadmap, approved for next quarter, adds a sales assistant in another language, Claude Code use by developers, and a partner-facing bot. All need the same lookups with central changes. What should you propose?",
+  "options": [
+   {
+    "t": "Move the lookup into a shared MCP server that each of the clients connects to",
+    "ok": true,
+    "why": "Several committed clients in different stacks need one implementation changed centrally, which a shared server provides."
+   },
+   {
+    "t": "Keep the tool in the bot and copy its definition and handler into each new client",
+    "ok": false,
+    "why": "Four copies in different languages drift apart and every change must be made four times."
+   },
+   {
+    "t": "Keep the tool in the bot and have other clients hand off requests to the bot",
+    "ok": false,
+    "why": "This puts a model turn in front of a deterministic lookup and couples every client to one bot."
+   },
+   {
+    "t": "Publish a Skill that describes the order API for each client to follow",
+    "ok": false,
+    "why": "A Skill carries instructions, not a live, authenticated connection that all four clients can call."
+   }
+  ],
+  "takeaway": "One integration needed by many clients is the case for an MCP server.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/architecture"
+ },
+ {
+  "objective": "3.6",
+  "angle": "decouple tool execution from agent's restricted network",
+  "difficulty": "medium",
+  "stem": "An agent's code runs in a sandbox with no network access, by policy. It now needs to look up product data from an internal service. Security will not open network access from the sandbox but will allow a reviewed function in the host application to call the service. What should you design?",
+  "options": [
+   {
+    "t": "A tool whose call the host application executes, returning only the result",
+    "ok": true,
+    "why": "Client tools run in the application, so the sandbox stays offline while the reviewed function performs the call."
+   },
+   {
+    "t": "An exception that lets the sandbox reach the single internal service address",
+    "ok": false,
+    "why": "Security has refused any network access from the sandbox, so even a single allowed address breaks the policy."
+   },
+   {
+    "t": "A nightly export of all product data copied into the sandbox filesystem",
+    "ok": false,
+    "why": "It works for slow-changing data but exposes the whole catalog to untrusted code and goes stale."
+   },
+   {
+    "t": "A server-side web fetch tool pointed at the internal service's address",
+    "ok": false,
+    "why": "Server tools run on the API provider's side and cannot reach an internal-only service."
+   }
+  ],
+  "takeaway": "Client-executed tools let a sandboxed agent use a service without network access.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "3.6",
+  "angle": "select facts that justify agent handoff over tool",
+  "difficulty": "medium",
+  "stem": "A team debates whether a tax-calculation capability should be a tool or a separate agent reached by handoff. Discovery work has not yet established how the calculation behaves or who will run it. Which TWO findings most strongly support a handoff? (Select TWO.)",
+  "options": [
+   {
+    "t": "The work often needs several rounds of judgment and clarifying questions",
+    "ok": true,
+    "why": "Open-ended reasoning with back-and-forth is what a single deterministic tool call cannot express."
+   },
+   {
+    "t": "Another department runs it under its own data access rules and will not share them",
+    "ok": true,
+    "why": "A separate owner and trust boundary favors sending a request to their agent instead of reaching into their data."
+   },
+   {
+    "t": "The calculation is a fixed formula over five inputs that returns one number",
+    "ok": false,
+    "why": "A fixed formula returning one number is the clearest case for a tool, with no judgment to delegate."
+   },
+   {
+    "t": "The answer must appear within one second during a live checkout step",
+    "ok": false,
+    "why": "A one-second budget during checkout argues against adding another model's planning and reply turns."
+   },
+   {
+    "t": "The calculation service is already documented with a stable versioned API",
+    "ok": false,
+    "why": "A clean API makes a direct tool or call easy and says nothing in favor of a second agent."
+   }
+  ],
+  "takeaway": "Hand off for judgment and boundaries; use tools for fixed, fast operations.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ }
+]

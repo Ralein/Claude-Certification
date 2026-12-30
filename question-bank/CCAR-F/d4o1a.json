@@ -1,0 +1,332 @@
+[
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "replace vague comment-accuracy check with a testable condition",
+  "difficulty": "easy",
+  "stem": "Your review prompt says \"check that code comments are accurate.\" The resulting findings mostly complain that comments are brief, informal or could say more. Developers want to hear only about comments that would mislead a reader. How should you rewrite the instruction?",
+  "options": [
+   {
+    "t": "Flag a comment only when the behavior it claims contradicts what the code below it actually does",
+    "ok": true,
+    "why": "This gives a concrete test that matches the goal, so style and brevity complaints no longer qualify as findings."
+   },
+   {
+    "t": "Check that code comments are accurate, and be thoughtful about which ones are worth raising",
+    "ok": false,
+    "why": "Asking for thoughtfulness adds no test, so Claude still has to guess what counts as inaccurate."
+   },
+   {
+    "t": "Flag comments that are inaccurate, but report only those you are highly confident about",
+    "ok": false,
+    "why": "Claude can be very confident that a comment is terse. Confidence does not say which category to report."
+   },
+   {
+    "t": "Check that each comment is accurate, complete, current and written in a clear professional tone",
+    "ok": false,
+    "why": "This widens the scope to completeness and tone, which produces more of the unwanted findings."
+   }
+  ],
+  "takeaway": "State the exact condition that makes something a finding.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 5,
+  "angle": "categorical criteria instead of asking for conservatism",
+  "difficulty": "easy",
+  "stem": "A review bot posts many comments that developers dismiss as nitpicks. The team added \"be conservative and only report high-confidence findings.\" After a week the mix of dismissed and useful comments is about the same. What is the best next change?",
+  "options": [
+   {
+    "t": "Strengthen the wording to say that Claude must be extremely conservative before commenting",
+    "ok": false,
+    "why": "Stronger wording still gives no definition of what is worth reporting, which is why the first attempt failed."
+   },
+   {
+    "t": "List which issue types to report, such as bugs and security, and which ones to skip",
+    "ok": true,
+    "why": "Explicit categories tell Claude where the line is, which a general request for caution or confidence cannot do."
+   },
+   {
+    "t": "Ask Claude to score each comment from 1 to 10 and post only those scoring 8 or higher",
+    "ok": false,
+    "why": "A self-assigned score has no defined meaning here and does not separate nitpicks from real issues reliably."
+   },
+   {
+    "t": "Limit the bot to at most three comments per pull request so that developers see less noise",
+    "ok": false,
+    "why": "A cap reduces volume without improving which findings are chosen, and may drop real bugs."
+   }
+  ],
+  "takeaway": "Precision comes from stating what to report and skip, not from asking for caution.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 1,
+  "angle": "concrete escalation conditions replace appropriate-judgment wording",
+  "difficulty": "medium",
+  "stem": "The support agent's prompt says to \"escalate complex cases when appropriate.\" It escalates routine late-delivery questions but tries to resolve a request for a refund beyond the return window, which policy says needs a person. What change addresses this most directly?",
+  "options": [
+   {
+    "t": "Add a line telling the agent to escalate more carefully and to weigh each case before deciding",
+    "ok": false,
+    "why": "The agent is deciding in both directions wrongly. More care without a standard will not show where the line is."
+   },
+   {
+    "t": "Spell out which situations require escalation and which the agent should resolve itself, with cases of each",
+    "ok": true,
+    "why": "The prompt gives no definition of complex. Naming policy exceptions and routine cases fixes both kinds of error."
+   },
+   {
+    "t": "Block `escalate_to_human` until the agent has tried at least two other tools on the case",
+    "ok": false,
+    "why": "This delays routine escalations but does nothing for the exception the agent wrongly tries to handle alone."
+   },
+   {
+    "t": "Ask the agent to report a confidence score and escalate whenever the score is low",
+    "ok": false,
+    "why": "The agent is already confident on the policy exception, so a self-score would not route it to a person."
+   }
+  ],
+  "takeaway": "Define the escalation boundary with concrete situations on both sides.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 2,
+  "angle": "severity levels defined with code examples",
+  "difficulty": "medium",
+  "stem": "A code review command labels findings critical, major or minor. Two runs labeled the same defect differently, as shown. The team wants consistent labels across runs. What should you do?",
+  "options": [
+   {
+    "t": "Define each level by its consequences and give a short code example for each one",
+    "ok": true,
+    "why": "Concrete boundaries with examples let Claude place similar defects at the same level from run to run."
+   },
+   {
+    "t": "Ask Claude to think step by step about seriousness before it assigns any severity label",
+    "ok": false,
+    "why": "Reasoning helps, but without a definition of serious the reasoning can reach a different answer each time."
+   },
+   {
+    "t": "Collapse the three levels into one so that every finding is reported without a label",
+    "ok": false,
+    "why": "This removes the inconsistency by removing information the team wants for triage."
+   },
+   {
+    "t": "Run the review three times on each change and assign the most common severity label",
+    "ok": false,
+    "why": "Voting hides variation at three times the work and still leaves the levels undefined."
+   }
+  ],
+  "takeaway": "Consistent severity needs defined levels with concrete code examples.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Prompt line and two review outputs",
+   "lang": "text",
+   "code": "Prompt: \"critical means serious problems\"\n\nMonday    cart.py:31  minor\n  user may be None before user.id is read\nThursday  cart.py:31  critical\n  user may be None before user.id is read"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 2,
+  "angle": "temporarily disable one noisy category to restore trust",
+  "difficulty": "hard",
+  "stem": "A review assistant reports security, logic and naming findings. Developers accept about 85% of security and logic findings but under 15% of naming ones. Several now dismiss all comments unread. Rewriting the naming criteria will take two weeks of work with examples. What should you do now?",
+  "options": [
+   {
+    "t": "Turn off naming findings while you rewrite the criteria, and restore them after testing",
+    "ok": true,
+    "why": "The noisy category is costing trust in the accurate ones now. Removing it protects them while the fix is built."
+   },
+   {
+    "t": "Keep all categories and add a note asking developers to read each comment before dismissing it",
+    "ok": false,
+    "why": "Asking people to tolerate mostly wrong comments does not restore trust and leaves the noise in place."
+   },
+   {
+    "t": "Keep all categories and tell Claude to report naming findings only when it is very confident",
+    "ok": false,
+    "why": "A confidence instruction is not a criterion, so the naming noise is likely to continue for two weeks."
+   },
+   {
+    "t": "Turn off all automated comments until every category has been rewritten and checked",
+    "ok": false,
+    "why": "This discards security and logic findings that developers already accept at a high rate."
+   }
+  ],
+  "takeaway": "Pull a high false-positive category quickly so it does not damage trust in the rest.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 3,
+  "angle": "define source credibility with verifiable inclusion criteria",
+  "difficulty": "medium",
+  "stem": "The web search subagent is told to \"use only reliable sources.\" The excerpt shows how it judged some results for one topic. What revision to its prompt is most likely to help?",
+  "options": [
+   {
+    "t": "State which source types qualify, require a visible date, and name what to exclude",
+    "ok": true,
+    "why": "Checkable criteria replace a subjective word, which both admits the official page and keeps out marketing and undated posts."
+   },
+   {
+    "t": "Tell the subagent to be much stricter and to drop any source it has some doubt about",
+    "ok": false,
+    "why": "Strictness without a standard would likely reject more good sources along with the weak ones."
+   },
+   {
+    "t": "Ask the subagent to rate each source's reliability from low to high before including it",
+    "ok": false,
+    "why": "A rating of an undefined quality repeats the same guess in another form."
+   },
+   {
+    "t": "Have the synthesis subagent remove any claims that look as if they came from weak sources",
+    "ok": false,
+    "why": "This filters late with less information about each source and leaves the search criteria unclear."
+   }
+  ],
+  "takeaway": "Turn words like reliable into criteria that can be checked.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Search subagent decisions",
+   "lang": "text",
+   "code": "KEEP  vendor blog, \"Why our tool wins\", no date\nKEEP  personal blog, no date, no author\nDROP  national statistics office release, 2026\n      reason: \"promotional tone\"\nKEEP  peer-reviewed article, 2025"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 4,
+  "angle": "name accepted local patterns the reviewer should skip",
+  "difficulty": "medium",
+  "stem": "A code exploration agent is asked to report \"problems\" in a legacy service. A third of its findings concern the service's custom `Result` wrapper and module-level singletons. The maintainers chose both deliberately and will not change them. The other findings are useful. What should you add to the prompt?",
+  "options": [
+   {
+    "t": "A request to report only problems that the agent considers to be significant",
+    "ok": false,
+    "why": "The agent evidently considers these patterns significant, so the instruction would not remove them."
+   },
+   {
+    "t": "A statement that these two specific patterns are intentional and are not findings",
+    "ok": true,
+    "why": "Naming the accepted conventions removes exactly the unwanted category while leaving other detection unchanged."
+   },
+   {
+    "t": "A request to ignore everything about architecture and report only runtime crashes",
+    "ok": false,
+    "why": "This also discards useful findings, although only two specific patterns are the problem."
+   },
+   {
+    "t": "A request to follow modern best practices strictly when judging the existing code",
+    "ok": false,
+    "why": "That standard is likely to flag these choices even more often."
+   }
+  ],
+  "takeaway": "Tell the reviewer which deliberate local patterns are not defects.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "specify which of several similar fields to extract",
+  "difficulty": "medium",
+  "stem": "An extraction prompt asks for \"the contract date.\" All outputs pass schema validation, yet auditors object to records like these. Downstream billing needs the day obligations begin. What is the best fix?",
+  "options": [
+   {
+    "t": "Add a `format: date` constraint to the field so that only real calendar dates are accepted",
+    "ok": false,
+    "why": "All three candidate dates are valid dates, so a format constraint does not choose between them."
+   },
+   {
+    "t": "Define the field as the date obligations take effect, and say what to return when no such date is stated",
+    "ok": true,
+    "why": "The ambiguity is in the request. Naming the intended date and the fallback removes the model's guess."
+   },
+   {
+    "t": "Make the field required so that Claude cannot leave it out of any extracted record",
+    "ok": false,
+    "why": "Presence is not the problem. Requiring it may push Claude to fill in whatever date it can find."
+   },
+   {
+    "t": "Retry the extraction whenever the date differs from the date the document was received",
+    "ok": false,
+    "why": "Receipt date is unrelated to when obligations begin, so this flags correct records and misses wrong ones."
+   }
+  ],
+  "takeaway": "Name precisely which value you mean when a document holds several similar ones.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Audit sample",
+   "lang": "text",
+   "code": "record  contract_date  what that date was in the document\nA-101   2026-03-02     signature date\nA-102   2026-04-01     effective date\nA-103   2026-05-19     print date in page footer"
+  }
+ },
+ {
+  "objective": "4.1",
+  "scenario": 6,
+  "angle": "measure error types before rewriting criteria",
+  "difficulty": "hard",
+  "stem": "An extraction pipeline flags records as \"suspicious\" for manual checking. A manager says it over-flags and wants the criteria tightened today. No one has reviewed which flags were wrong, and missed problems cost far more than extra checks. What should you do first?",
+  "options": [
+   {
+    "t": "Tighten the instruction so that only clearly suspicious records are flagged from now on",
+    "ok": false,
+    "why": "Without knowing which flags are wrong, this may remove true catches, and misses are the costlier error."
+   },
+   {
+    "t": "Label a sample of both flagged and unflagged records and group the errors by their cause",
+    "ok": true,
+    "why": "This shows which criterion produces false flags and what is being missed, so any change can be targeted and checked."
+   },
+   {
+    "t": "Remove the flag category that fires most often, since it is the likeliest source of noise",
+    "ok": false,
+    "why": "The most frequent category may be frequent because that problem is real and common."
+   },
+   {
+    "t": "Add few-shot examples of normal records so that Claude learns what should pass unflagged",
+    "ok": false,
+    "why": "Examples chosen before looking at the errors may not match the cases that are actually misflagged."
+   }
+  ],
+  "takeaway": "Find out which decisions are wrong before changing the criteria.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5"
+ },
+ {
+  "objective": "4.1",
+  "scenario": 1,
+  "angle": "give the reason so a rule generalizes to new cases",
+  "difficulty": "hard",
+  "stem": "The prompt says \"never promise a refund.\" The agent obeys that wording but writes \"your money should be back by Friday\" and \"we'll make sure you aren't charged.\" New phrasings keep appearing after each one is banned. Which two changes would most likely help? (Select TWO.)",
+  "options": [
+   {
+    "t": "Explain that only an approved transaction commits the company, so no outcome or timing may be implied",
+    "ok": true,
+    "why": "The reason behind the rule lets Claude recognize commitments that use none of the banned words."
+   },
+   {
+    "t": "State what the agent may say instead, such as the request's status and the next step",
+    "ok": true,
+    "why": "Describing the wanted behavior gives the agent a safe way to reassure customers without inventing commitments."
+   },
+   {
+    "t": "Keep adding each newly observed phrase to a list of sentences the agent must never write",
+    "ok": false,
+    "why": "This is the approach that keeps failing, since the number of ways to imply a commitment is open-ended."
+   },
+   {
+    "t": "Restate the existing rule in capital letters at both the start and the end of the prompt",
+    "ok": false,
+    "why": "The agent already follows the literal rule. Emphasis does not tell it that implied promises count."
+   },
+   {
+    "t": "Block `process_refund` until a person has reviewed each customer message before it is sent",
+    "ok": false,
+    "why": "Gating a tool does not control the wording of replies, where the implied promises appear."
+   }
+  ],
+  "takeaway": "Explain why a rule exists and what to do instead, not just which words to avoid.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ }
+]

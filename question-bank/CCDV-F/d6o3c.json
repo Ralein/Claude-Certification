@@ -1,0 +1,172 @@
+[
+{"objective":"6.3","angle":"SDK success subtype without structured output","difficulty":"hard",
+"stem":"An Agent SDK service treats any result with subtype \"success\" as usable and saves structured_output to a queue. Now and then a saved item is empty. The result message for one of these runs is shown. What should the success check require?",
+"exhibit":{"title":"Result message","lang":"json","code":"{\n  \"type\": \"result\",\n  \"subtype\": \"success\",\n  \"is_error\": true,\n  \"result\": \"API Error: 529 Overloaded\"\n}"},
+"options":[
+{"t":"That is_error is false and structured_output is present","ok":true,"why":"A success subtype alone does not mean an answer was produced. Here the final request failed and no validated data exists."},
+{"t":"That the result field holds text that can be parsed as JSON","ok":false,"why":"The result field carries an error message here. Validated data is delivered in structured_output, not scraped from text."},
+{"t":"That the subtype is success and the run used at least one turn","ok":false,"why":"A failed run can satisfy both, as this one does, so the check would still let empty items through."},
+{"t":"That no exception was raised while the message stream was read","ok":false,"why":"The failure is reported inside the result message, so a quiet stream does not show that an answer exists."}
+],
+"takeaway":"Require no error and actual structured output, not just a success subtype.",
+"source":"https://code.claude.com/docs/en/agent-sdk/structured-outputs"},
+
+{"objective":"6.3","angle":"String length limits are not enforced","difficulty":"medium",
+"stem":"A schema sets \"maxLength\": 40 on a product title, and requests succeed. A few returned titles run to 55 characters and are cut off by the storefront database. The titles are otherwise correct. What should the developer conclude and do?",
+"options":[
+{"t":"The API ignored the schema, so switch from JSON outputs to strict tool use","ok":false,"why":"Strict tool inputs have the same limitation, so long titles would still get through."},
+{"t":"The API accepts maxLength without enforcing it, so check length in code","ok":true,"why":"Length keywords are accepted but not enforced. State the limit for the model and verify it before writing."},
+{"t":"The schema needs additionalProperties false for length limits to apply","ok":false,"why":"That setting controls extra keys on objects. It has no effect on how long a string may be."},
+{"t":"The limit applies only to required fields, so mark the title as required","ok":false,"why":"Required status controls presence. It does not turn on enforcement of string length."}
+],
+"takeaway":"Accepted by the schema is not the same as enforced.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Batch results: match by id and check each","difficulty":"medium",
+"stem":"A nightly batch extracts data from 20,000 documents with structured outputs. The code zips results to inputs by position and parses every one, producing wrong pairings and crashes. Part of a results file is shown. What should the code do?",
+"exhibit":{"title": "Batch results (abridged)", "lang": "json", "code": "{\"custom_id\":\"doc-0007\",\"result\":{\"type\":\"succeeded\",\n  \"message\":{\"stop_reason\":\"end_turn\"}}}\n{\"custom_id\":\"doc-0002\",\"result\":{\"type\":\"errored\"}}\n{\"custom_id\":\"doc-0005\",\"result\":{\"type\":\"succeeded\",\n  \"message\":{\"stop_reason\":\"max_tokens\"}}}"},
+"options":[
+{"t":"Submit smaller batches so the results come back in the submitted order","ok":false,"why":"Order is not guaranteed at any batch size, so positional matching would remain unsafe."},
+{"t":"Sort the results by completion time before pairing them with the inputs","ok":false,"why":"Completion order need not follow submission order, so sorting by time does not restore the pairing."},
+{"t":"Match on custom_id, and check each entry's outcome and stop reason","ok":true,"why":"Results can arrive in any order and individual requests can fail or be cut off, so each entry must be identified and verified."},
+{"t":"Wrap the parser in a handler that skips any entry it cannot read","ok":false,"why":"It stops the crash but leaves the mispairing and silently loses the failed documents."}
+],
+"takeaway":"Treat each batch entry as its own response, identified by custom_id.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.3","angle":"Keep protected data out of schema definitions","difficulty":"medium",
+"stem":"A clinic builds a schema per appointment and puts the day's patient names in an enum so Claude can pick the right patient. Compliance reviews the design. The messages are handled under the clinic's HIPAA arrangement. What should change?",
+"options":[
+{"t":"Keep the enum but mark the schema strict so that names are protected","ok":false,"why":"Strictness governs conformance. It does not change how the schema itself is cached or protected."},
+{"t":"Use opaque ids in the schema and give names only in the message","ok":true,"why":"Schemas are cached separately from message content and lack the same protections, so protected data must stay out of them."},
+{"t":"Move the names from the enum into the property's description text","ok":false,"why":"Descriptions are part of the schema too, so the names would still be in the cached definition."},
+{"t":"Hash the schema file on disk before the application sends it","ok":false,"why":"The API receives the schema content itself. A local hash protects nothing that is sent."}
+],
+"takeaway":"Never put sensitive values in schema names, enums or descriptions.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Model output is untrusted input downstream","difficulty":"medium",
+"stem":"A support tool gets a schema-valid \"customer_note\" string from Claude, built from a customer's email, and inserts it into an HTML admin page and a SQL statement by string concatenation. A security reviewer objects. What is the right response?",
+"options":[
+{"t":"Escape the note for HTML and use a parameterized query for the database","ok":true,"why":"A schema constrains type, not content. The string can carry markup or SQL from the email, so normal output handling applies."},
+{"t":"Add a schema description saying the note must contain no code","ok":false,"why":"A description is guidance that hostile input can defeat, so it cannot be the protection."},
+{"t":"Explain that structured outputs already sanitize string fields","ok":false,"why":"They enforce structure only. Any characters can appear inside a string value."},
+{"t":"Ask a second Claude call to confirm the note is safe to insert","ok":false,"why":"A model check can be fooled and is weaker than escaping and parameters, which work on any content."}
+],
+"takeaway":"Handle model output with the same care as any external input.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"},
+
+{"objective":"6.3","angle":"Enum needs an other category escape","difficulty":"easy",
+"stem":"A ticket classifier's schema limits \"category\" to billing, login or shipping. Product questions keep arriving, and they are filed under whichever of the three is nearest, which skews reports. The team wants to see these cases. What schema change is best?",
+"options":[
+{"t":"Remove the enum so that the model can write any category name","ok":false,"why":"Free text produces many spellings and near-duplicates that break routing and reporting."},
+{"t":"Make category optional so the model can leave it out of replies","ok":false,"why":"A missing value does not say why, and the model may still choose one of the three."},
+{"t":"Add an \"other\" value to the enum, with a text field describing the case","ok":true,"why":"It gives a truthful choice for out-of-scope tickets while keeping the value predictable, and the text reveals new types."},
+{"t":"Add a confidence number and discard tickets that score low","ok":false,"why":"The model may be confident in the nearest label, and discarding tickets loses the cases the team wants to see."}
+],
+"takeaway":"Closed lists need an honest escape value.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Order reasoning field before the verdict","difficulty":"hard",
+"stem":"A loan pre-check returns {decision, rationale} through a JSON schema with both required, listed in that order. Thinking is off to control latency. Rationales often read as after-the-fact defenses of poor decisions. What change is most likely to help while keeping latency low?",
+"options":[
+{"t":"Keep the order and ask for a longer and more detailed rationale","ok":false,"why":"A longer justification written after the decision still cannot influence the decision."},
+{"t":"List the rationale before the decision in the schema's properties","ok":true,"why":"Required properties follow schema order, so the model writes its reasoning first and the decision can build on it."},
+{"t":"Make the rationale optional so the decision is produced sooner","ok":false,"why":"It removes the reasoning in some replies, which would not improve the decisions."},
+{"t":"Add an enum of standard rationales in place of the free text","ok":false,"why":"Picking a canned reason after deciding gives even less room to reason about the case."}
+],
+"takeaway":"In structured output, put reasoning fields ahead of the conclusions that depend on them.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"No schema for prose read only by people","difficulty":"easy",
+"stem":"An internal tool shows Claude's explanation of a spreadsheet formula directly to the user. No code reads any part of it. A developer proposes a JSON schema with fields for intro, steps and conclusion \"to be safe\". What is the best advice?",
+"options":[
+{"t":"Return plain text, since no program depends on its structure","ok":true,"why":"A schema protects a parser. With none, it adds rendering work and rigidity without reducing any risk."},
+{"t":"Adopt the schema, since structured replies are always more accurate","ok":false,"why":"A schema constrains shape, not correctness, so it gives no accuracy guarantee."},
+{"t":"Adopt the schema and make every field optional for flexibility","ok":false,"why":"This keeps the parsing and rendering work while the structure no longer promises anything."},
+{"t":"Use a strict tool so the explanation arrives as checked input","ok":false,"why":"It wraps ordinary prose in a tool call, adding a round of handling for nothing."}
+],
+"takeaway":"Use structured output when something consumes the structure.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Delimited tags for large code without schema support","difficulty":"hard",
+"stem":"On a model version without structured outputs, a generator asks for JSON holding a whole source file in one string. About 8% of replies fail to parse on unescaped quotes and newlines. The only other field is the file name. What is the best change?",
+"options":[
+{"t":"Ask the model to escape every quote and newline with great care","ok":false,"why":"The request already implies valid JSON, and long code makes escaping slips likely regardless."},
+{"t":"Retry up to ten times until a reply happens to parse cleanly","ok":false,"why":"Each retry regenerates a whole file, which is costly, and hard files may fail repeatedly."},
+{"t":"Ask for each value inside its own tags, then extract and check","ok":true,"why":"Raw code between tags needs no escaping, which removes the cause while two fields remain easy to extract."},
+{"t":"Parse the JSON with regular expressions when the parser fails","ok":false,"why":"Regex over broken JSON can cut the code at the wrong quote and return a damaged file."}
+],
+"takeaway":"Choose an output format that does not force error-prone escaping.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"6.3","angle":"Continue pause_turn before parsing final answer","difficulty":"medium",
+"stem":"A research endpoint uses the web search server tool and then expects a final JSON answer. On broad questions, parsing fails, and one such response is shown. What should the code do?",
+"exhibit":{"title": "Response (abridged)", "lang": "json", "code": "{\n  \"stop_reason\": \"pause_turn\",\n  \"content\": [\n    {\"type\": \"server_tool_use\", \"name\": \"web_search\"},\n    {\"type\": \"web_search_tool_result\"},\n    {\"type\": \"text\", \"text\": \"Next I will compare\"}\n  ]\n}"},
+"options":[
+{"t":"Parse whatever text arrived and fill the absent fields with nulls","ok":false,"why":"The turn has not finished. Filling nulls records an empty result for work that was still under way."},
+{"t":"Send the assistant content back so that Claude can continue the turn","ok":true,"why":"pause_turn means the server tool loop paused. Returning the content lets it resume and produce the final answer."},
+{"t":"Raise max_tokens and send the original question again from the start","ok":false,"why":"The pause is not a token limit, and restarting repeats searches that were already done."},
+{"t":"Add a tool_result block for each search before asking once more","ok":false,"why":"Server tools run on Anthropic's side, so the client does not supply results for them."}
+],
+"takeaway":"A paused turn is unfinished; continue it before parsing.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"6.3","angle":"Rare handled failures do not justify rewrite","difficulty":"hard",
+"stem":"A tagging job validates each free-text reply, retries once, and sends leftovers to a review queue. Last quarter 3 of 500,000 items reached the queue, and no bad data got through. Moving to a schema means a month of work upgrading the pinned model, which is not yet planned. What is best?",
+"options":[
+{"t":"Start the model upgrade now so that no parse failure can ever occur","ok":false,"why":"A month of unplanned work removes about three manual reviews a quarter, and truncation or refusal would still need handling."},
+{"t":"Add four more retries so that the review queue stays completely empty","ok":false,"why":"It hides hard items and spends calls to avoid a queue that costs almost nothing."},
+{"t":"Remove validation, since failures are so rare that it has little value","ok":false,"why":"Validation is what keeps bad data out. Rarity of failures is no reason to stop checking."},
+{"t":"Keep the current design, watch the rate, and switch at the next upgrade","ok":true,"why":"The safeguards work and the cost is negligible, so the schema can arrive with an upgrade that is planned anyway."}
+],
+"takeaway":"Weigh the size of a failure before paying to remove it.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Changing output format invalidates prompt cache","difficulty":"medium",
+"stem":"A chat over a large cached manual normally reads the cache well. A developer then adds a schema for \"create ticket\" turns only, and cache reads drop as shown. What explains it?",
+"exhibit":{"title": "Usage by turn", "lang": "text", "code": "turn  format        cache_read  cache_write\n4     none          48,200      300\n5     json_schema   0           48,900"},
+"options":[
+{"t":"Structured outputs cannot be used with prompt caching at all","ok":false,"why":"The two work together. The problem is that the format setting keeps changing within one conversation."},
+{"t":"A schema reply is too long for the API to keep it in cache","ok":false,"why":"Reply length is not what determines whether the cached manual prefix can be reused."},
+{"t":"Changing the format setting invalidates the cache for the thread","ok":true,"why":"Each toggle changes what the API builds into the prompt, so earlier cached content for the conversation is not reused."},
+{"t":"The cache expired because ticket turns take far longer to run","ok":false,"why":"Nothing indicates long gaps. The drop coincides with toggling the format between turns."}
+],
+"takeaway":"Keep the output format stable within a cached conversation.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Quarantine invalid records, keep the pipeline running","difficulty":"easy",
+"stem":"A pipeline processes 5,000 feedback items in sequence. One reply fails validation at item 312, the exception propagates, and the remaining items are never processed. What is the best change?",
+"options":[
+{"t":"Catch the failure, record the item and reason, and continue","ok":true,"why":"One bad record is isolated and kept for follow-up while the rest of the work completes."},
+{"t":"Catch the failure and drop the item without noting it anywhere","ok":false,"why":"The run completes but the loss is invisible and the cause cannot be investigated."},
+{"t":"Restart the whole run from the first item after any failure","ok":false,"why":"It repeats paid work and may stop again at the same place."},
+{"t":"Remove validation so that no item can raise an exception","ok":false,"why":"Invalid data would then flow into later systems, which is worse than stopping."}
+],
+"takeaway":"Fail the record, not the whole run, and keep evidence.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Select two: schema choices for patchy sources","difficulty":"medium",
+"stem":"A developer designs an extraction schema for supplier emails that often lack a delivery date or use vague units. Invented values have been a problem in an earlier prototype. Which two schema choices reduce that risk? (Select TWO.)",
+"options":[
+{"t":"Allow null on fields the email may not contain","ok":true,"why":"The model has a valid way to say the information is absent instead of making something up."},
+{"t":"Include an \"unclear\" value in the unit enum","ok":true,"why":"Vague wording can be reported honestly, without forcing a confident choice among real units."},
+{"t":"Make each field a non-null required string","ok":false,"why":"It demands content for every field, which encourages a filler or invented value."},
+{"t":"Add a description saying to be fully accurate","ok":false,"why":"It offers no way to express absence or doubt, which is what leads to invention."},
+{"t":"Remove the enum so units are free-form text","ok":false,"why":"This loses predictability for code and does not address missing delivery dates."}
+],
+"takeaway":"Design schemas so that not knowing is a valid answer.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Select two: diagnose intermittent parse failures","difficulty":"medium",
+"stem":"A structured extraction service reports \"parse failed\" about 30 times a day and logs nothing else. The team wants to find the cause before changing anything. Which two items should the failure log capture? (Select TWO.)",
+"options":[
+{"t":"The response's stop_reason","ok":true,"why":"It separates truncation and refusal from other causes, each of which needs a different fix."},
+{"t":"The raw content blocks returned","ok":true,"why":"Seeing block types and text shows whether the parser read the wrong block or received partial JSON."},
+{"t":"The host's memory usage","ok":false,"why":"It is unlikely to explain what the model returned or how the reply was read."},
+{"t":"The count of requests that succeeded","ok":false,"why":"It gives a failure rate, already roughly known, and nothing about why those replies failed."},
+{"t":"The parser library's version alone","ok":false,"why":"A fixed version is the same for successes and failures, so it cannot explain the intermittency."}
+],
+"takeaway":"Log the stop reason and the raw response before guessing at causes.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"}
+]

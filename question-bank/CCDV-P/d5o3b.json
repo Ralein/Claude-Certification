@@ -1,0 +1,212 @@
+[
+{
+"objective":"5.3","angle":"novelty effect inflates early engagement in A/B","difficulty":"medium",
+"stem":"An internal tool adds a new assistant persona for half of employees. Messages per user in that arm jump 40% in week one, fall to 15% above control in week two and 4% in week three. The sponsor wants to publish the week-one figure. What should the developer say?",
+"options":[
+{"t":"The week-one figure is the right one to publish, since it was taken before users changed their habits","ok":false,"why":"Week one is exactly when curiosity changes habits. It does not describe ongoing use."},
+{"t":"Early curiosity likely inflated it; keep running until the gap stops shrinking, and report that level","ok":true,"why":"A gap that shrinks week by week is typical of novelty. The settled level is what the organization will get."},
+{"t":"Average the three weeks and publish that as the expected long-run effect of the persona","ok":false,"why":"The average mixes a temporary surge into the estimate, so it overstates where usage is heading."},
+{"t":"The test is broken, because a true effect would have the same size in each of the weeks","ok":false,"why":"Effects can legitimately change over time. The trend is informative rather than proof of a broken test."}
+],
+"takeaway":"Wait for novelty to fade before sizing an effect.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"test too small to detect the effect that matters","difficulty":"hard",
+"stem":"A developer A/B tests a support-bot prompt meant to lift resolution from 70% to 72%, a gain the business would value. The plan and the outcome after one week are shown. What should be concluded?",
+"exhibit":{"title":"Test summary","lang":"text","code":"conversations per arm                 400\nsmallest reliably detectable change   about 9 points\ncontrol resolution                    70.1%\nvariant resolution                    71.4%\nsignificant at 0.05                   no"},
+"options":[
+{"t":"The new prompt has no effect, since a randomized test found no significant difference","ok":false,"why":"Absence of significance in an underpowered test is not evidence of no effect."},
+{"t":"The new prompt works if its observed rate is at least slightly higher than the control rate","ok":false,"why":"At this sample size a small observed lead is as likely to be noise as a real gain."},
+{"t":"Inconclusive: the test could not see a 2-point gain; extend it or judge by other evidence","ok":true,"why":"The design cannot resolve the effect of interest. Only far more data or a different method can answer it."},
+{"t":"Inconclusive, so move the new prompt to 100% and watch whether resolution rises afterward","ok":false,"why":"A before-and-after watch has even weaker power and adds confounding from whatever else changes."}
+],
+"takeaway":"Check that a test can detect the effect you care about before reading a null result.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"sample ratio mismatch invalidates A/B comparison","difficulty":"medium",
+"stem":"An A/B test of a new assistant prompt was configured to split users 50/50. The variant shows a 5-point higher satisfaction score. The developer notices the counts below, and engineering mentions that the variant path times out more often and those sessions are not logged. What should be done?",
+"exhibit":{"title":"Assignment and logging","lang":"text","code":"arm        users assigned   sessions in analysis\ncontrol        10,020            9,870\nvariant         9,980            8,110"},
+"options":[
+{"t":"Report the 5-point gain, since assignment was almost exactly even between the two arms","ok":false,"why":"Assignment was even, but analyzed sessions are not. Missing variant sessions bias what remains."},
+{"t":"Randomly drop control sessions until both arms have equal counts, then compare them again","ok":false,"why":"Equal counts do not fix it. The variant lost its slow sessions specifically, not a random set."},
+{"t":"Report the 5-point gain with a footnote saying that the variant arm has a somewhat smaller sample size than control","ok":false,"why":"Sample size is not the issue. Selective loss can create the whole difference."},
+{"t":"Treat the result as invalid, fix the logging so that timed-out sessions are kept, and run the test again","ok":true,"why":"The missing sessions are probably the unhappy ones, so the surviving variant users are a filtered group."}
+],
+"takeaway":"Uneven data loss between arms breaks randomization; fix it before reading results.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"bundled changes prevent attributing A/B effect","difficulty":"easy",
+"stem":"A variant arm received a new system prompt, a new model and a higher effort level at once, and resolution improved by 6 points while cost rose 80%. Finance asks which part of the cost is needed for the gain. What should the developer do next?",
+"options":[
+{"t":"Test the changes separately and in combination, to see which of the three actually produce the gain","ok":true,"why":"The bundle hides each change's contribution. Isolating them shows which cost buys the improvement."},
+{"t":"Attribute the gain to the new model, since model upgrades usually have the largest effect","ok":false,"why":"This is an assumption. The prompt change could account for most of the gain at no extra cost."},
+{"t":"Keep the whole bundle, since the combined test already proved that resolution improved","ok":false,"why":"The improvement is shown, but finance asked which spending is needed for it."},
+{"t":"Lower the effort level in production and see whether anyone reports that quality dropped","ok":false,"why":"Complaints are slow and incomplete evidence, and this changes all users without a comparison."}
+],
+"takeaway":"Change one thing at a time when you need to know what caused the effect.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"before-after comparison confounded by season, use concurrent control","difficulty":"medium",
+"stem":"A tax-software company switched all users to a new assistant prompt on April 1 and saw escalations fall from 12% to 7% compared with March. March is filing season and April after the deadline is quiet, with simpler questions. How should the next prompt change be measured?",
+"options":[
+{"t":"Compare the month after the change with the same month of last year, for all users","ok":false,"why":"This helps with seasonality but a year brings many other product and user changes."},
+{"t":"Run the old and new prompts side by side over the same period, on users split between them at random","ok":true,"why":"A concurrent randomized control exposes both arms to the same season, so it cancels out of the difference."},
+{"t":"Compare the week before the change with the week after it, so that there is little time for anything to drift","ok":false,"why":"Demand and question mix can shift sharply within a week, especially around filing deadlines."},
+{"t":"Keep switching all users at once, and subtract the average seasonal change from the result","ok":false,"why":"The adjustment is a rough guess and cannot account for one-off events or changed question mix."}
+],
+"takeaway":"Concurrent randomized comparison beats before-and-after.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"triage low-rated conversations into labeled eval cases","difficulty":"medium",
+"stem":"A travel assistant collects about 300 thumbs-down conversations a week. They currently sit in a dashboard. Many reflect airline rules the user dislikes although the answer was right, and some show real mistakes. Which TWO uses of this feedback would best drive quality? (Select TWO.)",
+"options":[
+{"t":"Add each thumbs-down conversation to the test set, expecting a different answer next time","ok":false,"why":"Many rated answers were correct, so this would push the assistant away from the right behavior."},
+{"t":"Append each rated-down question to the system prompt with a note telling it to answer that more carefully","ok":false,"why":"The prompt would grow without limit, and unverified complaints would steer it."},
+{"t":"Have people triage a sample, label the true failures, and add those cases to the offline evaluation set","ok":true,"why":"Review separates real defects from disliked policy, and confirmed cases then guard future releases."},
+{"t":"Report recurring complaints about correct but unwelcome rules to the product team separately","ok":true,"why":"Right answers that users dislike are not model defects, but clearer explanations or policy changes may still be needed."},
+{"t":"Track the weekly count of thumbs down and investigate only when it rises above its average","ok":false,"why":"A count alert finds spikes, but steady recurring mistakes would never be examined or tested."}
+],
+"takeaway":"Close the loop through human triage into tests, not straight from clicks.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"auto-injecting upvoted answers into prompt risks drift","difficulty":"hard",
+"stem":"A proposal would add each week's most upvoted answers to a cooking-and-nutrition assistant's prompt as examples, with no review. Upvotes favor confident, indulgent answers, some of which ignore stated allergies. Users can vote from any account. What should the developer recommend?",
+"options":[
+{"t":"Adopt it, but replace the examples weekly so that any poor one does not remain for long","ok":false,"why":"A harmful example still steers answers for a week, and new unreviewed ones follow it."},
+{"t":"Adopt it with a higher vote threshold, so that only very popular answers become examples","ok":false,"why":"Popularity is the problem: indulgent answers win votes, and a threshold can still be gamed."},
+{"t":"Reject any use of votes, since user feedback cannot indicate anything about answer quality","ok":false,"why":"Votes are a useful signal for finding candidates. The fault is promoting them without checks."},
+{"t":"Use votes only to nominate candidates, and add those that pass expert review and the evaluation suite","ok":true,"why":"Review and evaluation stop popular but unsafe or manipulated answers from reshaping behavior."}
+],
+"takeaway":"Never let raw feedback rewrite the system without a gate.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"proxy metric improves because users abandon","difficulty":"medium",
+"stem":"A broadband provider's support assistant uses average turns per conversation as its efficiency metric, and is pleased with a new prompt. The developer pulls the figures shown for the same period. What is the best reading?",
+"exhibit":{"title":"Before and after the new prompt","lang":"text","code":"                                    before   after\nturns per conversation                7.2      4.1\nchats followed by a call within 1 day 12%      16%"},
+"options":[
+{"t":"Fewer turns may mean people give up sooner; measure whether the problem got solved","ok":true,"why":"Shorter chats followed by more phone calls suggest abandonment. An outcome measure separates quick resolution from quitting."},
+{"t":"The prompt is more efficient, and the rise in calls is a separate matter for the phone team","ok":false,"why":"The calls follow chats within a day, which links them to what happened in the chat."},
+{"t":"The prompt is more efficient, provided that users' ratings of the chats have not dropped","ok":false,"why":"Ratings come from a self-selected few, and people who abandon often leave none."},
+{"t":"Turns per conversation should be replaced by tokens per conversation as the efficiency metric","ok":false,"why":"Token count would fall with abandonment too, so it has the same blind spot."}
+],
+"takeaway":"A proxy can improve for the wrong reason; check the outcome it stands for.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"sampled judge runs asynchronously off the request path","difficulty":"hard",
+"stem":"A team wants live quality scores for a low-risk recipe-suggestion chat with a strict 2-second reply target. Replies take 1.6 seconds now and a judge call takes 1.5 seconds. The scores are used for weekly trend reports. Where should the judge run?",
+"options":[
+{"t":"Inline before each reply is shown, so that weak suggestions can be regenerated at once","ok":false,"why":"It would push replies past 3 seconds to block low-harm suggestions, when only trends are needed."},
+{"t":"Asynchronously, on a sample of logged conversations, entirely outside the user's request","ok":true,"why":"Trend reporting needs neither immediacy nor full coverage, so this adds no latency and limits cost."},
+{"t":"Inline on a 5% sample of requests, so that only a few users experience the added delay","ok":false,"why":"Those users miss the target for no benefit, since nothing is done with scores in real time."},
+{"t":"Within the reply itself, by asking the assistant to append a score for its own suggestion","ok":false,"why":"Self-scores are not an independent check, and generating the extra output would slow the reply."}
+],
+"takeaway":"Put measurement off the request path unless it must block the response.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"harmful errors need inline blocking, not just sampling","difficulty":"hard",
+"stem":"A banking assistant's monitor samples 5% of replies each night and flags any that contain another customer's account data. Such a reply is a reportable breach the moment it is shown. Account numbers have a fixed format, and each session knows its own. What should change?",
+"options":[
+{"t":"Raise the nightly sample to 100% of replies, so that no breach can go unnoticed","ok":false,"why":"Every breach would be found, but only after the customer had already seen the data."},
+{"t":"Run the nightly check every fifteen minutes, so that breaches are reported much sooner","ok":false,"why":"Faster detection still happens after exposure, which is the harm to prevent."},
+{"t":"Check every reply in code before it is shown, and block any with a foreign account number","ok":true,"why":"The harm happens on display and the check is cheap and exact, so it belongs inline on all traffic."},
+{"t":"Keep sampling, and add an inline judge that rates each reply's overall safety before display","ok":false,"why":"A general judge is slower and less exact than matching a known format against the session's account."}
+],
+"takeaway":"Sampling measures; only an inline check prevents.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"quality signals without stored content under privacy limits","difficulty":"medium",
+"stem":"A therapy-practice vendor's contract forbids storing or reviewing conversation text from its note-drafting assistant. The team still needs to notice if quality drops in production. Therapists edit drafts in the app before signing them. Which TWO signals fit the constraint? (Select TWO.)",
+"options":[
+{"t":"The amount each draft changed before signing, computed on the device and sent as a number","ok":true,"why":"It reflects draft usefulness while only a figure leaves the editor, so no text is stored or reviewed."},
+{"t":"Rates of discarded and regenerated drafts, broken down by prompt and model version","ok":true,"why":"These are content-free events that tend to rise when drafts get worse, and versions aid attribution."},
+{"t":"A nightly judge run over a random sample of the stored transcripts and finished drafts","ok":false,"why":"This requires storing conversation text and finished drafts, which the contract plainly forbids."},
+{"t":"A weekly review of flagged drafts by senior therapists who sign a confidentiality form","ok":false,"why":"A confidentiality form does not override a contract that forbids reviewing the text."},
+{"t":"The count of output tokens per request, treated as the direct measure of draft accuracy","ok":false,"why":"Token counts are content-free but say nothing direct about whether a note is accurate."}
+],
+"takeaway":"When content is off limits, measure what users do with the output.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"choose acceptance outcome metric for open-ended generation","difficulty":"easy",
+"stem":"A marketing platform generates ad slogans. There is no single correct answer. Customers receive five options and can launch any of them in a campaign. The product team wants an online metric for comparing prompts. Which is the best primary metric?",
+"options":[
+{"t":"The share of generated slogans that exactly match a reference list written by the copywriting team","ok":false,"why":"Good slogans are novel by nature, so exact matching would score almost everything as wrong."},
+{"t":"The share of requests in which the customer launches at least one of the five slogans offered","ok":true,"why":"Launching is a real decision to use the work, which suits generation tasks with no correct answer."},
+{"t":"The average number of characters per slogan, compared with the advertising platform's limit","ok":false,"why":"Length is a constraint to check, not a measure of whether slogans are any good."},
+{"t":"The number of times customers press the button to generate another set of five slogans","ok":false,"why":"More regeneration may mean interest or dissatisfaction, so its direction is ambiguous."}
+],
+"takeaway":"For generation, measure whether people actually use the output.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"online signals for retrieval assistant separate retrieval failure","difficulty":"medium",
+"stem":"A policy-lookup assistant has a falling satisfaction score. The team cannot tell whether the search is failing to find documents or the model is answering badly from good ones. There are no reference answers for live questions. Which live measurement helps separate the two?",
+"options":[
+{"t":"Overall satisfaction split by department and by the hour of day each question was asked","ok":false,"why":"Segmenting shows where unhappiness is, not which stage of the pipeline causes it."},
+{"t":"Average end-to-end latency and token use per question, tracked against satisfaction","ok":false,"why":"Operational figures do not show whether the right documents were found or used correctly."},
+{"t":"A judge score for how helpful each sampled answer is, given the question and the answer","ok":false,"why":"A single helpfulness score blends both stages together and cannot say which one failed."},
+{"t":"On sampled traffic, judge passage relevance and answer support as separate scores","ok":true,"why":"Low relevance points at retrieval, while relevant passages with unsupported answers point at generation."}
+],
+"takeaway":"Measure retrieval and answering separately, online as well as offline.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"coding agent metric counts merged, unreverted work","difficulty":"medium",
+"stem":"At a software firm, an engineering director measures a code-fixing agent by pull requests opened per week, which tripled after a prompt change. Reviewers say many are rejected, and a few merged ones were reverted. What metric should replace it?",
+"exhibit":{"title":"Agent pull requests","lang":"text","code":"                 before change   after change\nopened                40             120\nmerged                28              36\nreverted later         1               9"},
+"options":[
+{"t":"Pull requests merged and not reverted after a set period, also shown as a share of those opened","ok":true,"why":"It counts work that survived review and use: 27 of 40 before against 27 of 120 after."},
+{"t":"Pull requests merged per week, since merging proves that a reviewer accepted the change","ok":false,"why":"Merges rose from 28 to 36, but reverts took back that gain, and review burden tripled."},
+{"t":"Lines of code changed per week, since this reflects the volume of work that was delivered","ok":false,"why":"Volume of changed code says nothing about correctness and rewards large, unnecessary changes."},
+{"t":"Pull requests opened per week, minus the number that reviewers comment on at least once","ok":false,"why":"Comments are normal in good reviews, and this still ignores whether work was merged or held."}
+],
+"takeaway":"Count agent output only when it is accepted and stays accepted.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"delayed ground truth needs validated leading proxy","difficulty":"hard",
+"stem":"An insurer's triage assistant routes claims. Whether a routing was right is known only when the claim closes, about six weeks later. The team ships weekly and needs an earlier warning, and handlers often reassign misrouted claims within a day. What should they do?",
+"options":[
+{"t":"Wait for claim closure before judging any release, since that is the true measure of routing","ok":false,"why":"Six releases would ship before the first verdict, leaving no timely warning."},
+{"t":"Use early reassignment as a proxy, and check it against closure outcomes as they arrive","ok":true,"why":"A fast signal gives warning now, and comparing it with final outcomes shows how far it can be trusted."},
+{"t":"Use early reassignment as the only measure from now on, since it arrives within one day","ok":false,"why":"A proxy can drift from the truth, for instance if handlers stop reassigning. It needs checking."},
+{"t":"Have a judge estimate at routing time whether each claim will close in the correct queue","ok":false,"why":"A prediction without outcomes is unvalidated, while handler actions are direct early evidence."}
+],
+"takeaway":"Act on a fast proxy, and keep validating it against the slow truth.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"small canary with automatic rollback for risky release","difficulty":"medium",
+"stem":"A dispatch assistant's new model version passed offline evals. A serious error could send a driver to the wrong site. The goal of the first live stage is to catch severe problems with as few jobs affected as possible, not to measure a small quality gain. What rollout fits?",
+"options":[
+{"t":"A 50/50 A/B test from the start, to reach statistical significance as quickly as possible","ok":false,"why":"It speeds measurement by exposing half the jobs, which contradicts the goal of limiting harm."},
+{"t":"A full switch overnight, when volume is low, with the team reviewing the logs next morning","ok":false,"why":"All overnight jobs are exposed, and problems wait until morning to be noticed."},
+{"t":"A 1% canary with predefined error triggers that roll it back automatically, widening in stages","ok":true,"why":"A small slice bounds the damage, and explicit triggers turn detection into immediate action."},
+{"t":"A further month of offline evaluation until the team is certain that no serious error remains","ok":false,"why":"Offline testing cannot reach certainty, and it has already passed. Controlled exposure is the next evidence."}
+],
+"takeaway":"To limit harm, expose little, watch specific signals and roll back automatically.",
+"source":"Exam guide"
+},
+{
+"objective":"5.3","angle":"opt-in beta users bias comparison","difficulty":"medium",
+"stem":"A spreadsheet company offered a new assistant prompt behind a \"try the beta\" toggle. Beta users complete tasks 15% more often than others, and a manager wants to report that as the prompt's effect. Power users were far more likely to switch it on. What should the developer propose?",
+"options":[
+{"t":"Randomly assign the prompt among eligible users and compare task completion between groups","ok":true,"why":"Self-selection means the groups differ before the prompt acts. Random assignment makes them comparable."},
+{"t":"Report the 15% but note that the beta group was smaller than the group that did not opt in","ok":false,"why":"Group size is not the problem. Who chose to join explains part of the gap."},
+{"t":"Encourage many more users to turn on the beta, so that the sample becomes much larger","ok":false,"why":"More volunteers give a more precise estimate of a comparison that is still biased."},
+{"t":"Compare each beta user's completion rate with the rate of the same user a month earlier","ok":false,"why":"This controls for who they are but mixes in time changes and the enthusiasm that made them opt in."}
+],
+"takeaway":"Volunteers are not a control group.",
+"source":"Exam guide"
+}
+]

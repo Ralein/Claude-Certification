@@ -1,0 +1,878 @@
+[
+{
+"objective": "4.5",
+"scenario": 6,
+"angle": "size limit reached before request count",
+"difficulty": "medium",
+"stem": "A job builds one batch from 20,000 scanned contracts, each sent as a base64 PDF of about 40 KB. Creating the batch fails with 413 request_too_large, although the team's notes say a batch holds 100,000 requests. What should the job do?",
+"options": [
+{
+"t": "Split the documents across several batches that each stay under 256 MB",
+"ok": true,
+"why": "A batch is capped by count or size, whichever comes first, and 800 MB of documents exceeds the size cap."
+},
+{
+"t": "Wait for a quieter period and submit the same batch again unchanged",
+"ok": false,
+"why": "A size limit does not depend on demand, so the same request fails again."
+},
+{
+"t": "Lower max_tokens on every request so that the whole batch becomes smaller",
+"ok": false,
+"why": "max_tokens is one short field, and the size comes from the document content."
+},
+{
+"t": "Send the documents one at a time through the Messages API instead",
+"ok": false,
+"why": "It works but gives up the discount when several smaller batches solve the limit."
+}
+],
+"takeaway": "Batches have both a count limit and a size limit; plan for whichever hits first.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 6,
+"angle": "succeeded results truncated at token limit",
+"difficulty": "medium",
+"stem": "A batch reports 4,000 of 4,000 requests succeeded, and the loader inserts every result. Downstream, some long invoices have missing line items. Those results show stop_reason max_tokens. What should the pipeline do after a batch ends?",
+"exhibit": {
+"title": "Batch summary and one result",
+"lang": "json",
+"code": "\"request_counts\": {\"succeeded\": 4000,\n  \"errored\": 0, \"expired\": 0}\n\n{\"custom_id\": \"inv-2207\",\n \"result\": {\"type\": \"succeeded\",\n  \"message\": {\n   \"stop_reason\": \"max_tokens\"}}}"
+},
+"options": [
+{
+"t": "Trust the counts, and ask the model to shorten item descriptions next time",
+"ok": false,
+"why": "Counts say messages were created, not that they are complete. Shorter text may still be truncated."
+},
+{
+"t": "Check each result's stop_reason and redo truncated ones with more room",
+"ok": true,
+"why": "A succeeded result can still be cut off, so completeness must be checked and only affected documents redone."
+},
+{
+"t": "Resubmit the whole batch with a higher max_tokens to be on the safe side",
+"ok": false,
+"why": "It pays again for thousands of complete results when only the truncated ones need work."
+},
+{
+"t": "Poll for longer before reading results so that generation can finish",
+"ok": false,
+"why": "Processing has ended. The responses are final and will not grow."
+}
+],
+"takeaway": "A succeeded batch result is not necessarily a complete one.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+},
+
+{
+"objective": "4.5",
+"scenario": 6,
+"angle": "validate succeeded results and resubmit with errors",
+"difficulty": "medium",
+"stem": "After an overnight batch, 300 of 10,000 succeeded extractions fail the pipeline's cross-field rules, such as a total that does not match its line items. The sources are intact and results are due in three days. What is the best way to handle these records?",
+"options": [
+{
+"t": "Load them with a warning flag, since the API marked them as succeeded",
+"ok": false,
+"why": "API success says nothing about business rules, and errors would reach downstream systems."
+},
+{
+"t": "Resubmit the 300 requests exactly as they were, expecting better luck",
+"ok": false,
+"why": "Without feedback the same mistake is likely to recur."
+},
+{
+"t": "Submit a follow-up batch with each document, output and specific errors",
+"ok": true,
+"why": "Targeted feedback improves correction, only failures are redone, and there is time for another discounted batch."
+},
+{
+"t": "Send all 10,000 again with a stronger instruction to check the totals",
+"ok": false,
+"why": "It pays again for 9,700 good records and gives no specific error to the failing ones."
+}
+],
+"takeaway": "Validate batch output yourself and retry failures with feedback.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.5",
+"scenario": 6,
+"angle": "download results before retention window ends",
+"difficulty": "easy",
+"stem": "A quarterly extraction batch ended last week. The team plans to keep only the batch ID and fetch results from the API when an auditor asks, possibly a year later. What is the problem with this plan?",
+"options": [
+{
+"t": "The batch ID changes each month, so the saved value will stop resolving",
+"ok": false,
+"why": "The identifier is stable. The limit is on how long results can be downloaded."
+},
+{
+"t": "Results are available for 29 days, so they must be saved to own storage",
+"ok": true,
+"why": "After the retention window the results can no longer be downloaded, so the team must persist them."
+},
+{
+"t": "Results are deleted as soon as they are first downloaded by any client",
+"ok": false,
+"why": "Downloading does not delete results. Age is what ends availability."
+},
+{
+"t": "Results are kept for 24 hours, so they were already lost after that day",
+"ok": false,
+"why": "Twenty-four hours is the processing limit, not how long finished results are kept."
+}
+],
+"takeaway": "Store batch results yourself; the API is not an archive.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 6,
+"exhibit": {
+"title": "Rejected request entry",
+"lang": "json",
+"code": "{\"custom_id\": \"claims/2026/a-17.pdf\",\n \"params\": {\"model\": \"claude-sonnet-5-6\",\n  \"max_tokens\": 2048,\n  \"messages\": []}}"
+},
+"angle": "file paths are invalid custom_id values",
+"difficulty": "medium",
+"stem": "A new batch is rejected with a validation error on custom_id. The job uses each document's storage path, such as \"claims/2026/a-17.pdf\", so that results map straight back to files. What is the right fix?",
+"options": [
+{
+"t": "Use a safe unique key as custom_id and keep a table from key to path",
+"ok": true,
+"why": "custom_id allows only letters, digits, hyphens and underscores up to 64 characters, so a mapping preserves traceability."
+},
+{
+"t": "Omit custom_id and rely on the order of results to find each document",
+"ok": false,
+"why": "custom_id is required, and results are not returned in a guaranteed order."
+},
+{
+"t": "Use only the file name, dropping the folders and the extension from it",
+"ok": false,
+"why": "Names can repeat across folders, which would produce duplicate identifiers."
+},
+{
+"t": "Put the path into the prompt and ask the model to return it as the ID",
+"ok": false,
+"why": "custom_id is set on the request, and model output should not be trusted to carry identity."
+}
+],
+"takeaway": "custom_id must be unique and use a restricted character set.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 6,
+"angle": "mixed request types share one batch",
+"difficulty": "easy",
+"stem": "An overnight run handles invoices, resumes and contracts, each with its own prompt, tool schema and token limit. A developer is writing three separate batch pipelines because \"a batch needs identical settings\". All documents share the same deadline. What should you tell them?",
+"options": [
+{
+"t": "Three pipelines are required, since each batch carries a single tool list",
+"ok": false,
+"why": "Tools are set inside each request's params, not once for the whole batch."
+},
+{
+"t": "One batch works if the three tools are merged into one universal schema",
+"ok": false,
+"why": "Merging is unnecessary and tends to make the model fill irrelevant fields."
+},
+{
+"t": "One batch can hold them all, because each request carries its own params",
+"ok": true,
+"why": "Requests are processed independently, so different prompts, tools and limits can be mixed."
+},
+{
+"t": "One batch works only if the model picks the prompt for each document",
+"ok": false,
+"why": "The client chooses each request's prompt, and no model routing step is required."
+}
+],
+"takeaway": "Each batch request is independent and can differ from the others.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"angle": "deadline shorter than batch window needs live calls",
+"difficulty": "medium",
+"stem": "A release process generates a risk summary of all merged changes, and the release manager must have it within two hours of the code freeze, every time. The job is large and expensive. A developer points out that batching would halve the bill. What should you recommend?",
+"options": [
+{
+"t": "Use a batch, since most batches complete in less than one hour",
+"ok": false,
+"why": "A typical duration is not a guarantee, and a late summary misses the release."
+},
+{
+"t": "Use a batch and switch to live calls if it is unfinished at ninety minutes",
+"ok": false,
+"why": "A large job may not finish live in thirty minutes, and the work can be paid for twice."
+},
+{
+"t": "Use several small batches so that each one completes more quickly",
+"ok": false,
+"why": "Smaller batches carry no completion guarantee either."
+},
+{
+"t": "Use live requests, run in parallel where the changes are independent",
+"ok": true,
+"why": "A firm two-hour deadline needs predictable latency, which the batch API does not offer."
+}
+],
+"takeaway": "A hard deadline within hours rules out batch processing.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"angle": "observed durations are not a latency guarantee",
+"difficulty": "hard",
+"stem": "A lead wants to move the merge-blocking review to batches and shows thirty days of pilot runs. The business accepts no merge blocked longer than 20 minutes, ever. A nightly dependency report, which is read at 9 a.m., is also live today. What should you propose?",
+"exhibit": {
+"title": "Pilot batch durations",
+"lang": "text",
+"code": "runs: 610\nmedian:  6 min\np95:    14 min\nmax:    19 min"
+},
+"options": [
+{
+"t": "Move the merge review to batches, since every pilot run beat 20 minutes",
+"ok": false,
+"why": "Past runs show typical behavior. The service allows up to 24 hours, so the requirement cannot be assured."
+},
+{
+"t": "Keep the merge review live and move the nightly report to batches",
+"ok": true,
+"why": "The strict limit needs a path with no queueing window, while the report has hours of slack."
+},
+{
+"t": "Move both, adding an alert when a review batch passes fifteen minutes",
+"ok": false,
+"why": "An alert reports a breach but cannot make the batch finish."
+},
+{
+"t": "Keep both live, because batch timing is too unpredictable for either job",
+"ok": false,
+"why": "This would follow if the report had a tight deadline. It has all night."
+}
+],
+"takeaway": "Good history is not a service level.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"angle": "dry run one request before large batch",
+"difficulty": "easy",
+"stem": "A nightly batch of 3,000 test generation requests ended with every request errored as invalid, because a parameter in the shared template was malformed. The team learned this only the next morning. What practice would have caught it cheaply?",
+"options": [
+{
+"t": "Send one request with the same params to the Messages API before submitting",
+"ok": true,
+"why": "A single live call validates the request shape immediately, before thousands of copies are submitted."
+},
+{
+"t": "Submit the batch twice so that one copy can succeed if the other fails",
+"ok": false,
+"why": "Both copies carry the same malformed parameter."
+},
+{
+"t": "Poll the batch every ten seconds so that errors are seen as they happen",
+"ok": false,
+"why": "It may shorten discovery, but the whole batch is already submitted with the fault."
+},
+{
+"t": "Add retry logic that resubmits every errored request automatically",
+"ok": false,
+"why": "Retrying invalid requests unchanged fails again every time."
+}
+],
+"takeaway": "Test one request synchronously before submitting a batch.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"angle": "cancel and resubmit, batches cannot be edited",
+"difficulty": "medium",
+"stem": "Twenty minutes after submitting a large review batch, a developer finds that the prompt tells Claude to review the wrong branch. The batch is still in progress and the correct results are due tomorrow. What should the developer do?",
+"options": [
+{
+"t": "Update the prompt on the batch before the remaining requests are processed",
+"ok": false,
+"why": "A submitted batch cannot be modified."
+},
+{
+"t": "Cancel the batch now and submit a new batch that has the corrected prompt",
+"ok": true,
+"why": "Cancellation stops unsent requests, and a corrected batch still fits the deadline."
+},
+{
+"t": "Let it finish and then send a correction request for each of the results",
+"ok": false,
+"why": "Every result would be wrong, so this pays for the whole batch and then again."
+},
+{
+"t": "Wait for the batch to expire and then submit the corrected version",
+"ok": false,
+"why": "Waiting wastes the schedule and requests may still be processed and billed."
+}
+],
+"takeaway": "You cannot edit a submitted batch; cancel and replace it.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"angle": "send urgent subset live, batch the rest",
+"difficulty": "hard",
+"stem": "Each night 2,000 files get an automated review, due by the next afternoon. Release engineers now also need results for about 40 files on the release branch within an hour of the nightly cut. Which design meets both needs at the lowest cost?",
+"options": [
+{
+"t": "Send the 40 release files live and keep the rest in the nightly batch",
+"ok": true,
+"why": "Only the files with a one-hour need pay full price, while the large remainder keeps the discount."
+},
+{
+"t": "Move all 2,000 files to live requests so that there is one code path",
+"ok": false,
+"why": "It gives up the discount on almost all the volume to serve 40 files."
+},
+{
+"t": "Put the 40 release files in their own small batch, submitted first",
+"ok": false,
+"why": "Being small or early does not guarantee completion within an hour."
+},
+{
+"t": "Place the release files at the top of the one large batch request list",
+"ok": false,
+"why": "Requests are processed independently, and list order gives no completion guarantee."
+}
+],
+"takeaway": "Split work by deadline and pay live prices only for the urgent part.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"exhibit": {
+"title": "CI job log",
+"lang": "text",
+"code": "20:00  batch created, processing_status=in_progress\n21:00  processing_status=in_progress\n...\n02:00  job killed: exceeded 6h limit"
+},
+"angle": "decouple batch submission from result collection",
+"difficulty": "medium",
+"stem": "A nightly CI job submits a batch and then sleeps in a loop until it ends. The CI system kills jobs after six hours, and on busy nights the job is killed and the results are never collected. On nights when it survives, errored entries are posted as empty, passing reviews. Results are needed by the next evening. Which two changes are needed? (Select TWO.)",
+"options": [
+{
+"t": "Raise the loop's polling frequency so that the end is noticed sooner",
+"ok": false,
+"why": "Noticing sooner does not help when the batch itself has not ended before the job is killed."
+},
+{
+"t": "Check each result's type and report errored files as not reviewed",
+"ok": true,
+"why": "An errored entry holds no review, so it must be surfaced or retried rather than treated as a pass."
+},
+{
+"t": "Split the batch in half so that each half should finish within six hours",
+"ok": false,
+"why": "No batch size guarantees completion within six hours."
+},
+{
+"t": "Save the batch ID and have a later scheduled job check and collect it",
+"ok": true,
+"why": "Processing continues server side, so a second job can retrieve results once the status is ended."
+},
+{
+"t": "Resubmit the batch whenever the job is killed, until one run completes",
+"ok": false,
+"why": "It pays for duplicate batches while the earlier ones are still processing."
+}
+],
+"takeaway": "Do not tie a batch's lifetime to a waiting process; persist its ID.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"exhibit": {
+"title": "Two errored results",
+"lang": "text",
+"code": "custom_id   error type              message\nrev-031     invalid_request_error   prompt is too long\nrev-118     api_error               Internal server error"
+},
+"angle": "handle invalid and server errors differently",
+"difficulty": "hard",
+"stem": "A batch of review requests ends with some errored results. Some carry invalid_request_error because a file was too large for one request. Others carry api_error, an internal server error. Which two actions are appropriate? (Select TWO.)",
+"options": [
+{
+"t": "Resubmit the api_error requests unchanged in a new batch",
+"ok": true,
+"why": "A server error is transient and unrelated to the request's content."
+},
+{
+"t": "Split or trim the oversized requests before submitting them again",
+"ok": true,
+"why": "An invalid request keeps failing until the thing that is wrong with it changes."
+},
+{
+"t": "Resubmit all the errored requests unchanged after a short wait",
+"ok": false,
+"why": "The oversized ones will fail again in exactly the same way."
+},
+{
+"t": "Resubmit the entire original batch so results come from one run",
+"ok": false,
+"why": "Successful results are already available and would be paid for again."
+},
+{
+"t": "Drop the errored files and report the successful reviews as complete",
+"ok": false,
+"why": "Unreviewed files would look as if they had passed."
+}
+],
+"takeaway": "Read the error type before deciding whether to resubmit as is.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 5,
+"angle": "iterate live while prompt still changing",
+"difficulty": "medium",
+"stem": "A developer is shaping a new test-generation prompt, trying a change, reading ten outputs and adjusting, many times a day. To save money they send each ten-request trial as a batch and often wait a long while between edits. What would you advise?",
+"options": [
+{
+"t": "Use live requests for these small trials, and batch the large runs afterwards",
+"ok": true,
+"why": "Trials are tiny, so the discount is trivial, while waiting slows every iteration."
+},
+{
+"t": "Keep batching the trials, since the discount applies to every request",
+"ok": false,
+"why": "Half of a very small bill is worth little compared with lost iteration time."
+},
+{
+"t": "Batch one trial per request so that each result comes back sooner",
+"ok": false,
+"why": "Batches of one carry no latency guarantee either."
+},
+{
+"t": "Collect a full day of prompt edits and test them all in one nightly batch",
+"ok": false,
+"why": "Edits build on what the last outputs showed, so they cannot all be written in advance."
+}
+],
+"takeaway": "Optimize for feedback speed while iterating and for cost at scale.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 1,
+"angle": "prior conversation turns fit in one batch request",
+"difficulty": "medium",
+"stem": "A team wants to label 50,000 finished support chats overnight by resolution outcome. A developer says batching is impossible because these are multi-turn conversations and the batch API cannot do multi-turn. No tools are needed for labeling. What is correct?",
+"options": [
+{
+"t": "The developer is right, so each chat must be replayed turn by turn live",
+"ok": false,
+"why": "Nothing needs to be replayed. The finished history is just input."
+},
+{
+"t": "Each turn of a chat must be a separate batch request joined by custom_id",
+"ok": false,
+"why": "Requests are independent and do not share context across custom_ids."
+},
+{
+"t": "Each request can include that chat's whole history, so batching works here",
+"ok": true,
+"why": "The limitation is on executing tools mid-request, not on sending prior turns as context."
+},
+{
+"t": "Chats must be summarized live first, since batches accept one message",
+"ok": false,
+"why": "Batch requests accept multi-turn message lists."
+}
+],
+"takeaway": "Batch requests can carry multi-turn history; they cannot run your tools midway.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 1,
+"angle": "duplicate custom_id across repeated contacts",
+"difficulty": "medium",
+"stem": "A batch that summarizes a day's contacts is rejected because custom_id values are not unique. The job uses the customer ID, and some customers contact support several times in a day. Each summary must be attached to its own contact. What should custom_id be?",
+"options": [
+{
+"t": "The customer ID, with duplicate customers removed before submission",
+"ok": false,
+"why": "Later contacts would go unsummarized."
+},
+{
+"t": "A random value generated for each request and then thrown away",
+"ok": false,
+"why": "Uniqueness alone is useless if results cannot be traced to a contact."
+},
+{
+"t": "The date of the run, followed by the position of the customer that day",
+"ok": false,
+"why": "Position needs a stored list and breaks if the input is rebuilt, when contacts already have IDs."
+},
+{
+"t": "The contact's own ID, which is unique and maps back to the record",
+"ok": true,
+"why": "Each request is one contact, so its identifier is both unique and directly useful."
+}
+],
+"takeaway": "Key each batch request to the unit the result belongs to.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 1,
+"angle": "refund decisions depend on live tool results",
+"difficulty": "hard",
+"stem": "To cut cost, a manager suggests batching refund requests received by email. Handling each one means looking up the customer, then the order, then deciding and possibly refunding, where each step depends on the one before. Customers are promised a decision within two business days. What should you recommend?",
+"options": [
+{
+"t": "Batch them all, since two business days is longer than the batch window",
+"ok": false,
+"why": "The deadline fits one batch, but a request cannot call your tools and continue, so no lookup happens."
+},
+{
+"t": "Keep the agent loop on live requests, because later steps need tool results",
+"ok": true,
+"why": "The dependent lookups require a client-side loop, which a single batch request cannot run."
+},
+{
+"t": "Batch one request per step and chain four batches together for each day",
+"ok": false,
+"why": "Each stage can take up to 24 hours, which would break the two-day promise."
+},
+{
+"t": "Batch them and let the model decide refunds from the email text alone",
+"ok": false,
+"why": "Refunding without verifying the customer and order is unsafe."
+}
+],
+"takeaway": "Deadline slack does not help if the task needs your tools mid-request.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.5",
+"scenario": 2,
+"angle": "interactive debugging belongs on live requests",
+"difficulty": "easy",
+"stem": "Developers ask Claude for help while a failing test blocks them, reading each answer before asking the next question. Finance asks whether this traffic could use the Message Batches API for the 50% discount. What is the right answer?",
+"options": [
+{
+"t": "Yes, if each question and answer is submitted as its own small batch",
+"ok": false,
+"why": "A small batch still has no response time guarantee."
+},
+{
+"t": "No, because a developer is waiting on each reply to take the next step",
+"ok": true,
+"why": "Interactive work needs immediate responses, and batch processing is for latency-tolerant jobs."
+},
+{
+"t": "Yes, if developers are told that answers may arrive later than before",
+"ok": false,
+"why": "Blocked developers would lose far more than the discount saves."
+},
+{
+"t": "No, because batched requests cannot include code or long conversations",
+"ok": false,
+"why": "Batches accept these. The obstacle is latency, not content."
+}
+],
+"takeaway": "Do not batch work that a person is blocked on.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 2,
+"angle": "batch repository-wide docstring generation",
+"difficulty": "easy",
+"stem": "A team wants docstrings added to 6,000 functions across the repository, to be reviewed over the next two weeks. Each function, with its class, gives enough context, and a script can extract them. What is the most economical suitable approach?",
+"options": [
+{
+"t": "One Claude Code session that works through the files until all are done",
+"ok": false,
+"why": "It pays full price and carries a growing context for independent small tasks."
+},
+{
+"t": "Live requests sent in parallel so that the whole job finishes within minutes",
+"ok": false,
+"why": "Speed is not needed when review takes two weeks."
+},
+{
+"t": "A Message Batch with one request per function, each carrying its own context",
+"ok": true,
+"why": "The items are independent, self-contained and not urgent, which suits discounted batch processing."
+},
+{
+"t": "A single request holding all 6,000 functions so context is shared",
+"ok": false,
+"why": "The output would be far too large for one response, and one failure would lose everything."
+}
+],
+"takeaway": "Independent, self-contained, non-urgent items suit batching.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 2,
+"angle": "apply batch edits after harness validates",
+"difficulty": "hard",
+"stem": "A weekend job batches lint fixes for 900 files, one request per file, each returning the new file content. The team plans to write results straight into the repository. Files can change between submission and collection, which may be a day later, and some trial outputs broke unit tests. Which two safeguards should the collection step have? (Select TWO.)",
+"options": [
+{
+"t": "Write all results, since each was generated from a valid copy of the file",
+"ok": false,
+"why": "A file edited since submission would have the newer changes overwritten."
+},
+{
+"t": "Run the tests on the applied changes and hold back any that fail",
+"ok": true,
+"why": "Generated content can be wrong even for an unchanged file, and tests give direct evidence before merging."
+},
+{
+"t": "Submit the batch with a shorter expiry so that files cannot change",
+"ok": false,
+"why": "No setting freezes the repository, and an expiry limit does not stop edits."
+},
+{
+"t": "Ask the model in each request to merge any later changes into its output",
+"ok": false,
+"why": "The model cannot see changes made after the request was sent."
+},
+{
+"t": "Apply a result only if the file still matches the hash sent with it",
+"ok": true,
+"why": "Comparing hashes detects drift, so stale results are redone instead of overwriting newer work."
+}
+],
+"takeaway": "Asynchronous results can be stale; check before applying them.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.5",
+"scenario": 3,
+"angle": "refused batch items will not pass on resubmit",
+"difficulty": "medium",
+"stem": "In a batch of 800 source analyses, six succeeded results have stop_reason refusal. A retry script treats anything without findings as transient and resubmits it unchanged, and the same six come back refused on each of five rounds. What should the script do?",
+"options": [
+{
+"t": "Keep resubmitting with longer pauses between rounds until they succeed",
+"ok": false,
+"why": "A refusal is not a temporary fault, so waiting does not change the outcome."
+},
+{
+"t": "Count them as analyses that found nothing and continue to synthesis",
+"ok": false,
+"why": "The report would imply those sources were examined and held nothing."
+},
+{
+"t": "Flag them as not analyzed, with the reason, for review or rewording",
+"ok": true,
+"why": "Repeating an identical request is likely to refuse again, and the gap should be visible downstream."
+},
+{
+"t": "Raise max_tokens for the six requests so that the analysis has more room",
+"ok": false,
+"why": "A refusal is not caused by the output limit."
+}
+],
+"takeaway": "Do not loop on refusals; surface them as coverage gaps.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+},
+
+{
+"objective": "4.5",
+"scenario": 3,
+"angle": "reserve time for a second batch cycle",
+"difficulty": "hard",
+"stem": "A client deadline is 60 hours after sources arrive. A batch can take 24 hours, and about 2% of documents fail and need a corrected second batch. Loading and synthesis need 4 hours. What is the latest safe time to submit the first batch, counting worst cases?",
+"options": [
+{
+"t": "8 hours after arrival, leaving room for both batches and synthesis",
+"ok": true,
+"why": "8 plus 24 plus 24 plus 4 equals 60, so both worst-case windows and the final work still fit."
+},
+{
+"t": "32 hours after arrival, leaving room for one batch and synthesis",
+"ok": false,
+"why": "This ignores the expected resubmission, whose window would push past the deadline."
+},
+{
+"t": "36 hours after arrival, leaving room for one batch before the deadline",
+"ok": false,
+"why": "It leaves no time for either the second batch or synthesis."
+},
+{
+"t": "20 hours after arrival, assuming the second batch of 2% is half as slow",
+"ok": false,
+"why": "A small batch still has the same 24-hour limit, so halving it is unsupported."
+}
+],
+"takeaway": "Budget a full window for each batch cycle you expect to need.",
+"source": "Exam guide"
+},
+
+{
+"objective": "4.5",
+"scenario": 3,
+"angle": "canceled batch keeps already finished results",
+"difficulty": "medium",
+"stem": "A research batch of 1,000 analyses was canceled partway because one topic was dropped. The status is now ended, and request_counts shows 640 succeeded and 360 canceled. The remaining topics are still needed. What should the coordinator do?",
+"options": [
+{
+"t": "Rerun all 1,000, since cancellation discards the results of the batch",
+"ok": false,
+"why": "Requests that finished keep their results, so this pays twice."
+},
+{
+"t": "Keep the finished results and submit only the canceled items still needed",
+"ok": true,
+"why": "Canceled requests were never sent to the model, and succeeded ones remain usable."
+},
+{
+"t": "Restart the canceled batch so that it continues from request number 641",
+"ok": false,
+"why": "A batch cannot be resumed, and processing order is not guaranteed."
+},
+{
+"t": "Submit requests 641 to 1,000 from the input list as a new batch",
+"ok": false,
+"why": "Requests do not finish in input order, so this may repeat some and miss others."
+}
+],
+"takeaway": "Use custom_ids to find what was not completed.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 4,
+"angle": "server tools are allowed in batch requests",
+"difficulty": "medium",
+"stem": "A weekly job checks 200 dependencies for new advisories using the server-side web search tool, and results are read days later. A developer rules out batching because the requests use a tool. No custom tools are involved. What is correct?",
+"options": [
+{
+"t": "Server tools run within a batch request, so this job can be batched",
+"ok": true,
+"why": "Anthropic executes the search, so no client round trip is needed during the request."
+},
+{
+"t": "Tools of any kind are unsupported in batches, so the job must stay live",
+"ok": false,
+"why": "Batches support tool use. The limit concerns tools your own code must execute mid-request."
+},
+{
+"t": "The job can be batched if web search is replaced by your own search tool",
+"ok": false,
+"why": "A client tool would need your code to respond mid-request, which batches cannot do."
+},
+{
+"t": "The job can be batched if tool_choice is set to none in every request",
+"ok": false,
+"why": "That disables searching, which is the point of the job."
+}
+],
+"takeaway": "Batches handle server tools but cannot execute your client tools.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 4,
+"angle": "one failed request leaves others intact",
+"difficulty": "medium",
+"stem": "A script generates boilerplate for 500 services in one batch. Three requests errored and the rest succeeded. The script treats any error as a failed batch and resubmits all 500, sometimes several nights in a row. What should it do instead?",
+"options": [
+{
+"t": "Keep resubmitting the whole batch until a run finishes with no errors",
+"ok": false,
+"why": "It pays again for 497 good results and may never get a clean run."
+},
+{
+"t": "Split the job into 500 batches so that each failure is kept separate",
+"ok": false,
+"why": "Failures are already separate within one batch, so this only adds management."
+},
+{
+"t": "Keep the successes and retry just the three failures, found by custom_id",
+"ok": true,
+"why": "Each request is independent, so only the failed ones need attention."
+},
+{
+"t": "Discard the run and send all 500 as live requests with automatic retries",
+"ok": false,
+"why": "It gives up the discount and repeats completed work."
+}
+],
+"takeaway": "Treat batch results per request, not per batch.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+
+{
+"objective": "4.5",
+"scenario": 4,
+"angle": "expired requests from an oversized batch",
+"difficulty": "hard",
+"stem": "A migration analysis put 90,000 requests, some asking for very long output, into one batch during a busy period. It ended with 71,000 succeeded and 19,000 expired, none errored. The deadline is a week away. What is the best next step?",
+"exhibit": {
+"title": "Batch status",
+"lang": "json",
+"code": "{\"processing_status\": \"ended\",\n \"request_counts\": {\n  \"processing\": 0,\n  \"succeeded\": 71000,\n  \"errored\": 0,\n  \"canceled\": 0,\n  \"expired\": 19000}}"
+},
+"options": [
+{
+"t": "Fix the prompts of the expired requests, since expiry means they were invalid",
+"ok": false,
+"why": "Invalid requests appear as errored. Expired ones were not sent to the model in time."
+},
+{
+"t": "Resubmit only the expired requests, spread across several smaller batches",
+"ok": true,
+"why": "They failed for lack of processing time, and smaller batches are more likely to finish within 24 hours."
+},
+{
+"t": "Wait longer before reading results, as expired requests will still finish",
+"ok": false,
+"why": "Processing has ended. Expired requests will not be completed."
+},
+{
+"t": "Move the 19,000 to live requests to be sure that none can expire",
+"ok": false,
+"why": "It doubles their price although a week allows further batch attempts."
+}
+],
+"takeaway": "Expired means out of time; resubmit just those, in smaller batches.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+}
+]

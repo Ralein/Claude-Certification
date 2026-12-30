@@ -1,0 +1,105 @@
+[
+{"objective":"6.1","angle":"Forecast from production-like traffic, not handpicked test prompts","difficulty":"easy",
+"stem":"A logistics company will launch a document assistant for 3,000 staff next quarter. An engineer built a cost forecast by multiplying expected request volume by the average cost of 15 short questions she wrote herself. Real users will upload shipping contracts of very different sizes. What should she do to make the forecast credible?",
+"options":[
+{"t":"Measure token usage on a sample of real contracts and questions, then model the spread as well as the average","ok":true,"why":"Cost here depends on contract size. Representative inputs and their distribution, including large files, replace a guess built from short handwritten prompts."},
+{"t":"Multiply the current per-request average by a safety factor of three and present that as the upper budget","ok":false,"why":"A blanket factor has no link to contract sizes. It could be far too low or far too high, and finance cannot test it."},
+{"t":"Price every request at the model's maximum context and output limits so that spending cannot exceed the plan","ok":false,"why":"This gives a ceiling so far above likely spend that it cannot guide a budget decision or reveal which inputs drive cost."},
+{"t":"Count the tokens of her 15 questions with the token counting endpoint to replace the estimated figures","ok":false,"why":"Exact counts of unrepresentative prompts are still unrepresentative. The problem is which inputs are measured, not the precision of counting them."}
+],
+"takeaway":"Forecast from the distribution of real inputs, not from a handful of handmade prompts.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Cascade costs more than direct routing at high escalation rates","difficulty":"hard",
+"stem":"A claims service tries a cascade: a smaller tier answers first, a validator checks the answer, and failures go to a stronger tier. Per request, the small attempt costs $0.004 and the strong one $0.010. The pilot escalates 70% of requests. Latency and validator cost are negligible, and quality after escalation matches the strong tier alone. What does the data support?",
+"options":[
+{"t":"Keep the cascade, because 30% of requests now finish at less than half the price of the strong tier","ok":false,"why":"The saving on 30% is outweighed by paying for a wasted small attempt on the other 70%, which the sum of both paths shows."},
+{"t":"Send this traffic straight to the strong tier, because the cascade averages more per request than that","ok":true,"why":"The cascade costs 0.004 plus 0.7 times 0.010, or $0.011, above $0.010 direct. Break-even needs an escalation rate under 60%."},
+{"t":"Keep the cascade and retry the small tier once before escalating, so that fewer requests reach the strong tier","ok":false,"why":"Each retry adds $0.004 with no evidence it succeeds. The average rises unless retries rescue a large share of failures."},
+{"t":"Keep the cascade but loosen the validator until the escalation rate falls below the level where it breaks even","ok":false,"why":"Loosening the validator lowers cost by accepting worse answers. The stem's quality parity depends on the current check."}
+],
+"takeaway":"A cascade pays only when the cheap tier's success rate exceeds the ratio of cheap cost to strong cost.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Cascade needs a trustworthy escalation signal before rollout","difficulty":"medium",
+"stem":"A team wants to route legal-intake summaries to a smaller tier and escalate weak ones to a larger tier. Their trigger would be a 1-10 confidence score the small model gives itself. On 300 labeled cases, wrong summaries scored about the same as right ones. No automated check for correctness exists. What should they do next?",
+"options":[
+{"t":"Raise the escalation threshold to 9 out of 10 so that nearly all doubtful summaries are sent to the larger tier","ok":false,"why":"If scores do not separate right from wrong, a high threshold just escalates most traffic, both good and bad, adding cost on top."},
+{"t":"Ask the small model to explain its score before giving it, so the number reflects its reasoning better","ok":false,"why":"This may help somewhat but is unproven here. Building on it without a new measurement repeats the same gamble with more output tokens."},
+{"t":"Find an escalation signal that predicts errors on the labeled cases, or keep a single tier until one exists","ok":true,"why":"A cascade depends on detecting failures. The labeled cases show this score cannot, so another signal must be validated or the cascade deferred."},
+{"t":"Escalate a random 20% of summaries to the larger tier so that spending stays predictable while errors fall","ok":false,"why":"Random escalation improves only the errors it happens to hit, about one in five, and pays the larger price on correct cases."}
+],
+"takeaway":"Validate the escalation signal against labeled data before building a cascade on it.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Batch window versus a hard morning deadline","difficulty":"medium",
+"stem":"A retailer's pricing job sends 40,000 independent requests. Input data arrives at 2:00 a.m., and every result must be in the store system by 6:00 a.m. or stores open with stale prices. Volume is well within real-time rate limits. An engineer proposes the Message Batches API for its discount. Which design fits?",
+"options":[
+{"t":"Submit one batch at 2:00 a.m., since most batches finish in under an hour, which leaves a wide margin","ok":false,"why":"Most is not all. Batches may take up to 24 hours, so a typical finishing time is no basis for a hard 6:00 a.m. deadline."},
+{"t":"Split the work into 40 small batches submitted together, so that each one is sure to finish well before 6:00 a.m.","ok":false,"why":"Smaller batches carry no completion guarantee either. The processing window is still up to 24 hours for each of them."},
+{"t":"Submit a batch and, at 5:45 a.m., resend any request that has no result through the real-time Messages API","ok":false,"why":"Results are available when the batch ends, so a late batch could leave nearly all 40,000 to rerun in fifteen minutes."},
+{"t":"Run the job on the real-time API with controlled concurrency, and keep batch for work without a hard deadline","ok":true,"why":"The deadline is four hours with real consequences and capacity is sufficient, so paying full price buys control the batch window cannot."}
+],
+"takeaway":"Batch discounts suit work that can tolerate the full 24-hour window.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.1","angle":"Stacking batch discount with caching of shared context","difficulty":"medium",
+"stem":"A publisher runs a weekly batch of 2,000 questions against the same 60,000-token style manual. Nothing is time critical. The bill shows the manual is billed as fresh input on nearly every request. Batches often take longer than five minutes. Which change lowers cost most while keeping the same answers?",
+"options":[
+{"t":"Put the manual first in every request with an identical 1-hour cache breakpoint, and keep using batch","ok":true,"why":"Batch and cache discounts stack. An identical prefix with the longer lifetime gives best-effort hits across a batch that runs past five minutes."},
+{"t":"Move the job to real-time calls with automatic caching, so that hits on the manual become guaranteed","ok":false,"why":"This gives up the 50% batch discount on every token, and cache hits are not guaranteed for parallel real-time calls either."},
+{"t":"Summarize the manual to about 5,000 tokens and send that shorter summary with each batched question instead","ok":false,"why":"It cuts input sharply but changes what the model sees, so answers on fine style points could differ."},
+{"t":"Combine all 2,000 questions with one copy of the manual into a single very large batched request","ok":false,"why":"One response cannot comfortably hold 2,000 answers, a single failure loses everything, and answer quality would likely change."}
+],
+"takeaway":"Batch and prompt caching discounts combine; use identical blocks and the 1-hour lifetime for long batches.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.1","angle":"Per-tenant budgets for thousands of tenants at gateway","difficulty":"medium",
+"stem":"A SaaS product has 4,000 customer tenants that share one Claude integration behind a backend service. Each tenant's plan includes a monthly usage allowance, and a tenant that reaches it must be stopped without affecting others. Where should the allowance be enforced?",
+"options":[
+{"t":"Create a workspace for each tenant and give every workspace its own monthly spend limit in the Console","ok":false,"why":"Organizations have a default maximum of 1,000 workspaces, so 4,000 tenants do not fit, and each would need separate key handling."},
+{"t":"Set one organization spend limit equal to the sum of all allowances and review usage reports each week","ok":false,"why":"A shared cap stops every tenant at once when hit, and one heavy tenant can consume allowances that belong to others."},
+{"t":"Meter each response's usage by tenant in the backend service and check the balance before each call","ok":true,"why":"The service knows which tenant is calling and can price input, cache and output tokens per response, then block only that tenant."},
+{"t":"Tell Claude in each system prompt the tenant's remaining allowance and ask it to refuse once it is used up","ok":false,"why":"A prompt cannot enforce a budget. The call is already billed, and the model has no reliable view of cumulative spend."}
+],
+"takeaway":"Enforce per-customer budgets in your own serving layer, where tenant identity and usage meet.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workspaces"},
+
+{"objective":"6.1","angle":"Cache diagnostics tools_changed from unstable tool serialization","difficulty":"hard",
+"stem":"An agent service stopped getting cache reads after a refactor. The team turned on cache diagnostics for two consecutive turns of one conversation. Tool code builds the tool array from a set of enabled plugins. Which fix addresses the reported cause?",
+"exhibit":{"title":"Second turn response","lang":"json","code":"{\n  \"usage\": {\n    \"input_tokens\": 310,\n    \"cache_read_input_tokens\": 0,\n    \"cache_creation_input_tokens\": 38200,\n    \"output_tokens\": 190\n  },\n  \"diagnostics\": {\n    \"cache_miss_reason\": {\n      \"type\": \"tools_changed\",\n      \"cache_missed_input_tokens\": 38100\n    }\n  }\n}"},
+"options":[
+{"t":"Keep the system prompt byte-identical and move any per-request values into the newest user message","ok":false,"why":"This is the fix for a system prompt change. The diagnostic reports the earliest divergence, which is in the tools."},
+{"t":"Serialize the tools in a fixed order with stable schema key order, and send the same list on every turn","ok":true,"why":"Building from a set can reorder tools between turns. Tools sit first in the prefix, so any change there loses everything after."},
+{"t":"Switch to the 1-hour cache lifetime so that the prefix is still present when the next turn arrives","ok":false,"why":"Expiry would not produce a tools_changed result. The request itself differs, so a longer-lived entry would still not match."},
+{"t":"Add a second cache breakpoint on the last message so the conversation history is cached separately","ok":false,"why":"A message-level breakpoint still includes the tools in its prefix, so it misses whenever the tool array changes."}
+],
+"takeaway":"A tools_changed miss means the tool array must be made identical and deterministically ordered across turns.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"},
+
+{"objective":"6.1","angle":"Choosing cache lifetime from observed gaps between turns","difficulty":"medium",
+"stem":"A tutoring app caches a 30,000-token course prompt and conversation history. Logs show that about 30% of turns arrive between 5 and 45 minutes after the previous one, while students work on exercises. Gaps over an hour are rare. Cache writes currently make up most of input cost. What should change?",
+"exhibit":{"title":"Gap between turns, last 7 days","lang":"text","code":"gap since previous turn   share\nunder 5 min                68%\n5 to 45 min                30%\nover 60 min                 2%"},
+"options":[
+{"t":"Use the 1-hour cache lifetime, accepting the higher write price to avoid rewriting after most pauses","ok":true,"why":"Nearly a third of turns currently rewrite the whole prefix. A 1-hour entry survives those gaps and the reads more than repay the premium."},
+{"t":"Stay on the 5-minute lifetime, because its cache writes are cheaper than 1-hour cache writes per token","ok":false,"why":"The write price is lower, but 30% of turns miss and pay that write on the whole prefix instead of a cheap read."},
+{"t":"Drop caching for this app, because pauses during exercises mean the cache mostly goes to waste","ok":false,"why":"Most turns still arrive within five minutes and benefit. Removing caching would bill the full prefix at input price on every turn."},
+{"t":"Add more cache breakpoints inside the history so that less of it has to be rewritten after a pause","ok":false,"why":"After five minutes all entries written with that lifetime expire together, so extra breakpoints do not survive the pause."}
+],
+"takeaway":"Pick the cache lifetime from the measured gaps between requests in a conversation.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Cost per task including downstream cost of failures","difficulty":"hard",
+"stem":"A support team compares two tiers for resolving billing tickets. Every unresolved ticket goes to a human agent at a cost of $0.40. The offline test below used identical tickets. The goal is lowest total cost, and both tiers meet the latency target. Which choice is supported?",
+"exhibit":{"title":"Offline results, 1,000 tickets","lang":"text","code":"tier      API cost per ticket   resolved\nsmaller   $0.02                 50%\nmid       $0.05                 95%"},
+"options":[
+{"t":"The smaller tier, since its API cost per resolved ticket is $0.04 compared with about $0.053","ok":false,"why":"That counts only API spend. Half of its tickets then cost $0.40 of human time, which dominates the total."},
+{"t":"The smaller tier with one retry of each failure, which raises resolution at little extra API cost","ok":false,"why":"No test shows retries succeed on the failed tickets. The measured alternative already resolves 95% at a known cost."},
+{"t":"The mid tier, since its expected total is about $0.07 per ticket compared with about $0.22","ok":true,"why":"Adding human handling gives 0.05 plus 0.05 times 0.40, against 0.02 plus 0.50 times 0.40, so the dearer model is cheaper overall."},
+{"t":"Either tier, since the $0.03 API difference is small next to the company's monthly model bill","ok":false,"why":"The per-ticket totals differ about threefold once human handling is counted, which matters at any real volume."}
+],
+"takeaway":"Compare models on total cost per completed task, including what each failure costs.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"6.1","angle":"Web search fees and result tokens in an agent forecast","difficulty":"easy","stem":"A team forecasts the cost of a research agent that uses the server-side web search tool. So far the model counts only the tokens of the system prompt, the user question and the final answer. Which two further cost items must be added? (Select TWO.)","options":[{"t":"The per-search charge for each web search the agent performs","ok":true,"why":"Web search is billed per search on top of tokens, and a research task may run many searches."},{"t":"The tokens of search results, including when resent on later turns","ok":true,"why":"Results enter the context as input, both during the turn and in later conversation turns."},{"t":"A fixed hourly fee for keeping the search tool declared","ok":false,"why":"Declaring the tool adds some input tokens but carries no hourly charge."},{"t":"A separate charge for every cache lookup that does not hit","ok":false,"why":"A miss is billed as input or as a cache write. There is no lookup fee."},{"t":"A charge for the server time spent waiting on search pages","ok":false,"why":"Web search is priced per search and by tokens, not by waiting time."}],"takeaway":"Agent forecasts must include server tool fees and the tokens those tools add.","source":"https://platform.claude.com/docs/en/about-claude/pricing"}
+]

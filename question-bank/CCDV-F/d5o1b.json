@@ -1,0 +1,194 @@
+[
+{"objective":"5.1","angle":"Leave default adaptive thinking when measurements look fine","difficulty":"medium",
+"stem":"A municipal help desk handles a mix of opening-hours questions and tricky permit cases with adaptive thinking at default effort. A manager worries the model \"sometimes does not think at all\" and wants that fixed. A review of 500 sampled chats shows correct answers, latency within target and spend under budget. What should the developer do?",
+"options":[
+{"t":"Keep the current settings and continue monitoring quality on samples","ok":true,"why":"Skipping thinking on easy questions is how adaptive thinking is meant to work, and every measured target is met."},
+{"t":"Raise effort to xhigh so that thinking happens on most of the chats","ok":false,"why":"It adds latency and cost to fix something that has caused no measured error."},
+{"t":"Add a system prompt line asking for careful thought on every question","ok":false,"why":"It pushes long reasoning onto opening-hours questions with no evidence that answers would improve."},
+{"t":"Split traffic so that permit cases use a higher effort level than the rest","ok":false,"why":"Sensible if permit answers were failing, but the sample shows them correct, so the added routing buys nothing."}
+],
+"takeaway":"Absent thinking on easy requests is expected; change settings only when measurements call for it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Prefer effort over prompt wording to reduce overthinking","difficulty":"medium",
+"stem":"A parcel-tracking assistant answers simple status questions. Each runs at high effort and shows hundreds of thinking tokens, pushing latency past the target. Every request is a similar lookup, evals pass with large margin, and the assistant does not reuse a cached conversation. What should the developer try first?",
+"options":[
+{"t":"Lower the effort level and compare latency and eval scores","ok":true,"why":"Effort is the calibrated control for thinking depth. All requests are easy and evals have margin, so a lower level fits."},
+{"t":"Add wording asking the model to answer directly without deliberating","ok":false,"why":"Prompt steering is sensitive to exact words and suits per-turn tuning. Here every request is easy, so effort is the cleaner lever."},
+{"t":"Set a small max_tokens so that thinking has less space to expand","ok":false,"why":"A cap does not make the model economize and can end a reply before any answer appears."},
+{"t":"Move to the highest-capability tier so it reaches answers sooner","ok":false,"why":"A larger model usually costs more and is not a latency fix for simple lookups."}
+],
+"takeaway":"When all requests think too much, turn down effort before rewording prompts.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Per-message effort raises depth while keeping cache","difficulty":"hard",
+"stem":"A legal drafting assistant holds a long cached conversation on a model that supports per-message effort. Routine turns run well at low effort, but the final liability-clause review needs much deeper reasoning. A top-level effort change on an earlier project made cache reads collapse. How should the developer handle the review turn?",
+"options":[
+{"t":"Raise effort for that turn with a per-message change on a system message","ok":true,"why":"A per-message change leaves the earlier prefix untouched, so the cache still matches while this turn reasons more."},
+{"t":"Set the top-level effort to high on the review request, then back to low","ok":false,"why":"Changing the top-level value can invalidate cached prefixes, which the stem says already happened once."},
+{"t":"Run the whole conversation at high effort from the first turn onward","ok":false,"why":"It protects the cache but pays for deep reasoning on every routine turn, which already works at low."},
+{"t":"Add \"think hard before responding\" to the system prompt for the review","ok":false,"why":"Editing the system prompt invalidates the cached prefix from that level onward, and wording is weaker than effort."}
+],
+"takeaway":"Change effort per message when a cached conversation has one hard turn.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort-per-message"},
+
+{"objective":"5.1","angle":"Steer one turn from user message without per-message effort","difficulty":"hard",
+"stem":"A tutoring app keeps a large cached conversation on a model that does not support per-message effort. One student turn, a proof, gets a shallow answer, while other turns are fine. The developer must deepen reasoning for that turn without rewriting the cached content. Which option fits?",
+"options":[
+{"t":"End that user message with a request to think hard before responding","ok":true,"why":"The phrase sits in the newest message, so the cached prefix is unchanged and only this turn is steered."},
+{"t":"Send that request with a higher top-level output_config effort value","ok":false,"why":"A top-level change can invalidate the cached conversation, which the stem rules out."},
+{"t":"Send a per-message effort change on a system message for that turn","ok":false,"why":"This would be ideal on a supporting model, but the stem says this model does not accept it."},
+{"t":"Insert a think-carefully instruction at the top of the system prompt","ok":false,"why":"Editing the system prompt rewrites the cached prefix and also affects every later turn."}
+],
+"takeaway":"Without per-message effort, steer a single turn with words in the newest message.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"No thinking after some tool results is normal","difficulty":"medium",
+"stem":"A facilities agent uses adaptive thinking. The agent checks building temperatures for a property manager, and its prompts have not changed recently. A colleague files the trace shown as a bug in the tool-result handling. The final answer is correct and complete. What is the right assessment?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"request 1 -> thinking, tool_use read_sensor\nrequest 2 (tool_result: 71.2 F)\n          -> text: \"Room 4 is within range.\"\n             stop_reason: end_turn"},
+"options":[
+{"t":"It is expected, because follow-ups that process results may skip thinking","ok":true,"why":"Thinking is decided per request, and a request that only processes a tool result can skip it at any level."},
+{"t":"It is a bug, since each request in a tool loop must open with thinking","ok":false,"why":"No rule requires a thinking block on every request in adaptive mode."},
+{"t":"It shows the earlier thinking block was dropped and must be restored","ok":false,"why":"A missing new block says nothing about whether the earlier one was passed back, and the run succeeded."},
+{"t":"It means effort silently fell to low once the tool result came back","ok":false,"why":"Effort is a request setting and does not change on its own between calls in a loop."}
+],
+"takeaway":"Adaptive thinking is decided per request, so loop steps may or may not include it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Forced tool choice removes thinking before the call","difficulty":"medium",
+"stem":"An accounting app classifies invoices with the request settings shown. Ambiguous invoices are often miscoded. Replies contain no thinking block at any effort level, and evals show reasoning first fixes these cases. The tool is still the wanted output. What should change?",
+"exhibit":{"title":"Request settings","lang":"json","code":"{\n  \"thinking\": {\"type\": \"adaptive\"},\n  \"output_config\": {\"effort\": \"high\"},\n  \"tool_choice\":\n    {\"type\": \"tool\", \"name\": \"code_invoice\"}\n}"},
+"options":[
+{"t":"Use tool_choice auto and instruct the model to report via code_invoice","ok":true,"why":"A forced call starts immediately with no thinking. Auto lets the model reason, and the instruction keeps the tool as output."},
+{"t":"Raise effort to max while keeping the forced tool choice on the request","ok":false,"why":"Forced tool use produces no thinking regardless of effort, so the missing step stays missing."},
+{"t":"Add to the tool description that the model must think before calling","ok":false,"why":"The forced response still begins with the call, so the wording cannot create a thinking block."},
+{"t":"Switch tool_choice to any so the model may choose how to make the call","ok":false,"why":"any is also forced tool use, so the response still opens with a call and no thinking."}
+],
+"takeaway":"Forced tool use skips thinking; use auto when reasoning matters.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Verify thinking changes using thinking token counts","difficulty":"easy",
+"stem":"A developer edits a system prompt to make a warehouse assistant think less, then wants evidence of what the edit did before shipping it. Replies look about the same. What should the developer compare across a sample of real requests?",
+"options":[
+{"t":"The thinking_tokens count, with latency and answer quality, before and after","ok":true,"why":"Usage reports thinking tokens directly, and quality shows whether less thinking cost anything."},
+{"t":"The character length of the visible replies before and after the edit","ok":false,"why":"Visible length says little about hidden thinking, and the replies already look alike."},
+{"t":"The model's own statement of how much reasoning it did on each request","ok":false,"why":"Self-reports are not a measurement. The usage object gives the actual count."},
+{"t":"The input_tokens count on each request before and after the edit","ok":false,"why":"Input reflects the prompt size, not the amount of thinking the model produced."}
+],
+"takeaway":"Measure thinking changes with usage thinking_tokens plus quality checks.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Replacing fixed thinking budgets with effort","difficulty":"easy",
+"stem":"A developer is moving a claims assistant to a current model that uses adaptive thinking. The team wants to keep answer quality on difficult claims. The old code sets budget_tokens to 8,000 to control reasoning depth. Which control should take over that role?",
+"options":[
+{"t":"output_config.effort, chosen by testing levels on the team's own evals","ok":true,"why":"Adaptive thinking takes no token budget. Effort is the recommended control for thinking depth."},
+{"t":"max_tokens set to 8,000, so thinking is held to the old budget","ok":false,"why":"max_tokens caps thinking and answer together, so it would truncate replies rather than shape depth."},
+{"t":"A system prompt sentence asking for about 8,000 tokens of reasoning","ok":false,"why":"The model does not meter its reasoning to a stated count reliably."},
+{"t":"A stop sequence that ends the thinking once it grows long enough","ok":false,"why":"Stop sequences end generation at a matching string. They do not manage thinking depth."}
+],
+"takeaway":"Effort replaces thinking budgets under adaptive thinking.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Disabled thinking rejected; omit field and lower effort","difficulty":"medium",
+"stem":"A team points an existing low-latency service at a newer Sonnet-tier model. The old request worked on the previous model. Every request now fails with the response shown. The goal is still to spend as little on reasoning as possible. What should the developer change?",
+"exhibit":{"title":"Request and error","lang":"json","code":"{\"model\": \"claude-sonnet-5-6\",\n \"thinking\": {\"type\": \"disabled\"},\n \"output_config\": {\"effort\": \"medium\"}}\n\n400 invalid_request_error"},
+"options":[
+{"t":"Remove the thinking field and set effort to low, then check quality","ok":true,"why":"This model rejects disabled thinking at every effort level. Omitting the field and using low effort is the supported way to reduce reasoning."},
+{"t":"Keep thinking disabled and lower effort to low to satisfy the check","ok":false,"why":"The model returns the error for disabled thinking at every effort level, so this still fails."},
+{"t":"Keep thinking disabled and raise effort to high to satisfy the check","ok":false,"why":"Some other models accept disabled at high or below, but this one does not at any level."},
+{"t":"Replace it with a budget_tokens value of zero inside the thinking field","ok":false,"why":"Adaptive thinking takes no budget, so this does not express the request on this model."}
+],
+"takeaway":"Where thinking cannot be disabled, omit the field and use low effort.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Effort is not a hard token ceiling","difficulty":"medium",
+"stem":"A kiosk vendor's contract says no single response may ever bill more than 1,500 output tokens, even if that means an occasional incomplete reply that the kiosk then flags. A developer proposes low effort as the guarantee. What should be used to meet the contract?",
+"options":[
+{"t":"max_tokens set to 1,500, with the kiosk checking for that stop reason","ok":true,"why":"Only max_tokens is a hard limit on output, and the contract accepts flagged incomplete replies."},
+{"t":"Low effort alone, because it restricts how many tokens a reply may use","ok":false,"why":"Effort is a behavioral signal, not a strict budget, so hard inputs can exceed the figure."},
+{"t":"A system prompt stating that replies must stay under 1,500 tokens","ok":false,"why":"Instructions shape typical length but cannot guarantee a billing ceiling, and the contract needs an enforced limit."},
+{"t":"A task budget of 1,500 tokens, so the model paces itself to finish","ok":false,"why":"A task budget is advisory for an agentic loop, so it is not a contractual cap on a response."}
+],
+"takeaway":"For a guaranteed ceiling use max_tokens; effort and budgets only guide.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Direct answers cause calculation slips; let model work","difficulty":"hard",
+"stem":"A quoting tool runs a Sonnet-tier model at low effort and tells it to reply with the final price only, without deliberating. Multi-step discount sums are sometimes wrong. The UI can hide any working, extra latency of a second is acceptable, and the cost target has headroom. What is the best change?",
+"options":[
+{"t":"Ask it to write out each calculation step before the price, and hide them","ok":true,"why":"Demanding a bare answer can cause errors in multistep arithmetic. The UI can hide working, so letting the model show it is cheap and targeted."},
+{"t":"Keep the prompt and retry each quote three times, taking the common result","ok":false,"why":"It triples calls and can agree on the same slip, while the instruction causing errors stays in place."},
+{"t":"Keep the prompt and move to the highest tier to do the sums in one step","ok":false,"why":"A large and costly change when the current model is being told to skip the working it needs."},
+{"t":"Keep the reply format and add a line demanding exact arithmetic always","ok":false,"why":"Asking for accuracy gives the model no room to carry intermediate results."}
+],
+"takeaway":"For multistep sums, give the model room to work and hide what users need not see.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"5.1","angle":"Pass thinking blocks back unchanged with tool results","difficulty":"medium",
+"stem":"A developer's tool loop worked until a cleanup step was added that rewrites the text inside earlier thinking blocks to remove customer names before the next call. Requests carrying tool results now fail with an error about the thinking block. What is the fix?",
+"options":[
+{"t":"Return the thinking block exactly as received, including its signature","ok":true,"why":"Thinking blocks are verified by signature, so any edit breaks them. Redact stored logs instead of the replayed block."},
+{"t":"Recompute the signature after editing so that the block verifies again","ok":false,"why":"The signature is issued by the API and cannot be regenerated by the client."},
+{"t":"Convert the edited thinking into a text block placed before the tool call","ok":false,"why":"This alters the assistant turn the API produced and does not restore the original block."},
+{"t":"Set effort to low on follow-up requests so no signature check applies","ok":false,"why":"Effort changes how much the model reasons, not whether returned blocks are verified."}
+],
+"takeaway":"Thinking blocks sent back with tool results must be unmodified.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Retained thinking blocks add to later input","difficulty":"medium",
+"stem":"A research assistant runs long multi-turn sessions on a current Opus-tier model with tools. The team expected each turn's input to grow by about the visible messages only, but it grows much faster. Which TWO items are likely contributing to the input on later requests? (Select TWO.)",
+"options":[
+{"t":"Thinking blocks from earlier assistant turns that the model keeps in context","ok":true,"why":"This model family keeps previous thinking blocks by default, and they count as input on later requests."},
+{"t":"Tool results from earlier turns that are resent as part of the history","ok":true,"why":"Every tool result stays in messages and is counted again on each request until it is cleared or summarized."},
+{"t":"The max_tokens reservation from each earlier turn, added to the history","ok":false,"why":"max_tokens is a ceiling on one response, not content that is stored or resent."},
+{"t":"The model's private memory of earlier requests, billed as extra input","ok":false,"why":"The API is stateless. Only what the request contains, plus tool definitions and system text, is counted."},
+{"t":"The effort level of earlier requests, which is counted once per turn","ok":false,"why":"Effort is a setting, not accumulating content in the conversation, so it adds nothing to later input."}
+],
+"takeaway":"History includes tool results and, on many current models, earlier thinking.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Agentic coding at max effort needs large limit","difficulty":"easy",
+"stem":"A developer sets up a long agentic coding job at high effort with max_tokens of 4,000. The model and prompt are otherwise performing well. Turns regularly end with stop_reason max_tokens in the middle of file edits. What should the developer do first?",
+"options":[
+{"t":"Raise max_tokens generously and stream the responses","ok":true,"why":"Thinking and file edits share the limit. Guidance for agentic coding is a large limit, with streaming for long replies."},
+{"t":"Keep max_tokens and ask the model to make much smaller edits","ok":false,"why":"It constrains the work to fit a limit that is simply set too low for this kind of task."},
+{"t":"Keep max_tokens and retry each truncated turn until it completes","ok":false,"why":"Retries at the same cap usually fail again and each attempt is billed."},
+{"t":"Raise the effort level so the model finishes the edits faster","ok":false,"why":"Higher effort spends more tokens, which would hit the limit sooner, making the truncated file edits more frequent."}
+],
+"takeaway":"Give agentic coding a large max_tokens so turns are not cut off.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Max effort overthinking a simple structured task","difficulty":"hard",
+"stem":"A pharmacy system extracts five fields from short, clean refill forms using max effort. Latency is high, and evals show the output is sometimes worse than at lower levels: the model second-guesses plainly stated values. Which change should come first?",
+"options":[
+{"t":"Lower effort step by step and keep the level where evals score best","ok":true,"why":"max can lead to overthinking on structured, undemanding tasks. The evals already show lower levels doing better."},
+{"t":"Keep max effort and add a rule to copy values exactly as written","ok":false,"why":"It patches one symptom while keeping the setting that causes the slow, second-guessing behavior."},
+{"t":"Keep max effort and raise max_tokens so the reasoning can finish","ok":false,"why":"Replies are not being truncated. More room allows more of the unneeded deliberation."},
+{"t":"Keep max effort and take a majority vote across three parallel calls","ok":false,"why":"It multiplies cost and keeps latency high to offset errors a lower setting avoids."}
+],
+"takeaway":"More effort is not always better; simple extraction often does best lower.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Getting variety when sampling parameters are rejected","difficulty":"medium",
+"stem":"A marketing tool used a high temperature to get varied slogans. The prompt itself is a single line asking for one slogan. The new model returns a 400 error for temperature, top_p and top_k. Users now click \"generate\" repeatedly and see near-identical slogans. What should the developer do?",
+"options":[
+{"t":"Ask in one request for several slogans with clearly different angles","ok":true,"why":"With sampling controls unavailable, the prompt is how to steer variety, and one request lets the model contrast its options."},
+{"t":"Send the same prompt more times in parallel and remove exact duplicates","ok":false,"why":"Independent identical calls tend to land on similar ideas, and near-duplicates survive exact matching."},
+{"t":"Raise the effort level so the model explores a wider range of wording","ok":false,"why":"Effort governs how much work goes into a response, not randomness across separate calls."},
+{"t":"Add a random number to the system prompt and ask for a fresh slogan","ok":false,"why":"A meaningless token gives weak, unpredictable variation and no direction about how ideas should differ."}
+],
+"takeaway":"Without sampling parameters, steer variety through the prompt.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"5.1","angle":"Predicting observable effects of lowering effort","difficulty":"hard",
+"stem":"A team will make the config change shown on an agent that edits spreadsheets through several tools. Model and prompts stay the same. A product owner asks what behavior differences to watch for in testing. Which TWO are expected? (Select TWO.)",
+"exhibit":{"title":"Config diff","lang":"diff","code":" model: claude-opus-5-6\n output_config:\n-  effort: high\n+  effort: low"},
+"options":[
+{"t":"Fewer separate tool calls, with more operations combined into each","ok":true,"why":"Effort applies to tool calls too, and lower levels consolidate or skip calls."},
+{"t":"Terser confirmations and less explanation of the plan before acting","ok":true,"why":"Lower effort tends to proceed to action with little preamble and short closing messages."},
+{"t":"A shorter context window, so long spreadsheets stop fitting","ok":false,"why":"Effort does not change the context window, which is a property of the model."},
+{"t":"A lower price for each output token billed on the account","ok":false,"why":"Effort changes how many tokens are used, not the rate charged per token."},
+{"t":"Identical results between repeated runs on the same spreadsheet","ok":false,"why":"No effort setting makes output deterministic, so repeated runs on a spreadsheet may still differ."}
+],
+"takeaway":"Lower effort changes behavior: fewer tool calls and terser communication.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"}
+]

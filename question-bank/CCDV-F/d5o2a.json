@@ -1,0 +1,115 @@
+[
+{"objective":"5.2","angle":"Choose small tier when evals meet bar","difficulty":"easy",
+"stem":"A food-delivery company classifies 3 million support messages a day into eight labels. Messages are short and the eight labels have not changed in a year. Its requirement is shown with eval results on a labeled set, and cost is a major concern. Which tier should it choose?",
+"exhibit":{"title": "Requirement and results", "lang": "text", "code": "requirement: accuracy >= 95.0%\ntier     accuracy  relative cost\nHaiku     96.1%       1x\nSonnet    96.8%      20x"},
+"options":[
+{"t":"The Haiku tier, since it clears the bar at much lower cost","ok":true,"why":"The requirement is 95% and Haiku exceeds it. At this volume the price difference far outweighs 0.7 points."},
+{"t":"The Sonnet tier, since any accuracy gain matters at this scale","ok":false,"why":"The stated requirement is already met, so paying many times more buys accuracy nobody asked for."},
+{"t":"The Opus tier, so that rare and unusual messages are covered","ok":false,"why":"Nothing shows rare messages failing, and it is the costliest option here."},
+{"t":"Both tiers on every message, keeping the answer when they agree","ok":false,"why":"It costs more than Sonnet alone and leaves disagreements unresolved, when one cheap tier already clears the requirement."}
+],
+"takeaway":"Pick the cheapest tier that meets the stated quality requirement.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Dateless model IDs are pinned snapshots","difficulty":"easy",
+"stem":"A compliance officer at a clinic objects to a model ID with no date in it, claude-sonnet-5-6, saying the vendor could silently swap in a newer model behind it. The clinic requires that model behavior not change without its knowledge. The developer must answer accurately. What should the developer say?",
+"options":[
+{"t":"The ID names one fixed model version; newer models ship under new IDs","ok":true,"why":"From the 4.6 generation on, a dateless ID is the pinned snapshot, not a pointer to the latest."},
+{"t":"The officer is right, so a dated form of the ID should be requested","ok":false,"why":"Current IDs have no dated form, and none is needed because the ID is already pinned."},
+{"t":"The ID points to the latest minor version, which changes rarely","ok":false,"why":"It does not move to later versions; a later release gets its own ID."},
+{"t":"The ID is pinned until retirement notice, then forwards to a successor","ok":false,"why":"A retired ID is not automatically redirected to a newer model; you migrate by changing the ID."}
+],
+"takeaway":"A current model ID is a fixed version; you upgrade by changing it.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"5.2","angle":"Run regression evals before adopting new release","difficulty":"medium",
+"stem":"A new model in the same tier is released with better published benchmarks. A payroll company's product manager wants it in production by Friday. The team has a set of 300 labeled cases from real payroll questions. What should the developer do first?",
+"options":[
+{"t":"Run the 300 cases on both models and compare quality, latency and cost","ok":true,"why":"Published benchmarks do not show behavior on this task. The team already has the means to measure it quickly."},
+{"t":"Ship it Friday, since a newer model in the same tier is a safe upgrade","ok":false,"why":"A new release can change behavior on specific cases even when it is generally stronger."},
+{"t":"Wait several months for other customers to report any problems with it","ok":false,"why":"Other users' tasks differ, and the team can get direct evidence today."},
+{"t":"Try a handful of prompts by hand and switch if the answers look good","ok":false,"why":"A few spot checks miss regressions that a 300-case set would show."}
+],
+"takeaway":"Judge a new model on your own eval set, not on benchmarks.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Step up tier when reasoning fails despite tuning","difficulty":"medium",
+"stem":"An engineering firm uses a Haiku-tier model to check load calculations across several documents. It scores 71% against a 90% requirement. The team has rewritten the prompt twice and tried its highest effort level; errors are mostly lost steps in long reasoning. What should they try next?",
+"options":[
+{"t":"Evaluate a more capable model tier on the same test set","ok":true,"why":"Prompt and effort work are exhausted and the failures are reasoning failures, which points to model capability."},
+{"t":"Rewrite the prompt a third time with more worked examples","ok":false,"why":"A 19-point gap with reasoning errors persisting after two rewrites suggests the limit is not wording."},
+{"t":"Return to default effort and add a retry when answers look wrong","ok":false,"why":"Retrying a weaker setting does not supply the missing reasoning, and there is no reliable check named."},
+{"t":"Lower the requirement to 75% so the current model can ship","ok":false,"why":"The requirement is a binding constraint for load checks, not something to relax to fit the model."}
+],
+"takeaway":"When effort and prompting fail on reasoning, move up a tier and measure.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Tune effort before switching to bigger tier","difficulty":"medium",
+"stem":"A Sonnet-tier assistant summarizing insurance disputes scores slightly under target on evals. Adjusters use the summaries to decide which disputes to escalate. It runs at low effort, chosen early to save money and never revisited. The cost budget has moderate headroom. What should the developer try first?",
+"options":[
+{"t":"Raise effort on the current model and re-run the evals","ok":true,"why":"The setting was never tested and is the smallest change. Tuning effort often works better than switching models."},
+{"t":"Switch to the Opus tier and keep the low effort setting","ok":false,"why":"It is a larger price step while an untested cheaper lever on the current model remains."},
+{"t":"Split summarizing and checking between two Sonnet calls","ok":false,"why":"Restructuring the pipeline is more work than changing one parameter that may close the gap."},
+{"t":"Switch to the Haiku tier at max effort to save money","ok":false,"why":"It moves to a less capable model while quality is already short of target."}
+],
+"takeaway":"Try the effort setting before changing models.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Binding latency limit drives tier and effort","difficulty":"medium",
+"stem":"A drive-through ordering system must reply within a strict sub-second budget, or cars queue. Orders are short and follow a fixed menu. A Haiku-tier model at low effort and a Sonnet-tier model at default effort both pass the accuracy bar, but only the first meets the latency budget. What should ship?",
+"options":[
+{"t":"The Haiku-tier setup, since it meets both accuracy and latency","ok":true,"why":"Latency is a binding constraint and only this setup satisfies it while passing accuracy."},
+{"t":"The Sonnet-tier setup, with a \"please wait\" message while it replies","ok":false,"why":"A filler message does not meet the budget the business set for the order itself."},
+{"t":"The Sonnet-tier setup, using Haiku only for customers who seem rushed","ok":false,"why":"Every car is under the same budget, and detecting hurry adds complexity and delay."},
+{"t":"Both setups in parallel, showing Sonnet's reply if it arrives in time","ok":false,"why":"It pays for two calls and the second rarely helps, given the budget it already misses."}
+],
+"takeaway":"A hard latency limit removes options that fail it, however accurate.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Compare cost per completed task, not token price","difficulty":"hard",
+"stem":"A software team must pick a tier for automated bug fixing. Results on the same 50 tickets are shown. Both tiers are fast enough, and a failed ticket goes to an engineer at far greater cost than any model spend. Which should they choose?",
+"exhibit":{"title":"Eval results (50 tickets)","lang":"text","code":"tier     turns/ticket  cost/ticket  solved\nsmaller        31         $0.62      29/50\nlarger         12         $0.71      43/50"},
+"options":[
+{"t":"The larger tier, which works out cheaper for each solved ticket","ok":true,"why":"$35.50 buys 43 fixes against $31 for 29, so each solved ticket is cheaper and far fewer reach engineers."},
+{"t":"The smaller tier, which has the lower cost per ticket","ok":false,"why":"It is $0.09 cheaper per attempt but leaves 14 more tickets for expensive engineers."},
+{"t":"The smaller tier, retrying each failed ticket once more","ok":false,"why":"Retries add cost on top of 31-turn runs, with no evidence that failures would then pass."},
+{"t":"Either tier, since the difference per ticket is small","ok":false,"why":"The solve rates differ by 28 points, which dominates the small cost difference."}
+],
+"takeaway":"Price a model by what it costs to get the job done.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"5.2","angle":"Capability tier for long autonomous coding work","difficulty":"easy",
+"stem":"A company wants an agent to carry out a multi-hour migration of a large codebase with little supervision, where mistakes compound across steps. The migration touches several hundred files with limited tests. Cost matters less than finishing correctly. Which starting choice fits best?",
+"options":[
+{"t":"Start with the Opus tier and tune effort on sample tasks","ok":true,"why":"Long-running, complex agentic coding is what this tier is built for, and correctness outweighs cost here."},
+{"t":"Start with the Haiku tier and upgrade after it fails","ok":false,"why":"Efficiency-first suits high-volume straightforward work; here failures compound over hours, leaving a half-migrated codebase to untangle."},
+{"t":"Start with the Haiku tier running many parallel copies","ok":false,"why":"A dependent migration does not become more correct by running a small model in parallel."},
+{"t":"Start with the Sonnet tier at low effort to keep it quick","ok":false,"why":"Low effort does less checking, which is risky for unsupervised work where errors accumulate."}
+],
+"takeaway":"For complex long-horizon work, start capable and optimize later.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"},
+
+{"objective":"5.2","angle":"Aggregate gain hides a regression in one slice","difficulty":"hard",
+"stem":"A telecom evaluates a new model. A manager points to the higher overall pass rate. Billing disputes carry legal risk and are a small share of traffic. The old model remains available for months. Based on the report, what should the developer recommend?",
+"exhibit":{"title": "Eval report", "lang": "text", "code": "slice             traffic   old    new\nplans and offers     58%    87%    94%\ntech support         36%    89%    91%\nbilling disputes      6%    95%    79%\nall                 100%    88%    92%"},
+"options":[
+{"t":"Hold disputes on the old model while investigating and fixing that slice","ok":true,"why":"A sharp drop in a high-risk slice is a regression regardless of the average, and time allows a fix."},
+{"t":"Switch all traffic, since the overall pass rate clearly improved","ok":false,"why":"The average hides a 16-point drop in the category with legal consequences."},
+{"t":"Reject the new model and stay on the old one for all traffic","ok":false,"why":"It gives up a real gain on 94% of traffic when the problem is one identifiable slice."},
+{"t":"Re-run the eval until the billing figure comes back above target","ok":false,"why":"Repeating until a good draw appears hides the regression instead of measuring it."}
+],
+"takeaway":"Check results by category, especially the high-stakes ones.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.2","angle":"Regression set drawn from real traffic and failures","difficulty":"medium",
+"stem":"A museum's visitor chatbot will need model upgrades, but the only tests are ten questions the developer wrote while building it. The chatbot has been answering the public for several months. Which TWO additions would most improve the regression set? (Select TWO.)",
+"options":[
+{"t":"A sample of real visitor questions, including messy and off-topic ones","ok":true,"why":"Upgrades must be judged on what users actually send, which invented questions rarely match."},
+{"t":"Cases that reproduce past failures, each with its expected behavior","ok":true,"why":"Past failures are known weak points and a regression there is exactly what needs catching."},
+{"t":"The same ten questions repeated with small changes in punctuation","ok":false,"why":"It adds volume without covering new behavior, so upgrades would still be judged on the same few questions."},
+{"t":"Published benchmark questions on general knowledge and reasoning","ok":false,"why":"They measure general ability and not whether this chatbot behaves correctly for its visitors."},
+{"t":"Questions the new model is known to answer better than the old","ok":false,"why":"A set chosen to favor one model cannot reveal regressions fairly, which defeats the purpose of a regression set."}
+],
+"takeaway":"Build regression evals from real inputs and known failures.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"}
+]

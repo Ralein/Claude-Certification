@@ -1,0 +1,114 @@
+[
+{"objective":"4.5","scenario":5,"angle":"choose which CI workload suits batching","difficulty":"easy",
+"stem":"A team wants to cut spend by moving one CI workload to the Message Batches API. Four workloads run today, and developers do not want any new waiting in their day. Which workload is the best candidate?",
+"options":[
+{"t":"A weekly audit of the whole repository, read the following Monday","ok":true,"why":"Nothing waits on it and results are due days later, so asynchronous processing costs nothing and halves the price."},
+{"t":"A security check that must pass before a pull request can merge","ok":false,"why":"Developers are blocked until it returns, and a batch carries no latency guarantee."},
+{"t":"A review comment bot that replies while a developer is still pushing","ok":false,"why":"Developers expect feedback within the working loop, which a batch cannot promise."},
+{"t":"A fix suggester that runs when a developer asks about a failing build","ok":false,"why":"Someone is waiting on the answer, so it needs an immediate response."}
+],
+"takeaway":"Batch the work that nobody is waiting for.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"4.5","scenario":5,"angle":"submission interval from a thirty-hour promise","difficulty":"medium",
+"stem":"Test generation requests arrive all day and are sent to the Message Batches API in periodic batches. The team promises results within 30 hours of a request arriving. A batch may take up to 24 hours, and downloading and posting results takes about 30 minutes. Which submission schedule is the least frequent one that still keeps the promise?",
+"options":[
+{"t":"One batch every 8 hours, holding requests until then","ok":false,"why":"A request can wait 8 hours, then 24 in processing and half an hour posting, which exceeds 30."},
+{"t":"One batch every 6 hours, holding requests until then","ok":false,"why":"Six plus 24 plus half an hour is 30.5 hours, just over the promise."},
+{"t":"One batch every 5 hours, holding requests until then","ok":true,"why":"The worst case is 5 plus 24 plus 0.5, or 29.5 hours, which fits within 30 hours."},
+{"t":"One batch every 2 hours, holding requests until then","ok":false,"why":"It keeps the promise with a 26.5 hour worst case, but submits more often than needed."}
+],
+"takeaway":"Worst case is waiting time plus processing time plus handling time.",
+"source":"Exam guide"},
+
+{"objective":"4.5","scenario":6,"exhibit":{"title": "Input and result order", "lang": "text", "code": "input line 1   custom_id doc-0001\ninput line 2   custom_id doc-0002\nresult line 1  custom_id doc-0417\nresult line 2  custom_id doc-0001"},
+"angle":"match unordered batch results with custom_id","difficulty":"easy",
+"stem":"After a batch of 5,000 documents ends, the loader writes each result line to the record at the same position in the input list. Spot checks find many records holding another document's data. Each request had a unique custom_id taken from the document's key. What should the loader do?",
+"options":[
+{"t":"Join each result to its document using the custom_id value","ok":true,"why":"Results can arrive in any order, and custom_id exists to correlate each result with its request."},
+{"t":"Sort the result lines by completion time before writing them","ok":false,"why":"Completion time has no fixed relation to submission order."},
+{"t":"Submit one document per batch so that only one result returns","ok":false,"why":"It avoids ordering by giving up the point of batching, when an identifier already solves it."},
+{"t":"Ask the model to echo the document's position in its response","ok":false,"why":"This relies on model output for something the API already returns reliably."}
+],
+"takeaway":"Never rely on result order; join on custom_id.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"4.5","scenario":6,"angle":"chunk oversized failures and resubmit only those","difficulty":"medium",
+"stem":"A batch of 2,000 reports ends with 1,960 succeeded and 40 errored. The errored ones all report that the prompt is too long for the model's context window. The successful results are already stored. What is the best next step?",
+"exhibit":{"title":"Result line","lang":"json","code":"{\"custom_id\": \"rpt-0413\",\n \"result\": {\"type\": \"errored\",\n  \"error\": {\"type\": \"error\", \"error\": {\n   \"type\": \"invalid_request_error\",\n   \"message\": \"prompt is too long\"}}}}"},
+"options":[
+{"t":"Split those 40 reports into chunks and submit a new batch for them","ok":true,"why":"Only the failures are redone, and chunking changes the thing that made them fail."},
+{"t":"Resubmit those 40 reports unchanged, since errors are often temporary","ok":false,"why":"An invalid request fails the same way each time until its content changes."},
+{"t":"Resubmit all 2,000 reports with chunking applied to every document","ok":false,"why":"It pays again for 1,960 good results and changes processing that already worked."},
+{"t":"Raise max_tokens on those 40 requests so that the reports can fit","ok":false,"why":"max_tokens limits output, while the failure is that the input is too long."}
+],
+"takeaway":"Resubmit only failures, after fixing what made them fail.",
+"source":"Exam guide"},
+
+{"objective":"4.5","scenario":1,"angle":"split live replies from offline quality scoring","difficulty":"medium",
+"stem":"A team wants to halve model costs. The agent replies to customers in chat, and a second process scores each closed conversation against a quality rubric for a report that managers read weekly. Which use of the Message Batches API is sound?",
+"options":[
+{"t":"Batch both, polling every few seconds so chat replies arrive sooner","ok":false,"why":"Polling does not speed processing, so customers could wait minutes or hours."},
+{"t":"Batch the chat replies and keep the weekly scoring on live requests","ok":false,"why":"This reverses the fit, delaying customers while paying full price for work with days of slack."},
+{"t":"Batch the chat replies and fall back to live calls after one minute","ok":false,"why":"It adds complexity and can pay for duplicate work while customers still wait."},
+{"t":"Batch the conversation scoring and keep chat replies on live requests","ok":true,"why":"Scoring tolerates hours of delay, while a waiting customer needs an immediate answer."}
+],
+"takeaway":"Choose the API by who is waiting for the result.",
+"source":"Exam guide"},
+
+{"objective":"4.5","scenario":2,"exhibit":{"title": "One result", "lang": "json", "code": "{\"custom_id\": \"task-017\",\n \"result\": {\"type\": \"succeeded\",\n  \"message\": {\"stop_reason\": \"tool_use\",\n   \"content\": [{\"type\": \"tool_use\",\n    \"name\": \"read_file\",\n    \"input\": {\"path\": \"a.py\"}}]}}}"},
+"angle":"batch request cannot run client tool loop","difficulty":"medium",
+"stem":"A developer puts 300 refactoring tasks into one batch. Each request defines read_file and run_tests tools that the developer's own harness executes. The batch ends quickly, and every result has stop_reason tool_use with no code changes. Why?",
+"options":[
+{"t":"A batched request cannot pause for your code to run tools and continue","ok":true,"why":"Each request returns one response, so client tool calls are never executed or answered within the batch."},
+{"t":"The Message Batches API rejects tool definitions and drops them silently","ok":false,"why":"Tool use is supported in batches, which is why the results contain tool calls."},
+{"t":"The batch expired before the harness could send its tool results back","ok":false,"why":"The results show completed responses, not expired requests."},
+{"t":"Each request needed tool_choice set to none to let the loop finish","ok":false,"why":"That would stop tool calls entirely, so no file could be read or tested."}
+],
+"takeaway":"Client-side tool loops need the synchronous API or a new request per turn.",
+"source":"Exam guide"},
+
+{"objective":"4.5","scenario":3,"angle":"dependent batch stages stack their windows","difficulty":"hard",
+"stem":"An overnight design batches 500 document analyses, then batches a synthesis that needs all of them. The report is promised 30 hours after the documents arrive. Analyses usually finish in 40 minutes. Synthesis is one request that takes a few minutes live. Which design is safest?",
+"options":[
+{"t":"Keep both stages in batches, since each usually finishes within an hour","ok":false,"why":"Usual timing is not a guarantee, and two stages can take up to 48 hours in the worst case."},
+{"t":"Run both stages live so that the report is ready as early as possible","ok":false,"why":"This meets the promise but gives up the discount on 500 requests that have a day of slack."},
+{"t":"Batch the analyses and run the single synthesis request live","ok":true,"why":"One batch window of up to 24 hours plus minutes of synthesis fits 30, while most volume keeps the discount."},
+{"t":"Submit both batches at once so their 24-hour windows overlap","ok":false,"why":"Synthesis depends on the analysis results, so it cannot be built before they exist."}
+],
+"takeaway":"Add up worst cases across dependent stages.",
+"source":"Exam guide"},
+
+{"objective":"4.5","scenario":3,"angle":"continue a paused batch turn","difficulty":"medium",
+"stem":"A batch runs web research requests that use the server-side web search tool. Most results end with end_turn. A few succeeded results end with stop_reason pause_turn and only partial findings. What should the coordinator do with them?",
+"options":[
+{"t":"Treat them as complete, since their result type is succeeded","ok":false,"why":"Succeeded means a message was created. pause_turn says the turn did not finish."},
+{"t":"Send a follow-up request that includes the paused assistant content","ok":true,"why":"The server-side loop paused, and returning the content lets it continue from where it stopped."},
+{"t":"Rerun each affected topic from the start in a new batch","ok":false,"why":"It discards the searches already done and may pause again at the same point."},
+{"t":"Send a tool_result for the search so that the turn can resume","ok":false,"why":"Server tools run on Anthropic's side, so the client has no tool result to supply."}
+],
+"takeaway":"Check stop_reason on batch results and continue paused turns.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"4.5","scenario":4,"angle":"prefetch context so a job becomes batchable","difficulty":"hard",
+"stem":"A nightly job writes summaries for 800 modules. Today an agent reads files with tools over several turns, live. Each module's summary needs exactly the files in its folder, which a script can list in advance, and none exceeds a few thousand lines. Summaries are read the next week. What is the best way to cut cost?",
+"options":[
+{"t":"Put each folder's files into its own request and submit one batch","ok":true,"why":"The needed context is known up front, so no tool loop is required and the work qualifies for the discount."},
+{"t":"Keep the agent loop and submit each of its turns as a separate batch","ok":false,"why":"This would suit unpredictable exploration with days of slack at most. Each turn could wait up to a day."},
+{"t":"Submit the agent requests with their tools in one batch as they are","ok":false,"why":"A batched request cannot execute your tools and continue, so it stops at the first tool call."},
+{"t":"Keep the live agent and add a limit on the number of turns per module","ok":false,"why":"It trims some spend but gets no batch discount and risks incomplete summaries."}
+],
+"takeaway":"Gather context in code first, then batch single-turn requests.",
+"source":"Exam guide"},
+
+{"objective":"4.5","scenario":4,"angle":"pilot on sample before large batch","difficulty":"hard",
+"stem":"A developer has a new prompt that extracts function metadata, and 40,000 files to process before next month. So far it has been tried on three small files. The codebase mixes several languages and styles. The developer wants to submit all 40,000 tonight. What should you advise?",
+"options":[
+{"t":"Submit all tonight and fix whatever fails in a second batch afterwards","ok":false,"why":"There is a month of time, and a prompt fault would mean paying for tens of thousands of bad outputs."},
+{"t":"Run a varied sample first, refine the prompt, then submit the batch","ok":true,"why":"Testing across languages and styles raises first-pass success, which avoids costly resubmission."},
+{"t":"Process all 40,000 live so that problems appear as soon as possible","ok":false,"why":"It loses the discount when a small sample finds problems just as early."},
+{"t":"Split the files into ten batches and submit all of them at once tonight","ok":false,"why":"Ten batches sent together share the same untested prompt, so the fault is repeated."}
+],
+"takeaway":"Prove the prompt on a representative sample before scaling up.",
+"source":"Exam guide"}
+]

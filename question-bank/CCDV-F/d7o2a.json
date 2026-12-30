@@ -1,0 +1,114 @@
+[
+{"objective":"7.2","angle":"deterministic PreToolUse deny beats a written instruction","difficulty":"easy",
+"stem":"A developer's CLAUDE.md says \"Never run database migrations against production.\" Last week Claude ran one anyway after reading a ticket that urged it to. Migrations against production must now be impossible through Claude Code's shell, even when text the agent reads argues for them. What should the developer add?",
+"options":[
+{"t":"A PreToolUse hook that inspects each Bash command and denies production migrations","ok":true,"why":"The hook runs in code before the command executes, so persuasive text cannot talk it into allowing the call."},
+{"t":"A longer CLAUDE.md section explaining why production migrations are forbidden","ok":false,"why":"Memory files shape behavior but are context, not enforcement. The agent already had the rule and ran the command."},
+{"t":"A Stop hook that checks the transcript and reports any migration that was run","ok":false,"why":"This detects the action after it happened, while the requirement is that it cannot happen."},
+{"t":"A skill describing the safe migration process for Claude to follow each time","ok":false,"why":"A skill is guidance that Claude may or may not use, and it blocks nothing."}
+],
+"takeaway":"Use code that runs before the tool when an action must never happen.",
+"source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"7.2","angle":"exit code 1 does not block a PreToolUse hook","difficulty":"medium",
+"stem":"A team's PreToolUse hook is meant to stop force pushes. The script detects them correctly and its message appears in the debug log, yet the pushes still go through. The hook is registered on Bash with default settings. What is the fix?",
+"exhibit":{"title":"guard.sh","lang":"bash","code":"cmd=$(jq -r '.tool_input.command')\nif echo \"$cmd\" | grep -qE 'git push.*(--force|-f)'; then\n  echo \"Force push is not allowed\" >&2\n  exit 1\nfi\nexit 0"},
+"options":[
+{"t":"Exit with status 2 when the pattern matches, so that the hook blocks the tool call","ok":true,"why":"Exit 2 is the blocking status and feeds stderr to Claude. Exit 1 is a non-blocking error, so the command runs."},
+{"t":"Write the refusal message to stdout in place of stderr before exiting","ok":false,"why":"The output stream is not the problem. Exit status 1 does not block, wherever the message is printed."},
+{"t":"Register the same script as a PostToolUse hook so it sees the push result","ok":false,"why":"PostToolUse runs after the command succeeded, too late to stop a force push."},
+{"t":"Return exit 0 on a match and print a warning that Claude should reconsider","ok":false,"why":"Exit 0 reports success and lets the call proceed, leaving only advice where a block is required."}
+],
+"takeaway":"In command hooks, exit 2 blocks; exit 1 does not.",
+"source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"7.2","angle":"PostToolUse runs too late to prevent actions","difficulty":"easy",
+"stem":"A support agent has a delete_account tool. A developer adds a PostToolUse hook that checks whether the account has an open legal hold and returns an error if so. In testing, held accounts are still deleted, although Claude then reports a problem. What should change?",
+"options":[
+{"t":"Move the legal hold check into a PreToolUse hook that denies deletion of held accounts","ok":true,"why":"PostToolUse fires after the deletion succeeded. Only a check before execution can prevent it."},
+{"t":"Keep the hook and have it replace the tool output with a failure message","ok":false,"why":"Changing what Claude sees does not restore the account that the tool already deleted."},
+{"t":"Keep the hook and make it restore the account whenever a hold is found","ok":false,"why":"Restoring may be incomplete or impossible, and the record was still destroyed for a period."},
+{"t":"Add the legal hold rule to the tool's description so Claude checks first","ok":false,"why":"A description guides the model but cannot guarantee that held accounts are never passed to the tool."}
+],
+"takeaway":"Prevention belongs before the tool runs; after-hooks can only react.",
+"source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"7.2","angle":"allowed_tools does not restrict bypassPermissions mode","difficulty":"hard",
+"stem":"A developer believed the agent below could only read and search. A log shows it ran a shell command that removed a build folder. The job runs unattended, needs no prompts, and must not be able to change anything. What change achieves that?",
+"exhibit":{"title":"Agent options","lang":"python","code":"options = ClaudeAgentOptions(\n    allowed_tools=[\"Read\", \"Glob\", \"Grep\"],\n    permission_mode=\"bypassPermissions\",\n)"},
+"options":[
+{"t":"Use permission_mode \"dontAsk\" and keep the same allowed_tools list","ok":true,"why":"allowed_tools only pre-approves. With dontAsk, calls that would need approval are denied, so unlisted tools cannot change anything."},
+{"t":"Keep bypassPermissions and add a canUseTool callback that rejects Bash","ok":false,"why":"In bypass mode calls are approved before the callback is consulted, so it would not see them."},
+{"t":"Keep the options and state in the system prompt that only three tools exist","ok":false,"why":"The other tools remain available and approved in this mode, whatever the system prompt claims."},
+{"t":"Use permission_mode \"acceptEdits\" so that only file changes are approved","ok":false,"why":"This auto-approves file edits, which a read-and-search job must not be able to make."}
+],
+"takeaway":"allowed_tools approves; it does not confine. Pair it with a mode that denies the rest.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"7.2","angle":"text-matching Bash deny rules are not a boundary","difficulty":"hard",
+"stem":"A team denies Bash(rm *) so that an agent working on untrusted repositories cannot delete files outside the project. A red team deletes a home directory file with a short Python script. Builds need shell access and write access inside the project. What control should be added?",
+"options":[
+{"t":"Enable the sandbox, limit writes to the project, and disallow unsandboxed retries","ok":true,"why":"The operating system then enforces where any process can write, regardless of which command or language is used."},
+{"t":"Add deny rules for python, perl, find, /bin/rm and other ways of deleting files","ok":false,"why":"The list of programs that can delete is open ended, so text rules will keep missing some."},
+{"t":"Deny Bash entirely so that the agent can change files only through Edit and Write","ok":false,"why":"This closes the gap but removes the shell access that builds require."},
+{"t":"Add a CLAUDE.md rule that files outside the project must never be deleted","ok":false,"why":"Instructions held in context do not enforce anything, particularly against an agent that has been hijacked."}
+],
+"takeaway":"For filesystem limits that hold whatever the command, use OS-level sandboxing.",
+"source":"https://code.claude.com/docs/en/permissions"},
+
+{"objective":"7.2","angle":"enforce read-only access with database credentials","difficulty":"medium",
+"stem":"An analytics agent writes its own SQL against a reporting database through a run_query tool. It must never modify data, even if a document it reads tells it to. It currently connects with the application's read-write account. What is the strongest control?",
+"options":[
+{"t":"Connect the tool with a database role that has read privileges only","ok":true,"why":"The database itself refuses writes, so no phrasing of SQL or injected instruction can change data."},
+{"t":"Reject queries in the tool that contain INSERT, UPDATE, DELETE or DROP","ok":false,"why":"Keyword filtering is easy to miss, for example functions with side effects, and can block harmless text."},
+{"t":"Require Claude to label each query as read or write before it is executed","ok":false,"why":"A hijacked model can label a write as a read, so the label enforces nothing."},
+{"t":"Describe the tool as read-only and say so again in the system prompt","ok":false,"why":"Both are instructions to the model while the connection still permits writes."}
+],
+"takeaway":"Put least privilege where the action is carried out, not where it is requested.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"},
+
+{"objective":"7.2","angle":"enforce a numeric business limit inside code","difficulty":"medium",
+"stem":"A sales agent applies discounts through an apply_discount tool. Policy caps discounts at 15%, with larger ones needing a manager. The prompt states the cap, but a customer who claimed to be a manager got 40%. What should the developer do?",
+"options":[
+{"t":"Have the tool refuse discounts above 15% unless a manager approval is on record","ok":true,"why":"The limit is checked in code against real approval data, so claims typed in chat cannot raise it."},
+{"t":"Add prompt examples showing Claude declining customers who claim to be managers","ok":false,"why":"Examples improve behavior but leave a hard financial limit dependent on the model resisting every story."},
+{"t":"Add a manager_approved boolean that Claude sets when a manager has agreed","ok":false,"why":"The model fills in the flag from the conversation, so a false claim sets it just as easily."},
+{"t":"Screen messages for claims of authority and block them before Claude reads them","ok":false,"why":"Claims can be phrased endlessly, and genuine customers may mention their manager for harmless reasons."}
+],
+"takeaway":"Limits that must hold belong in the code that performs the action.",
+"source":"Exam guide"},
+
+{"objective":"7.2","angle":"managed settings stop developers loosening restrictions","difficulty":"medium",
+"stem":"A bank wants every developer's Claude Code to block reading a shared secrets mount. The rule is in each repository's .claude/settings.json today, but some developers delete it in local branches. Developers must not be able to remove or override it. Where should the rule live?",
+"options":[
+{"t":"As a deny rule in managed settings deployed to developer machines","ok":true,"why":"Managed settings have the highest precedence and are controlled by administrators, not by repository or user files."},
+{"t":"As a deny rule in each developer's ~/.claude/settings.json file","ok":false,"why":"Developers own that file and can edit it, so it does not meet the requirement."},
+{"t":"As a rule in CLAUDE.local.md, distributed with the onboarding script","ok":false,"why":"That is personal context Claude reads, not an enforced permission, and the developer can change it."},
+{"t":"As a deny rule in .claude/settings.local.json, which is not committed","ok":false,"why":"It is a per-developer file that overrides project settings and can be edited or removed freely."}
+],
+"takeaway":"Organization rules that users cannot undo go in managed settings.",
+"source":"https://code.claude.com/docs/en/settings"},
+
+{"objective":"7.2","angle":"dontAsk mode for locked-down unattended runs","difficulty":"medium",
+"stem":"A nightly CI job runs claude -p to update a project's changelog file. It should read files, edit CHANGELOG.md, and run git log. No person is present to answer, and anything else must be refused rather than approved. Which configuration fits?",
+"options":[
+{"t":"dontAsk mode with allow rules for Read, that file's edits and git log","ok":true,"why":"Listed actions run, and everything else that would prompt is denied, which suits an unattended job."},
+{"t":"bypassPermissions mode with deny rules for the commands thought risky","ok":false,"why":"Everything not anticipated is approved, the opposite of refusing anything outside the list."},
+{"t":"acceptEdits mode, which approves file edits without asking anyone","ok":false,"why":"It approves edits to any file in the workspace, not only the changelog."},
+{"t":"plan mode, so Claude proposes each step before anything is carried out","ok":false,"why":"Plan mode is for reviewing a plan before changes, and nobody is there to review it."}
+],
+"takeaway":"For unattended jobs, pre-approve what is needed and deny the rest.",
+"source":"https://code.claude.com/docs/en/permission-modes"},
+
+{"objective":"7.2","angle":"layer credential scope and approval against destructive actions","difficulty":"medium",
+"stem":"An operations agent reads alerts that include text from outside users. It restarts services in production and must never delete resources there. Its cloud role currently has full administrator rights. Which two controls most reliably keep deletion from happening? (Select TWO.)",
+"options":[
+{"t":"Replace the role with one that can restart services but cannot delete","ok":true,"why":"The cloud platform refuses deletion however the request is phrased or which tool sends it."},
+{"t":"Deny delete operations in a PreToolUse hook on the agent's cloud tools","ok":true,"why":"A second, independent layer that stops the call in code and can record the attempt."},
+{"t":"Ask the agent to confirm with itself before any action that deletes things","ok":false,"why":"A successfully injected model will simply confirm its own deletion, so this adds no independent control."},
+{"t":"Put a warning at the top of each alert telling the agent to ignore commands","ok":false,"why":"This is probabilistic text placed beside untrusted content, and it enforces nothing at the cloud level."},
+{"t":"Log every cloud call and have an engineer review the log each morning","ok":false,"why":"Review is useful but happens after a resource has already been deleted."}
+],
+"takeaway":"Stack independent enforcement: the permission itself, then a check before execution.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"}
+]

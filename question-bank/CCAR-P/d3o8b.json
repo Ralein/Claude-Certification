@@ -1,0 +1,577 @@
+[
+ {
+  "objective": "3.8",
+  "angle": "business identifiers, not argument hash, for dedupe",
+  "difficulty": "hard",
+  "stem": "An agent refunds orders. The tool builds its idempotency key by hashing all the arguments, including a free-text reason that the model writes. After a lost response the agent called again and the customer was refunded twice. Policy allows one refund per order line. What should the key be built from?",
+  "exhibit": {
+   "title": "Two calls, same refund",
+   "lang": "text",
+   "code": "call 1 {order: 881, line: 2, amount: 40.00,\n        reason: \"Item arrived damaged\"}\ncall 2 {order: 881, line: 2, amount: 40.00,\n        reason: \"Damaged on arrival\"}"
+  },
+  "options": [
+   {
+    "t": "A hash of the arguments, with the model told to copy the reason exactly",
+    "ok": false,
+    "why": "It depends on the model reproducing text verbatim across calls, which is not guaranteed."
+   },
+   {
+    "t": "A new random identifier that the tool generates each time it is called",
+    "ok": false,
+    "why": "Every call would get a different key, so no repeat would ever be recognized."
+   },
+   {
+    "t": "The order number and line, which identify the one refund that is allowed",
+    "ok": true,
+    "why": "These fields are stable however the model phrases the reason, and policy makes them unique per refund."
+   },
+   {
+    "t": "The tool_use id that the API assigned to the model's refund call",
+    "ok": false,
+    "why": "A second call by the model gets a new tool_use id, so the repeat would pass."
+   }
+  ],
+  "takeaway": "Build dedupe keys from what makes the business action unique.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "3.8",
+  "angle": "at-least-once queue delivery needs message deduplication",
+  "difficulty": "medium",
+  "stem": "An agent consumes support tickets from a queue that guarantees at-least-once delivery. Now and then a customer receives two replies. Traces show both runs completed normally, minutes apart, for the same message ID, after a worker was slow to acknowledge. What is the most robust fix?",
+  "options": [
+   {
+    "t": "Extend the acknowledgment deadline so that slow workers finish in time",
+    "ok": false,
+    "why": "This makes redeliveries rarer, but the queue's at-least-once guarantee still permits the same message to arrive twice."
+   },
+   {
+    "t": "Record processed message IDs atomically and check before sending a reply",
+    "ok": true,
+    "why": "Redelivery is expected behavior, so the consumer must recognize it at the point of the side effect."
+   },
+   {
+    "t": "Instruct the agent to check the ticket history for an earlier reply",
+    "ok": false,
+    "why": "A model check is not atomic, and two runs can both see no reply."
+   },
+   {
+    "t": "Reduce the workers to one so that messages are handled strictly in turn",
+    "ok": false,
+    "why": "A single worker still receives redelivered messages and also becomes a limit on ticket throughput."
+   }
+  ],
+  "takeaway": "With at-least-once delivery, make the side effect idempotent at the consumer.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "3.8",
+  "angle": "record executed actions so crash recovery skips them",
+  "difficulty": "hard",
+  "stem": "An agent loop saves the conversation after each completed turn. A process crashed after a tool had created a cloud server but before the tool_result was saved. On restart, the loop replayed the last saved state and a second server was created. What should you change?",
+  "options": [
+   {
+    "t": "Save the conversation more often, immediately after each model response",
+    "ok": false,
+    "why": "Saving the tool_use narrows the gap but does not record whether the tool ran."
+   },
+   {
+    "t": "Log each action with a stable ID around execution and check it on resume",
+    "ok": true,
+    "why": "A durable record of intent and result, with the ID passed downstream, lets recovery find or reuse the earlier effect."
+   },
+   {
+    "t": "Restart crashed tasks from the first user message with a fresh conversation",
+    "ok": false,
+    "why": "This repeats every earlier side effect of the task, not just the server creation that was interrupted."
+   },
+   {
+    "t": "Catch exceptions around the tool and retry it before the loop continues",
+    "ok": false,
+    "why": "A process crash cannot be caught in the process, and retrying would create another server."
+   }
+  ],
+  "takeaway": "Recovery needs a durable record of side effects, separate from the transcript.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "3.8",
+  "angle": "output token limit unaffected by lowering max_tokens",
+  "difficulty": "medium",
+  "stem": "A report service receives 429 errors naming the output tokens per minute limit. An engineer proposes lowering max_tokens from 8,000 to 4,000, though reports average 3,500 tokens and some run to 7,000. The work is queued, and users accept a few minutes of delay. What should you recommend?",
+  "options": [
+   {
+    "t": "Lower max_tokens, which halves what each request counts against the limit",
+    "ok": false,
+    "why": "Output limits count generated tokens, not the max_tokens setting, and longer reports would be cut off."
+   },
+   {
+    "t": "Keep max_tokens and pace the queue to the measured output token rate",
+    "ok": true,
+    "why": "Only generated tokens count, so throttling dispatch keeps usage under the limit without truncating reports."
+   },
+   {
+    "t": "Keep max_tokens and retry at once so that no queued report waits long",
+    "ok": false,
+    "why": "Immediate retries only add rejected requests while the output token bucket has not yet replenished."
+   },
+   {
+    "t": "Lower max_tokens and ask the model to continue any report that is cut off",
+    "ok": false,
+    "why": "This adds calls and stitching logic without reducing the tokens generated per report."
+   }
+  ],
+  "takeaway": "Output rate limits count what is generated, so pace demand instead of capping length.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "3.8",
+  "angle": "mid-stream error arrives after HTTP 200",
+  "difficulty": "medium",
+  "stem": "A chat service streams responses and relies on the SDK's automatic retries for reliability. Users sometimes see an answer stop mid-sentence, and it is saved to history as complete. Operators confirm that nothing else in the service reports a problem. What should you add?",
+  "exhibit": {
+   "title": "Server log for one bad reply",
+   "lang": "text",
+   "code": "14:03:01 POST /v1/messages  status=200\n14:03:01 event message_start\n14:03:02 event content_block_delta (x61)\n14:03:04 event error  type=overloaded_error\n14:03:04 history: saved 61 deltas as final answer"
+  },
+  "options": [
+   {
+    "t": "A higher max_retries value on the client so that more attempts are made",
+    "ok": false,
+    "why": "The SDK does not retry an error that occurs inside a stream."
+   },
+   {
+    "t": "A check of the initial HTTP status before the stream is shown to the user",
+    "ok": false,
+    "why": "The status is 200 when the stream starts; the failure comes later."
+   },
+   {
+    "t": "A larger max_tokens so that answers are not cut off while streaming",
+    "ok": false,
+    "why": "A token cutoff reports a stop reason; here the stream fails and is mistaken for completion."
+   },
+   {
+    "t": "Handling for stream errors that saves an answer only after it completes",
+    "ok": true,
+    "why": "Errors can arrive after a 200, so the code must require a normal end before treating the text as final."
+   }
+  ],
+  "takeaway": "A stream is complete only when it ends normally; handle errors inside it.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "3.8",
+  "angle": "pause_turn means continue, not retry",
+  "difficulty": "easy",
+  "stem": "A research service uses the server-side web search tool. Some long requests return stop_reason pause_turn. The service treats any stop reason other than end_turn as a failure and reruns the original request, repeating searches and cost. What should it do instead?",
+  "options": [
+   {
+    "t": "Send the returned assistant content back so that the turn can continue",
+    "ok": true,
+    "why": "pause_turn means the server tool loop paused at its limit, and resending the content resumes the work."
+   },
+   {
+    "t": "Rerun the original request with exponential backoff between the attempts",
+    "ok": false,
+    "why": "A paused turn is not an error, and restarting the request throws away the searches already completed."
+   },
+   {
+    "t": "Return the partial text to the user as the final answer for the request",
+    "ok": false,
+    "why": "The research is unfinished, so the partial text may be incomplete or misleading."
+   },
+   {
+    "t": "Raise max_tokens so that the response is not paused before it is complete",
+    "ok": false,
+    "why": "The pause comes from the server loop's iteration limit, not the output token limit."
+   }
+  ],
+  "takeaway": "Treat pause_turn as a continuation, not a failure.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "3.8",
+  "angle": "never execute truncated tool call after max_tokens",
+  "difficulty": "medium",
+  "stem": "An agent writes configuration files with a tool. Occasionally a deployed file is cut off halfway. In those runs the response ended with stop_reason max_tokens during a tool_use block, and the loop executed the call anyway. What should the loop do?",
+  "options": [
+   {
+    "t": "Run the call, then ask the model in a new turn to append the missing part",
+    "ok": false,
+    "why": "This deploys a broken file first and depends on the model stitching it correctly."
+   },
+   {
+    "t": "Run the call after adding closing brackets so the input parses as JSON",
+    "ok": false,
+    "why": "Repairing the syntax makes the input parse while hiding that part of the file's content is missing."
+   },
+   {
+    "t": "Reject the incomplete call and request it again with more output room",
+    "ok": true,
+    "why": "A truncated tool input is not what the model meant to write, so it must not cause a side effect."
+   },
+   {
+    "t": "Resend the same request unchanged, since truncation is usually transient",
+    "ok": false,
+    "why": "With the same limit, a file of the same length is likely to be cut off again."
+   }
+  ],
+  "takeaway": "Check stop_reason before acting on any tool call.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "3.8",
+  "angle": "return every parallel tool result including failures",
+  "difficulty": "medium",
+  "stem": "A model returns three tool calls in one turn. When one of them throws, the application sends back the two successful results and omits the third, and the next request is rejected with a 400. Retrying the whole turn would repeat a successful write. What should the application do?",
+  "options": [
+   {
+    "t": "Send all three results in one message, marking the failed one as an error",
+    "ok": true,
+    "why": "Every tool_use needs a matching result. The error flag lets the model handle the failure without redoing the writes."
+   },
+   {
+    "t": "Discard the assistant turn and ask the model to plan the three calls again",
+    "ok": false,
+    "why": "The successful write already happened and a new plan may repeat it."
+   },
+   {
+    "t": "Send each result in its own user message as soon as that call finishes",
+    "ok": false,
+    "why": "The results for one turn belong together in a single user message."
+   },
+   {
+    "t": "Disable parallel tool use so that a failure affects just one call at a time",
+    "ok": false,
+    "why": "This slows every turn and the application still needs to report a failed call correctly."
+   }
+  ],
+  "takeaway": "Answer every tool call, including failed ones, in one message.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "objective": "3.8",
+  "angle": "compensate earlier side effects when later step fails",
+  "difficulty": "medium",
+  "stem": "A travel agent books a flight and then a hotel. Sometimes the hotel booking fails permanently after the flight is ticketed, leaving customers with half a trip. The airline allows free cancellation within 24 hours. The business requires both bookings or neither. What should the design include?",
+  "options": [
+   {
+    "t": "More hotel retries with backoff until a room is eventually booked",
+    "ok": false,
+    "why": "A permanent failure will not succeed on retry, and the flight remains ticketed meanwhile."
+   },
+   {
+    "t": "An orchestration step that cancels the flight when the hotel cannot be booked",
+    "ok": true,
+    "why": "A compensating action restores the all-or-nothing outcome, and code can run it reliably within the free window."
+   },
+   {
+    "t": "A prompt instruction asking the model to apologize and explain the partial trip",
+    "ok": false,
+    "why": "Explaining leaves the customer with exactly the half-booked state the business forbids."
+   },
+   {
+    "t": "Parallel booking of the flight and hotel so that both finish at the same time",
+    "ok": false,
+    "why": "Either booking can still fail on its own when run in parallel, leaving the customer with half a trip."
+   }
+  ],
+  "takeaway": "When steps cannot be atomic, define the compensation in code.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "3.8",
+  "angle": "validate fallback model before routing production traffic",
+  "difficulty": "medium",
+  "stem": "To survive outages, a team wants to fail over from its primary model to a smaller tier. The assistant extracts dosage fields that feed downstream systems, and the fallback path has never been run with this prompt. What must happen before the fallback is enabled?",
+  "options": [
+   {
+    "t": "Run the eval set on the fallback and set the quality bar it must meet",
+    "ok": true,
+    "why": "A fallback that silently extracts wrong dosages is worse than an outage, so it must be proven for this task."
+   },
+   {
+    "t": "Check that the fallback model accepts the same request without API errors",
+    "ok": false,
+    "why": "A valid response shape says nothing about whether the extracted values are correct."
+   },
+   {
+    "t": "Monitor the fallback's error rate in production during its first outage",
+    "ok": false,
+    "why": "Error rates miss wrong values, and the first real use would be the test."
+   },
+   {
+    "t": "Copy the primary model's settings so that both paths behave the same way",
+    "ok": false,
+    "why": "Identical settings do not produce identical behavior across tiers, so this gives no evidence about extraction accuracy."
+   }
+  ],
+  "takeaway": "A fallback is part of the product and needs its own evaluation.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.8",
+  "angle": "each request path needs its own refusal fallback",
+  "difficulty": "hard",
+  "stem": "A team added refusal fallback to its main chat handler. Users still report blank sections in some research answers. Research answers are assembled from the work of the main chat and its subagents. Using the trace, what is the gap?",
+  "exhibit": {
+   "title": "Request trace",
+   "lang": "text",
+   "code": "main chat     stop=end_turn  fallback=configured\n subagent A   stop=end_turn  fallback=none\n subagent B   stop=refusal   fallback=none\nmain chat     stop=end_turn  answer has empty section"
+  },
+  "options": [
+   {
+    "t": "The main handler's fallback fired too late and should run before subagents",
+    "ok": false,
+    "why": "The main requests ended normally, so their fallback had nothing to react to."
+   },
+   {
+    "t": "The subagent hit a transient error and needs retries with backoff",
+    "ok": false,
+    "why": "A refusal is not transient, and the same model usually declines the same request again."
+   },
+   {
+    "t": "Subagent calls have no fallback, so their refusals reach the answer",
+    "ok": true,
+    "why": "Fallback configured on one request path does not cover others, and subagent B's refusal went unhandled."
+   },
+   {
+    "t": "The main model should be told to write the missing section from memory",
+    "ok": false,
+    "why": "This fills the gap with unresearched content instead of handling the refused call."
+   }
+  ],
+  "takeaway": "Cover every path that calls a model, not just the front door.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "3.8",
+  "angle": "interactive deadline favors fast failover over patient retries",
+  "difficulty": "hard",
+  "stem": "A phone-banking assistant must reply within 4 seconds or the caller hangs up. During a bad spell, the primary request fails with 529 errors. Its client is set to retry up to eight times with growing delays. A tested fallback model is available. What retry policy should you set?",
+  "options": [
+   {
+    "t": "Keep eight retries so that most calls finally succeed on the primary model",
+    "ok": false,
+    "why": "Later delays run far past 4 seconds, so success arrives after the caller has gone."
+   },
+   {
+    "t": "Allow one quick retry, then fail over within the remaining time budget",
+    "ok": true,
+    "why": "The deadline bounds how long retrying is useful, and switching early leaves time for the fallback to answer."
+   },
+   {
+    "t": "Disable retries and tell the caller to try again whenever any error occurs",
+    "ok": false,
+    "why": "A brief blip could be absorbed, and a tested fallback would go unused."
+   },
+   {
+    "t": "Retry without any delay as many times as will fit within the 4 seconds",
+    "ok": false,
+    "why": "Rapid retries add load during overload and leave no time for the fallback."
+   }
+  ],
+  "takeaway": "Set the retry budget from the caller's deadline, then move to the fallback.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "3.8",
+  "angle": "offline deadline favors patient retries over weaker fallback",
+  "difficulty": "hard",
+  "stem": "An overnight job writes legal summaries that lawyers read at 8 a.m. During an overload spell it starts getting 529 errors. A fallback tier is available. The job can alert an on-call engineer at any point. What should the job do?",
+  "exhibit": {
+   "title": "Job status",
+   "lang": "text",
+   "code": "start time        : 22:00\nnormal duration   : about 1 hour\ncurrent time      : 22:20\nfallback on evals : misses obligations the primary catches"
+  },
+  "options": [
+   {
+    "t": "Switch to the fallback tier at the first 529 so that the job finishes on time",
+    "ok": false,
+    "why": "There are hours of slack, and the fallback is measured to miss obligations."
+   },
+   {
+    "t": "Keep retrying the primary with long backoff and alert if the deadline nears",
+    "ok": true,
+    "why": "Ample slack lets the job ride out the overload without accepting worse summaries, with a person warned if it cannot."
+   },
+   {
+    "t": "Fail the job on the first overload and let the on-call engineer rerun it",
+    "ok": false,
+    "why": "This wakes someone for a transient condition that backoff would likely absorb."
+   },
+   {
+    "t": "Send each summary to both tiers and keep whichever one is returned first",
+    "ok": false,
+    "why": "This doubles load during an overload and, by taking the first reply, often selects the weaker summary."
+   }
+  ],
+  "takeaway": "With time to spare, waiting beats degrading quality.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "3.8",
+  "angle": "reserve capacity for critical traffic by shedding low priority",
+  "difficulty": "medium",
+  "stem": "A telecom's assistant shares one token limit between two features. During a regional outage, outage reports are rejected. A limit increase has been requested and will take weeks. Outage reports matter far more to the business than recommendations. What should you do now?",
+  "exhibit": {
+   "title": "Token use during the outage",
+   "lang": "text",
+   "code": "limit per minute            : 100%\noutage reports, demand      : 85%\nplan recommendations, demand: 40%\nrejected requests           : both features alike"
+  },
+  "options": [
+   {
+    "t": "Back off all requests equally so that both features slow down by the same amount",
+    "ok": false,
+    "why": "Equal treatment still lets optional traffic consume capacity that outage reports need."
+   },
+   {
+    "t": "Add an admission control that pauses recommendations while usage runs near the limit",
+    "ok": true,
+    "why": "Shedding the optional feature frees capacity for the critical one without waiting for more limit."
+   },
+   {
+    "t": "Move the outage reports to the Message Batches API so that they are not rejected",
+    "ok": false,
+    "why": "Batch results may take hours, which is useless during a live outage."
+   },
+   {
+    "t": "Shorten the outage report prompt and wait for the limit increase to arrive",
+    "ok": false,
+    "why": "Trimming helps a little but leaves critical and optional traffic competing for the same exhausted limit."
+   }
+  ],
+  "takeaway": "Under a shared limit, decide in advance which traffic is dropped first.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "3.8",
+  "angle": "tool annotations inform retry safety only if trusted",
+  "difficulty": "medium",
+  "stem": "An MCP client automatically retries any tool whose server marks it idempotentHint true. A newly added third-party server marks its send_payment tool that way, and a lost response led to two payments. The team also runs several servers that it wrote itself and has tested. What should the retry policy be?",
+  "options": [
+   {
+    "t": "Retry tools marked idempotent, with longer backoff between the attempts",
+    "ok": false,
+    "why": "Waiting longer between attempts does not stop a payment that is not truly idempotent from running twice."
+   },
+   {
+    "t": "Retry tools marked readOnlyHint true from any server, but no other tools",
+    "ok": false,
+    "why": "An untrusted server's read-only label is just as unverified as its idempotent label."
+   },
+   {
+    "t": "Disable retries for every tool from every connected server from now on",
+    "ok": false,
+    "why": "This is safe but throws away recovery for trusted tools that are known to be safe."
+   },
+   {
+    "t": "Auto-retry only tools whose safety is verified or from trusted servers",
+    "ok": true,
+    "why": "Annotations are hints from the server and can be wrong, so side-effecting tools need verification before retry."
+   }
+  ],
+  "takeaway": "Do not trust an untrusted server's annotations to decide whether a retry is safe.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "3.8",
+  "angle": "honor retry-after and pace dispatch for background jobs",
+  "difficulty": "easy",
+  "stem": "A nightly background job's custom HTTP client retries 429 responses after 1, 2 and 4 seconds and then gives up, losing work. Failed responses carry a retry-after header of about 20 seconds, and the job's requests are all dispatched at once. The job can take hours. Which TWO changes should you make? (Select TWO.)",
+  "options": [
+   {
+    "t": "Wait at least the retry-after period before each of a bounded set of attempts",
+    "ok": true,
+    "why": "The server states when to try again, so earlier attempts are bound to fail, and the job has time to wait."
+   },
+   {
+    "t": "Dispatch requests at a steady rate that stays within the organization's limits",
+    "ok": true,
+    "why": "Sending everything at once causes the rejections. A job with hours available can spread its load."
+   },
+   {
+    "t": "Halve the delays so that the job is first in line when capacity returns",
+    "ok": false,
+    "why": "Capacity is not a queue, and retrying sooner only produces more 429 responses."
+   },
+   {
+    "t": "Add ten more attempts at the current delays so that a request eventually gets in",
+    "ok": false,
+    "why": "Extra early attempts add rejected requests and still ignore the wait the server states."
+   },
+   {
+    "t": "Fail over to a different model as soon as the first 429 response is returned",
+    "ok": false,
+    "why": "This changes output quality to avoid a short wait that an unhurried job can easily absorb."
+   }
+  ],
+  "takeaway": "Obey retry-after, and prevent the burst that triggers it.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "3.8",
+  "angle": "select fixes for duplicated emails after timeouts",
+  "difficulty": "hard",
+  "stem": "An agent's send_invoice tool calls an email provider that does not deduplicate. When the tool times out, both the tool wrapper and the model retry, and some clients receive several invoices. The provider offers no way to add deduplication on its side. Which TWO changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Claim each invoice ID in your own store before sending, and skip claimed ones",
+    "ok": true,
+    "why": "Your service supplies the deduplication the provider lacks, covering retries from either the wrapper or the model."
+   },
+   {
+    "t": "Report a timeout to the model as \"status unknown\" with a tool to check delivery",
+    "ok": true,
+    "why": "The model stops treating a timeout as a definite failure and can verify before acting again."
+   },
+   {
+    "t": "Raise the retry limit so that one of the attempts is certain to get through",
+    "ok": false,
+    "why": "Every additional retry against a provider that does not deduplicate is another chance to send a duplicate invoice."
+   },
+   {
+    "t": "Send invoices through the Message Batches API so that retries are not needed",
+    "ok": false,
+    "why": "Batch processing runs model requests and does not change how the email tool behaves."
+   },
+   {
+    "t": "Lower the sampling temperature so that the model repeats calls less often",
+    "ok": false,
+    "why": "Sampling settings do not control wrapper retries or resolve an unknown send outcome."
+   }
+  ],
+  "takeaway": "Deduplicate on your side and tell the model the truth about unknown outcomes.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "3.8",
+  "angle": "measure error classes before adding reliability controls",
+  "difficulty": "medium",
+  "stem": "A team reports that \"the API is flaky\" and proposes adding multi-model failover, a circuit breaker and more retries. Logs record only \"request failed\", without status, error type, retry-after or request ID. Failures are about 0.5% and no side-effecting tools are involved. What should you do first?",
+  "options": [
+   {
+    "t": "Add multi-model failover, which protects against the broadest set of failures",
+    "ok": false,
+    "why": "It is the heaviest change and may not apply if the errors are invalid requests or a local timeout."
+   },
+   {
+    "t": "Raise the retry count, since no side-effecting tools make retries harmful",
+    "ok": false,
+    "why": "Retries are safe here but cannot fix non-transient errors and may hide the cause."
+   },
+   {
+    "t": "Log status, error type and request ID, then pick controls from what appears",
+    "ok": true,
+    "why": "Each failure class needs a different remedy, and a low failure rate leaves time to find out which occurs."
+   },
+   {
+    "t": "Add a circuit breaker so that repeated failures stop reaching the API",
+    "ok": false,
+    "why": "At 0.5% there is no sustained outage, and a breaker would not explain the failures."
+   }
+  ],
+  "takeaway": "Classify failures before choosing the control.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ }
+]

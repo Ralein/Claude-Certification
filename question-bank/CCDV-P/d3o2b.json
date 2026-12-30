@@ -1,0 +1,542 @@
+[
+ {
+  "objective": "3.2",
+  "angle": "low traffic percentage alerts need minimum event counts",
+  "difficulty": "medium",
+  "stem": "An internal legal-research assistant gets about 30 requests an hour, fewer at night. An alert pages when the failure rate exceeds 5% over ten minutes. At night a single failed request often pages the on-call engineer. The team still wants real outages to page. What is the best change?",
+  "options": [
+   {
+    "t": "Require a minimum count of failed requests alongside the rate, over a longer window",
+    "ok": true,
+    "why": "With tiny samples one failure is a large percentage. A count floor and longer window keep real outages visible while ignoring single blips."
+   },
+   {
+    "t": "Raise the failure-rate threshold to 40% so that a single failed night request cannot page anyone",
+    "ok": false,
+    "why": "With four requests in a window one failure is 25%, but this would also miss a serious partial outage in daytime."
+   },
+   {
+    "t": "Disable the alert overnight and review the night's failures each morning",
+    "ok": false,
+    "why": "The team wants real outages to page, and a total outage at night would wait until morning."
+   },
+   {
+    "t": "Compute the rate over 30 days so that individual failures barely matter",
+    "ok": false,
+    "why": "A month-long window is stable but reacts far too slowly to page anyone for an outage happening now."
+   }
+  ],
+  "takeaway": "At low volume, pair rate thresholds with a minimum event count.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "gradual quality decline routed to ticket not page",
+  "difficulty": "easy",
+  "stem": "A marketing-copy tool samples outputs daily and scores them with a calibrated judge. The score slid from 4.4 to 4.1 over three weeks. No user is blocked, drafts are reviewed by people before use, and nothing suggests a safety issue. How should the alerting treat this signal?",
+  "options": [
+   {
+    "t": "Open a ticket for the owning team to investigate during working hours",
+    "ok": true,
+    "why": "The decline is slow, reviewed by people and not blocking anyone, so it needs ownership and follow-up, not an interruption at night."
+   },
+   {
+    "t": "Page the on-call engineer, because any quality drop is a production incident",
+    "ok": false,
+    "why": "Paging is for urgent user harm. A three-week slide with human review gives no reason to wake someone."
+   },
+   {
+    "t": "Leave it on a dashboard without an alert until users begin to complain",
+    "ok": false,
+    "why": "The signal already shows a sustained decline. Waiting for complaints throws away the early warning the sampling provides."
+   },
+   {
+    "t": "Roll back automatically to the oldest prompt version once the score drops",
+    "ok": false,
+    "why": "No cause is known, so an automatic rollback may undo unrelated fixes and leave the real source in place."
+   }
+  ],
+  "takeaway": "Match alert severity to urgency: page for acute harm, ticket for slow drift.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "measure reliability per user request not per attempt",
+  "difficulty": "hard",
+  "stem": "A service's dashboard counts every API attempt. It shows 97% attempt success, below the team's 99% target, and leadership wants an urgent reliability project. Traces show that nearly all failed attempts are 529 errors that succeed on the first retry within the latency target. What should the team do first?",
+  "options": [
+   {
+    "t": "Define the indicator per user request after retries, and track retry rate separately",
+    "ok": true,
+    "why": "Users receive timely answers, so the request is the right unit. Retry volume remains visible as a capacity warning rather than a failure."
+   },
+   {
+    "t": "Add a second model as fallback for each 529 response so that fewer of the attempts are counted as failed",
+    "ok": false,
+    "why": "This adds behavior differences and cost to fix a number, while retries already meet the latency target for users."
+   },
+   {
+    "t": "Raise the retry count and backoff so that almost no attempt ends in failure",
+    "ok": false,
+    "why": "More retries do not change how failed attempts are counted and could lengthen requests that already succeed."
+   },
+   {
+    "t": "Lower the target to 96% so the current attempt success rate is within objective",
+    "ok": false,
+    "why": "This keeps measuring the wrong unit, and a real rise in user-visible failures could hide under the looser target."
+   }
+  ],
+  "takeaway": "Put objectives on what the user experiences; watch retries as a separate signal.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "3.2",
+  "angle": "split rate limit and overload errors on dashboards",
+  "difficulty": "easy",
+  "stem": "A dashboard shows one combined line for HTTP 429 and 529 responses, labeled capacity errors. During a large spike this morning, the team argues about whether to request a higher rate limit from the provider. What should the dashboard change so that it can answer that?",
+  "options": [
+   {
+    "t": "Chart 429 and 529 separately, since only 429 reflects the team's own limits",
+    "ok": true,
+    "why": "A 429 is about the organization's rate or usage limits, while 529 is overload on the API side, so they call for different actions."
+   },
+   {
+    "t": "Chart the combined errors as a percentage of traffic rather than a raw count",
+    "ok": false,
+    "why": "A percentage is useful, but still mixes two causes, so it cannot say whether a higher limit would help."
+   },
+   {
+    "t": "Chart the combined errors by model so the busiest model can be identified",
+    "ok": false,
+    "why": "This shows where errors occur but not whether they come from the team's limits or from overload."
+   },
+   {
+    "t": "Chart the retry count next to the combined line to show how many recover",
+    "ok": false,
+    "why": "Recovery matters, but it does not reveal whether the failures are limit-related or overload."
+   }
+  ],
+  "takeaway": "Keep 429 and 529 separate; they have different causes and fixes.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "3.2",
+  "angle": "ramp limit 429s during sudden traffic increase",
+  "difficulty": "medium",
+  "stem": "On launch day, traffic to a shopping assistant jumps tenfold within a few minutes and many requests start failing with errors. The team's monitoring snapshot for that window is shown below. What is the most likely explanation, and what is the right response to it?",
+  "options": [
+   {
+    "t": "A ramp limit on rapid growth; honor retry-after and increase traffic gradually",
+    "ok": true,
+    "why": "A sharp rise in usage can trigger 429s even under per-minute limits, so smoothing the ramp and waiting as told is the remedy."
+   },
+   {
+    "t": "A service-wide overload; fail over to another model until the errors stop",
+    "ok": false,
+    "why": "Overload is reported as 529. These are 429s, which point to limits on the organization's own traffic."
+   },
+   {
+    "t": "An exhausted monthly spend cap; raise the cap in the console before retrying",
+    "ok": false,
+    "why": "Nothing indicates spend is exhausted, and the onset matches the sudden surge rather than accumulated monthly spending."
+   },
+   {
+    "t": "A dashboard fault; limits cannot be hit while usage is below the maximum",
+    "ok": false,
+    "why": "Limits can be hit below the published per-minute figure when usage grows sharply or arrives in bursts."
+   }
+  ],
+  "takeaway": "A sudden surge can draw 429s while per-minute usage looks safe.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits",
+  "exhibit": {
+   "title": "Snapshot, 09:00-09:05",
+   "lang": "text",
+   "code": "requests/min   ramp: 40 -> 420      limit: 4,000\ninput TPM      peak: 310,000        limit: 2,000,000\noutput TPM     peak: 45,000         limit: 400,000\nstatus         429 rate_limit_error, retry-after: 12"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "alert on rate limit headroom from response headers",
+  "difficulty": "medium",
+  "stem": "A document pipeline's traffic grows steadily each month. The team learns it has reached an input-token rate limit only when 429 errors start affecting customers. They want warning days or weeks ahead, using data every response already carries, such as that shown. What should they monitor?",
+  "options": [
+   {
+    "t": "Peak use of each limit, from the rate-limit headers, against an alert threshold",
+    "ok": true,
+    "why": "Response headers report limits and remaining capacity, so tracking peak utilization shows the trend approaching the ceiling before errors."
+   },
+   {
+    "t": "The count of 429 errors returned to the pipeline, with the alert threshold lowered to just one",
+    "ok": false,
+    "why": "A first 429 means the limit is already reached, which gives little of the advance warning wanted."
+   },
+   {
+    "t": "Daily total input tokens, charted against the daily totals recorded during the previous month",
+    "ok": false,
+    "why": "Limits apply per minute, so daily totals can look comfortable while short peaks are already close to the ceiling."
+   },
+   {
+    "t": "The p95 request latency, which climbs as usage nears the rate limit",
+    "ok": false,
+    "why": "Rate limits reject requests rather than slowing them gradually, so latency is not a dependable early warning."
+   }
+  ],
+  "takeaway": "Track per-minute headroom from response headers to see limits coming.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits",
+  "exhibit": {
+   "title": "Response headers",
+   "lang": "text",
+   "code": "anthropic-ratelimit-input-tokens-limit: 2000000\nanthropic-ratelimit-input-tokens-remaining: 310000\nanthropic-ratelimit-input-tokens-reset: 2026-12-30T14:05:12Z"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "429 without retry-after signals spend cap not throttling",
+  "difficulty": "hard",
+  "stem": "At month end, a service starts failing every request with 429 rate_limit_error. The responses carry no retry-after header, and the client's automatic retries keep failing for an hour. Traffic is normal for that hour of day. What should the alert runbook direct the on-call engineer to check?",
+  "exhibit": {
+   "title": "Alert sample",
+   "lang": "text",
+   "code": "status 429  type rate_limit_error\nretry-after: (absent)\nrequests in last 5 min: 210 (typical: 200)\nfailed: 210 of 210"
+  },
+  "options": [
+   {
+    "t": "Whether the organization or workspace has reached its spend limit",
+    "ok": true,
+    "why": "A spend-cap 429 has no retry-after and retries fail until access resumes. Normal traffic and total failure fit this."
+   },
+   {
+    "t": "Whether a burst of traffic has triggered the acceleration limit",
+    "ok": false,
+    "why": "Traffic is at its usual level, so there is no sharp rise, and ramp throttling would ease with waiting."
+   },
+   {
+    "t": "Whether the client's backoff needs a longer wait and more jitter",
+    "ok": false,
+    "why": "Retrying has failed for an hour. No backoff schedule restores access that is blocked until the cap changes."
+   },
+   {
+    "t": "Whether output-token limits are being hit by unusually long answers",
+    "ok": false,
+    "why": "A per-minute limit refills continuously and comes with retry-after, which would not leave every request failing for an hour."
+   }
+  ],
+  "takeaway": "A 429 with no retry-after that never recovers points to a spend cap.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "3.2",
+  "angle": "pinned model ID shifts suspicion to inputs and pipeline",
+  "difficulty": "medium",
+  "stem": "Quality scores for an insurance FAQ bot fell sharply on Tuesday. A manager says the model must have been silently updated. The service requests a specific current-generation model ID, and the fixed canary prompts score the same as last week. Where should the investigation go first?",
+  "options": [
+   {
+    "t": "Changes in incoming questions, retrieved content and the application's own releases",
+    "ok": true,
+    "why": "A model ID maps to a fixed snapshot and stable canaries agree, so what varies is the input, retrieval data or the application."
+   },
+   {
+    "t": "A silent weight update behind the model ID, to be raised with the vendor",
+    "ok": false,
+    "why": "Dateless current-generation IDs are pinned snapshots, and the canaries show no change on fixed inputs."
+   },
+   {
+    "t": "A move to a newer model, chosen in order to restore the scores that were seen before Tuesday",
+    "ok": false,
+    "why": "Changing models without knowing the cause adds a new variable and may leave the actual problem in place."
+   },
+   {
+    "t": "The judge's scoring, which should be discarded until the scores recover",
+    "ok": false,
+    "why": "The judge scored canaries the same as before, so there is no evidence that the grader is what changed."
+   }
+  ],
+  "takeaway": "With a pinned model and stable canaries, look at inputs, retrieval and your own changes.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "3.2",
+  "angle": "input topic distribution monitoring explains quality shifts",
+  "difficulty": "medium",
+  "stem": "A banking assistant's live resolution rate drifts down over two weeks with no releases and stable canary results. The team suspects customers are asking different things, perhaps because of a new product announcement, but has no view of this. Which monitoring would test that suspicion?",
+  "options": [
+   {
+    "t": "The share of requests by topic over time, with resolution rate per topic",
+    "ok": true,
+    "why": "It shows whether the mix moved toward topics the assistant handles poorly, separating input shift from any change within a topic."
+   },
+   {
+    "t": "The average input token count for each request, compared with the same figure a week earlier",
+    "ok": false,
+    "why": "Length can stay the same while subjects change completely, so it cannot show what customers are asking about."
+   },
+   {
+    "t": "The overall resolution rate at hourly instead of daily granularity",
+    "ok": false,
+    "why": "Finer time resolution shows when it dipped but still says nothing about what was being asked."
+   },
+   {
+    "t": "The error and latency rates recorded for each of the tools that the assistant is able to call",
+    "ok": false,
+    "why": "These would reveal infrastructure trouble, but they do not describe how customer questions have changed."
+   }
+  ],
+  "takeaway": "Track input mix alongside quality to tell input drift from system drift.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "implicit outcome signals as live quality proxy",
+  "difficulty": "easy",
+  "stem": "An IT help-desk assistant closes tickets on its own. A judge scores a sample of replies as polite and complete, but the team wants a signal of whether problems were really fixed, using data the ticket system already holds. Which indicator fits best?",
+  "options": [
+   {
+    "t": "The rate at which closed tickets are reopened or escalated within a week",
+    "ok": true,
+    "why": "Reopens and escalations reflect whether the fix worked for the user, which reply wording cannot show."
+   },
+   {
+    "t": "The average number of messages exchanged before the ticket is closed",
+    "ok": false,
+    "why": "Few messages can mean a quick fix or a premature closure, so the number does not settle the question."
+   },
+   {
+    "t": "The share of replies that include numbered troubleshooting steps",
+    "ok": false,
+    "why": "This measures format. A well structured reply can still leave the user's problem unsolved."
+   },
+   {
+    "t": "The median time between ticket creation and the assistant's closure",
+    "ok": false,
+    "why": "Speed of closure says nothing about whether the issue stayed resolved afterward."
+   }
+  ],
+  "takeaway": "Prefer downstream outcomes over reply style as a live quality signal.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "judge model upgrade creates artificial drift",
+  "difficulty": "hard",
+  "stem": "A live quality score, produced by a model judge, jumped from 82% to 91% pass on the day of a platform upgrade. The upgrade changed the judge's model ID; the application's model and prompt did not change. Leadership wants to announce the improvement. What should the team do?",
+  "options": [
+   {
+    "t": "Re-score a fixed earlier sample with both judges and compare with human labels",
+    "ok": true,
+    "why": "Only the grader changed, so scoring identical outputs with both isolates the judge effect and shows which one agrees with people."
+   },
+   {
+    "t": "Report the 91% figure and treat it as the new baseline for quality alerting from that day onward",
+    "ok": false,
+    "why": "The application did not change, so the jump is likely the grader, and announcing it would mislead."
+   },
+   {
+    "t": "Revert the judge to its old model ID and throw away every score produced since the upgrade happened",
+    "ok": false,
+    "why": "This restores continuity but assumes the old judge was right, without testing either against human labels."
+   },
+   {
+    "t": "Raise the judge's pass threshold until the new judge model once again reports roughly 82% passing",
+    "ok": false,
+    "why": "Forcing the number to match hides what differs and may not preserve which outputs pass."
+   }
+  ],
+  "takeaway": "Treat a judge change as an instrument change and recalibrate before reading trends.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.2",
+  "angle": "per-key usage breakdown to detect misused API credential",
+  "difficulty": "medium",
+  "stem": "Organization token usage triples overnight while the company's own services report normal request counts. Each service and several developers have separate API keys. The console total for the night is shown. Which analysis should the team run first?",
+  "options": [
+   {
+    "t": "Group the usage report by API key and model to find where the growth is",
+    "ok": true,
+    "why": "Separate keys make the report attribute the extra tokens, revealing a leaked or misused credential or an unexpected model."
+   },
+   {
+    "t": "Group the cost report by day to confirm that spending has really increased",
+    "ok": false,
+    "why": "The increase is already visible in usage. A daily total adds no information about its source."
+   },
+   {
+    "t": "Compare each service's average tokens per request with the previous week",
+    "ok": false,
+    "why": "The services report normal traffic, and this cannot see usage made with a key outside their code."
+   },
+   {
+    "t": "Rotate every API key immediately and then watch whether usage falls again",
+    "ok": false,
+    "why": "Rotating everything would break all services and destroys the chance to identify which key was misused first."
+   }
+  ],
+  "takeaway": "Issue separate keys so anomalous usage can be traced to its source.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/usage-cost-api",
+  "exhibit": {
+   "title": "Daily totals",
+   "lang": "text",
+   "code": "                     Mon      Tue      Wed\norg tokens (M)       41       43       128\nservice requests(k)  212      215      214"
+  }
+ },
+ {
+  "objective": "3.2",
+  "angle": "shift in tool call mix as security anomaly",
+  "difficulty": "medium",
+  "stem": "A support agent can read orders, issue credits and send email. Request volume, latency and error rates are steady, but the security team worries that a prompt injection in customer messages could succeed quietly. Which monitoring signal is most likely to reveal it?",
+  "options": [
+   {
+    "t": "A change in the per-run rate and arguments of email and credit tool calls",
+    "ok": true,
+    "why": "A successful injection usually shows as unusual actions that succeed normally, so action patterns reveal what health metrics cannot."
+   },
+   {
+    "t": "A rise in tool call errors, broken down by each of the agent's three tools",
+    "ok": false,
+    "why": "Injected actions can be perfectly valid calls, so they need not produce any errors at all."
+   },
+   {
+    "t": "A rise in the average number of input tokens per customer message",
+    "ok": false,
+    "why": "Injected text can be short, and long messages are common for legitimate reasons, so this is a weak signal."
+   },
+   {
+    "t": "A drop in the share of responses served from the prompt cache",
+    "ok": false,
+    "why": "Cache hits reflect prefix stability and have no direct link to the agent taking unwanted actions."
+   }
+  ],
+  "takeaway": "Monitor what the agent does, not just whether calls succeed.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "3.2",
+  "angle": "per-tenant indicators expose segment hidden by average",
+  "difficulty": "medium",
+  "stem": "A SaaS vendor's overall task success is 96% and meets its objective. One large customer says the assistant fails on about a third of their requests, which are mostly in German. That customer is 3% of total traffic, and other small segments may be affected too. What should the dashboard add? (Select TWO.)",
+  "options": [
+   {
+    "t": "Success rate broken down by tenant and by language, with alerts per segment",
+    "ok": true,
+    "why": "A small segment can fail badly while barely moving the total, so it needs its own measurement and threshold."
+   },
+   {
+    "t": "A minimum request volume for each segment alert, pooling the tiny segments",
+    "ok": true,
+    "why": "Many small segments produce noisy percentages, so a volume floor keeps per-segment alerting trustworthy without ignoring them."
+   },
+   {
+    "t": "A higher overall objective of 98% so that failures of this size raise alerts",
+    "ok": false,
+    "why": "A stricter total still averages the segment away and would alert for unrelated reasons."
+   },
+   {
+    "t": "A larger sample of traces so the overall success figure becomes more precise",
+    "ok": false,
+    "why": "A more precise aggregate is still an aggregate and does not show which customer is affected."
+   },
+   {
+    "t": "A 7-day moving average of success so that short failures are not overlooked",
+    "ok": false,
+    "why": "Smoothing over time does not separate tenants, and the problem is a steady one within a segment."
+   }
+  ],
+  "takeaway": "Break indicators down by segment; a healthy total can hide a failing customer.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "exhausted error budget shifts work from features to reliability",
+  "difficulty": "medium",
+  "stem": "A travel assistant's monthly error budget was used up on day 12, mostly by failures that followed prompt releases. A product manager wants to ship a large prompt rewrite on day 14 for a marketing campaign. The team's written policy ties releases to the budget, and the manager is not asking to change it. What should happen?",
+  "options": [
+   {
+    "t": "Hold risky releases and spend the time on the causes of the failures",
+    "ok": true,
+    "why": "A spent budget is the agreed signal to favor stability, and prompt releases are the main source of the failures."
+   },
+   {
+    "t": "Ship the rewrite and reset the budget so it is measured from day 14",
+    "ok": false,
+    "why": "Resetting the count discards the policy's purpose and hides the failures users already experienced."
+   },
+   {
+    "t": "Ship the rewrite because it was planned before the budget was exhausted",
+    "ok": false,
+    "why": "The policy ties releases to the budget now, and planning dates do not lower the risk of another regression."
+   },
+   {
+    "t": "Freeze every change, including fixes for the failures, until next month",
+    "ok": false,
+    "why": "Fixes that reduce failures are exactly what an exhausted budget calls for, so blocking them is counterproductive."
+   }
+  ],
+  "takeaway": "An error budget is a release policy: when spent, prioritize reliability.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.2",
+  "angle": "set SLO target from baseline and user need",
+  "difficulty": "medium",
+  "stem": "A team is writing its first objective for an agent that drafts purchase orders, which a buyer reviews before sending. Current measured task success is 93%, and buyers say the tool is worth using at that level. An executive asks for a 99.99% objective. What should the team propose?",
+  "options": [
+   {
+    "t": "A target near the measured baseline that users accept, revisited as it improves",
+    "ok": true,
+    "why": "An achievable target tied to user need gives a meaningful budget, and buyer review limits the harm from the remaining failures."
+   },
+   {
+    "t": "The requested 99.99%, so that the team is pushed to improve as fast as possible",
+    "ok": false,
+    "why": "A target far above performance is breached permanently, so it stops informing alerts or release decisions."
+   },
+   {
+    "t": "A 100% target for reviewed drafts, since buyers will correct any mistakes",
+    "ok": false,
+    "why": "Review catches errors downstream, but drafts that need correction are still failures and cannot be assumed away."
+   },
+   {
+    "t": "No target until success has risen high enough to be presented to executives",
+    "ok": false,
+    "why": "Without an objective there is no way to detect regressions from today's useful level."
+   }
+  ],
+  "takeaway": "Set objectives from measured performance and real user needs, then tighten.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.2",
+  "angle": "select monitoring signals for silent quality and cost regressions",
+  "difficulty": "hard",
+  "stem": "A translation service's only alerts are on HTTP error rate and latency. Last quarter it shipped two regressions that both kept these flat: translations that stopped at the output limit, and a prompt change that stopped all cache reads. Which two additions would have caught them? (Select TWO.)",
+  "options": [
+   {
+    "t": "An alert on the share of responses ending with stop_reason max_tokens",
+    "ok": true,
+    "why": "Cut-off translations are successful calls, and this rate rises as soon as outputs start hitting the limit."
+   },
+   {
+    "t": "An alert on the share of input tokens that are served from the cache",
+    "ok": true,
+    "why": "The cache regression shows immediately as reads falling to zero, with no change in errors."
+   },
+   {
+    "t": "A tighter latency threshold set at the service's current 50th percentile",
+    "ok": false,
+    "why": "Half of healthy requests would exceed it, and neither regression noticeably changed latency."
+   },
+   {
+    "t": "A count of retried requests per hour, grouped by the HTTP status received",
+    "ok": false,
+    "why": "Neither failure produced errors or retries, so this count would stay at its normal level."
+   },
+   {
+    "t": "A daily alert on the total number of translation requests received",
+    "ok": false,
+    "why": "Traffic volume shows demand, not whether each response was complete or cheaply served."
+   }
+  ],
+  "takeaway": "Alert on response-level fields like stop_reason and cache usage, not only transport health.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ }
+]

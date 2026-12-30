@@ -1,0 +1,512 @@
+[
+{
+"objective": "4.4",
+"angle": "Fix sample size in advance; no stopping on lead",
+"difficulty": "medium",
+"stem": "An engineer compares two prompts by scoring new paired cases in batches of 20 and checking the running totals after each batch. She had set no sample size and plans to stop as soon as either prompt leads by five points. What is wrong with stopping at the point shown?",
+"exhibit": {
+"title": "Running pass rates",
+"lang": "text",
+"code": "cases scored   prompt A   prompt B\n     20           80%        80%\n     40         77.5%      82.5%   <- proposed stop"
+},
+"options": [
+{
+"t": "Early leads swing widely, so stopping at the first one tends to reward chance",
+"ok": true,
+"why": "Checking repeatedly and stopping on a favorable gap inflates false wins. A size fixed beforehand avoids choosing the moment by the result."
+},
+{
+"t": "Batches of 20 are too small to grade consistently, so the scores are unreliable",
+"ok": false,
+"why": "Grading consistency does not depend on batch size. The problem is deciding when to stop from the running lead."
+},
+{
+"t": "A five point lead is too small for any decision, however many cases are run",
+"ok": false,
+"why": "A five point gap can be convincing with enough paired cases. Its size alone is not the flaw in this design."
+},
+{
+"t": "The prompts should have been tried one after another instead of on the same cases",
+"ok": false,
+"why": "Running on the same cases is the stronger design. Splitting them would add case-mix noise and keep the stopping problem."
+}
+],
+"takeaway": "Decide how many cases and trials to run before looking at results.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Winner among many variants needs fresh confirmation",
+"difficulty": "hard",
+"stem": "A team tried 20 prompt variants on the same 60 cases, one run each. The best scored 91%, while the current prompt scored 85% and most variants fell between 82% and 88%. A lead wants to announce a six point improvement. What should the team do first?",
+"options": [
+{
+"t": "Announce it, since the best variant was measured on the same cases as the rest",
+"ok": false,
+"why": "Same cases make the variants comparable, but picking the top of 20 noisy scores tends to overstate its true level."
+},
+{
+"t": "Rescore the current prompt and the winner on a fresh set, with repeated trials",
+"ok": true,
+"why": "Selecting the maximum of many tries favors luck. New cases and repeats estimate the winner's real advantage without that selection."
+},
+{
+"t": "Combine the best sentences from the top five variants and announce that score",
+"ok": false,
+"why": "This creates an untested prompt tuned further to the same 60 cases, which compounds the selection problem."
+},
+{
+"t": "Run all 20 variants again on the 60 cases and announce whichever then ranks first",
+"ok": false,
+"why": "A second ranking on the same cases still selects the luckiest and still includes fit to those particular inputs."
+}
+],
+"takeaway": "The best of many noisy scores is optimistic; confirm it on new data.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Size the test from the smallest worthwhile difference",
+"difficulty": "medium",
+"stem": "A finance team will approve a costlier configuration only if it cuts the error rate from 10% to 7% or lower. An engineer proposes testing with 30 cases because that is what the team has ready. What should the architect do before running anything?",
+"options": [
+{
+"t": "Run the 30 cases ten times each, which gives 300 results per configuration",
+"ok": false,
+"why": "Repeats narrow run noise on those 30 cases, but they are not 300 independent cases and cannot represent the workload."
+},
+{
+"t": "Work out how many cases are needed to detect a three point change, then build them",
+"ok": true,
+"why": "The decision hinges on a three point difference. With 30 cases one result is over three points, too coarse to resolve it."
+},
+{
+"t": "Run the 30 cases now and enlarge the set if the two results look close together",
+"ok": false,
+"why": "Extending a test depending on what it shows biases the outcome, and 30 cases cannot measure the required difference."
+},
+{
+"t": "Lower the approval bar to any improvement, so that the 30 cases are enough",
+"ok": false,
+"why": "The bar reflects whether the extra cost is worth it. Changing it to fit the data abandons the business decision."
+}
+],
+"takeaway": "Start from the difference that would change the decision, then size the test.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Latency comparison skewed by warm prompt cache",
+"difficulty": "medium",
+"stem": "Two configurations with a long shared system prompt are compared for latency. All of A's 100 requests ran first, then all of B's. A's prompt matches production and was already cached; B's is new. B shows a much slower first request and a faster median afterward. What should the design do to compare fairly?",
+"options": [
+{
+"t": "Report only B's first request, because it shows what a new user will experience",
+"ok": false,
+"why": "One cold request is not the typical experience under steady traffic and compares unlike conditions with A."
+},
+{
+"t": "Switch caching off for both, since caching hides the true speed of the models",
+"ok": false,
+"why": "Production would use caching, so measuring without it answers a different question from the one that matters."
+},
+{
+"t": "Match cache state for both arms, interleave requests and report warm and cold apart",
+"ok": true,
+"why": "Cache writes and reads differ in latency. Equal conditions and separate reporting keep state from being mistaken for a config effect."
+},
+{
+"t": "Run B's whole batch before A's next time, then compare the two sets of medians",
+"ok": false,
+"why": "Reversing the order moves the advantage around but still compares batches run under different conditions."
+}
+],
+"takeaway": "Control cache state when comparing latency.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+},
+{
+"objective": "4.4",
+"angle": "Overall tie hides a segment regression",
+"difficulty": "easy",
+"stem": "A candidate configuration matches the current configuration at 90% overall on 500 paired cases. The product serves both consumer and enterprise users, and enterprise contracts carry service penalties. Before calling the two equivalent, what should the analysis add?",
+"options": [
+{
+"t": "Results for each customer segment, compared between the two configurations",
+"ok": true,
+"why": "A gain for consumers can cancel a loss for enterprise users. Segment results show whether the contractual group got worse."
+},
+{
+"t": "A second decimal place on the overall scores, to expose any small difference",
+"ok": false,
+"why": "More precision on a blended figure still cannot show that one group improved while the other declined."
+},
+{
+"t": "A judge rating of overall style preference between the two sets of answers",
+"ok": false,
+"why": "Style preference does not show whether enterprise cases now fail more often than they did before."
+},
+{
+"t": "A fresh set of 500 cases, to see whether the overall figure comes out the same",
+"ok": false,
+"why": "Replicating the total may confirm the tie overall while the same hidden trade between segments persists."
+}
+],
+"takeaway": "Report results for the groups that matter, not only the total.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Tuning on the test set biases the comparison",
+"difficulty": "medium",
+"stem": "To compare two model tiers, an engineer spent three days refining the prompt for the new tier while checking it on the 150 test cases. The current tier kept its year-old prompt. The new tier now scores 8 points higher. Which two changes make the comparison fair? (Select TWO.)",
+"options": [
+{
+"t": "Give each tier a similar round of prompt tuning on a separate development set",
+"ok": true,
+"why": "Only one side was tuned, so part of the gap may be effort. Equal tuning compares what each tier can do."
+},
+{
+"t": "Score both tuned setups on cases that neither prompt was refined against",
+"ok": true,
+"why": "The new prompt has seen these 150 cases. Held-out cases remove that advantage from the final measurement."
+},
+{
+"t": "Run the current tier's old prompt several more times on the 150 test cases",
+"ok": false,
+"why": "This estimates the old setup's noise but leaves the unequal tuning and the exposure to test cases untouched."
+},
+{
+"t": "Use the new tier's tuned prompt on the current tier and compare on the same set",
+"ok": false,
+"why": "A prompt shaped around one tier and these cases may not suit the other, so the comparison stays tilted."
+},
+{
+"t": "Raise the score the new tier must reach, to offset the advantage it was given",
+"ok": false,
+"why": "The size of the advantage is unknown, so no adjusted threshold can correct for it reliably."
+}
+],
+"takeaway": "Give both arms equal tuning and judge them on unseen cases.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Randomize by user when conversations span requests",
+"difficulty": "medium",
+"stem": "A live A/B test of two system prompts for a multi-turn planning assistant assigns each API request to a variant at random. Users complain that the assistant changes style mid-conversation, and satisfaction drops in both arms. What should change?",
+"exhibit": {
+"title": "One conversation from the logs",
+"lang": "text",
+"code": "turn 1  variant=A   turn 2  variant=B\nturn 3  variant=B   turn 4  variant=A\nuser rating at end: 2/5"
+},
+"options": [
+{
+"t": "Run variant A for one week and variant B the next, giving all users the same one",
+"ok": false,
+"why": "This removes switching but confounds the variant with whatever else differs between the two weeks."
+},
+{
+"t": "Keep per-request assignment and extend the test until the arms separate clearly",
+"ok": false,
+"why": "Each conversation mixes both prompts, so a longer test cannot attribute any outcome to either variant."
+},
+{
+"t": "Assign each user to one variant for the whole test and analyze results by user",
+"ok": true,
+"why": "The experience being tested is a whole conversation. Sticky assignment keeps arms clean and matches the unit of analysis."
+},
+{
+"t": "Assign each variant to half of the request types, such as planning or booking",
+"ok": false,
+"why": "The arms would then handle different work, so differences would reflect request type as much as the prompt."
+}
+],
+"takeaway": "Randomize at the level where the experience and the outcome happen.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Test duration must cover the weekly cycle",
+"difficulty": "easy",
+"stem": "A live split between two configurations of an expense assistant ran Monday to Wednesday and already has the planned number of conversations. Logs from earlier weeks show that weekend traffic is mostly travelers with receipt problems, unlike weekday traffic. What should the team do?",
+"options": [
+{
+"t": "Stop now, since the planned number of conversations per arm has been reached",
+"ok": false,
+"why": "The count is met, but a whole type of traffic is absent, so the result may not hold for weekend users."
+},
+{
+"t": "Keep running with the same split through at least one complete weekly cycle",
+"ok": true,
+"why": "Traffic differs by day. A full cycle includes the weekend travelers so the comparison reflects the real population."
+},
+{
+"t": "Add synthetic weekend-style conversations into the totals of both of the arms",
+"ok": false,
+"why": "Synthetic chats are not live user outcomes and mixing them in blurs what the experiment measured."
+},
+{
+"t": "Restart the test on a weekend alone, since that is the harder kind of traffic",
+"ok": false,
+"why": "A weekend-only test omits weekday users, repeating the same coverage problem in the other direction."
+}
+],
+"takeaway": "Run live tests across the full traffic cycle, not only until the count is reached.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Screen cheaply, then spend budget on finalists",
+"difficulty": "hard",
+"stem": "A team has eight candidate prompts and budget for about 2,000 graded calls. A clear winner must be chosen. Past rounds show that several candidates are usually much worse than the rest, while the best two tend to be within a few points. How should the budget be spent?",
+"options": [
+{
+"t": "Split it evenly, giving all eight candidates 250 cases each for one comparison",
+"ok": false,
+"why": "Much of the budget goes to weak candidates, leaving too little to separate two that are only a few points apart."
+},
+{
+"t": "Put all 2,000 on two candidates that the team expects to be strongest in advance",
+"ok": false,
+"why": "This gives good precision but relies on a guess, and a better candidate could be dropped untested."
+},
+{
+"t": "Screen all eight on a small set, then run the leaders on a large separate set",
+"ok": true,
+"why": "Poor candidates are cheap to reject, and most of the budget then resolves the close pair on data free of selection."
+},
+{
+"t": "Give each candidate 25 cases repeated ten times, so every score is very stable",
+"ok": false,
+"why": "Stable scores on 25 cases still cover little of the input space, so small real differences remain unresolved."
+}
+],
+"takeaway": "Eliminate clear losers cheaply and concentrate samples on the close contenders.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Batch API for offline comparison within budget",
+"difficulty": "medium",
+"stem": "A nightly comparison of two prompt configurations sends 6,000 independent single-turn requests and is limited by its budget. Results are read the next afternoon. The team wants to double the trials per case without raising spend. Which change best achieves this?",
+"options": [
+{
+"t": "Submit the evaluation requests through the Message Batches API, matched by ID",
+"ok": true,
+"why": "Batch pricing is half, results within a day suffice, and independent single-turn calls fit, so trials can double."
+},
+{
+"t": "Send the same requests with higher concurrency so that the run ends sooner",
+"ok": false,
+"why": "Concurrency changes duration, not the number of tokens billed, so it funds no additional trials."
+},
+{
+"t": "Lower max_tokens on both configurations so that each response costs less",
+"ok": false,
+"why": "Tighter limits can truncate answers and change the behavior being compared, which undermines the evaluation."
+},
+{
+"t": "Halve the number of cases and run twice the trials on the ones that remain",
+"ok": false,
+"why": "This keeps spend flat by giving up coverage, which the batch discount makes unnecessary here."
+}
+],
+"takeaway": "Offline, independent eval calls are a natural fit for batch pricing.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+},
+{
+"objective": "4.4",
+"angle": "Compare models across effort levels, not one default",
+"difficulty": "hard",
+"stem": "A team compares a larger tier against its current smaller tier for a reasoning-heavy task, with every request at each model's default effort. The larger one wins on quality but costs far more. The question is which setup gives acceptable quality at the lowest cost. What should be added?",
+"options": [
+{
+"t": "Both tiers across a few effort levels, plotting quality against cost for each",
+"ok": true,
+"why": "Effort changes quality and cost, and defaults differ by model. Sweeping it may show a cheaper setup that clears the bar."
+},
+{
+"t": "Both tiers at the maximum effort level, so that each shows its best quality",
+"ok": false,
+"why": "This measures ceilings at the highest cost and does not find the cheapest setting that is good enough."
+},
+{
+"t": "More trials at the default settings, to confirm the size of the quality gap",
+"ok": false,
+"why": "A firmer gap between two defaults still leaves untested the settings that might meet the bar for less."
+},
+{
+"t": "The smaller tier with a longer prompt, keeping effort at its default in both",
+"ok": false,
+"why": "Prompt work may help, but it leaves out the main control over how much reasoning each tier spends."
+}
+],
+"takeaway": "Treat effort as part of the configuration when comparing tiers on cost and quality.",
+"source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+},
+{
+"objective": "4.4",
+"angle": "Dropping errored trials from one arm skews result",
+"difficulty": "medium",
+"stem": "A report says configuration B beats A, 92% to 86%. The harness excludes any trial that ends in a timeout or error from the score. The run log is shown below. Production users would see a timeout as a failed request. How should the result be read?",
+"exhibit": {
+"title": "Run summary",
+"lang": "text",
+"code": "            trials  timeouts  graded  passed\nconfig A      500        5     495     426   (86%)\nconfig B      500       95     405     373   (92%)"
+},
+"options": [
+{
+"t": "B is better, since it passed a higher share of the trials that could be graded",
+"ok": false,
+"why": "The graded subset leaves out 95 of B's trials, likely harder ones, and users would experience them as failures."
+},
+{
+"t": "With timeouts counted as failures, B falls to about 75% and A to about 85%",
+"ok": true,
+"why": "B passed 373 of 500 and A 426 of 500. Including what users would see reverses the reported ranking."
+},
+{
+"t": "The test is void, because no comparison is possible when any trial times out",
+"ok": false,
+"why": "Timeouts are an outcome that can be counted. The data still supports a comparison once they are included."
+},
+{
+"t": "Rerun only B's timed-out trials until they finish, then score the complete set",
+"ok": false,
+"why": "Retrying until success hides B's timeout rate, which is a real difference that production users would meet."
+}
+],
+"takeaway": "Count failures to complete as outcomes; excluding them unevenly flatters the worse arm.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "No experiment when the result cannot matter",
+"difficulty": "hard",
+"stem": "A vendor deadline retires the current model next month, and only one approved successor exists. A manager asks for a costly head-to-head study to decide whether to move. The team's budget covers either that study or a thorough test of the successor. What should the architect recommend?",
+"options": [
+{
+"t": "Run the head-to-head study so that the move is backed by a measured comparison",
+"ok": false,
+"why": "The move happens whatever the study shows, since the current model is retiring and no other successor is approved."
+},
+{
+"t": "Put the successor through the release criteria and fix whatever gaps appear",
+"ok": true,
+"why": "The open question is whether the successor meets requirements and what to adjust, not whether to leave a retiring model."
+},
+{
+"t": "Split the budget in half and run a smaller version of both of the two studies",
+"ok": false,
+"why": "A weakened readiness test adds risk to the migration, to fund a comparison that cannot alter the decision."
+},
+{
+"t": "Postpone all testing until after the move and watch production for any problems",
+"ok": false,
+"why": "This spends nothing on the one question that matters and exposes users to regressions that testing would catch."
+}
+],
+"takeaway": "Run an experiment only if its result can change what you do.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Trials per case set by pass-rate reliability",
+"difficulty": "medium",
+"stem": "An agent's release requirement is that each of 15 high-value workflows succeeds at least 95% of the time. The current plan runs each workflow 3 times per configuration and reports \"all passed\". The budget allows 100 trials per workflow. What should change?",
+"options": [
+{
+"t": "Add more workflows of the same importance and keep three trials for each",
+"ok": false,
+"why": "The requirement is per workflow for these 15. New ones do not show how often any current one succeeds."
+},
+{
+"t": "Run many more trials per workflow and report each success rate with its uncertainty",
+"ok": true,
+"why": "Three passes are consistent with a true rate far below 95%. Many trials per workflow are needed to judge the threshold."
+},
+{
+"t": "Require the 3 runs of each workflow to produce identical sequences of tool calls",
+"ok": false,
+"why": "Different valid paths can all succeed, and identical sequences in three runs still say little about the success rate."
+},
+{
+"t": "Pool all the trials across workflows into one success rate for the whole agent",
+"ok": false,
+"why": "A pooled rate can exceed 95% while one workflow fails often, which the per-workflow requirement forbids."
+}
+],
+"takeaway": "A reliability target needs enough repeated trials to estimate the rate.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Same grader version across both arms",
+"difficulty": "medium",
+"stem": "Configuration A was scored in March and B this week. The case set and data are frozen copies, but the judge prompt was edited in April to be stricter. B scored 3 points lower. A's raw outputs are still saved. What is the cheapest sound way to compare them?",
+"exhibit": {
+"title": "Evaluation records",
+"lang": "text",
+"code": "run     cases        judge prompt   score\nA       frozen v3    jp-1           84%\nB       frozen v3    jp-2 (strict)  81%\nA outputs: archived"
+},
+"options": [
+{
+"t": "Regenerate A's outputs with the model and then grade both using jp-2",
+"ok": false,
+"why": "This works but pays again for generation that is unnecessary, since A's outputs are archived and inputs are frozen."
+},
+{
+"t": "Grade B's outputs with jp-1 as well and report whichever prompt favors it",
+"ok": false,
+"why": "Choosing the grader after seeing which favors B biases the result, and the stricter prompt is the current standard."
+},
+{
+"t": "Grade A's archived outputs with jp-2 and compare them with B's score",
+"ok": true,
+"why": "Only the grader differs between the records, so regrading the saved outputs gives a like-for-like comparison at judging cost alone."
+},
+{
+"t": "Add 3 points to B's score to correct for the stricter judge prompt",
+"ok": false,
+"why": "The effect of the edit has not been measured and may vary across cases, so the adjustment is a guess."
+}
+],
+"takeaway": "Compare arms under one grader; regrade saved outputs when it has changed.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Factorial design needed to see interaction",
+"difficulty": "hard",
+"stem": "A team wants to know whether to adopt few-shot examples, a larger model tier, or both. A colleague suggests the examples may help the smaller tier a lot and the larger one hardly at all. Budget allows four configurations on the same cases. The result will drive a spending decision. Which two elements should the design include? (Select TWO.)",
+"options": [
+{
+"t": "Run all four combinations of tier and examples-or-none on the same cases",
+"ok": true,
+"why": "Only the full crossing shows whether the effect of examples differs by tier, which is the colleague's hypothesis."
+},
+{
+"t": "Test examples on the larger tier alone, then assume the same gain for the smaller",
+"ok": false,
+"why": "This assumes no interaction, which is precisely what the team has reason to doubt."
+},
+{
+"t": "Agree beforehand what quality gain would justify the extra cost of each choice",
+"ok": true,
+"why": "Four results with different prices invite after-the-fact argument. A stated trade-off rule turns them into a spending decision."
+},
+{
+"t": "Compare smaller tier without examples against larger tier with them, and stop there",
+"ok": false,
+"why": "Both factors change at once, so the result cannot say which produced any difference."
+},
+{
+"t": "Spend the four slots on repeated runs of the two configurations that seem likeliest",
+"ok": false,
+"why": "Extra repeats tighten two estimates but leave the other two combinations unmeasured."
+}
+],
+"takeaway": "When factors may interact, cross them.",
+"source": "Exam guide"
+}
+]

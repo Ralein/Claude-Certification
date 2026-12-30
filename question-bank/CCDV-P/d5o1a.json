@@ -1,0 +1,126 @@
+[
+{
+"objective":"5.1","angle":"golden set mirrors real traffic, not author's imagined inputs","difficulty":"easy",
+"stem":"A freight company's Claude assistant scores 97% on 120 test questions that the developers wrote while building it. In the first week live, dispatchers complain about wrong answers to terse, misspelled messages that mix two requests. The team has a week of logged traffic. What should they change in the evaluation?",
+"options":[
+{"t":"Rebuild the test set from sampled real messages, labeled by dispatchers, including the messy ones","ok":true,"why":"The score measured inputs the developers imagined. Sampled traffic brings the real mix of terse, misspelled and two-part requests into the suite."},
+{"t":"Write 500 more questions in the developers' style so that the score rests on a larger sample","ok":false,"why":"More items from the same source narrow the error bar on the wrong population. Dispatchers' messy messages would still be missing."},
+{"t":"Raise the passing bar from 95% to 99% on the current questions before the next release","ok":false,"why":"A stricter bar on unrepresentative questions blocks releases without testing anything dispatchers actually type."},
+{"t":"Add a system prompt line asking the model to read misspelled and compound messages carefully","ok":false,"why":"This may help, but the current suite contains no such messages, so nobody could tell whether it did."}
+],
+"takeaway":"An offline eval predicts live quality only if its inputs look like live inputs.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"turn vague quality goal into measurable release criterion","difficulty":"easy",
+"stem":"An insurer is about to build a claim-summary feature. The stakeholder's requirement reads: \"Summaries should be really good and adjusters should trust them.\" The developer must set up an evaluation that can decide whether a release ships. What is the best first step?",
+"options":[
+{"t":"Draft the prompt, generate fifty summaries, and ask the stakeholder whether they look trustworthy","ok":false,"why":"Impressions from one reviewer give no repeatable pass or fail rule, and the next prompt change would need the same debate."},
+{"t":"Agree specific checks with adjusters, such as required facts present, none invented, and a target rate for each","ok":true,"why":"Measurable criteria with targets turn trust into something a test can decide, and adjusters are the people who know what matters."},
+{"t":"Adopt a standard text similarity score against past summaries and ship when it improves on the baseline","ok":false,"why":"Similarity to old text can stay high while a claim amount is wrong, and it says nothing about what adjusters need."},
+{"t":"Ask an LLM judge to rate each summary for overall trustworthiness on a scale from one to ten","ok":false,"why":"The judge would inherit the same undefined word, so its numbers could not be tied to any agreed standard."}
+],
+"takeaway":"Define specific, measurable success criteria before building the eval or the prompt.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"saturated suite no longer separates candidate versions","difficulty":"medium",
+"stem":"A legal-tech team's regression suite has passed at 100% for the last eleven releases. They are now comparing two prompts for contract clause extraction, and both score 100%. Lawyers report that one of them does noticeably worse on long amended contracts. What should the developer do?",
+"options":[
+{"t":"Run both prompts many times on the existing cases and pick the one with fewer failed runs","ok":false,"why":"Repeats measure variance on cases both prompts handle. They cannot reveal weakness on long amended contracts that are absent."},
+{"t":"Keep the suite as it is and choose between the prompts by their token cost and response time","ok":false,"why":"Cost matters when quality is equal, but lawyers report it is not equal. The suite simply cannot see the difference."},
+{"t":"Add harder cases, including long amended contracts, so the suite can tell the versions apart","ok":true,"why":"A suite at its ceiling carries no signal for improvement. New difficult cases drawn from the reported weakness restore its ability to discriminate."},
+{"t":"Replace exact field checks with a judge that awards partial credit on every existing case","ok":false,"why":"A softer grader on the same easy contracts changes how scores are computed without adding the hard documents that expose the gap."}
+],
+"takeaway":"A suite everything passes still guards against regressions but cannot rank improvements; add harder cases.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"few-shot examples copied from eval set contaminate score","difficulty":"medium",
+"stem":"Before a release, a developer improves a ticket-routing prompt by pasting in twelve of the hardest tickets from the 80-ticket evaluation set as worked examples. Accuracy on the set rises from 81% to 94%. What should happen before anyone reports that gain?",
+"exhibit":{"title":"Accuracy by group","lang":"text","code":"                            before    after\n12 tickets now in prompt    3/12      12/12\n68 tickets not in prompt    62/68     63/68"},
+"options":[
+{"t":"Report 94%, since the twelve tickets are real customer traffic and the prompt now handles every one of them","ok":false,"why":"The model was shown those answers. Its success on them does not predict how it routes unseen tickets."},
+{"t":"Score on tickets the prompt has not seen, and replace the twelve copied ones with fresh cases","ok":true,"why":"Almost all of the gain comes from copied items. Unseen tickets show essentially no change, and the set needs clean cases again."},
+{"t":"Remove the worked examples, because examples in a prompt make a routing model less accurate","ok":false,"why":"Examples often help. The fault is that they came from the test set, not that the prompt contains examples."},
+{"t":"Run the 80 tickets several more times and report the average accuracy across the runs","ok":false,"why":"Averaging smooths random variation but leaves the twelve leaked answers inflating every single run in the same way."}
+],
+"takeaway":"Cases used in the prompt can no longer measure that prompt.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"retrieval recall versus precision for missing answers","difficulty":"medium",
+"stem":"A university help desk bot retrieves five passages per question. Staff report that it often says it cannot find information that is in the handbook. The developer has 100 questions, each tagged with the handbook passages that answer it. Which measurement should be checked first?",
+"options":[
+{"t":"Precision at five: the share of the retrieved passages that are relevant to the question","ok":false,"why":"Low precision means noise in context. Precision can look acceptable while the one needed passage is still absent for many questions."},
+{"t":"Groundedness of answers: the share of claims that are supported by the retrieved passages","ok":false,"why":"A reply saying nothing was found makes no claims to check, so this metric would not explain the reported failure."},
+{"t":"Answer similarity: how closely each reply matches a reference answer written by staff","ok":false,"why":"This confirms replies are wrong but mixes retrieval and generation, leaving open whether the passage ever reached the model."},
+{"t":"Recall at five: how often the tagged answering passages appear among the five that the retriever returns","ok":true,"why":"The symptom is missing evidence. Recall measures directly whether the answering passage made it into the retrieved set."}
+],
+"takeaway":"Use recall to ask whether the evidence arrived, precision to ask how much noise came with it.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"single-run gate on nondeterministic cases flips releases","difficulty":"medium",
+"stem":"A CI gate runs each of 60 agent tasks once and blocks a release if any task fails. Results change from run to run, and three runs of one unchanged commit are shown. Developers now press retry until it is green. What is the best fix?",
+"exhibit":{"title":"Gate runs, same commit","lang":"text","code":"run 1   59/60   FAIL   task 14\nrun 2   60/60   PASS\nrun 3   58/60   FAIL   tasks 9, 41"},
+"options":[
+{"t":"Set temperature to zero for the eval runs so that each task produces the same result every time","ok":false,"why":"Sampling settings do not guarantee identical output, and an agent's path can still diverge, so flakiness would remain."},
+{"t":"Remove the tasks that have failed intermittently, leaving those that pass on every run so far","ok":false,"why":"Intermittent failures are often the real risks. Deleting them makes the gate green by shrinking what it checks."},
+{"t":"Run several trials per task and gate on pass rates against a threshold set for each task","ok":true,"why":"The agent is variable, so the gate should estimate reliability from repeated trials rather than decide from one sample."},
+{"t":"Make the gate advisory, showing failures in the pull request while letting every merge proceed","ok":false,"why":"This ends the retry ritual by giving up enforcement, although a sound pass-rate gate is straightforward to build."}
+],
+"takeaway":"Gate variable behavior on pass rates over repeated trials, not on one run.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"zero-tolerance safety cases gated apart from aggregate","difficulty":"hard",
+"stem":"A pharmacy chatbot release scores 96.4% on a 500-case suite, above the 95% release bar and better than production's 95.8%. Among the failures are 2 of 20 cases where the bot confirms a dose the guidance calls unsafe. Production passes all 20. What should the release criteria do?",
+"options":[
+{"t":"Block it, because unsafe-dose cases need their own must-pass rule that the average cannot offset","ok":true,"why":"Those failures are severe and new. A separate zero-failure requirement stops many harmless wins from buying back a dangerous regression."},
+{"t":"Ship it, because the overall score clears the bar and also improves on the current production version","ok":false,"why":"The average treats a dangerous confirmation like a formatting slip. Production handles all 20 cases, so this is a regression."},
+{"t":"Raise the overall bar to 97% so that releases with any meaningful failures are stopped earlier","ok":false,"why":"A higher average still lets a few severe failures hide among passes, while blocking releases for trivial misses."},
+{"t":"Ship it to a small share of users and watch for dose complaints before expanding further","ok":false,"why":"The offline suite already shows unsafe behavior. Exposing real patients to confirm it is not an acceptable way to measure."}
+],
+"takeaway":"Give severe failure classes their own gate; averages trade them away.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"grade agent end state, not the closing message","difficulty":"medium",
+"stem":"An agent cancels hotel bookings through tools. Its eval asks a grader whether the final reply confirms the cancellation, and 98% pass. Finance finds guests still being charged: in several traces the agent said it had cancelled after calling only the lookup tool. What should the eval check?",
+"options":[
+{"t":"That the final reply includes the booking reference and states the refund amount clearly","ok":false,"why":"A reply can contain both while nothing was cancelled. The grader would still be trusting what the agent says."},
+{"t":"That the booking record in the test environment shows cancelled after the run finishes","ok":true,"why":"The goal is a changed record. Checking the environment's end state catches confident claims that no tool call backed up."},
+{"t":"That every run calls lookup, verify, cancel and notify in exactly that order with no extras","ok":false,"why":"A fixed sequence fails valid alternative paths, and a cancel call that errored would still satisfy the order check."},
+{"t":"That a second model reading the transcript agrees the agent behaved as a careful clerk would","ok":false,"why":"Transcript opinion is softer evidence than the record itself, which the test environment can report exactly."}
+],
+"takeaway":"For agents with side effects, grade the resulting state.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"behavioral invariants instead of exact tool sequence","difficulty":"hard",
+"stem":"A bank's support agent has 40 eval tasks, each with a recorded \"ideal\" tool sequence that must match exactly. A new model reaches the correct account state but the suite reports 45% failure; one diff is typical. Policy requires identity verification before any account change. How should the checks be rewritten?",
+"exhibit":{"title":"One failing task","lang":"text","code":"recorded: verify_id -> get_account -> get_card -> freeze_card\nactual:   verify_id -> get_balance -> get_account_and_cards -> freeze_card"},
+"options":[
+{"t":"Record new ideal sequences from the new model and require exact matching against those instead","ok":false,"why":"This fits the suite to one model's habits. Another valid path or the next upgrade would fail again for no real reason."},
+{"t":"Grade only the final account state and drop all checks on which tools were called along the way","ok":false,"why":"An agent could change the account before verifying identity and still reach the right state, which policy forbids."},
+{"t":"Keep exact matching but lower the pass threshold to 55% so that correct new behavior gets through","ok":false,"why":"A low threshold also lets through truly broken runs, and nothing would distinguish them from harmless reorderings."},
+{"t":"Check the end state, plus the required rule that verification precedes any change","ok":true,"why":"This allows harmless variation in path while still enforcing the one ordering that policy actually requires."}
+],
+"takeaway":"Assert outcomes and required invariants, not one favored path.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"choose code grading for exact categorical outputs","difficulty":"easy",
+"stem":"A retailer's classifier returns one of six return-reason codes as its entire output. The team has 2,000 returns already coded by warehouse staff and wants an evaluation that runs on every prompt change, costs little and is repeatable. Which TWO choices fit? (Select TWO.)",
+"options":[
+{"t":"Compare each output to the staff code with an exact match after trimming whitespace and case","ok":true,"why":"One correct label exists for each return, so a code comparison is exact, free to run and gives the same verdict every time."},
+{"t":"Report precision and recall for each of the six codes alongside the overall accuracy figure","ok":true,"why":"Per-code figures show which reasons are confused or missed, which a single accuracy number can hide when some codes are rare."},
+{"t":"Have an LLM judge decide whether each predicted code is a reasonable reading of the return","ok":false,"why":"Labels already exist. A judge adds cost and variation and may excuse confusions the warehouse treats as errors."},
+{"t":"Have two staff members review a random sample of fifty outputs after each prompt change","ok":false,"why":"Manual review is slow and small here, and repeats work that 2,000 existing labels can do automatically."},
+{"t":"Measure embedding similarity between the predicted code name and the staff member's code name","ok":false,"why":"Similar-sounding code names are still different codes, so a similarity score would blur exactly the errors that matter."}
+],
+"takeaway":"When there is one right label, grade in code and break results down by class.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

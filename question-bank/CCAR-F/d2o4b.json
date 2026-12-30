@@ -1,0 +1,156 @@
+[
+{"objective":"2.4","scenario":1,"angle":"choose HTTP transport for a hosted remote server","difficulty":"medium",
+"stem":"A CRM vendor hosts an MCP server at a web address and supports both Streamable HTTP and the older SSE endpoint. The support team will connect many developer machines to it and cannot install the vendor's software locally. How should they configure it?",
+"options":[
+{"t":"As an http server entry that points at the vendor's address","ok":true,"why":"HTTP is the recommended transport for remote servers and needs nothing installed on each machine."},
+{"t":"As a stdio server entry that launches the vendor's package","ok":false,"why":"This suits a server that runs locally. The stem rules out installing vendor software."},
+{"t":"As an sse server entry that points at the older endpoint","ok":false,"why":"It would matter if SSE were all the vendor offered. SSE is deprecated and HTTP is available."},
+{"t":"As an in-process SDK server that wraps the CRM's REST API","ok":false,"why":"That means writing and maintaining tools the vendor already provides."}
+],
+"takeaway":"Use HTTP for remote hosted servers and stdio for local processes.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":1,"angle":"url entry without type is read as stdio","difficulty":"medium",
+"stem":"A developer adds the order server to .mcp.json as shown. The endpoint works from a test client, but Claude Code does not load the server. What is the cause?",
+"exhibit":{"title":".mcp.json","lang":"json","code":"{\n  \"mcpServers\": {\n    \"orders\": {\n      \"url\": \"https://mcp.shop.example/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer ${ORDERS_TOKEN}\"\n      }\n    }\n  }\n}"},
+"options":[
+{"t":"Headers in a project file may not reference environment variables","ok":false,"why":"Expansion is supported in headers, so this reference is valid."},
+{"t":"The entry has no type, so it is read as a stdio server and skipped","ok":true,"why":"A url entry needs \"type\": \"http\". Without it the configuration is an error."},
+{"t":"Remote servers must be added at user scope rather than in the project","ok":false,"why":"Project files can define remote HTTP servers."},
+{"t":"The key mcpServers must be named servers in a project-level file","ok":false,"why":"mcpServers is the correct top-level key for .mcp.json."}
+],
+"takeaway":"A remote server entry needs an explicit type.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":2,"angle":"teammate must approve committed project server","difficulty":"easy",
+"stem":"A new team member clones the repository and starts Claude Code interactively. The server defined in the committed .mcp.json shows as pending approval, and its tools are missing. Colleagues use it daily. What is happening?",
+"options":[
+{"t":"The file is ignored until she copies it into her own home directory","ok":false,"why":"Project-scoped servers are read from the project root. No copying is needed."},
+{"t":"The server definition is broken and must be added again by its author","ok":false,"why":"Colleagues use the same definition successfully, and pending is not a failure status."},
+{"t":"She has not yet approved this project server, which Claude Code requires","ok":true,"why":"Interactive sessions prompt each user before using servers from a repository's .mcp.json."},
+{"t":"An administrator policy blocks servers that come from repositories","ok":false,"why":"A blocked server would not show as awaiting her approval."}
+],
+"takeaway":"Committed project servers still need each user's approval interactively.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":2,"angle":"local definition replaces project definition entirely","difficulty":"hard",
+"stem":"The project .mcp.json defines a db server with a url and a required header. A developer also has a local-scope server named db with only a url, pointing at his sandbox. He expects it to reuse the team's header. Which configuration does Claude Code use in this project?",
+"options":[
+{"t":"The project entry, because files shared with the team take priority","ok":false,"why":"Local scope ranks above project scope. The project entry would apply if he had no local one."},
+{"t":"The local url combined with the header from the project entry","ok":false,"why":"Entries are not merged field by field across scopes."},
+{"t":"Both entries, connected as two separate servers with the same name","ok":false,"why":"A server defined in several places is connected once, from the highest-precedence source."},
+{"t":"The local entry as a whole, so no header is sent to his sandbox","ok":true,"why":"Local wins and the whole entry is used, so he must add any header he needs there."}
+],
+"takeaway":"Across scopes, the highest-precedence server entry replaces the others completely.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":3,"angle":"default value for variable in shared server url","difficulty":"easy",
+"stem":"The research team's shared .mcp.json should reach the production archive by default. Developers who set ARCHIVE_URL in their shell should reach their own instance instead. Which url value does both?",
+"options":[
+{"t":"\"${ARCHIVE_URL}\", with the production address documented in the README","ok":false,"why":"Anyone without the variable gets an unexpanded placeholder instead of production."},
+{"t":"\"${ARCHIVE_URL:-https://archive.example/mcp}\"","ok":true,"why":"The variable is used when set, and the address after :- applies when it is not."},
+{"t":"\"https://archive.example/mcp\", which developers edit when they need to","ok":false,"why":"Edits to a committed file are easy to push by mistake and affect everyone."},
+{"t":"\"https://archive.example/mcp || $ARCHIVE_URL\"","ok":false,"why":"This is not a supported expansion form, so it would be read as part of the address."}
+],
+"takeaway":"Use ${VAR:-default} for an overridable default in .mcp.json.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":3,"angle":"inline server scoped to one subagent definition","difficulty":"medium",
+"stem":"A document store MCP server offers 45 tools. Only the document analysis subagent uses them, and the team wants their definitions kept out of the main conversation's context. Subagents are defined in files under .claude/agents. Where should the server be configured?",
+"options":[
+{"t":"In the project's .mcp.json, with a tools list on the analysis subagent","ok":false,"why":"The list narrows that subagent, but the main conversation still connects the server."},
+{"t":"In the project's .mcp.json, with deny rules for the unused tools","ok":false,"why":"This trims the set for everyone, including the subagent that needs the server."},
+{"t":"Inline in the mcpServers field of the analysis subagent's definition","ok":true,"why":"An inline server is connected for that subagent and stays out of the main conversation."},
+{"t":"At user scope on each machine, so the repository holds no server entry","ok":false,"why":"It still loads into the main conversation and is no longer shared."}
+],
+"takeaway":"Define a server inline in a subagent to keep it out of the main context.","source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"2.4","scenario":3,"angle":"oversized results fixed by server-side filtering","difficulty":"medium",
+"stem":"A citation server's search tool returns every matching record with full abstracts, often 80,000 tokens. Claude Code saves these results to files, and the research agent spends turns digging through them. It usually needs the ten most relevant hits. The team owns the server. What should they change?",
+"options":[
+{"t":"Raise the MCP output token limit so results arrive in the conversation","ok":false,"why":"Most of 80,000 tokens is irrelevant here, and it would crowd out the context."},
+{"t":"Annotate the tool with a larger maximum result size in its listing","ok":false,"why":"Right when the whole result is needed. The agent wants ten hits."},
+{"t":"Have the agent always read the saved file in full before continuing","ok":false,"why":"This loads the same bulk into context through a longer route."},
+{"t":"Return a ranked page of short records, with a way to fetch details","ok":true,"why":"The server sends what is usually needed and keeps the rest available on request."}
+],
+"takeaway":"Shape tool results to the need before raising output limits.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":3,"angle":"MCP prompt for a user-invoked research template","difficulty":"medium",
+"stem":"Analysts want a standard \"competitor brief\" request, with slots for company and period, that they pick deliberately from the client's command menu. It should be maintained on the research MCP server so every connected client offers the same wording. Which primitive fits?",
+"options":[
+{"t":"A prompt exposed by the server with the two values as arguments","ok":true,"why":"Prompts are user-controlled templates that clients surface for deliberate selection."},
+{"t":"A tool named competitor_brief that returns the instruction text","ok":false,"why":"Tools are chosen by the model, but the analysts want to invoke this themselves."},
+{"t":"A resource containing the template text with blanks to fill in","ok":false,"why":"A resource supplies content to read. It does not provide a parameterized command."},
+{"t":"A skill file committed to the analysts' shared project repository","ok":false,"why":"It works inside that repository, but the stem asks for it to come from the server."}
+],
+"takeaway":"Use MCP prompts for reusable requests that users invoke.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/prompts"},
+
+{"objective":"2.4","scenario":4,"angle":"double dash separates Claude flags from server command","difficulty":"easy",
+"stem":"A developer tries to register a local stdio server with the command below, and Claude Code rejects --port as an unknown option. The server itself needs that flag. What is the fix?",
+"exhibit":{"title":"Command","lang":"bash","code":"claude mcp add --transport stdio indexer \\\n  python server.py --port 8080"},
+"options":[
+{"t":"Put -- after the server name, before python and its arguments","ok":true,"why":"Everything after -- is passed to the server command untouched."},
+{"t":"Move --port 8080 ahead of the server name in the command","ok":false,"why":"Claude Code would still read it as one of its own options."},
+{"t":"Pass the port with --env so it reaches the server process","ok":false,"why":"--env sets environment variables, but the server expects a command-line flag."},
+{"t":"Change the transport to http and give localhost with the port","ok":false,"why":"This assumes the server speaks HTTP, while it is a stdio process to be launched."}
+],
+"takeaway":"Use -- to separate Claude Code options from the server's command line.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":4,"angle":"reference a server resource with an at-mention","difficulty":"easy",
+"stem":"A connected issue server exposes issues as resources. An engineer knows she wants issue 482 in the conversation and does not want Claude to search for it. In Claude Code, what should she do?",
+"options":[
+{"t":"Type /issue 482 and rely on the server to register that command","ok":false,"why":"Slash entries from servers come from prompts, and none is described here."},
+{"t":"Ask Claude to grep the repository for the number 482 and read hits","ok":false,"why":"The issue lives on the server, not in the repository files."},
+{"t":"Mention it as @server:protocol://path in her message","ok":true,"why":"Resources are referenced with @ mentions, which attach the content directly."},
+{"t":"Add the issue's address to CLAUDE.md so that it loads at startup","ok":false,"why":"This is a persistent change for a one-off need, and it does not fetch the resource."}
+],
+"takeaway":"Attach MCP resources directly with @server:resource mentions.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":4,"angle":"custom server justified by team-specific workflow","difficulty":"medium",
+"stem":"A team's release process calls an in-house deployment service with its own approval states and naming rules. No existing MCP server covers it. Engineers want several Claude-based tools to drive it consistently. What is the best approach?",
+"options":[
+{"t":"Adapt a popular CI vendor's community server to stand in for the service","ok":false,"why":"A server for a different system would still need its operations and states rewritten."},
+{"t":"Document the service's API in CLAUDE.md and let Claude call it with curl","ok":false,"why":"Fine for a one-off, but each client repeats the steps and may handle states differently."},
+{"t":"Write a skill in one repository that explains the release steps in detail","ok":false,"why":"It guides Claude Code in that repository, not several Claude-based tools."},
+{"t":"Build a small custom MCP server that exposes the release operations","ok":true,"why":"The workflow is team-specific and shared by several clients, which is where custom servers pay off."}
+],
+"takeaway":"Build custom servers for team-specific workflows shared across clients.","source":"Exam guide"},
+
+{"objective":"2.4","scenario":4,"angle":"setting sources exclude the project server file","difficulty":"hard",
+"stem":"An SDK-based tool uses the options below. The project's .mcp.json defines a server that works in Claude Code but never appears here. The tool should use this repository's shared configuration as well as the developer's own. What should change?",
+"exhibit":{"title":"SDK options","lang":"python","code":"ClaudeAgentOptions(\n  setting_sources=[\"user\"],\n  allowed_tools=[\"Read\", \"mcp__docs__*\"],\n)"},
+"options":[
+{"t":"Pass the same server again through mcp_servers in the code","ok":false,"why":"It would work where project settings must stay excluded, but the tool should use them."},
+{"t":"Add \"project\" to setting_sources so the file is loaded","ok":true,"why":"The project source is what loads .mcp.json, along with the rest of the shared configuration."},
+{"t":"Add the server's individual tool names to allowed_tools","ok":false,"why":"Permission entries do not load a server definition."},
+{"t":"Move the server definition into the developer's user scope","ok":false,"why":"It loads for this person, but the team's shared definition is still ignored."}
+],
+"takeaway":"An explicit setting_sources list must include project for .mcp.json to load.","source":"https://code.claude.com/docs/en/agent-sdk/mcp"},
+
+{"objective":"2.4","scenario":5,"angle":"slow startup and silent connection failure in CI","difficulty":"medium",
+"stem":"A CI job depends on a coverage MCP server that takes about 45 seconds to start. Runs often proceed without its tools and still pass. Which two changes are needed? (Select TWO.)",
+"options":[
+{"t":"Raise MCP_TIMEOUT so that the server has time to finish starting","ok":true,"why":"The server needs longer than the usual startup allowance."},
+{"t":"Fail the job when the stream-json startup message shows no connection","ok":true,"why":"A run continues without a failed server, so the pipeline must check and stop it."},
+{"t":"Raise --max-turns so that the job has more time to reach the server","ok":false,"why":"Turn limits do not extend the time a server has to start."},
+{"t":"Raise the server's per-call timeout so that long tool calls can finish","ok":false,"why":"The problem is startup, before any tool call is made."},
+{"t":"Add a prompt line telling Claude to use the coverage tools every time","ok":false,"why":"Claude cannot use tools from a server that never connected."}
+],
+"takeaway":"Give slow servers time to start, and verify that required servers connected.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":5,"angle":"committed token must be revoked first","difficulty":"medium",
+"stem":"Review finds that a working repository-host token was committed inside .mcp.json last week. The repository is shared with contractors, and CI uses the same token. What should be done first?",
+"options":[
+{"t":"Replace the literal with ${HOST_TOKEN} and commit the corrected file","ok":false,"why":"Needed afterwards, but the exposed token stays valid and remains in history."},
+{"t":"Rewrite the repository history so the token no longer appears anywhere","ok":false,"why":"Copies and clones may already exist, so the token is still usable."},
+{"t":"Revoke the token and issue a new one through the pipeline's secret store","ok":true,"why":"Only revocation stops use of a secret that others have already been able to read."},
+{"t":"Restrict repository access to employees while the team cleans the file","ok":false,"why":"Those who already had access still hold a working credential."}
+],
+"takeaway":"Treat a committed secret as compromised and revoke it before tidying up.","source":"https://code.claude.com/docs/en/mcp"},
+
+{"objective":"2.4","scenario":6,"angle":"match extraction needs to MCP primitives","difficulty":"medium",
+"stem":"A team is assigning parts of an extraction server to MCP primitives. Which two assignments match how the primitives are meant to be controlled? (Select TWO.)",
+"options":[
+{"t":"A list of field definitions the application loads as context, as a resource","ok":true,"why":"Resources are application-controlled content for context."},
+{"t":"Writing an approved record, which the model decides to do, as a resource","ok":false,"why":"A write with side effects that the model initiates is a tool."},
+{"t":"A review checklist that an analyst picks from a menu, as a prompt","ok":true,"why":"Prompts are templates the user chooses explicitly."},
+{"t":"A record validation the model calls with arguments, as a prompt","ok":false,"why":"A model-invoked operation with inputs is a tool."},
+{"t":"A browsable index of past batches for the application, as a tool","ok":false,"why":"Read-only content browsed by the application fits a resource."}
+],
+"takeaway":"Tools are model-controlled, resources application-controlled, prompts user-controlled.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"}
+]

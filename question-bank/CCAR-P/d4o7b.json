@@ -1,0 +1,183 @@
+[
+{"objective":"4.7","angle":"Effort defaults differ between current and candidate model","difficulty":"medium",
+"stem":"In a trial, a service moved to a new model without other changes. Answers are a bit better, but latency and output tokens rose sharply. The code never sets output_config.effort. The latency target must still be met. What should the architect do first?",
+"options":[
+{"t":"Lower max_tokens until response times fall back to their previous levels","ok":false,"why":"A cap truncates responses, including thinking, without choosing a sensible depth of reasoning."},
+{"t":"Set effort explicitly and sweep its levels on the eval set for quality and latency","ok":true,"why":"Default effort is model-specific, so an unset value can change behavior. A sweep finds the level that meets both goals."},
+{"t":"Reject the candidate, because its default behavior misses the latency target","ok":false,"why":"The default is one setting among several, and lower effort may meet the target with adequate quality."},
+{"t":"Add a prompt instruction asking the new model to think less and answer faster","ok":false,"why":"Effort is the direct control for depth; a prose request is a weaker and less predictable lever."}
+],
+"takeaway":"Set effort explicitly on migration; defaults differ by model.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"4.7","angle":"Thinking consumes an output cap sized for old model","difficulty":"medium",
+"stem":"After switching to a model with adaptive thinking, a summarizer often returns empty or cut-off summaries for harder documents. The previous model ran without thinking. The response log is shown. What is the best fix?",
+"exhibit":{"title":"Response log","lang":"json","code":"{\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": {\n    \"output_tokens\": 1000,\n    \"output_tokens_details\": {\"thinking_tokens\": 940}\n  }\n}\n// request: max_tokens 1000"},
+"options":[
+{"t":"Raise max_tokens to leave room for thinking plus summary, then check cost","ok":true,"why":"Thinking counts against the output cap, and it used most of it. The old limit was sized for text only."},
+{"t":"Ask for shorter summaries so that the answer fits inside the current cap","ok":false,"why":"Only 60 tokens remained for text. Shortening the summary does not stop thinking from consuming the cap."},
+{"t":"Trim the source documents so the model has less material to reason about","ok":false,"why":"It discards content the summary may need and leaves the undersized output limit in place."},
+{"t":"Revert to the old model, since the new one cannot produce long summaries","ok":false,"why":"Nothing shows that limit; the request simply allowed too little total output."}
+],
+"takeaway":"Re-size max_tokens when the new model thinks, because thinking shares the cap.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive"},
+
+{"objective":"4.7","angle":"Forced tool choice rejected by candidate model","difficulty":"hard",
+"stem":"An extraction pipeline works today but fails on the candidate model, as shown. The downstream database needs schema-valid records, and the pipeline does nothing else with the tool. What should replace the failing setting?",
+"exhibit":{"title":"Candidate test run","lang":"json","code":"// request\n\"tools\": [{\"name\": \"save_record\", \"input_schema\": {...}}],\n\"tool_choice\": {\"type\": \"tool\",\n                \"name\": \"save_record\"}\n// response\n400 invalid_request_error\n\"forced tool use is not supported by this model\""},
+"options":[
+{"t":"Switch tool_choice to 'any' so the model must call a tool without one being named","ok":false,"why":"'any' is also forced tool use, so a model that rejects forcing is likely to reject it too."},
+{"t":"Use 'auto' and add a prompt line saying the tool is preferred for most records","ok":false,"why":"A preference leaves the model free to reply in text, which the database cannot accept."},
+{"t":"Keep forced tool use and retry each failed request until one of them is accepted","ok":false,"why":"A 400 is a rejection of the request itself, so repeating it unchanged cannot succeed."},
+{"t":"Request the record through structured outputs using the same JSON schema","ok":true,"why":"The tool existed only to shape output. A schema-constrained response gives that shape without forcing a tool."}
+],
+"takeaway":"If forced tool use was only for formatting, structured outputs is the replacement.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.7","angle":"Changing judge and system under test separately","difficulty":"hard",
+"stem":"Both the production model and the model used as the eval judge are scheduled for retirement in four months. A team plans to switch both at once and compare the new score with last month's 92%. What should the architect change in the plan?",
+"options":[
+{"t":"Switch both at once but double the number of eval cases to reduce the noise","ok":false,"why":"More cases narrow variance but cannot say whether a score change came from the judge or the product."},
+{"t":"Keep the old judge to score the new model until both have finally retired","ok":false,"why":"The old judge also disappears, so its replacement still has to be validated before then."},
+{"t":"Validate the new judge on human-labeled cases first, then score the candidate","ok":true,"why":"It separates the two changes. A calibrated judge gives a trusted yardstick for both the current and candidate models."},
+{"t":"Use the candidate model itself as the judge so only one new model is involved","ok":false,"why":"A model grading its own outputs invites self-preference and still changes the yardstick at once."}
+],
+"takeaway":"Never change the ruler and the thing being measured in the same step.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.7","angle":"Cold cache cost spike during a canary","difficulty":"easy",
+"stem":"A team starts sending 10% of traffic to a new model. Finance sees a spike in cache write tokens and cost per request on the canary, although the prompt is unchanged. The main traffic is unaffected. What best explains this?",
+"options":[
+{"t":"Caches are separate per model, so the canary must write its own entries","ok":true,"why":"Entries written for the old model cannot serve the new one, and a small traffic share warms and refreshes less efficiently."},
+{"t":"The new model cannot use prompt caching until the old model has been retired","ok":false,"why":"Caching works per model independently; the retirement of another model is unrelated."},
+{"t":"Splitting traffic disables automatic caching for requests on both of the models","ok":false,"why":"The main traffic is unaffected, so caching has clearly not been disabled by the split."},
+{"t":"The canary requests are being billed twice, once for each model that could serve them","ok":false,"why":"Each request is served and billed by one model; write premiums explain the higher cost."}
+],
+"takeaway":"Expect cache warm-up cost when a new model takes traffic.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"4.7","angle":"Carrying old thinking blocks across a model switch","difficulty":"hard",
+"stem":"A service holds long conversations that include thinking blocks and tool calls. In testing, the new model could not use the earlier reasoning in live conversations, and answers in them got worse. The old model stays available for eight more weeks, and conversations rarely last over two days. What should the team do?",
+"options":[
+{"t":"Edit each stored history to rewrite the thinking blocks into the new model's style","ok":false,"why":"Thinking blocks are signed and are not meant to be rewritten by the client."},
+{"t":"Put new conversations on the new model and let open ones finish on the old","ok":true,"why":"Conversations are short and the old model has weeks left, so no conversation loses its reasoning in a switch."},
+{"t":"Cut every live conversation to its last user message before switching it over","ok":false,"why":"It avoids old blocks but throws away context that users rely on, for no need given the time."},
+{"t":"Stay on the old model for all traffic until the final day and switch everything then","ok":false,"why":"A last-minute switch moves open conversations across anyway and leaves no time to fix problems."}
+],
+"takeaway":"Drain existing sessions on the old model when the timeline allows.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/preserved-thinking"},
+
+{"objective":"4.7","angle":"Parser depended on phrasing the old model happened to use","difficulty":"medium",
+"stem":"On a candidate model, decisions agree with experts, but an approval workflow misses 9% of them. Sample output and code are shown. The workflow will be migrated again in future. What is the most durable fix?",
+"exhibit":{"title":"Parser and replies","lang":"text","code":"approved = 'Decision: APPROVE' in reply\n\ncurrent:   '...Decision: APPROVE'        -> true\ncandidate: '...I approve this request.'  -> false\ncandidate: '...**Decision:** Approve'    -> false"},
+"options":[
+{"t":"Extend the parser with patterns for every wording the candidate has produced so far","ok":false,"why":"It chases variations and will break again with the next model or an unseen phrasing."},
+{"t":"Tell the candidate in the prompt to use the exact sentence, in capital letters","ok":false,"why":"It helps but remains a request the model may phrase differently, so the parser stays fragile."},
+{"t":"Return the decision as an enum field through structured outputs and parse that","ok":true,"why":"The contract is enforced by schema rather than by habit of phrasing, so it survives future model changes."},
+{"t":"Keep the current model, because its wording is what the workflow was built for","ok":false,"why":"It only postpones the problem until the current model retires."}
+],
+"takeaway":"Make downstream contracts explicit; do not depend on a model's phrasing habits.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"4.7","angle":"Inventorying model usage before a retirement date","difficulty":"easy",
+"stem":"A model retirement notice arrives. An enterprise has many teams, API keys and scheduled jobs, and no one is sure which of them still call the retiring model. What is the best first step?",
+"options":[
+{"t":"Ask each team lead by email to confirm whether their services use that model","ok":false,"why":"Self-reports miss forgotten jobs and hard-coded IDs, which are the ones most likely to fail."},
+{"t":"Search the main application repository for the model ID and update each match","ok":false,"why":"It misses other repositories, configuration stores and scripts that sit outside that codebase."},
+{"t":"Set a new default model in shared configuration so that all teams pick it up","ok":false,"why":"Hard-coded callers ignore the default, and the rest change behavior without any testing."},
+{"t":"Export usage by model and API key to see which callers are still active on it","ok":true,"why":"Actual usage data shows every active caller, including scheduled jobs that people have forgotten."}
+],
+"takeaway":"Start migration from real usage data, not from memory.",
+"source":"https://platform.claude.com/docs/en/manage-claude/usage-cost-api"},
+
+{"objective":"4.7","angle":"Retirement schedules checked per deployment platform","difficulty":"medium",
+"stem":"A company calls the same model through the Claude API for one product and through a cloud provider's platform for another. A project plan uses the single retirement date from one notice for both. What should the architect require?",
+"options":[
+{"t":"Confirm the schedule published for each platform and plan each product to it","ok":true,"why":"Availability and lifecycle can differ by platform and model ID, so one notice may not cover the other product."},
+{"t":"Use the later of the two likely dates so that both teams get the most time","ok":false,"why":"If one platform retires earlier, that product fails while the plan still shows time remaining."},
+{"t":"Move the cloud platform product to the Claude API so that one date applies","ok":false,"why":"It is a large change with its own compliance and integration work, just to simplify a calendar."},
+{"t":"Assume cloud platforms keep older models running and plan only the direct product","ok":false,"why":"Nothing guarantees that a partner keeps a model available, so the assumption is unsafe."}
+],
+"takeaway":"Verify lifecycle dates for each platform you call.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"4.7","angle":"Removing prompt scaffolding written for an older model","difficulty":"medium",
+"stem":"A support agent migrated to a newer model and accuracy held, but cost per ticket rose 30%. Its prompt tells the model to 'verify every answer twice' and 'be maximally thorough', added years ago to stop careless replies. What should the architect try?",
+"options":[
+{"t":"Move the agent to a smaller tier while keeping the prompt exactly as it is","ok":false,"why":"It may cut price but risks accuracy, while the likely cause of the extra work stays in the prompt."},
+{"t":"Lower the output cap so that the added verification is cut off at a set size","ok":false,"why":"A cap truncates whatever comes last, which may be the answer rather than the redundant checking."},
+{"t":"Audit and remove those instructions, then re-measure accuracy and cost per ticket","ok":true,"why":"Newer models follow them closely and overwork. Removing obsolete scaffolding cuts cost if evals confirm quality holds."},
+{"t":"Accept the higher cost as the normal price of running a more capable model","ok":false,"why":"The rise has a plausible removable cause, so accepting it without testing wastes money."}
+],
+"takeaway":"A prompt audit is part of migration; old workarounds can become cost.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"},
+
+{"objective":"4.7","angle":"Small score gap within run-to-run variance","difficulty":"hard",
+"stem":"A manager wants to cancel a migration because of the regression in the latest run, shown with history. Retirement is five months away. What should the architect say?",
+"exhibit":{"title":"Passes out of 50 cases","lang":"text","code":"model      run      passed\ncurrent    week 1     42\ncurrent    week 2     47\ncurrent    week 3     44\ncurrent    today      45\ncandidate  today      44"},
+"options":[
+{"t":"Cancel, since any drop below the current score is unacceptable for a migration","ok":false,"why":"The current model itself swings by more than one case, so this difference is not evidence of a drop."},
+{"t":"The gap is inside the noise; run more trials and cases before drawing a conclusion","ok":true,"why":"A one-case difference is far smaller than the observed spread, and there is ample time to measure properly."},
+{"t":"Proceed with migration, since 44 against 45 shows that the two models are equal","ok":false,"why":"A single run cannot show equivalence any more than it shows a regression."},
+{"t":"Lower sampling randomness to zero so both models give repeatable scores to compare","ok":false,"why":"No sampling setting guarantees identical output, and repeatability would not widen the coverage of 50 cases."}
+],
+"takeaway":"Compare the gap with the variance before calling it a regression.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.7","angle":"Eval set misses current production traffic distribution","difficulty":"medium",
+"stem":"A candidate passes all 300 eval cases, written a year ago at launch. Since then the product added Spanish support and document uploads, which now make up half of traffic. The old model retires in three months. What should the architect do before approving?",
+"options":[
+{"t":"Approve the candidate, because it passed every case in the agreed eval set","ok":false,"why":"The set says nothing about Spanish or uploads, which are now half of real use."},
+{"t":"Run the same 300 cases several more times to confirm the pass result is stable","ok":false,"why":"Repetition measures variance on the covered cases and adds nothing about uncovered ones."},
+{"t":"Add labeled cases sampled from current traffic and evaluate both models on them","ok":true,"why":"The evidence must match what users do now. There is time to add cases and compare with the incumbent."},
+{"t":"Ask the model to generate Spanish and upload cases, then grade them itself","ok":false,"why":"Self-written and self-graded cases share the model's blind spots and may not resemble real traffic."}
+],
+"takeaway":"Refresh evals from production traffic before trusting a pass.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.7","angle":"Pinning cannot extend past the retirement date","difficulty":"easy",
+"stem":"A regulated team says revalidation is costly, so it will stay on its pinned model ID indefinitely. The provider has announced that the model retires in nine months. What should the architect tell them?",
+"options":[
+{"t":"A pinned ID keeps working after retirement, so nothing needs to be planned","ok":false,"why":"Pinning fixes which snapshot is called; it does not keep a retired snapshot available."},
+{"t":"Requests will be redirected to the nearest model, so behavior will mostly hold","ok":false,"why":"Relying on a silent redirect is unsafe; calls to a retired model should be expected to fail."},
+{"t":"Plan revalidation now, because calls to the model will fail after retirement","ok":true,"why":"Nine months gives room to evaluate and re-tune a successor, but staying put is not an option."},
+{"t":"Wait eight months, so that the newest possible successor can be validated once","ok":false,"why":"It leaves one month for validation and fixes in a regulated setting, which is very risky."}
+],
+"takeaway":"Pinning delays drift, not retirement.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"4.7","angle":"Sequencing migration behind an in-flight prompt redesign","difficulty":"hard",
+"stem":"A team is halfway through a large prompt redesign that is validated against the current model and ships in three weeks. A new model is available; the current one retires in eight months. An engineer suggests folding the model switch into the same release. What should the architect advise?",
+"options":[
+{"t":"Bundle both, so users see one change and the evaluation work happens once","ok":false,"why":"If quality moves, the team cannot tell whether the prompt or model caused it, and the release is delayed."},
+{"t":"Ship the redesign first, then evaluate the new model against that new baseline","ok":true,"why":"One change at a time keeps results attributable, and eight months leaves ample room for the migration."},
+{"t":"Drop the redesign and migrate first, since the model change is the larger risk","ok":false,"why":"It discards nearly finished, validated work to meet a deadline that is months away."},
+{"t":"Ship the redesign and postpone any model evaluation until the retirement month","ok":false,"why":"Separating the changes is right, but leaving evaluation that late removes the slack to re-tune."}
+],
+"takeaway":"Change one major variable per release when the timeline allows.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.7","angle":"API-level checks needed before a model swap","difficulty":"medium",
+"stem":"A team plans to change only the model ID string in an agent built on an older model. The agent prefills replies, sets a tight max_tokens and parses free text. Which TWO checks should come first? (Select TWO.)",
+"options":[
+{"t":"Whether the request shape, including the prefill, is still accepted","ok":true,"why":"Prefill is rejected by newer models, so the unchanged request can fail outright."},
+{"t":"Whether the context window is large enough for the team's next product","ok":false,"why":"A future product's needs do not decide whether this agent works after the swap."},
+{"t":"Whether output limits and parsing still hold on real sample inputs","ok":true,"why":"A new model may think, write differently or hit the tight cap, which would break parsing."},
+{"t":"Whether the provider's public benchmarks improved for this model tier","ok":false,"why":"Benchmarks do not tell whether this agent's requests succeed or parse."},
+{"t":"Whether the older model can be kept as a fallback after its retirement","ok":false,"why":"A retired model cannot be called, so it cannot serve as a fallback."}
+],
+"takeaway":"A model swap is an API and behavior change, not just a string edit.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/migration-guide"},
+
+{"objective":"4.7","angle":"Keeping model choice configurable with a tested fallback","difficulty":"medium",
+"stem":"A platform team hard-codes model IDs in 14 services. Each upgrade means 14 releases, and a bad upgrade takes two days to undo. They want safer future migrations. Which TWO measures address this? (Select TWO.)",
+"options":[
+{"t":"Use a floating 'latest' name so services pick up new models on their own","ok":false,"why":"Behavior would change without testing, which is the risk the team is trying to remove."},
+{"t":"Read the model ID from central configuration with a quick rollback switch","ok":true,"why":"A change or reversal becomes a configuration update instead of 14 releases over two days."},
+{"t":"Keep a per-service regression suite that runs against any proposed model ID","ok":true,"why":"It shows before the switch whether each service still behaves, which a config change alone does not."},
+{"t":"Upgrade every service on the same day so they all stay on one shared version","ok":false,"why":"A bad upgrade would hit everything at once, which increases the damage."},
+{"t":"Retry any failed or odd response on the previous model for all requests","ok":false,"why":"Odd outputs are not reliably detectable, and the previous model will eventually retire."}
+],
+"takeaway":"Make model choice configurable and gate each change with regression tests.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"}
+]

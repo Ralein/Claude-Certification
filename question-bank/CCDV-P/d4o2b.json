@@ -1,0 +1,707 @@
+[
+ {
+  "objective": "4.2",
+  "angle": "return to previous model ID after migration regression",
+  "difficulty": "easy",
+  "stem": "A day after moving a tax-form extractor to a newer model ID, field accuracy on live documents fell from 98% to 91%. Nothing else changed, the old model ID is still available, and filings are due this week. What is the best response?",
+  "options": [
+   {
+    "t": "Switch back to the previous model ID, and evaluate the new one offline before retrying",
+    "ok": true,
+    "why": "The model ID is the only change, the old one still works, and deadlines make a fast return to known quality the priority."
+   },
+   {
+    "t": "Stay on the new model and rewrite the extraction prompt in production until accuracy recovers",
+    "ok": false,
+    "why": "Live experimentation during a filing week keeps producing bad data while the prompt is tuned."
+   },
+   {
+    "t": "Stay on the new model and raise effort to the maximum on every extraction request",
+    "ok": false,
+    "why": "It may help, but it is untested on these documents and leaves users exposed if it does not."
+   },
+   {
+    "t": "Stay on the new model and send every extraction to human review until the cause is understood",
+    "ok": false,
+    "why": "Full review is costly and slow near a deadline when a working configuration is one change away."
+   }
+  ],
+  "takeaway": "If a model change is the only variable and the old ID works, go back and evaluate offline.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "4.2",
+  "angle": "fix forward when rollback would break stored data",
+  "difficulty": "hard",
+  "stem": "A release added a required priority field to tickets and changed the agent prompt to fill it. It also sometimes assigns the wrong priority. 40,000 tickets already use the new format, and the previous release cannot read them. A tested one-line prompt correction is ready. What is the best action?",
+  "options": [
+   {
+    "t": "Roll back the whole release at once, since returning to a known good version comes first",
+    "ok": false,
+    "why": "The old release cannot read the 40,000 new tickets, so rollback would cause a larger outage."
+   },
+   {
+    "t": "Roll back only the prompt to the old version, leaving the new field in place in the system",
+    "ok": false,
+    "why": "The old prompt never fills the required field, which creates a new untested combination that may fail every ticket."
+   },
+   {
+    "t": "Deploy the tested one-line correction forward, then re-triage the tickets whose priority may be wrong",
+    "ok": true,
+    "why": "Rollback is unsafe because of the data format, and a tested fix exists. Affected tickets still need repair."
+   },
+   {
+    "t": "Delete the new-format tickets, restore the previous release, then replay the original emails",
+    "ok": false,
+    "why": "Destroying live records is far riskier than a tested fix and could lose work done on them."
+   }
+  ],
+  "takeaway": "Rollback is not automatically safe; check data compatibility, and fix forward when it is not.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "roll back only the affected cohort",
+  "difficulty": "medium",
+  "stem": "A new prompt version improved English answers, but German answers began citing the wrong legal entity. The router can choose a prompt version by language, and the old version handled German correctly. The release metrics are shown. Which two actions are best? (Select TWO.)",
+  "options": [
+   {
+    "t": "Route German traffic to the old prompt version, and keep English traffic on the new one",
+    "ok": true,
+    "why": "The router can contain the fault to the affected cohort without giving up a verified improvement for most users."
+   },
+   {
+    "t": "Roll everyone back to the old prompt version until the new one works well in every language",
+    "ok": false,
+    "why": "Safe, but it discards a large English improvement although the router can isolate German."
+   },
+   {
+    "t": "Make the release gate require each language to hold its own minimum pass rate",
+    "ok": true,
+    "why": "The overall average hid a 32-point German drop. A per-cohort gate would have blocked this release."
+   },
+   {
+    "t": "Append a German-only sentence to the new prompt and ship it to all traffic immediately",
+    "ok": false,
+    "why": "An untested edit affects the healthy English majority and may not fix German."
+   },
+   {
+    "t": "Raise the overall release gate from 90% to 91% so that weaker candidates are blocked",
+    "ok": false,
+    "why": "This candidate scored 91.6% overall, so it would still pass while German remained broken."
+   }
+  ],
+  "takeaway": "Contain the affected cohort, and gate releases per cohort so averages cannot hide it.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Canary metrics by language",
+   "lang": "text",
+   "code": "language  share   old_pass  new_pass\nEnglish   90%     88%       95%\nGerman    10%     93%       61%\noverall   100%    88.5%     91.6%\nrelease gate: overall pass >= 90%  ->  PASSED"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "cap a runaway agent loop immediately",
+  "difficulty": "medium",
+  "stem": "A cost alert fires: an overnight Agent SDK fleet is at five times normal spend. Traces show agents retrying a failing database migration for hundreds of turns each, and runs have no turn or budget limits. Spend is still climbing. What should happen first?",
+  "options": [
+   {
+    "t": "Fix the migration script so that the agents can finish their tasks and stop by themselves",
+    "ok": false,
+    "why": "The fix may take hours, and every running agent keeps spending until it is deployed."
+   },
+   {
+    "t": "Stop the looping runs now, and set turn and budget limits on them before anything is restarted",
+    "ok": true,
+    "why": "This halts the spend now and prevents another unbounded loop while the underlying failure is investigated."
+   },
+   {
+    "t": "Switch the running fleet to a cheaper model tier so that each turn costs less money",
+    "ok": false,
+    "why": "The loop would continue, only more cheaply, and a weaker model may loop even longer."
+   },
+   {
+    "t": "Lower the alert threshold so that the on-call developer hears about spikes sooner",
+    "ok": false,
+    "why": "Earlier notice helps next time but does nothing about the spend happening now."
+   }
+  ],
+  "takeaway": "Contain first: stop the loop and bound future runs, then fix the trigger.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "4.2",
+  "angle": "shed batch load to protect interactive users",
+  "difficulty": "medium",
+  "stem": "A marketing launch doubled chat traffic and users now see 429 errors. The same API rate limit also serves a data enrichment job that someone started at noon and that has no deadline today. What is the fastest sound mitigation?",
+  "options": [
+   {
+    "t": "Add aggressive immediate retries to the chat service so that its requests win capacity",
+    "ok": false,
+    "why": "Immediate retries consume more of the limit and add delay for the same users."
+   },
+   {
+    "t": "Request a higher rate limit and leave both workloads running while waiting for a reply",
+    "ok": false,
+    "why": "A limit increase may help later, but chat users are failing now and capacity is available from the job."
+   },
+   {
+    "t": "Pause the enrichment job, and let chat use the capacity while honoring retry-after",
+    "ok": true,
+    "why": "Deferrable work is competing with users. Pausing it frees capacity at once with no user impact."
+   },
+   {
+    "t": "Move chat requests to the Message Batches API so they no longer count against the limit",
+    "ok": false,
+    "why": "Batches have no latency guarantee, so they cannot serve a live chat."
+   }
+  ],
+  "takeaway": "Under capacity pressure, defer work that can wait to protect work that cannot.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "4.2",
+  "angle": "cut the attack capability before cleaning up",
+  "difficulty": "hard",
+  "stem": "Logs show that an agent, steered by text in an uploaded file, has been posting internal data to an outside URL through its web request tool. Uploads are continuing. The team has found one malicious file so far. What should the responder do first?",
+  "options": [
+   {
+    "t": "Delete the malicious file that was found, and then monitor traffic for further attempts",
+    "ok": false,
+    "why": "Other malicious files may exist or arrive, and the tool that leaks data remains open."
+   },
+   {
+    "t": "Add a system prompt rule telling the agent to ignore instructions found inside files",
+    "ok": false,
+    "why": "A prompt rule can be bypassed, so data could keep leaving while it appears handled."
+   },
+   {
+    "t": "Block the one destination URL at the firewall so that no further data can reach it",
+    "ok": false,
+    "why": "An attacker can switch to another address in the next file, leaving the channel open."
+   },
+   {
+    "t": "Disable the outbound web request tool, or restrict it to approved hosts, right away",
+    "ok": true,
+    "why": "It closes the exfiltration channel for every file and destination while the scope is investigated."
+   }
+  ],
+  "takeaway": "Close the channel that causes harm before hunting individual malicious inputs.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "4.2",
+  "angle": "revert bad data at the index, not prompt",
+  "difficulty": "medium",
+  "stem": "Since this morning, a product assistant quotes customers prices from a draft price list that was never meant to be published. The ingestion log for last night's run is shown, and the prompt and model are unchanged. What is the best mitigation?",
+  "options": [
+   {
+    "t": "Restore the idx-417 snapshot, then fix the ingestion rule that let the drafts folder in",
+    "ok": true,
+    "why": "The bad data is the fault. The snapshot removes it completely, and nothing else would be lost."
+   },
+   {
+    "t": "Add a prompt instruction telling Claude to ignore any price list that is marked as a draft",
+    "ok": false,
+    "why": "The drafts stay retrievable and the instruction relies on the draft marking appearing in each chunk."
+   },
+   {
+    "t": "Roll back the assistant's prompt to last week's version, which quoted the prices correctly",
+    "ok": false,
+    "why": "The prompt did not change the facts. The same draft passages would still be retrieved."
+   },
+   {
+    "t": "Raise the retrieval score threshold so that fewer passages about prices reach Claude",
+    "ok": false,
+    "why": "A threshold cannot separate drafts from real prices, and it may drop the correct ones."
+   }
+  ],
+  "takeaway": "When bad content caused the incident, roll back the content.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Ingestion log",
+   "lang": "text",
+   "code": "02:00 run 418  snapshot idx-417 retained\n02:01 added    /sales/drafts/  (37 files)\n02:01 changed  0 files\n02:01 removed  0 files\n02:06 published idx-418"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "identify affected users from logs for notification",
+  "difficulty": "medium",
+  "stem": "A fix is live for a two-day bug in which a benefits assistant overstated a deductible limit. Compliance asks which employees were told the wrong figure. Logs hold each request and response with a user ID and timestamp. What is the best way to answer?",
+  "options": [
+   {
+    "t": "Email every employee a correction, so that nobody affected can be missed by the process",
+    "ok": false,
+    "why": "A broad notice may also be sent, but it does not answer which employees were told the wrong figure."
+   },
+   {
+    "t": "Search the responses in the two-day window for deductible answers and check each figure",
+    "ok": true,
+    "why": "The logs contain what each person was shown, so the affected set can be established from evidence."
+   },
+   {
+    "t": "Replay the two days of questions against the fixed prompt and list the changed answers",
+    "ok": false,
+    "why": "Replays show how answers differ now, not reliably what each employee was told then."
+   },
+   {
+    "t": "Contact the employees who filed a complaint or gave a negative rating in those two days",
+    "ok": false,
+    "why": "Many who received a wrong figure would not have noticed or rated it."
+   }
+  ],
+  "takeaway": "Scope impact from what users were actually shown.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "one incident lead coordinates parallel actions",
+  "difficulty": "easy",
+  "stem": "During an outage of an LLM feature, three engineers work independently. One rolls back the prompt, one changes the model ID and one edits the retrieval filter, all within ten minutes. Errors drop, and nobody can say why. What should the team change for future incidents?",
+  "options": [
+   {
+    "t": "Require that all three changes be bundled into one deploy, so that they ship together",
+    "ok": false,
+    "why": "Bundling the changes makes attribution even harder and ships a combination that nobody has tested."
+   },
+   {
+    "t": "Forbid any change to production until a full root cause analysis has been completed",
+    "ok": false,
+    "why": "This would prolong harm, since mitigations such as rollback often must precede the analysis."
+   },
+   {
+    "t": "Name one incident lead who orders mitigations one at a time and records each result",
+    "ok": true,
+    "why": "Coordinated, logged changes show which action helped and avoid engineers undoing or confusing each other."
+   },
+   {
+    "t": "Let each engineer continue independently, but post a summary after the incident ends",
+    "ok": false,
+    "why": "A summary written afterwards cannot separate the effects of three changes that were made at the same time."
+   }
+  ],
+  "takeaway": "One coordinator and one change at a time keep cause and effect readable.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "prove the regression test reproduces the failure",
+  "difficulty": "medium",
+  "stem": "After an incident, an engineer adds an eval case built from the failing conversation, and it passes on the fixed prompt. A reviewer asks for one more check before merging it as a regression guard for future releases. Which check matters most?",
+  "options": [
+   {
+    "t": "Confirm that the case also passes on a larger model tier than the one used in production",
+    "ok": false,
+    "why": "Behavior on another model says nothing about whether the case detects this failure."
+   },
+   {
+    "t": "Confirm that the case fails, at a measurable rate, against the prompt that caused it",
+    "ok": true,
+    "why": "A guard that passes on both the broken and the fixed version would not notice the failure returning."
+   },
+   {
+    "t": "Confirm that the case passes on ten consecutive runs against the newly fixed prompt",
+    "ok": false,
+    "why": "This shows stability of the fix, not that the case can detect the original failure."
+   },
+   {
+    "t": "Confirm that the expected answer matches the fixed prompt's output word for word",
+    "ok": false,
+    "why": "Exact matching makes the case brittle, so it fails on harmless rewording without showing that the incident returned."
+   }
+  ],
+  "takeaway": "A regression case must fail on the broken version, or it guards nothing.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "multiple trials for flaky incident regression case",
+  "difficulty": "hard",
+  "stem": "The failure behind an incident appeared in about 15% of runs of one input. The team adds it to the CI eval gate as a single run that must pass. The gate now passes most broken candidates and sometimes blocks good ones for unrelated flakiness. How should the case be changed?",
+  "options": [
+   {
+    "t": "Remove it from the gate, since a test that gives varying results cannot be relied upon",
+    "ok": false,
+    "why": "The failure is real and costly. Varying behavior calls for more trials, not for dropping coverage."
+   },
+   {
+    "t": "Retry the failing case until it passes once, so that unrelated flakiness can no longer block any release",
+    "ok": false,
+    "why": "Retrying until one run passes would let a candidate that fails 15% of the time through almost every build."
+   },
+   {
+    "t": "Set the sampling temperature to its lowest value, and keep it as one run that must pass",
+    "ok": false,
+    "why": "Sampling settings do not guarantee identical output, and they differ from production behavior."
+   },
+   {
+    "t": "Run the case many times on each build, and gate on its failure rate against a limit the team agrees",
+    "ok": true,
+    "why": "An intermittent failure is a rate. Enough trials distinguish a broken candidate from a good one."
+   }
+  ],
+  "takeaway": "Gate intermittent failures on a rate over many trials, not on one run.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "keep personal data out of regression cases",
+  "difficulty": "medium",
+  "stem": "An incident was triggered by a patient message containing a name, date of birth and diagnosis, phrased in an unusual way. The team wants a regression case. The eval repository is readable by all engineers and contractors. What should they commit?",
+  "options": [
+   {
+    "t": "The message exactly as received, since any edit might stop the failure from reproducing",
+    "ok": false,
+    "why": "Real patient data would be exposed to people with no need to see it."
+   },
+   {
+    "t": "A synthetic version with invented details that keeps the unusual phrasing and is shown to still fail",
+    "ok": true,
+    "why": "It preserves what triggered the failure, confirmed by reproducing it, without exposing the patient."
+   },
+   {
+    "t": "A short description of the incident, leaving the input out so that nothing is exposed",
+    "ok": false,
+    "why": "A written description cannot be executed against the model, so it would not guard against anything recurring."
+   },
+   {
+    "t": "The real message with the file renamed so that the patient cannot be found by searching",
+    "ok": false,
+    "why": "Renaming the file hides nothing inside it, so contractors could still read the patient's name and diagnosis."
+   }
+  ],
+  "takeaway": "Turn incidents into synthetic cases that keep the trigger and drop the person.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "alert on leading tool-error signal",
+  "difficulty": "medium",
+  "stem": "In the last three incidents, a flaky inventory tool caused wrong stock answers, and each time the team heard of it from store managers about two hours later. A typical timeline is shown. Which alert would give the earliest reliable warning?",
+  "options": [
+   {
+    "t": "A daily quality score from a grader on a random sample of the previous day's answers",
+    "ok": false,
+    "why": "Daily grading is far slower than the two hours already being lost."
+   },
+   {
+    "t": "A count of complaints from managers, alerting when more than three arrive in one hour",
+    "ok": false,
+    "why": "This formalizes the two-hour-old signal from store managers instead of getting ahead of it with trace data."
+   },
+   {
+    "t": "The inventory tool's error rate over a short window, with a threshold above baseline",
+    "ok": true,
+    "why": "The tool fails before users see wrong answers, and the data is already recorded."
+   },
+   {
+    "t": "Total API spend per hour, alerting when it rises far above the usual level for that time",
+    "ok": false,
+    "why": "A failing inventory tool need not change spend much, so the signal is indirect."
+   }
+  ],
+  "takeaway": "Alert on the component that fails first, not on the complaints it eventually causes.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability",
+  "exhibit": {
+   "title": "Incident timeline",
+   "lang": "text",
+   "code": "09:02  inventory tool errors rise 0.5% -> 18%\n09:05  first wrong stock answer\n11:10  store manager reports it\ntrace fields: tool_name, tool_status, latency_ms"
+  }
+ },
+ {
+  "objective": "4.2",
+  "angle": "burn-rate alerting against noisy threshold pages",
+  "difficulty": "hard",
+  "stem": "A team pages on any five-minute window where the answer-failure rate exceeds 2%. It fires several times a night on brief blips that resolve alone, and engineers now ignore it. The SLO is 99% of answers good over 30 days. What is the best change?",
+  "options": [
+   {
+    "t": "Page on how fast the error budget is being burned, checked over both a short window and a longer one",
+    "ok": true,
+    "why": "This pages for sustained or severe failure that threatens the SLO and ignores blips that barely consume budget."
+   },
+   {
+    "t": "Raise the threshold to 20% so that only very large failures ever wake the engineers",
+    "ok": false,
+    "why": "A steady 10% failure rate would badly break the 99% SLO without ever triggering a page."
+   },
+   {
+    "t": "Remove the page and review the failure rate at the team meeting at the start of each week",
+    "ok": false,
+    "why": "A serious outage could run for several days before anyone looks at the weekly review."
+   },
+   {
+    "t": "Keep the current threshold, and require the on-call engineer to acknowledge every page within five minutes",
+    "ok": false,
+    "why": "Requiring people to respond to noise deepens alert fatigue without improving what the signal tells them."
+   }
+  ],
+  "takeaway": "Page on error-budget burn so that alerts mean the SLO is at risk.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "diagnosability when content capture is not allowed",
+  "difficulty": "hard",
+  "stem": "A bank's policy forbids storing prompt or response text anywhere in logs. After an incident, engineers could not tell which configuration had served the bad answers. The team must improve future diagnosis while staying within the policy. Which logging addition is best?",
+  "options": [
+   {
+    "t": "Store full prompts and responses, but delete them automatically after twenty-four hours",
+    "ok": false,
+    "why": "Keeping the text for a short time is still storing it, which the bank's policy forbids."
+   },
+   {
+    "t": "Store a model-written summary of each conversation in place of the original prompt and response text",
+    "ok": false,
+    "why": "A summary is derived content that can carry the same sensitive details."
+   },
+   {
+    "t": "Keep logging request counts and latency, and ask users to paste bad answers in tickets",
+    "ok": false,
+    "why": "Counts and latency would again fail to show which configuration served a particular bad answer."
+   },
+   {
+    "t": "Record request IDs, model ID, prompt and index versions, stop reasons and tool outcomes for each call",
+    "ok": true,
+    "why": "This metadata links each answer to its configuration and failure signals without storing any text."
+   }
+  ],
+  "takeaway": "Without content capture, versioned metadata is what makes incidents diagnosable.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "objective": "4.2",
+  "angle": "contributing factor: ungated change type",
+  "difficulty": "medium",
+  "stem": "An incident began when someone reworded a tool description. The CI gate runs evals when files in prompts/ change. Tool definitions live in tools/. The reworded description passed review by one colleague. Which postmortem action addresses the gap the incident exposed?",
+  "exhibit": {
+   "title": "CI workflow (excerpt)",
+   "lang": "yaml",
+   "code": "on:\n  pull_request:\n    paths:\n      - \"prompts/**\"\njobs:\n  evals:\n    steps:\n      - run: python run_evals.py --suite full"
+  },
+  "options": [
+   {
+    "t": "Require two reviewers instead of one for every change to the repository",
+    "ok": false,
+    "why": "Reviewers cannot reliably predict how wording shifts model behavior, and the evals still would not run."
+   },
+   {
+    "t": "Add more cases to the full suite so that it covers tool selection in greater depth",
+    "ok": false,
+    "why": "More cases help only if the suite runs, and it does not run for changes in tools/."
+   },
+   {
+    "t": "Trigger the eval gate on tool definition files too, and include cases that test tool selection",
+    "ok": true,
+    "why": "Tool descriptions steer the model like prompts do, but this path currently skips testing entirely."
+   },
+   {
+    "t": "Move the tool descriptions into code comments so that editing them has no effect",
+    "ok": false,
+    "why": "Descriptions are needed by the model to select tools; removing their effect breaks the agent."
+   }
+  ],
+  "takeaway": "Gate every input that changes model behavior, including tool definitions.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.2",
+  "angle": "disclose degraded answers during fallback",
+  "difficulty": "medium",
+  "stem": "During an outage, a financial research tool falls back to a smaller model that handles lookups well but fails the team's evals on multi-document comparisons. The outage may last hours. What is the best way to run the degraded mode?",
+  "options": [
+   {
+    "t": "Serve every request from the fallback without telling users, so that they see no disruption",
+    "ok": false,
+    "why": "Users would rely on comparisons the team already knows the model gets wrong."
+   },
+   {
+    "t": "Shut the whole tool down until the primary model is available again for all request types",
+    "ok": false,
+    "why": "Lookups pass on the fallback model, so this removes service that users could safely keep using."
+   },
+   {
+    "t": "Serve every request from the fallback, and ask users to report any answers that look wrong",
+    "ok": false,
+    "why": "It shifts detection to users for a failure the evals already predict."
+   },
+   {
+    "t": "Serve lookups with a degraded notice, and hold comparisons until the primary returns",
+    "ok": true,
+    "why": "It keeps what the fallback does well and does not pass off output known to be unreliable."
+   }
+  ],
+  "takeaway": "Offer in degraded mode only what the fallback has been shown to do, and say so.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "stop a retry storm across layers",
+  "difficulty": "hard",
+  "stem": "A brief API error spike turned into a long outage for an internal app. An engineer's trace shows the client library, the service and the job queue each retrying, so one user action produced dozens of calls. What should the fix be?",
+  "exhibit": {
+   "title": "One user request",
+   "lang": "text",
+   "code": "queue   attempts: 4   delay: 0s\nservice attempts: 3   delay: 0s   (per queue attempt)\nsdk     attempts: 3   delay: 0.5s (per service attempt)\nresult  36 API calls, all 529"
+  },
+  "options": [
+   {
+    "t": "Retry in one layer with backoff and jitter, and add a circuit breaker on failures",
+    "ok": true,
+    "why": "Stacked retries multiply load. One bounded layer and a breaker let the dependency recover."
+   },
+   {
+    "t": "Keep all three retry layers, and add a fixed one-second delay between the attempts in each",
+    "ok": false,
+    "why": "The multiplication of attempts remains, and synchronized fixed delays still arrive at the service in waves."
+   },
+   {
+    "t": "Remove retries from every layer, so that one user action produces exactly one call",
+    "ok": false,
+    "why": "Transient errors would then reach users, although a bounded retry would absorb them."
+   },
+   {
+    "t": "Increase the queue's attempts so that requests survive until the errors have passed",
+    "ok": false,
+    "why": "More attempts add load during the exact period when the service is overloaded."
+   }
+  ],
+  "takeaway": "Retry in one place, with backoff, jitter and a breaker.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "4.2",
+  "angle": "reconcile side effects created during incident",
+  "difficulty": "medium",
+  "stem": "For one hour, an order agent created duplicate purchase orders when tool calls timed out and were retried. The retry bug has since been fixed and the fix is deployed. Which two steps are still needed before the incident is closed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Find duplicates in the order system for that hour, and cancel or correct them",
+    "ok": true,
+    "why": "The fix stops new duplicates but does nothing about the orders already created."
+   },
+   {
+    "t": "Restart the agent service again so that no old retry state remains in its memory",
+    "ok": false,
+    "why": "The fix is deployed. Another restart repairs no order and adds no assurance."
+   },
+   {
+    "t": "Add a test that forces a tool timeout and checks only one order is created",
+    "ok": true,
+    "why": "It reproduces the trigger, so a later change that reintroduces duplication fails before release."
+   },
+   {
+    "t": "Remove the tool timeout so that slow order calls can no longer be retried at all",
+    "ok": false,
+    "why": "Calls could then hang indefinitely, a different failure, when the fix already handles retries."
+   },
+   {
+    "t": "Ask suppliers to tell the company if they receive any order that looks repeated",
+    "ok": false,
+    "why": "This relies on outsiders to find errors the company can query directly."
+   }
+  ],
+  "takeaway": "Closing an incident means repairing its effects and guarding its trigger.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "choose stabilizing metric to halt a mitigation",
+  "difficulty": "medium",
+  "stem": "A team mitigates hallucinated dosages by adding a strict grounding instruction. Before rolling the change out to all traffic, they want to know it has not made the assistant useless. Which two measures should they watch in the canary? (Select TWO.)",
+  "options": [
+   {
+    "t": "The rate of unsupported dosage claims, graded against the retrieved passages",
+    "ok": true,
+    "why": "This measures directly whether the hallucinated dosages that the change targets are becoming less frequent."
+   },
+   {
+    "t": "The number of characters in the system prompt after the instruction is added",
+    "ok": false,
+    "why": "Prompt length says nothing about whether dosage answers are accurate or whether users still get help."
+   },
+   {
+    "t": "The rate of declined or \"not found\" replies on questions the sources do answer",
+    "ok": true,
+    "why": "Strict grounding can over-correct into refusing answerable questions, and this measure detects that directly."
+   },
+   {
+    "t": "The count of requests per hour that reach the canary compared with the control",
+    "ok": false,
+    "why": "Traffic volume confirms that routing works, not whether the answers in the canary improved or degraded."
+   },
+   {
+    "t": "The share of answers that repeat the grounding instruction back to the user",
+    "ok": false,
+    "why": "A rare echo is a minor style issue and shows neither safety nor usefulness."
+   }
+  ],
+  "takeaway": "Watch both the failure you are fixing and the over-correction it could cause.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.2",
+  "angle": "declare the incident before cause is certain",
+  "difficulty": "medium",
+  "stem": "A developer sees that a lending assistant may be stating wrong interest rates to applicants. Two examples are confirmed. She is not sure how widespread it is and proposes investigating alone for the rest of the day before raising it. What should she do?",
+  "options": [
+   {
+    "t": "Investigate alone first, so that the team is not disturbed by what may be a rare glitch",
+    "ok": false,
+    "why": "Applicants may be relying on wrong rates for hours while no one else can help or contain it."
+   },
+   {
+    "t": "Silently patch the prompt once a likely cause is found, then mention it at the standup",
+    "ok": false,
+    "why": "An unreviewed change hides the incident and leaves the affected applicants unidentified and uncorrected."
+   },
+   {
+    "t": "Raise an incident now, stating the evidence and the unknowns, and begin containment with the team",
+    "ok": true,
+    "why": "Wrong rates to applicants carry high impact, so uncertainty about scale argues for escalating early."
+   },
+   {
+    "t": "Wait for a third confirmed example, then open a ticket in the normal priority backlog",
+    "ok": false,
+    "why": "A backlog ticket does not match the potential harm of false financial terms."
+   }
+  ],
+  "takeaway": "Escalate on credible high impact; do not wait for certainty about scope.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.2",
+  "angle": "purge cached answers after rollback",
+  "difficulty": "hard",
+  "stem": "A faulty prompt gave wrong warranty terms and was rolled back an hour ago. Fresh test questions answer correctly, yet some customers still get the old wording on common questions. A request log is shown. What is the best next step?",
+  "options": [
+   {
+    "t": "Roll back one more prompt version, since the previous rollback appears not to have worked",
+    "ok": false,
+    "why": "Fresh questions are correct, so the rollback worked. Going further back changes a good prompt."
+   },
+   {
+    "t": "Invalidate stored answers produced under the faulty version, and key them by version",
+    "ok": true,
+    "why": "The bad outputs are being served from the application's own cache, which the rollback never touched."
+   },
+   {
+    "t": "Disable prompt caching on the API so that the old instructions stop being reused",
+    "ok": false,
+    "why": "Prompt caching reuses the processed prefix, not answers, and a different prompt does not match it."
+   },
+   {
+    "t": "Wait the remaining 23 hours for the stored answers to expire by themselves",
+    "ok": false,
+    "why": "Customers would keep receiving wrong warranty terms although they can be purged now."
+   }
+  ],
+  "takeaway": "A rollback does not recall outputs already stored; purge them too.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Request log",
+   "lang": "text",
+   "code": "09:00 deploy prompt v12 (faulty)\n11:00 rollback to v11\n11:58 q=\"warranty length?\"  source=app_answer_cache  made_by=v12\n11:59 q=\"new test question\"  source=model  prompt=v11  correct"
+  }
+ }
+]

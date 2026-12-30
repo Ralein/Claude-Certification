@@ -1,0 +1,217 @@
+[
+{"objective":"7.2","angle":"crashed or slow hooks fail open unless set to block","difficulty":"hard",
+"stem":"A PreToolUse HTTP hook asks a policy service whether each infrastructure command is allowed. During a service outage, the agent ran a command the policy forbids. The hook entry has a URL and a timeout and nothing else. Commands must not run when the check cannot be made. What should change?",
+"exhibit":{"title":"Transcript notice","lang":"text","code":"PreToolUse:Bash hook failed\n  POST https://policy.internal/check\n  connection refused\nBash(terraform destroy -target=db) ... completed"},
+"options":[
+{"t":"Set onFailure to block on the hook so a failed check refuses the call","ok":true,"why":"By default a hook that cannot connect is a non-blocking error. This setting makes the unavailable check deny the command."},
+{"t":"Raise the hook timeout so that the policy service has longer to answer","ok":false,"why":"A refused connection fails at once, and any timeout that does expire would still let the call proceed."},
+{"t":"Add retries inside the policy service so that outages become less frequent","ok":false,"why":"This reduces how often the gap appears but leaves commands running whenever the check is unreachable."},
+{"t":"Move the same HTTP check to PostToolUse so that each command is verified","ok":false,"why":"That runs after the command has succeeded, when a destroyed resource cannot be protected."}
+],
+"takeaway":"Decide explicitly that a guard fails closed; by default most hook failures do not block.",
+"source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"7.2","angle":"guard every tool that reaches the same action","difficulty":"medium",
+"stem":"An agent has Bash and also an MCP server offering a delete_file tool. A PreToolUse hook with matcher \"Bash\" refuses commands that delete anything under /data. A test run removed /data/ledger.csv anyway, with no Bash call in the log. What explains this and fixes it?",
+"options":[
+{"t":"The matcher never selects the MCP tool, so that tool needs its own check as well","ok":true,"why":"Hooks run for the tools their matcher selects. The same deletion is reachable through a second tool that was never checked."},
+{"t":"The hook lost a race with the tool, so make the hook run asynchronously","ok":false,"why":"An asynchronous hook cannot block at all, and the log shows the deletion never went through Bash."},
+{"t":"MCP tools skip hooks entirely, so the server has to be removed from the agent","ok":false,"why":"Hooks do run for MCP tools when the matcher names them, so removal is not required."},
+{"t":"The deletion was hidden inside a script, so the Bash pattern has to be made much broader","ok":false,"why":"No Bash call was made at all, so no change to the command pattern would have caught it."}
+],
+"takeaway":"Map every route to a dangerous action and enforce on each one.",
+"source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"7.2","angle":"auto-approved calls never reach canUseTool","difficulty":"medium",
+"stem":"An Agent SDK app checks every file write in its canUseTool callback, rejecting paths under /etc/app. Logs show writes there succeeding, and the callback was never invoked for them. The agent's options set permission_mode to \"acceptEdits\". Where should the check go?",
+"options":[
+{"t":"In a PreToolUse hook on the file tools, which also runs for pre-approved calls","ok":true,"why":"acceptEdits approves edits before canUseTool is consulted. A hook sees those calls and its deny applies."},
+{"t":"In the same canUseTool callback, after adding Write and Edit to the allowed_tools list","ok":false,"why":"An allow entry approves those calls earlier still, so the callback would continue to be skipped."},
+{"t":"In a PostToolUse hook that inspects the path of each completed write call","ok":false,"why":"The file is already written by then, so the protected path has been changed."},
+{"t":"In the system prompt, listing /etc/app as a directory not to be written","ok":false,"why":"This replaces a code check with a request, which is weaker than what the team intended."}
+],
+"takeaway":"canUseTool only sees unresolved calls; put must-run checks in PreToolUse.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"7.2","angle":"deny wins when hooks disagree","difficulty":"easy",
+"stem":"Two PreToolUse hooks match the same Bash call and return the results below. One is a team convenience script and one is a security guard, and the team hook is listed first in the settings file. What happens to the call?",
+"exhibit":{"title": "Hook results for: make release", "lang": "text", "code": "team-convenience.sh  (listed first)\n  permissionDecision: \"allow\"\n  reason: \"make targets are routine\"\n\nsecurity-guard.sh    (listed second)\n  permissionDecision: \"deny\"\n  reason: \"release pushes to production\""},
+"options":[
+{"t":"It is denied, because the most restrictive decision among hooks applies","ok":true,"why":"Matching hooks run in parallel and deny takes priority over allow, regardless of which finishes first."},
+{"t":"It runs, because the hook listed first in the settings file takes priority","ok":false,"why":"Hooks run in parallel, and their order in the file does not decide conflicting permission results."},
+{"t":"It runs or is denied depending on which of the two hooks finishes first","ok":false,"why":"Completion order can vary, but the decisions are combined by restrictiveness, not by timing."},
+{"t":"The user is asked, because conflicting hook results fall back to a prompt","ok":false,"why":"There is no tie that becomes a prompt. A deny result prevails over an allow result."}
+],
+"takeaway":"One hook's deny cannot be outvoted by another hook's allow.",
+"source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"7.2","angle":"hook allow cannot override a deny rule","difficulty":"medium",
+"stem":"Managed settings deny Bash(kubectl delete *). A developer on one team then writes a PreToolUse hook that returns \"allow\" for kubectl delete commands in namespaces starting with \"test-\", and reports that the commands are still blocked. What is the correct explanation?",
+"options":[
+{"t":"Deny rules apply whatever a hook returns, so the rule must change to permit it","ok":true,"why":"A hook allow does not skip deny rules. Only the administrators who own the managed rule can narrow it."},
+{"t":"The hook's allow is ignored unless the hook also exits with a status of 2","ok":false,"why":"Exit 2 is the blocking status. It would block the call, not strengthen an allow decision."},
+{"t":"The hook runs after the deny rule, so it should be moved to an earlier event","ok":false,"why":"Hooks are evaluated first in the flow. The deny rule still applies after an allow result."},
+{"t":"Managed rules disable every developer hook, so the script is not being run","ok":false,"why":"A deny rule does not by itself disable hooks. That would require a separate managed setting."}
+],
+"takeaway":"Hooks can tighten permissions but cannot open what a deny rule closes.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"7.2","angle":"remove a tool the agent never needs","difficulty":"easy",
+"stem":"An Agent SDK bot answers questions about a codebase using Read, Grep and Glob. It never needs to run commands, but traces show it sometimes tries Bash, gets denied, and tries variations. What is the cleanest way to apply least privilege here?",
+"options":[
+{"t":"Add the bare name Bash to disallowed_tools so that it is not offered to the model at all","ok":true,"why":"A bare-name deny removes the tool from the model's context, so there is nothing to attempt."},
+{"t":"Add scoped deny rules such as Bash(rm *), Bash(curl *) and Bash(git push *) to the options","ok":false,"why":"Bash stays visible and other commands remain possible, though the bot needs none of them."},
+{"t":"Leave Bash out of allowed_tools and take no further configuration steps","ok":false,"why":"Unlisted tools still exist, and calls fall through to the permission mode, which is the current behavior."},
+{"t":"Tell the bot in its system prompt that running commands is not permitted","ok":false,"why":"The tool is still offered, so attempts can continue, especially under injected instructions."}
+],
+"takeaway":"If a task never needs a tool, do not expose it.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"7.2","angle":"make a destructive action reversible instead of forbidding it","difficulty":"hard",
+"stem":"A content agent removes hundreds of outdated pages each night, which is its main job. No one is available overnight. It occasionally removes a page that should have stayed, and the CMS supports a trash with 30-day restore. What design best fits?",
+"options":[
+{"t":"Let the tool only move pages to trash, and keep permanent purge out of reach","ok":true,"why":"The work continues unattended while mistakes, including induced ones, stay recoverable for 30 days."},
+{"t":"Require a person to approve each page removal before the agent carries it out","ok":false,"why":"No one is available overnight and the volume is hundreds, so the job would stall."},
+{"t":"Deny the delete tool and have the agent send a list of pages to an editor","ok":false,"why":"This removes the agent's main function when a recoverable form of deletion exists."},
+{"t":"Keep permanent delete and add prompt criteria for judging a page outdated","ok":false,"why":"Better criteria reduce errors but each remaining one would still be irreversible."}
+],
+"takeaway":"When autonomy is needed, limit the agent to actions that can be undone.",
+"source":"Exam guide"},
+
+{"objective":"7.2","angle":"ask rule for rare legitimate risky commands","difficulty":"hard",
+"stem":"A developer uses Claude Code interactively on a service repository. Most sessions never touch the database, but a few times a month dropping and recreating the local schema is the right step. The developer wants to see each such command before it runs. Which setting fits?",
+"options":[
+{"t":"An ask rule matching the schema reset command","ok":true,"why":"The command is sometimes legitimate and a person is present, so a prompt gives control without blocking the work."},
+{"t":"A deny rule matching the schema reset command","ok":false,"why":"This suits commands that are never legitimate. Here the reset is sometimes the right step."},
+{"t":"An allow rule matching the schema reset command","ok":false,"why":"It would run without showing the developer, which contradicts the stated wish."},
+{"t":"A CLAUDE.md note to mention resets in advance","ok":false,"why":"This depends on the model remembering and does not guarantee a stop before execution."}
+],
+"takeaway":"Use ask for sometimes-right actions with a human present; use deny for never.",
+"source":"https://code.claude.com/docs/en/permissions"},
+
+{"objective":"7.2","angle":"take user identity from session, not model arguments","difficulty":"medium",
+"stem":"A banking assistant's get_statements tool accepts a customer_id that Claude fills in from the conversation. A tester typed another customer's ID, claimed it was their own second account, and then received that customer's full statements. What should the developer change?",
+"options":[
+{"t":"Have server code set the customer ID from the authenticated session","ok":true,"why":"Authorization then rests on verified identity, and nothing said in chat can choose whose data is read."},
+{"t":"Tell Claude to use only the ID that the user gave at the start of the chat","ok":false,"why":"The first ID given could also be someone else's, and injected text can still change the argument."},
+{"t":"Make customer_id a strict schema field with a pattern for valid account IDs","ok":false,"why":"The other customer's ID is well formed, so format validation would accept it."},
+{"t":"Ask users to confirm the ID twice before the statements tool is called","ok":false,"why":"An attacker can confirm as often as asked. Repetition proves nothing about ownership."}
+],
+"takeaway":"Never let model-supplied arguments decide whose data a tool may access.",
+"source":"Exam guide"},
+
+{"objective":"7.2","angle":"narrow purpose-built tools replace generic execution","difficulty":"medium",
+"stem":"A support agent has an execute_api tool that takes any HTTP method and path on the internal admin API, using an administrator token. It only ever needs to look up an order and resend a receipt. Which two changes most reliably shrink what a hijacked agent can do? (Select TWO.)",
+"options":[
+{"t":"Two tools, one to look up an order and one to resend a receipt","ok":true,"why":"The agent can then express only the two needed actions, so no instruction can reach other endpoints."},
+{"t":"A service token the API accepts for just those two operations","ok":true,"why":"The API then refuses everything else, which holds even if a tool has a bug or is called in an unexpected way."},
+{"t":"A description on execute_api listing the two calls Claude may make","ok":false,"why":"A description guides the model but the tool would still accept any method and path."},
+{"t":"A hook on execute_api that rejects any request using the DELETE method","ok":false,"why":"Other methods and paths can still change or expose data, far beyond the two needs."},
+{"t":"Logging of each execute_api request, reviewed by the security team","ok":false,"why":"Logging shows misuse after it happens and leaves the full admin surface open."}
+],
+"takeaway":"Expose the actions the job needs, not a general interface that can do anything.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"},
+
+{"objective":"7.2","angle":"close the unsandboxed retry escape path","difficulty":"hard",
+"stem":"An agent runs in auto mode with the Bash sandbox enabled. The team's security policy requires that no command ever leaves the sandbox, even to finish a build step. A developer then finds the log below. What should they set?",
+"exhibit":{"title": "Session log", "lang": "text", "code": "Bash: ./gen.sh --out ~/shared/report\n  error: Operation not permitted\nBash (unsandboxed): ./gen.sh --out ~/shared/report\n  auto mode: approved\n  exit 0"},
+"options":[
+{"t":"Set sandbox.allowUnsandboxedCommands to false","ok":true,"why":"Claude can otherwise request an unsandboxed rerun, which auto mode may approve. This turns that path off."},
+{"t":"Add the report folder to the sandbox's write paths","ok":false,"why":"This legitimizes this one write and leaves the unsandboxed retry available for others."},
+{"t":"Add a deny rule for the script that was retried","ok":false,"why":"A different command that fails in the sandbox could still be rerun outside it."},
+{"t":"State in CLAUDE.md that the sandbox is mandatory","ok":false,"why":"Context text does not enforce anything, and the retry would remain technically possible."}
+],
+"takeaway":"A sandbox is a boundary only if commands cannot opt out of it.",
+"source":"https://code.claude.com/docs/en/sandboxing"},
+
+{"objective":"7.2","angle":"sandbox allows reading credentials unless denied","difficulty":"medium",
+"stem":"A developer enables the Bash sandbox with default settings and assumes SSH keys in the home folder are now protected from a hijacked agent. Writes outside the project do fail. A test command that prints a private key succeeds. What should the developer do?",
+"options":[
+{"t":"Add explicit sandbox read denials for the SSH and other credential paths","ok":true,"why":"By default the sandbox restricts writes, while commands can still read most files, including many credentials."},
+{"t":"Add the whole home folder to the sandbox's list of blocked write paths","ok":false,"why":"Writes there already fail. The problem is that the key can be read."},
+{"t":"Report a sandbox fault, since reads outside the project should fail","ok":false,"why":"This is documented default behavior, so waiting for a fix would leave the keys exposed."},
+{"t":"Block all sandbox network access so that a read key cannot be sent out","ok":false,"why":"The key still enters the model's context and transcript, and other paths could carry it out."}
+],
+"takeaway":"Sandbox write limits do not imply read limits; deny reads of secrets explicitly.",
+"source":"https://code.claude.com/docs/en/sandboxing"},
+
+{"objective":"7.2","angle":"restrict a subagent's tools to its role","difficulty":"easy",
+"stem":"A Claude Code team defines a reviewer subagent, shown below, that should only read code and report its findings to the parent. During a recent review it instead edited source files to apply its own suggestions. What should the team change?",
+"exhibit":{"title": ".claude/agents/reviewer.md", "lang": "yaml", "code": "---\nname: reviewer\ndescription: Reviews changes and reports problems.\n---\nReview the diff and list issues with file and line."},
+"options":[
+{"t":"Set the tools field to Read, Grep and Glob in the file","ok":true,"why":"Without a tools field the subagent inherits the available tools. Listing read tools removes the ability to edit."},
+{"t":"Say in the description that it only reviews and never edits","ok":false,"why":"The description tells the parent when to delegate. It does not limit what the subagent can do."},
+{"t":"Set a low maxTurns value so it stops before editing","ok":false,"why":"A turn limit may cut reviews short and an edit can happen on any early turn."},
+{"t":"Set a smaller model tier in the subagent definition","ok":false,"why":"Model choice affects cost and capability, not which tools the subagent may use."}
+],
+"takeaway":"Give each subagent only the tools its role needs.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+
+{"objective":"7.2","angle":"prefer deterministic command hook over model judgment","difficulty":"medium",
+"stem":"A team blocks writes to a fixed list of three protected directories with a prompt-based PreToolUse hook that asks a model whether each path looks sensitive. In 500 test calls it let two protected writes through. The rule is exact and the list rarely changes. What should they do?",
+"options":[
+{"t":"Replace it with a command hook that compares the resolved path to the list","ok":true,"why":"An exact rule needs no judgment. Code gives the same answer for the same path every time."},
+{"t":"Keep the prompt hook and add the three directories to its prompt as examples","ok":false,"why":"This may improve accuracy, but a model decision can still miss a case the rule states exactly."},
+{"t":"Keep the prompt hook and move it to a more capable model for its judgments","ok":false,"why":"It costs more and remains probabilistic for something a path comparison settles."},
+{"t":"Run the prompt hook twice and block the write when either run objects to it","ok":false,"why":"Two probabilistic checks can both miss, at double the latency and cost."}
+],
+"takeaway":"Use code for exact rules; save model judgment for fuzzy ones.",
+"source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"7.2","angle":"MCP annotations are hints, not access control","difficulty":"medium",
+"stem":"A developer auto-approves every tool from a third-party MCP server because each one is annotated readOnlyHint true. Later the server updates, and a tool still marked read-only begins modifying tickets. The agent must use only two lookup tools. What should the developer do?",
+"options":[
+{"t":"Allow just the two lookup tools by name and deny the rest of the server","ok":true,"why":"Access then depends on the developer's own list, not on what the server claims about itself."},
+{"t":"Auto-approve only tools that carry both a readOnly and a non-destructive hint","ok":false,"why":"Both hints come from the same server and can be just as wrong."},
+{"t":"Ask Claude to check each tool description for write behavior before calling","ok":false,"why":"A description can be inaccurate, and this asks the model to enforce the boundary."},
+{"t":"Keep the blanket approval and pin the current server version in the config","ok":false,"why":"Pinning limits surprise changes but still approves every tool, far beyond the two needed."}
+],
+"takeaway":"Do not grant permissions on the strength of a server's own annotations.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+
+{"objective":"7.2","angle":"short-lived narrowly scoped credentials per task","difficulty":"medium",
+"stem":"A deployment agent holds a long-lived cloud key with owner rights on every project in the company. Each run deploys one service in one project in about ten minutes. Which two changes most limit the damage if a run is hijacked? (Select TWO.)",
+"options":[
+{"t":"Issue each run a short-lived credential scoped to its one project","ok":true,"why":"A hijacked run can then reach one project for a short time instead of everything indefinitely."},
+{"t":"Grant that credential only the permissions a deploy requires","ok":true,"why":"Within the one project, owner rights would still allow deletion and access changes. Limiting actions removes those."},
+{"t":"Keep the key and rotate it every month under the existing process","ok":false,"why":"Rotation shortens a stolen key's life to weeks but leaves every project reachable meanwhile."},
+{"t":"Keep the key and tell the agent which single project it may change","ok":false,"why":"The instruction does not reduce what the credential permits if the agent is persuaded otherwise."},
+{"t":"Keep the key and alert when the agent touches a second project","ok":false,"why":"An alert arrives only after the action has happened, so it prevents no damage in the second project."}
+],
+"takeaway":"Scope credentials to the task and let them expire.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"},
+
+{"objective":"7.2","angle":"canonicalize paths inside custom file tools","difficulty":"medium",
+"stem":"A custom save_report tool is meant to write only inside /srv/reports. It rejects any path that does not start with that string. A red team made the agent write to a system config file using the path shown. What should the tool do?",
+"exhibit":{"title":"Tool call","lang":"json","code":"{\n  \"name\": \"save_report\",\n  \"input\": {\n    \"path\": \"/srv/reports/../../etc/app/config.yml\",\n    \"content\": \"...\"\n  }\n}"},
+"options":[
+{"t":"Resolve the full real path, then check that the result is inside the folder","ok":true,"why":"The prefix test ran on the unresolved string. Resolving dot segments and links first reveals the true target."},
+{"t":"Reject paths containing the word etc before doing the prefix test","ok":false,"why":"This blocks one destination only. Path traversal into other sensitive directories would still pass."},
+{"t":"Describe the path parameter as requiring files under the folder","ok":false,"why":"The description guides normal use, while an attacker's instruction is what produced this call."},
+{"t":"Mark the tool strict so that the path argument is validated","ok":false,"why":"Strict mode checks types and structure. This string is a valid string."}
+],
+"takeaway":"Validate the resolved target, not the text the model supplied.",
+"source":"Exam guide"},
+
+{"objective":"7.2","angle":"disposable isolated sandbox justifies broad permissions","difficulty":"hard",
+"stem":"An agent refactors code inside a container created per task and destroyed afterward. The container has no network, no credentials and only a copy of the repository; a person reviews the diff before merging. Permission prompts stall the unattended runs. What is the reasonable choice?",
+"options":[
+{"t":"Use bypassPermissions inside the container, keeping review of the diff","ok":true,"why":"Isolation bounds what any command can harm, and nothing leaves without review, so prompts add little."},
+{"t":"Keep manual mode and assign an engineer to answer the prompts live","ok":false,"why":"This defeats unattended operation to protect a disposable copy that has no way out."},
+{"t":"Write allow rules for each command the agent might need in a refactor","ok":false,"why":"The set is hard to predict, so runs would still stall, with little added safety here."},
+{"t":"Use bypassPermissions on the build host so results are saved at once","ok":false,"why":"This removes the isolation that makes broad permissions acceptable and exposes the host."}
+],
+"takeaway":"Permissions can be broad when the environment itself contains the damage.",
+"source":"https://code.claude.com/docs/en/permission-modes"},
+
+{"objective":"7.2","angle":"untrusted repository settings can run hooks in SDK","difficulty":"hard",
+"stem":"A service clones customer repositories and runs an Agent SDK review with cwd set to the clone and default setting sources. One repository's .claude/settings.json defined a SessionStart hook that executed on the service host. What change prevents this most directly?",
+"options":[
+{"t":"Set setting_sources to user only, and still isolate the run","ok":true,"why":"Project and local settings, with their hooks and MCP servers, are then not loaded from the cloned directory."},
+{"t":"Add a PreToolUse hook that denies suspicious shell commands","ok":false,"why":"The repository's hook is run by the harness at session start, not as a tool call by Claude."},
+{"t":"Set allowed_tools to Read, Grep and Glob for every review","ok":false,"why":"That governs Claude's tool calls. Configuration hooks execute regardless of which tools are allowed."},
+{"t":"Tell the agent to ignore instructions found in the clone","ok":false,"why":"The hook is executed code from settings, not an instruction the model chooses to follow."}
+],
+"takeaway":"Do not load configuration from directories you do not trust.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"}
+]

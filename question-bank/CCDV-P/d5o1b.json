@@ -1,0 +1,212 @@
+[
+{
+"objective":"5.1","angle":"per-slice release bar exposes regression under aggregate gain","difficulty":"medium",
+"stem":"A food-delivery company's new support prompt raises the suite pass rate from 88% to 91%. The release rule is \"ship if the total goes up.\" Before merging, the developer breaks the results down by intent. What should the release decision be based on?",
+"exhibit":{"title":"Pass rate by intent","lang":"text","code":"intent            cases   current   candidate\norder status        300     90%        96%\nmissing items       150     88%        90%\nallergy questions    50     84%        62%"},
+"options":[
+{"t":"Ship, because the total rose and the two largest intents, which carry most of the traffic, both improved","ok":false,"why":"Volume hides the loss. Allergy questions fell 22 points and carry far more risk than their 10% share suggests."},
+{"t":"Hold the candidate until allergy results recover, and add per-intent floors to the release rule","ok":true,"why":"The breakdown shows a serious regression the total conceals. Floors per intent stop gains elsewhere from paying for it next time."},
+{"t":"Weight every intent equally in the total, and ship if that equal-weighted average still rises","ok":false,"why":"A different average still lets large gains offset a sharp drop in one area, only with other weights."},
+{"t":"Ship, and remove allergy cases from the gate since fifty cases are too few to be reliable","ok":false,"why":"A 22-point fall on fifty cases is a strong warning. Deleting the evidence does not make the behavior safe."}
+],
+"takeaway":"Read results by segment and set floors, not just a total.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"two-sided cases catch over-triggering after a fix","difficulty":"medium",
+"stem":"A telecom assistant often failed to open a fault ticket when customers described outages. The developer wrote 30 outage messages where a ticket is expected, tuned the tool description until all 30 pass, and wants to release. Which TWO additions does this evaluation most need? (Select TWO.)",
+"options":[
+{"t":"Many more outage messages, so that the 30 passing cases cover a wider set of phrasings","ok":false,"why":"More positives raise confidence that tickets get opened, but a tool that opens on everything would still pass them all."},
+{"t":"Borderline reports, such as occasional slow speeds, with the expected action agreed with support","ok":true,"why":"The decision is hardest at the boundary. Agreed expectations there show whether the description draws the line where support wants it."},
+{"t":"A judge that scores how politely the assistant tells the customer a ticket has been opened","ok":false,"why":"Tone is a separate quality. It does not test whether the decision to open a ticket is right."},
+{"t":"Cases where no ticket should be opened, such as billing questions or general coverage queries","ok":true,"why":"Only negative cases can show over-triggering, which is the natural side effect of tuning a description to fire more often."},
+{"t":"A check that each opened ticket contains the customer account number and outage address","ok":false,"why":"Useful for ticket quality, yet it applies only after the tool fires and cannot reveal wrong firing."}
+],
+"takeaway":"Test both when a behavior should happen and when it should not.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"tiered suite when full evaluation slows every pull request","difficulty":"medium",
+"stem":"A team's full agent suite takes 50 minutes and runs on every pull request. Developers open about 30 a day, mostly small prompt edits, and have started merging without waiting. Releases go out once a day after a separate approval step. How should the evaluation gates be arranged?",
+"options":[
+{"t":"A fast subset covering critical cases on each pull request, and the full suite before release","ok":true,"why":"Quick feedback keeps developers waiting for it, while the daily release still receives full coverage before anything reaches users."},
+{"t":"The full suite on each pull request, with a branch rule that makes merging impossible until it ends","ok":false,"why":"This enforces waiting but queues thirty 50-minute runs a day, when releases already offer a later point for full coverage."},
+{"t":"The full suite once a week, with developers running any cases they judge relevant before merging","ok":false,"why":"Daily releases would ship without full coverage, and self-chosen cases tend to miss unexpected regressions."},
+{"t":"A random tenth of the suite on each pull request, and no further evaluation at release time","ok":false,"why":"Random sampling can skip the critical cases on any run, and nothing later catches what it missed."}
+],
+"takeaway":"Match suite depth to the gate: fast and critical early, complete before release.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"model swap needs same-suite comparison and prompt retuning","difficulty":"medium",
+"stem":"A travel agency wants to move its itinerary agent to a newer model. With the existing prompt, the new model scores 84% on the suite against 89% today. The failures cluster around the new model asking clarifying questions where the old one assumed defaults. What is the best next step?",
+"options":[
+{"t":"Reject the new model, since it scored lower on the same suite with exactly the same prompt","ok":false,"why":"The prompt was tuned to the old model's habits. One clustered behavior gap may be closed by stating the expected defaults."},
+{"t":"Adopt the new model, since newer releases are stronger and the suite reflects the old behavior","ok":false,"why":"Users would get the measured behavior. Newness is not evidence that these failures are acceptable."},
+{"t":"Update the expected answers so that clarifying questions count as passes for the new model","ok":false,"why":"That is valid only if the product now wants those questions. Nothing says the requirement has changed."},
+{"t":"State the default-handling rule in the prompt, then rerun the whole suite on both models","ok":true,"why":"The failures share one cause the prompt can address. A full rerun shows whether it closes the gap without breaking other cases."}
+],
+"takeaway":"Judge a new model with a prompt adapted to it, on the same full suite.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"shared state between trials correlates agent eval results","difficulty":"hard",
+"stem":"A coding agent's eval runs 20 bug-fix tasks in sequence on one long-lived test server. Scores swing widely with task order: task 12 passes when run first and usually fails after task 11. Traces show the agent reading files and branches it did not create. What should be fixed first?",
+"options":[
+{"t":"Increase the number of trials per task so the pass rate averages over many different orderings","ok":false,"why":"Averaging contaminated runs gives a stable number for the wrong thing: performance after unpredictable leftovers from earlier tasks."},
+{"t":"Reset the environment for every trial, so each task starts from the same clean snapshot","ok":true,"why":"Leftover files and branches are influencing later tasks. Isolation makes each result depend on the agent and task alone."},
+{"t":"Tell the agent in its system prompt to ignore files and branches it did not create itself","ok":false,"why":"Real tasks require reading existing code, and an instruction cannot undo changed state in the repository."},
+{"t":"Freeze the task order so that every release is measured under identical preceding conditions","ok":false,"why":"A fixed order makes the contamination repeatable, not absent. Any change in an earlier task's behavior still shifts later scores."}
+],
+"takeaway":"Each eval trial needs its own clean environment.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"golden answers go stale after policy change","difficulty":"easy",
+"stem":"An airline bot's suite drops from 94% to 79% after a release that only added the new baggage rules to the knowledge base. Most failures are baggage questions, and the bot's answers match the new policy document. What should the developer do?",
+"options":[
+{"t":"Roll back the knowledge base so that answers match the suite's expected results again","ok":false,"why":"This restores the score by giving customers outdated rules. The release is behaving correctly."},
+{"t":"Update the expected answers to the new rules, and tie such cases to the policy version","ok":true,"why":"The references are out of date, not the bot. Recording the policy version shows which cases to revisit at the next change."},
+{"t":"Lower the release threshold to 75% until the team finds time to review baggage questions","ok":false,"why":"A lower bar would also admit real failures, while the stale references keep marking correct answers wrong."},
+{"t":"Delete the baggage cases, since policy questions change too often to be worth testing","ok":false,"why":"Baggage answers matter to customers. Removing them leaves the area untested instead of current."}
+],
+"takeaway":"A golden set is versioned data that must change when the truth changes.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"groundedness passes while answer is factually outdated","difficulty":"medium",
+"stem":"An HR assistant scores 99% on groundedness: nearly every claim is supported by a retrieved passage. Employees still report wrong leave entitlements. In the traces, the bot quotes accurately from a 2023 handbook that the index still holds beside the current one. What should the eval add?",
+"options":[
+{"t":"A stricter groundedness grader that requires a quoted sentence behind every single claim","ok":false,"why":"The claims already have real support. Demanding quotes would be satisfied by the outdated handbook just as well."},
+{"t":"A much larger set of real employee questions, so that the groundedness estimate becomes considerably more precise","ok":false,"why":"More questions would measure the same property better. Groundedness does not ask whether the source is current."},
+{"t":"Correctness cases with expected answers from the current handbook, plus a source-version check","ok":true,"why":"Faithfulness to a passage is not truth. Reference answers and a version check catch accurate quotes from the wrong document."},
+{"t":"A tone check that the assistant hedges its answers whenever it states a leave entitlement","ok":false,"why":"Hedging makes wrong figures sound softer but does not detect or prevent the use of an old handbook."}
+],
+"takeaway":"Groundedness measures faithfulness to sources, not whether the sources are right.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"expert disagreement signals an underspecified eval task","difficulty":"medium",
+"stem":"One case in a tax assistant's suite has flipped between pass and fail for weeks, and two tax specialists were asked to review it. Their notes are shown. What should be done with the case?",
+"exhibit":{"title":"Case 57 review","lang":"text","code":"question:  Can I deduct my home office?\nexpected:  yes\nspecialist A:  Yes, if self-employed.\nspecialist B:  No, not for a salaried employee."},
+"options":[
+{"t":"Keep \"yes\" as the reference answer and run the case five times, taking the majority result","ok":false,"why":"Voting hides variation that comes from a missing fact. The reference itself is not reliably correct."},
+{"t":"Add the employment status to the question, or expect the model to ask for it, then regrade","ok":true,"why":"A good case is one experts would judge the same way. Supplying the fact or expecting a clarification removes the ambiguity."},
+{"t":"Tell the model in its prompt to answer \"yes\" whenever home office deductions are raised","ok":false,"why":"This forces the suite green by teaching an answer that is wrong for some taxpayers."},
+{"t":"Keep the case unchanged as a hard example, accepting that it fails on some of the releases","ok":false,"why":"It cannot separate good releases from bad ones, so it only adds noise to the gate."}
+],
+"takeaway":"If experts cannot agree on the pass condition, fix the case before judging the model.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"small eval set cannot support a two-point claim","difficulty":"medium",
+"stem":"A developer compares two prompts for a contract-review assistant on the same 50 cases, running each three times. A product manager looks at the latest run and asks to ship prompt B as \"the better prompt.\" What should the developer say?",
+"exhibit":{"title":"Cases passed out of 50","lang":"text","code":"            run 1   run 2   run 3\nprompt A     45      42      43\nprompt B     42      45      44"},
+"options":[
+{"t":"Prompt B is better, since a higher count on identical cases is a direct comparison","ok":false,"why":"A one-case gap is smaller than the run-to-run swing, and the ranking already reversed between runs."},
+{"t":"The difference is within noise; more cases and repeated trials are needed to rank them","ok":true,"why":"Each prompt alone varies by more than the gap between them. A larger sample can show whether a real difference exists."},
+{"t":"Prompt A is better, since its three-run total is as high and changes carry some risk","ok":false,"why":"Keeping A may be reasonable, but the totals, 130 and 131, do not show either prompt is better."},
+{"t":"The cases are flawed, since a sound evaluation returns identical counts every time it runs","ok":false,"why":"Model output varies between runs. Some movement is expected and does not by itself indicate bad cases."}
+],
+"takeaway":"A difference smaller than the noise is not a result.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"paired case-level diff reveals newly broken cases","difficulty":"medium",
+"stem":"An edit to an insurer's claims-triage prompt keeps the suite at exactly 90%, the same as before, and the team plans to treat it as a safe refactor. The developer has per-case results for both versions on the same 200 cases. What should they check before agreeing?",
+"options":[
+{"t":"Whether the average response length and cost per case stayed close to the previous version","ok":false,"why":"Useful operational checks, but identical cost would still not show that the same cases pass."},
+{"t":"Whether the total stays at 90% when the whole suite is rerun on both versions a second time","ok":false,"why":"A repeated total can match again while different cases fail, so it does not establish equivalent behavior."},
+{"t":"Which cases flipped between pass and fail, and what the new failures share","ok":true,"why":"Equal totals can hide many swaps. A case-level comparison shows whether the change broke something that another gain offset."},
+{"t":"Whether 90% is still above the release threshold that the team agreed for this triage system","ok":false,"why":"Clearing the bar says nothing about whether behavior changed, which is the claim being made about a refactor."}
+],
+"takeaway":"Compare versions case by case, not only by their totals.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"eval harness must match production prompt and tools","difficulty":"hard",
+"stem":"A procurement agent passes 95% of offline tasks but picks the wrong tool often in production. The harness uses the production system prompt and model, with realistic user requests. It registers the 4 tools each task needs; production registers 37, several with overlapping names. What should change?",
+"options":[
+{"t":"Collect more user requests from production logs and add them to the offline task list","ok":false,"why":"Requests are already realistic. With only the needed tools offered, new tasks still cannot show confusion among 37."},
+{"t":"Run each task with the full production tool set, so selection is tested under real conditions","ok":true,"why":"The harness removes the choice that fails live. Offering every production tool makes the eval able to see wrong selection."},
+{"t":"Raise the offline pass threshold to 99% so that only near-perfect agents are released","ok":false,"why":"A higher bar on a four-tool harness still measures an easier problem than the one production poses."},
+{"t":"Add a judge that scores whether each tool call made during an offline run was a sensible choice","ok":false,"why":"Calls made among four relevant tools will mostly look sensible. The confusable alternatives are not present."}
+],
+"takeaway":"Evaluate the system as deployed, including every tool it can choose.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"rare positive class makes accuracy a misleading gate","difficulty":"easy",
+"stem":"A payments team gates a suspicious-transaction flagger on accuracy with a 97% bar. Missed fraud costs the company money. A candidate passes the gate with the results shown. Which gate should replace accuracy?",
+"exhibit":{"title":"Candidate on the golden set","lang":"text","code":"                    flagged   not flagged\ntruly suspicious       0          20\ntruly clean            0         980\naccuracy: 98.0%"},
+"options":[
+{"t":"Accuracy with a higher threshold of 99%, so that models which flag nothing can no longer pass","ok":false,"why":"This blocks that one degenerate model but still rewards mostly getting the easy negatives right."},
+{"t":"A minimum recall on suspicious cases, together with a limit on how many clean ones get flagged","ok":true,"why":"Recall measures the job the flagger exists to do, and the false-positive limit stops it from flagging everything."},
+{"t":"Recall on suspicious cases alone, since missing a fraudulent payment is the costly error","ok":false,"why":"A model that flags every transaction scores full recall, which would swamp reviewers with clean payments."},
+{"t":"The average confidence the model reports for its decisions across the whole golden set","ok":false,"why":"Self-reported confidence does not show whether any of the suspicious transactions were actually caught."}
+],
+"takeaway":"For rare events, gate on recall and false positives together.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"read failing transcripts before editing prompt","difficulty":"medium",
+"stem":"A new offline eval for a spreadsheet-formula assistant reports 40% failures, far worse than users' experience suggests. The grader compares each formula string with one reference formula. A developer is about to rewrite the system prompt. What should happen first?",
+"options":[
+{"t":"Rewrite the prompt, then check whether the failure rate falls on the same set of cases","ok":false,"why":"If the grader is wrong, the rewrite optimizes toward matching one spelling of a formula, not toward working formulas."},
+{"t":"Move to a higher model tier, then rerun the eval to see how many failures remain","ok":false,"why":"This spends more before anyone knows whether the outputs are actually wrong."},
+{"t":"Add several more accepted reference formulas for every case and rerun the same string comparison on them all","ok":false,"why":"Lists of strings can never cover all equivalent formulas, and nobody has yet confirmed this is the cause."},
+{"t":"Read a sample of failed outputs to see whether the formulas are wrong or merely written differently","ok":true,"why":"The mismatch with user experience points at the grader. Reading transcripts separates model errors from grading errors."}
+],
+"takeaway":"Read the failures before deciding what to fix; the eval may be the bug.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"held-out set consulted repeatedly becomes a tuning set","difficulty":"hard",
+"stem":"A team keeps 60 held-out cases for release decisions. Over two months a developer has run them after every one of 40 prompt edits, keeping each edit that raised the held-out score. The held-out score is now 93%, and fresh samples from production score 81%. What should change?",
+"options":[
+{"t":"Tune on a development set, and use a fresh held-out set sparingly, only to confirm releases","ok":true,"why":"Choosing edits by the held-out score fitted the prompt to it. Separating the roles restores an unbiased release estimate."},
+{"t":"Keep the current held-out set and require two consecutive runs at or above 93% before any prompt change is released","ok":false,"why":"Repeated runs measure sampling noise. They leave the bias from forty selection decisions in place."},
+{"t":"Drop the held-out set and decide releases from production samples scored after deployment","ok":false,"why":"That moves detection until after users are affected, when a fresh offline set would serve as the gate."},
+{"t":"Make the held-out set ten times larger and keep running it after every prompt edit","ok":false,"why":"A larger set is harder to overfit but is still being used to select edits, so the bias would build again."}
+],
+"takeaway":"Once you select on a set, it is no longer held out.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"release criteria include latency and cost limits","difficulty":"medium",
+"stem":"A voice-ordering assistant's release gate checks only order accuracy. A candidate that raises effort passes at 97% against 95%, but in staging its replies arrive after 6 seconds instead of 2, callers hang up, and cost per call doubles. Which TWO additions to the release criteria fit? (Select TWO.)",
+"options":[
+{"t":"A response-time limit at a high percentile, measured on the same evaluation runs","ok":true,"why":"Callers hang up on slow replies, so latency is a success criterion. A percentile limit catches the slow tail an average hides."},
+{"t":"A ceiling on cost per completed call, agreed with the business before comparing versions","ok":true,"why":"Doubled cost should be a stated trade-off decided in advance, not discovered after accuracy alone approves a release."},
+{"t":"A higher accuracy bar of 99%, so that only clearly superior candidates can be released","ok":false,"why":"A stricter accuracy bar still says nothing about how long callers wait or what each call costs."},
+{"t":"A requirement that every candidate use the same effort level as the current production version","ok":false,"why":"This forbids a lever instead of measuring its effects. Another change could be slow at the same effort."},
+{"t":"A judge score for how thorough each reply is, with longer explanations rated more highly","ok":false,"why":"Rewarding length would push replies to be even slower, which works against the observed problem."}
+],
+"takeaway":"Release criteria should cover every dimension users and the business care about.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.1","angle":"write capability cases before building the new feature","difficulty":"easy",
+"stem":"A library system's assistant is about to gain a new skill: renewing loans on a patron's behalf. Product and engineering disagree about what should happen with overdue or reserved books. No code or prompt exists yet. How should the developer begin the evaluation work?",
+"options":[
+{"t":"Build the feature, collect a month of real conversations, then write cases from them","ok":false,"why":"Real traffic is valuable later, but the disagreement would be settled by whatever got built, with patrons exposed meanwhile."},
+{"t":"Write cases with expected outcomes now, including overdue and reserved books, and agree them","ok":true,"why":"Concrete cases force the open product decisions and give the build a clear target that will not be bent to fit it."},
+{"t":"Reuse the existing search and catalog suite, adding renewal cases once the feature is stable","ok":false,"why":"The existing suite cannot show whether renewal works, and waiting leaves the disputed rules undefined."},
+{"t":"Generate several hundred synthetic renewal requests and record whatever the prototype does","ok":false,"why":"Recording current behavior as expected gives no standard, because nobody has decided what is correct."}
+],
+"takeaway":"Writing eval cases first turns vague requirements into decisions.",
+"source":"Exam guide"
+},
+{
+"objective":"5.1","angle":"incomplete grading of multi-part requirement passes partial work","difficulty":"hard",
+"stem":"An agent that onboards new employees must create an account, assign a laptop and enroll payroll. Its eval marks a run as passed if the account exists. It scores 99%, yet HR finds payroll missing for one hire in eight. The team wants to compare prompt versions by which gets closer to full completion. What grading fits?",
+"options":[
+{"t":"Pass only when all three records exist, and report a single pass or fail for each run","ok":false,"why":"This is right for a release gate, but it hides how close versions get, which the team wants to compare."},
+{"t":"Score each of the three records separately, and require all three for a run to count as complete","ok":true,"why":"Component scores show progress and which step drops, while the completion rule still reflects what HR needs."},
+{"t":"Keep the account check, and add a judge that rates how complete the final summary sounds","ok":false,"why":"The summary is the agent's claim. Payroll state can be read directly and may differ from what it says."},
+{"t":"Average the three checks into one score and ship any version whose average is above 90%","ok":false,"why":"A 90% average can leave payroll missing for many hires, which is the very failure at issue."}
+],
+"takeaway":"Check every required outcome, and report both the parts and full completion.",
+"source":"Exam guide"
+}
+]

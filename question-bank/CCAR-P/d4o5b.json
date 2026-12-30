@@ -1,0 +1,183 @@
+[
+{"objective":"4.5","angle":"Early constraint lost after history compaction","difficulty":"medium",
+"stem":"A coding agent runs for hours on a billing service. The user said at the start, 'never change the public API.' Late in the run it renamed a public method. The transcript shows a compaction shortly before, and the summary lists progress and open tasks but omits that rule. Which TWO changes best prevent a repeat? (Select TWO.)",
+"options":[
+{"t":"Keep standing constraints in the project instructions file so they survive compaction","ok":true,"why":"The rule lived only in conversation history, which was summarized. A persistent instructions file is reloaded rather than left to the summary."},
+{"t":"Add a CI check that fails the build when public method signatures change","ok":true,"why":"It catches a breaking rename whether or not the agent still holds the rule, which protects the API independently of context."},
+{"t":"Move the agent to a higher model tier so that it remembers early instructions for longer","ok":false,"why":"The rule was removed from context by summarization. No model can follow text that it no longer receives."},
+{"t":"Disable compaction so that the complete history stays in context for the whole run","ok":false,"why":"An hours-long run would eventually exhaust the context window, trading one failure for a harder stop."},
+{"t":"Ask the user to repeat important rules every few turns during long coding sessions","ok":false,"why":"This depends on a person noticing when to repeat, and the gap appeared without any visible warning."}
+],
+"takeaway":"Put rules that must outlive summarization in persistent instructions, not only in chat.",
+"source":"https://code.claude.com/docs/en/memory"},
+
+{"objective":"4.5","angle":"Inconsistent behavior from two contradictory prompt rules","difficulty":"medium",
+"stem":"A support bot offers goodwill credits on some late-delivery complaints and refuses on similar ones. Inputs and context are comparable in both groups. The system prompt, edited by three teams, says in one place 'offer a credit for late orders' and elsewhere 'never offer compensation without a manager.' What is the root cause and best fix?",
+"options":[
+{"t":"Sampling variance; lower randomness settings until similar complaints receive identical replies","ok":false,"why":"Sampling settings cannot guarantee identical output, and the conflicting rules would still leave the correct behavior undefined."},
+{"t":"Weak emphasis; repeat the manager rule in capital letters near the end of the prompt","ok":false,"why":"Emphasis keeps both rules in place and guesses which one the business wants, leaving the contradiction for the model."},
+{"t":"Model mismatch; a higher tier will infer which of the two instructions should take priority","ok":false,"why":"Neither rule states priority, so even a stronger model would be guessing at a business policy."},
+{"t":"Conflicting instructions; agree one credit policy with its conditions and remove the other","ok":true,"why":"Similar inputs splitting both ways matches two opposing rules. One agreed policy removes the ambiguity at its source."}
+],
+"takeaway":"Behavior that flips on similar inputs often means the prompt contains two competing rules.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"},
+
+{"objective":"4.5","angle":"Upstream MCP server changed units without notice","difficulty":"medium",
+"stem":"A finance assistant began reporting invoice totals 100 times too high on Tuesday. Prompt and model are unchanged. The traces below compare the same invoice before and after. The payments team upgraded their MCP server on Monday night. What is the best corrective action?",
+"exhibit":{"title":"Same invoice, two days","lang":"text","code":"Mon tool_result: {\"id\":\"INV-88\",\"total\":412.50}\nMon answer:      \"Total is $412.50\"\nTue tool_result: {\"id\":\"INV-88\",\"total\":41250}\nTue answer:      \"Total is $41,250\""},
+"options":[
+{"t":"Add a system prompt rule to divide totals by 100 whenever a figure looks unusually large","ok":false,"why":"A size-based guess would corrupt genuinely large invoices and leaves the changed contract undocumented and unchecked."},
+{"t":"Restore an explicit unit contract at the tool boundary, such as a currency-unit field, and test it","ok":true,"why":"The tool output changed from dollars to cents. Making units explicit and testing the contract fixes it and catches recurrences."},
+{"t":"Add an output check that blocks any answer mentioning an amount above a set threshold","ok":false,"why":"It blocks legitimate large invoices and only hides the symptom; smaller totals would still be wrong by a factor of 100."},
+{"t":"Upgrade the model tier so it notices that the figure is implausible for this vendor","ok":false,"why":"The model has no dependable basis for judging plausibility, and the fault is in the data it was handed."}
+],
+"takeaway":"A sudden shift with unchanged prompt and model points to the tools feeding the model.",
+"source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+
+{"objective":"4.5","angle":"Tool results split across messages cause request rejection","difficulty":"easy",
+"stem":"A custom agent loop works when Claude calls one tool. When Claude calls two tools in one turn, the next request fails with a 400 error. The code executes each tool and appends a separate user message for each result. What is the fix?",
+"options":[
+{"t":"Disable parallel tool use so that Claude can request no more than one tool in each turn","ok":false,"why":"This avoids the failing path but gives up parallel calls and leaves the harness unable to handle them."},
+{"t":"Retry the failed request with exponential backoff until the API accepts the second result","ok":false,"why":"A 400 means the request itself is invalid, so sending it unchanged will fail the same way."},
+{"t":"Return all tool results for that turn together in a single user message with matching IDs","ok":true,"why":"Every tool use in the assistant turn needs its result in the next user message. Splitting them breaks that structure."},
+{"t":"Add a prompt instruction telling Claude to wait for each result before calling again","ok":false,"why":"The defect is in how the harness builds messages, which a prompt instruction does not change."}
+],
+"takeaway":"All tool results from one assistant turn belong in one user message.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+
+{"objective":"4.5","angle":"Failure onset matches retrieval pipeline change date","difficulty":"medium",
+"stem":"A field-service assistant's answer accuracy fell from 92% to 71% on June 3. The model ID and system prompt have not changed since April. On June 3 the team re-embedded manuals with a new chunk size. Question volume and topics are steady. What should the architect check first?",
+"options":[
+{"t":"Whether the model ID was silently updated to newer weights around the start of June","ok":false,"why":"A model ID is a pinned snapshot. There is also a known pipeline change on the exact day accuracy fell."},
+{"t":"Whether users have started to phrase their questions in ways the prompt did not expect","ok":false,"why":"Volume and topics are steady, and a gradual change in phrasing would not explain a one-day drop."},
+{"t":"Whether raising the effort setting recovers accuracy on a sample of the failing questions","ok":false,"why":"This tries a remedy before locating the fault, and nothing suggests reasoning depth changed on June 3."},
+{"t":"Whether retrieved chunks for failing questions still contain the passage that answers them","ok":true,"why":"The drop coincides with re-chunking, so comparing retrieved passages against the needed evidence tests that cause directly."}
+],
+"takeaway":"Line up the failure onset with the change log, then inspect the changed stage first.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"4.5","angle":"Orchestrator reports success despite a failed subagent","difficulty":"hard",
+"stem":"An orchestrator assigns a security scan, a license check and a test run to three subagents, then reports release readiness. It reported 'all checks passed'. The replies it received are shown. What change best prevents this?",
+"exhibit":{"title":"Subagent replies","lang":"text","code":"scan:    'Scan finished. No critical findings.'\nlicense: 'I reviewed the manifest. The license database\n          did not respond, so I noted the package list\n          for later. Overall the manifest looks tidy.'\ntests:   'All 412 tests passed.'"},
+"options":[
+{"t":"Require each subagent to return a status field, and have code block 'ready' unless all pass","ok":true,"why":"A failure buried in prose was lost in synthesis. A structured status checked by code cannot be summarized away."},
+{"t":"Instruct the orchestrator to read each subagent reply carefully before declaring readiness","ok":false,"why":"The reply was already in its context. Asking for care gives no dependable gate for a release decision."},
+{"t":"Have each subagent retry its task several times before it returns any reply to the parent","ok":false,"why":"Retries may help a brief outage, but a persistent one still produces a prose failure that can be overlooked."},
+{"t":"Merge the three checks into a single agent so no results are passed between contexts","ok":false,"why":"One agent can still misreport a failed step, and this discards the isolation without adding any gate."}
+],
+"takeaway":"Gate high-stakes synthesis on structured statuses checked by code, not on prose summaries.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"4.5","angle":"Language-specific failures traced to wrong-language retrieval","difficulty":"medium",
+"stem":"A warranty assistant is accurate in English but often wrong for French customers. French manuals are indexed and differ legally from English ones. Traces for failing French questions show mostly English passages, summarized correctly into French. What is the most direct fix?",
+"options":[
+{"t":"Add a French system prompt so that the model reasons in French about warranty terms","ok":false,"why":"The model already answers in French and reads its passages correctly. The passages themselves apply to the wrong market."},
+{"t":"Translate the English answers with a second model call that specializes in legal French","ok":false,"why":"A polished translation of English warranty terms still states terms that do not apply to French customers."},
+{"t":"Filter retrieval by the customer's market and language so French passages are returned","ok":true,"why":"Traces show the wrong documents reaching the model. A metadata filter puts the legally applicable French text into context."},
+{"t":"Fine-tune the answer style with French examples taken from past support transcripts","ok":false,"why":"Style examples do not change which documents are retrieved, so the legal content would remain English."}
+],
+"takeaway":"When only one segment fails, check what retrieval returns for that segment.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/search-results"},
+
+{"objective":"4.5","angle":"Outputs copy specific values from the single example","difficulty":"medium",
+"stem":"A tool drafts property listings from structured records. Many drafts mention 'a sunny south-facing balcony' even when the record shows no balcony. No retrieval is used. The system prompt contains one example listing, which features exactly that balcony. What is the best fix?",
+"options":[
+{"t":"Add an output filter that deletes any sentence that mentions a balcony from each draft","ok":false,"why":"It removes true balcony features too and leaves other details from the example free to leak into drafts."},
+{"t":"Use several varied examples and state that features must come only from the record","ok":true,"why":"One example is being treated as a template. Variety plus a grounding rule shows what is pattern and what is data."},
+{"t":"Route drafting to a higher model tier so invented features appear less often","ok":false,"why":"The prompt is supplying the phrase. Changing tiers leaves the misleading single example in place."},
+{"t":"Include more fields in each record, such as an explicit false value for balcony","ok":false,"why":"Explicit negatives help one field, but other details in the lone example could still be copied into listings."}
+],
+"takeaway":"A single detailed example can be copied literally; vary examples and state what must come from input.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"4.5","angle":"pause_turn treated as a finished answer","difficulty":"easy",
+"stem":"A market analysis app uses a server-side web search tool. Some long research requests show the user a half-finished answer. No errors are logged. Those responses have stop_reason 'pause_turn'. What should the application do?",
+"options":[
+{"t":"Raise max_tokens substantially so that the model has room to finish writing the answer","ok":false,"why":"The stop reason is not max_tokens. The server tool loop paused, so more output room does not resume it."},
+{"t":"Discard the response and send the original question again as a completely new request","ok":false,"why":"Restarting throws away the searches already done and may pause at the same point again."},
+{"t":"Show the partial answer with a notice that the research could not be fully completed","ok":false,"why":"The work can be continued, so presenting it as final gives up a result that is available."},
+{"t":"Send the assistant content back in a follow-up request so the model can continue","ok":true,"why":"pause_turn means the server tool loop hit its iteration limit. Returning the content lets the turn resume."}
+],
+"takeaway":"pause_turn is a request to continue, not a completed response.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"4.5","angle":"Replaying one captured request to size intermittent failure","difficulty":"hard",
+"stem":"An order agent picks the wrong warehouse on about 3 in 100 requests. The team has the full captured request for one failure, including prompt, tools and history. Engineers propose competing fixes. Before changing anything, what is the most informative first step?",
+"options":[
+{"t":"Replay that exact request many times and record how often the wrong warehouse is chosen","ok":true,"why":"It shows whether this context reliably provokes the error or does so rarely, and gives a baseline to test fixes against."},
+{"t":"Replay it once and, if the warehouse is now correct, close the issue as a transient fault","ok":false,"why":"A single correct run is expected for an intermittent error and says nothing about how often it recurs."},
+{"t":"Apply the most plausible fix and watch the production error rate over the following week","ok":false,"why":"At 3 percent, a week of mixed traffic is a slow and noisy signal, and there is no controlled baseline."},
+{"t":"Replay the request on a higher model tier and switch tiers if that single run succeeds","ok":false,"why":"One success on any model is weak evidence, and it skips finding what in this context triggers the choice."}
+],
+"takeaway":"Measure how often a captured request fails before judging any fix for it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.5","angle":"Manually supplying gold passage to isolate the stage","difficulty":"medium",
+"stem":"A benefits assistant answers 40 test questions wrongly. The team cannot tell whether the model misreads policy text or never receives the right text. They know which passage answers each question. Which experiment best separates the two causes?",
+"options":[
+{"t":"Run the 40 questions on a higher model tier with the current retrieval and compare accuracy","ok":false,"why":"If the right text never arrives, any model will fail, and a partial gain would not say which stage is broken."},
+{"t":"Run the 40 questions with the known passage placed in context, and compare the results","ok":true,"why":"Fixing the context isolates generation. Success implicates retrieval, while continued failure implicates how the model reads."},
+{"t":"Double the number of retrieved chunks for all 40 questions and measure the change in accuracy","ok":false,"why":"This changes retrieval without confirming the passage arrives, and added noise can affect generation at the same time."},
+{"t":"Ask an LLM judge to rate how relevant each retrieved chunk is to its question","ok":false,"why":"Judge relevance is indirect. The team already knows the answering passages and can test the model with them."}
+],
+"takeaway":"Hold the context fixed at the known-good passage to separate generation from retrieval.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"4.5","angle":"Invented identifier for a required tool parameter","difficulty":"hard",
+"stem":"A support agent calls cancel_subscription with IDs that do not exist. In each failing trace the user never gave an ID, and no lookup was run. The tool definition is shown, and a find_subscription tool also exists. What fix targets the cause?",
+"exhibit":{"title":"Tool definition","lang":"json","code":"{\"name\": \"cancel_subscription\",\n \"strict\": true,\n \"input_schema\": {\n   \"type\": \"object\",\n   \"properties\": {\n     \"subscription_id\":\n       {\"type\": \"string\", \"description\": \"ID\"}},\n   \"required\": [\"subscription_id\"],\n   \"additionalProperties\": false}}"},
+"options":[
+{"t":"Add a regular expression to the schema so that only well-formed subscription IDs are accepted","ok":false,"why":"A pattern constrains the shape, and an invented ID can match it while still referring to nothing."},
+{"t":"Have the tool return a detailed error for unknown IDs so the model can try another value","ok":false,"why":"Useful as a safety net, but it reacts after a guess, and trying other values can hit a real customer's record."},
+{"t":"Describe the parameter as an ID from find_subscription or the user, to be looked up or asked","ok":true,"why":"A required field with a bare description invites a guess. Naming the legitimate sources tells the model what to do."},
+{"t":"Make the ID optional and let the tool cancel the most recent subscription when it is missing","ok":false,"why":"A silent default on an irreversible action risks cancelling the wrong subscription without the user knowing."}
+],
+"takeaway":"Say where an argument must come from, or the model may fill a required field by guessing.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"4.5","angle":"Safety refusal misread as an outage and retried","difficulty":"easy",
+"stem":"An alert fires for 'model returning empty answers'. The retry handler resends the same request to the same model five times, and each attempt returns HTTP 200 with stop_reason 'refusal'. What should the architect conclude and change?",
+"options":[
+{"t":"The API is overloaded; lengthen the backoff so later attempts have a better chance","ok":false,"why":"Overload appears as an error status, not a successful response carrying a refusal stop reason."},
+{"t":"The response was truncated; raise the output limit before the handler retries it","ok":false,"why":"Truncation reports max_tokens or a context window stop reason, not a refusal."},
+{"t":"The prompt exceeded the context window; trim older turns and then resend the request","ok":false,"why":"A context overflow is reported differently, and trimming is not what this stop reason calls for."},
+{"t":"The request is being declined; stop retrying it, read stop_details and handle that path","ok":true,"why":"A refusal is a deliberate outcome, and repeating the same request on the same model repeats it."}
+],
+"takeaway":"A refusal is not a transient fault; branch on stop_reason instead of retrying.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"4.5","angle":"Stale stored memory overrides current user situation","difficulty":"hard",
+"stem":"A travel agent with a memory tool keeps booking aisle seats for a user who now asks for window seats. Today's session began without a stated preference. The trace shows it read a memory note, 'prefers aisle', written eight months ago. The user's later correction was followed but never saved. What is the best fix?",
+"options":[
+{"t":"Have the agent update dated memory notes when users correct or change a preference","ok":true,"why":"The stale note caused the booking and the correction was lost. Writing updates with dates keeps memory current."},
+{"t":"Delete the memory tool so each session starts clean and no outdated notes can mislead","ok":false,"why":"It removes this stale note but also every useful preference, and users would repeat themselves each time."},
+{"t":"Tell the agent to ignore memory notes and rely only on what the user says today","ok":false,"why":"The user stated nothing today at the start, so ignoring memory removes the feature instead of repairing it."},
+{"t":"Raise the model tier so the agent better weighs old notes against recent context","ok":false,"why":"At booking time there was no recent context to weigh, because the earlier correction was never stored."}
+],
+"takeaway":"Persistent memory needs a path for updates, or old facts keep steering new sessions.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"},
+
+{"objective":"4.5","angle":"Repeated searches because pagination is not signalled","difficulty":"hard",
+"stem":"A procurement agent often reaches its turn limit. The needed supplier exists but is not among the rows returned. The trace is shown. What should change?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"turn 3 search_suppliers(q='valves')\n  -> [20 rows: S001..S020]\nturn 4 search_suppliers(q='valves')\n  -> [20 rows: S001..S020]\nturn 5 search_suppliers(q='valves')\n  -> [20 rows: S001..S020]\n... tool inputs accepted: q (string)"},
+"options":[
+{"t":"Raise the turn limit so the agent has more attempts to find the supplier it needs","ok":false,"why":"Identical calls return identical rows, so extra turns only add cost before the same failure."},
+{"t":"Return the total count and a next-page parameter, with filters to narrow the search","ok":true,"why":"The agent cannot tell there is more or how to reach it. The tool response and inputs must expose that."},
+{"t":"Add a prompt rule that forbids calling the same tool twice with identical arguments","ok":false,"why":"It stops the loop but leaves the needed supplier unreachable, so the task still fails."},
+{"t":"Return every matching supplier in one response so that nothing can ever be missed","ok":false,"why":"Unbounded results can flood the context window; paging and filtering reach the row without that cost."}
+],
+"takeaway":"Repeated identical calls often mean the tool never told the agent how to get further.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+
+{"objective":"4.5","angle":"Recognizing harness defects rather than model behavior","difficulty":"medium",
+"stem":"A team labels every agent failure 'the model's fault'. The architect reviews five traces to find defects in the application code that drives the loop. Which TWO traces show such a defect? (Select TWO.)",
+"options":[
+{"t":"The model chose a search tool for a question that its context could already answer","ok":false,"why":"This is a tool selection choice by the model, shaped by prompt and descriptions, not by loop code."},
+{"t":"A request was rejected because a tool call's ID had no matching result in the next message","ok":true,"why":"The application builds the messages, so a missing or mismatched result is a defect in the loop."},
+{"t":"The model stated a delivery date that did not appear in the tool result it had received","ok":false,"why":"The data reached the model intact and it added an unsupported claim, which is a generation fault."},
+{"t":"A response stopped for tool use, and the program displayed its text as the final answer","ok":true,"why":"The loop should have executed the tool and continued. Ignoring the stop reason is a code error."},
+{"t":"The model asked the user to confirm an address that was already listed in its context","ok":false,"why":"This is model behavior, possibly prompted by instructions, and no loop mechanics have failed."}
+],
+"takeaway":"Check message construction and stop_reason handling before blaming the model.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"}
+]

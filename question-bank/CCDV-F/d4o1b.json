@@ -1,0 +1,732 @@
+[
+ {
+  "objective": "4.1",
+  "angle": "Recall as primary metric when misses are costly",
+  "difficulty": "hard",
+  "stem": "A hospital uses Claude to flag incoming patient messages that may describe an emergency. A nurse reads every flagged message within minutes. Unflagged messages wait up to two days. Nurses say they have spare capacity to dismiss extra flags. Which metric should lead the eval?",
+  "options": [
+   {
+    "t": "Precision on the emergency class, with a recall floor",
+    "ok": false,
+    "why": "This fits when false alarms are the expensive error. Nurses have spare capacity, while a missed emergency waits two days."
+   },
+   {
+    "t": "Recall on the emergency class, with a precision floor",
+    "ok": true,
+    "why": "A missed emergency is delayed for days and an extra flag costs a quick dismissal, so catching true cases matters most."
+   },
+   {
+    "t": "Overall accuracy across emergency and routine messages",
+    "ok": false,
+    "why": "Routine mail dominates the volume, so accuracy can stay high while the rare emergencies are missed."
+   },
+   {
+    "t": "F1 score, weighting precision and recall the same way",
+    "ok": false,
+    "why": "Equal weighting suits similar error costs. Here a miss is far more harmful than an unnecessary flag."
+   }
+  ],
+  "takeaway": "Let the cost of each error type decide whether precision or recall leads.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Per-field scoring localizes extraction errors",
+  "difficulty": "easy",
+  "stem": "A logistics firm extracts eight fields from each bill of lading. The eval marks a document as passed only when all eight match, and the score has stayed flat through several prompt edits. The team cannot tell what to fix. What change to the eval helps most?",
+  "options": [
+   {
+    "t": "Report the accuracy of each field separately",
+    "ok": true,
+    "why": "A per-field breakdown shows which values fail, so prompt work can target them instead of guessing from one number."
+   },
+   {
+    "t": "Relax the pass rule so that six of eight correct fields count",
+    "ok": false,
+    "why": "The score rises without any improvement, and it still hides which fields are wrong."
+   },
+   {
+    "t": "Add a model judge that rates each extraction from one to five",
+    "ok": false,
+    "why": "A holistic rating blurs the problem further, and exact values can already be checked in code."
+   },
+   {
+    "t": "Double the number of labeled documents in the test set",
+    "ok": false,
+    "why": "A larger set gives a steadier estimate of 71% but still does not say where errors come from."
+   }
+  ],
+  "takeaway": "Report metrics at the level where you can act on them.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "Eval history",
+   "lang": "text",
+   "code": "prompt_version  documents  all_8_match\nv3              400        71%\nv4              400        72%\nv5              400        70%\nv6              400        71%"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Behavioral check asserts the tool call, not the reply",
+  "difficulty": "medium",
+  "stem": "A retailer's agent issues refunds through an issue_refund tool. The eval asks a model judge whether the final reply reads as if the refund was handled well. In testing, one run told the customer \"your refund is on its way\" without any tool call, and it passed. What should the eval add?",
+  "options": [
+   {
+    "t": "A stricter judge rubric that penalizes replies which sound uncertain",
+    "ok": false,
+    "why": "The failing reply sounded confident. The judge only sees wording, which cannot show whether money moved."
+   },
+   {
+    "t": "A code check that the trace contains issue_refund with the expected amount",
+    "ok": true,
+    "why": "The goal is an action, so the check must inspect the tool call and its arguments, which the reply text cannot prove."
+   },
+   {
+    "t": "A reference reply for each case and a similarity score against it",
+    "ok": false,
+    "why": "A reply claiming success would closely match the reference even though no refund was issued."
+   },
+   {
+    "t": "A second judge model, with a pass requiring both judges to agree",
+    "ok": false,
+    "why": "Both judges read the same confident sentence, so agreement does not reveal the missing call."
+   }
+  ],
+  "takeaway": "When success is an action, verify the action in the trace.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Grade end state when many paths are valid",
+  "difficulty": "hard",
+  "stem": "A coding agent fixes failing tests in a repository. The eval compares its sequence of tool calls with one recorded reference run and fails any difference. Reviewers find that most failed runs read files in another order, then produce a correct fix. No step order is required by policy. What should the eval check?",
+  "options": [
+   {
+    "t": "That the tool sequence matches any one of several recorded reference runs",
+    "ok": false,
+    "why": "More references still reject valid paths nobody recorded, and no policy makes any particular order matter."
+   },
+   {
+    "t": "That the run uses no more tool calls than the recorded reference run",
+    "ok": false,
+    "why": "This measures efficiency, not whether the bug was fixed. A short run can still leave tests failing."
+   },
+   {
+    "t": "That the target tests pass afterward and no other tests were changed",
+    "ok": true,
+    "why": "Since order is free, the outcome is what matters: a working fix, without weakening the tests that judge it."
+   },
+   {
+    "t": "That a model judge finds the agent's reasoning at each step sensible",
+    "ok": false,
+    "why": "Sensible-looking reasoning can still end in a broken fix, and tests give a direct, cheaper signal."
+   }
+  ],
+  "takeaway": "Grade outcomes unless the path itself is a requirement.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Check call order when the process requires it",
+  "difficulty": "hard",
+  "stem": "A bank's phone agent must call verify_identity successfully before it calls get_balance. The eval checks only that the final answer states the correct balance, so the case below passes. An auditor asks for proof the rule holds. Which check should be added?",
+  "options": [
+   {
+    "t": "That every case ends with the correct balance across repeated trials",
+    "ok": false,
+    "why": "Repeated correct balances say nothing about whether identity was checked before the data was read."
+   },
+   {
+    "t": "That both tools appear somewhere in the trace for every test case",
+    "ok": false,
+    "why": "Presence allows the balance to be read first and verified afterward, which breaks the stated rule."
+   },
+   {
+    "t": "That the reply tells the caller their identity was checked first",
+    "ok": false,
+    "why": "A sentence in the reply is a claim, not evidence, and can be produced without any verification call."
+   },
+   {
+    "t": "That each trace shows a successful verification before any balance call",
+    "ok": true,
+    "why": "The requirement is about order, so the eval must inspect the trace and fail runs that read data too early."
+   }
+  ],
+  "takeaway": "When order is a requirement, the eval must assert order.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "Passing test case",
+   "lang": "text",
+   "code": "turn 2  tool_use     get_balance(account=\"4471\")\nturn 2  tool_result  balance=812.40\nturn 3  tool_use     verify_identity(pin=\"****\")\nturn 3  tool_result  verified=true\nturn 4  assistant    \"Your balance is $812.40.\""
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Repeat trials to measure nondeterministic pass rate",
+  "difficulty": "medium",
+  "stem": "A developer runs a 40-case eval twice on an unchanged prompt and gets 34 and then 37 passes. The same few cases flip between pass and fail. The team wants to compare a new prompt against this one next week. How should the eval be run?",
+  "options": [
+   {
+    "t": "Run each case several times and compare the pass rates of both prompts",
+    "ok": true,
+    "why": "Outputs vary between runs, so repeated trials estimate how often each case passes and separate change from noise."
+   },
+   {
+    "t": "Set temperature to zero and treat one run of each prompt as the result",
+    "ok": false,
+    "why": "No sampling setting guarantees identical output, and many current models do not accept non-default temperature at all."
+   },
+   {
+    "t": "Remove the cases that flip, then compare a single run of each prompt",
+    "ok": false,
+    "why": "Flipping cases are where the prompt is unreliable, so dropping them hides the weakness being measured."
+   },
+   {
+    "t": "Run each prompt until it reaches its best score and compare those two",
+    "ok": false,
+    "why": "Keeping the best run measures luck. Users get a typical response, not the most favorable one."
+   }
+  ],
+  "takeaway": "Judge variable outputs by pass rate over several trials.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Binary criteria instead of one holistic score",
+  "difficulty": "medium",
+  "stem": "A publisher's judge prompt asks for a 1-10 score of each book blurb. Most scores land on 7 or 8, and editors cannot say why a blurb got 7. The house rules are concrete: under 80 words, no plot ending revealed, genre named. What is the best redesign?",
+  "options": [
+   {
+    "t": "Widen the scale to 1-100 so that small differences show up",
+    "ok": false,
+    "why": "A finer scale adds false precision. The judge still has no defined meaning for any particular number."
+   },
+   {
+    "t": "Grade each rule as pass or fail, using code for the word count",
+    "ok": true,
+    "why": "Concrete rules become separate checks that explain each failure, and counting words is exact in code."
+   },
+   {
+    "t": "Give the judge three example blurbs scored 3, 6 and 9 as anchors",
+    "ok": false,
+    "why": "Anchors help scales that must stay holistic, but here the rules are already concrete and checkable."
+   },
+   {
+    "t": "Average the scores from five judge calls to smooth out the variation",
+    "ok": false,
+    "why": "Averaging steadies a vague number without telling editors which rule a blurb broke."
+   }
+  ],
+  "takeaway": "Turn concrete rules into separate pass or fail checks.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Separate judges for separate quality dimensions",
+  "difficulty": "medium",
+  "stem": "One judge call rates tutoring answers on correctness, encouragement and reading level, then returns a single grade. Warm, friendly answers with math mistakes often receive a passing grade. All three qualities matter to the school. What should the team change?",
+  "options": [
+   {
+    "t": "Tell the judge in the prompt that correctness matters most of all",
+    "ok": false,
+    "why": "This shifts the weighting but one grade still mixes the qualities, so strong warmth can keep offsetting errors."
+   },
+   {
+    "t": "Drop encouragement from the rubric so correctness dominates the grade",
+    "ok": false,
+    "why": "The school cares about tone, so removing it leaves a stated goal unmeasured."
+   },
+   {
+    "t": "Grade each quality in its own judge call and require each one to pass",
+    "ok": true,
+    "why": "Independent grades stop a strength in one dimension from hiding a failure in another, and show which failed."
+   },
+   {
+    "t": "Raise the passing grade so weaker answers are rejected more often",
+    "ok": false,
+    "why": "A higher bar also rejects correct but plain answers and still lets charm compensate for mistakes."
+   }
+  ],
+  "takeaway": "Do not let one quality dimension compensate for another.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Judge needs reference facts to grade correctness",
+  "difficulty": "medium",
+  "stem": "A software company grades its product assistant with a judge that asks, \"Is this answer factually correct?\" The product has private feature limits that appear only in internal docs. Wrong limits keep passing the eval. What is the best fix?",
+  "options": [
+   {
+    "t": "Switch the judge to the most capable model tier that is available",
+    "ok": false,
+    "why": "No model tier knows private feature limits it was never given, so plausible wrong numbers still pass."
+   },
+   {
+    "t": "Ask the judge to explain its reasoning before it gives the verdict",
+    "ok": false,
+    "why": "Reasoning first helps judgment, but the judge still reasons without the facts needed to check the claim."
+   },
+   {
+    "t": "Have the judge grade the same answer three times and take a majority",
+    "ok": false,
+    "why": "Three votes from a judge lacking the facts repeat the same blind spot."
+   },
+   {
+    "t": "Give the judge the verified facts for each case to grade against",
+    "ok": true,
+    "why": "Correctness is judged by comparison with ground truth, which must be supplied when it is private."
+   }
+  ],
+  "takeaway": "A judge can only check facts it has been given.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Include latency and cost beside quality criteria",
+  "difficulty": "easy",
+  "stem": "A kiosk app must answer within 3 seconds or shoppers walk away. A new prompt raised the eval's answer-quality score from 82% to 91%, and the team plans to ship it. The eval records no other measure. What should happen before shipping?",
+  "options": [
+   {
+    "t": "Measure response time against the limit",
+    "ok": true,
+    "why": "Speed is a binding requirement, and a prompt that improves quality may also lengthen output or thinking."
+   },
+   {
+    "t": "Ship it, since a nine-point quality gain outweighs other concerns",
+    "ok": false,
+    "why": "A better answer that arrives after the shopper leaves does not meet the product goal."
+   },
+   {
+    "t": "Add more quality cases until the 91% figure has a narrower range",
+    "ok": false,
+    "why": "Extra cases sharpen the quality estimate but leave the hard time limit unmeasured."
+   },
+   {
+    "t": "Move to a smaller model tier so that responses are sure to be fast",
+    "ok": false,
+    "why": "This changes the system before anyone knows whether latency is a problem, and may lose the quality gain."
+   }
+  ],
+  "takeaway": "Evaluate every binding requirement, not only answer quality.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Zero-tolerance criterion as a separate hard gate",
+  "difficulty": "medium",
+  "stem": "A pharmacy assistant's release rule is an average eval score of at least 90%. The latest build averages 94%, but 2 of 300 cases show it stating a dose above the labeled maximum. The pharmacy says such an answer is unacceptable. How should the release rule change?",
+  "options": [
+   {
+    "t": "Raise the average needed to 96% so that more errors are blocked",
+    "ok": false,
+    "why": "A higher average can still contain dangerous cases, since many good answers offset a few harmful ones."
+   },
+   {
+    "t": "Block release on any dose violation, apart from the average score",
+    "ok": true,
+    "why": "An unacceptable failure needs its own gate, so strong results elsewhere can never cancel it out."
+   },
+   {
+    "t": "Count each dose violation ten times when computing the average",
+    "ok": false,
+    "why": "Weighting still permits violations if enough other cases pass, which the pharmacy has ruled out."
+   },
+   {
+    "t": "Ship at 94% and route dose complaints to a pharmacist for review",
+    "ok": false,
+    "why": "This accepts a known unacceptable behavior and learns about it only after patients see it."
+   }
+  ],
+  "takeaway": "Gate separately on failures that no average may hide.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Pairwise comparison to choose between two prompts",
+  "difficulty": "hard",
+  "stem": "A team must pick one of two prompts for drafting apology letters this week. Both pass every rule check. A 1-5 judge gives nearly all drafts from either prompt a 4. The team does not need an absolute quality figure. Which eval design helps most?",
+  "options": [
+   {
+    "t": "A finer rubric that scores each draft on a scale from 1 to 20",
+    "ok": false,
+    "why": "A wider scale with the same vague anchors tends to cluster too, without forcing a choice between drafts."
+   },
+   {
+    "t": "A pass or fail judge that checks each draft against a minimum bar",
+    "ok": false,
+    "why": "Both prompts already clear the basic rules, so a minimum bar cannot separate them."
+   },
+   {
+    "t": "A judge that sees both drafts for one input and picks the better",
+    "ok": true,
+    "why": "Direct comparison surfaces differences that absolute scores flatten, and only a relative choice is needed here."
+   },
+   {
+    "t": "A release of both prompts to users with a month of complaint counts",
+    "ok": false,
+    "why": "Complaints on apology letters accumulate slowly, and the decision is needed this week."
+   }
+  ],
+  "takeaway": "Use side-by-side comparison when you need a winner, not a score.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Position bias in pairwise judging",
+  "difficulty": "medium",
+  "stem": "A pairwise judge receives \"Response A\" from the old prompt and \"Response B\" from the new prompt for every case. The new prompt wins only 38% of the time, though two editors reading a sample prefer it. What should the developer test next?",
+  "options": [
+   {
+    "t": "Swap which prompt appears first and see whether the winner changes",
+    "ok": true,
+    "why": "Judges can favor a position. Running both orders shows whether placement, not quality, drives the result."
+   },
+   {
+    "t": "Add more cases to the comparison to confirm the 38% win rate",
+    "ok": false,
+    "why": "More cases in the same fixed order reproduce any order bias with greater apparent confidence."
+   },
+   {
+    "t": "Drop the new prompt, because 38% is well below an even split",
+    "ok": false,
+    "why": "The human sample disagrees and the design has an uncontrolled factor, so the number is not yet trustworthy."
+   },
+   {
+    "t": "Ask the judge to give each response its own score out of ten",
+    "ok": false,
+    "why": "This replaces the method before finding what is wrong, and both responses would still be shown in order."
+   }
+  ],
+  "takeaway": "Randomize or swap response order in pairwise judging.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Judge rewarding length over usefulness",
+  "difficulty": "medium",
+  "stem": "After a prompt change, a judge's \"helpfulness\" score for a field-technician assistant rose from 3.4 to 4.3. Average answer length tripled. Technicians, who read on phones, say answers are now harder to use. Which changes would most improve the eval? (Select TWO.)",
+  "exhibit": {
+   "title": "Judge prompt",
+   "lang": "text",
+   "code": "You will see a technician's question and an answer.\nRate how helpful the answer is from 1 to 5.\nReply with the number only."
+  },
+  "options": [
+   {
+    "t": "State in the rubric what helpful means on a phone, including brevity",
+    "ok": true,
+    "why": "The judge prompt leaves \"helpful\" open, so detail reads as help. Naming what technicians need gives it the right target."
+   },
+   {
+    "t": "Compare the judge's scores with technicians' ratings on a sample",
+    "ok": true,
+    "why": "The judge moved opposite to users, so its scores need checking against the people it is meant to represent."
+   },
+   {
+    "t": "Widen the scale to ten points so smaller differences become visible",
+    "ok": false,
+    "why": "The score already moved by almost a full point. A finer scale measures the same wrong thing more precisely."
+   },
+   {
+    "t": "Run the judge three times per answer and average the three scores",
+    "ok": false,
+    "why": "Averaging reduces random variation, but the preference for longer answers is consistent across runs."
+   },
+   {
+    "t": "Add harder technician questions to separate the two prompt versions",
+    "ok": false,
+    "why": "The versions are already clearly separated by score. The problem is what the score rewards."
+   }
+  ],
+  "takeaway": "Write rubrics that state what users need and check judges against them.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Cheap code checks before LLM judge grading",
+  "difficulty": "easy",
+  "stem": "An eval sends every output to a model judge, which checks that it is valid JSON, has the five required keys, and writes a polite summary field. The judge sometimes passes JSON with a missing key, and the run is slow. What is the best restructure?",
+  "options": [
+   {
+    "t": "Check parsing and keys in code, and send only tone to the judge",
+    "ok": true,
+    "why": "Structure is deterministic and exact in code, while politeness needs judgment, so each check goes to the right grader."
+   },
+   {
+    "t": "List the five required keys again at the top of the judge prompt",
+    "ok": false,
+    "why": "This may reduce misses but keeps a model doing an exact check that code does reliably and faster."
+   },
+   {
+    "t": "Run the judge twice and fail the output if either run objects",
+    "ok": false,
+    "why": "A second pass doubles the time and still relies on a model to count keys."
+   },
+   {
+    "t": "Replace the judge with code that also scores politeness by keywords",
+    "ok": false,
+    "why": "Keyword matching handles tone poorly, so this trades one weak grader for another."
+   }
+  ],
+  "takeaway": "Grade exact properties in code and reserve judges for nuance.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Negative cases catch over-triggering of a tool",
+  "difficulty": "medium",
+  "stem": "A team tuned a prompt so the agent reliably calls create_ticket for bug reports. All 50 eval cases are engineer-written bug reports, and all pass. In production the queue now fills with tickets for greetings and how-to questions. Which changes to the eval address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Add cases where the correct behavior is to create no ticket",
+    "ok": true,
+    "why": "Testing only positives rewards calling the tool every time. Negative cases show when it fires wrongly."
+   },
+   {
+    "t": "Draw cases from real traffic so its mix of messages is represented",
+    "ok": true,
+    "why": "Production contains greetings and questions that engineer-written bug reports never exercise."
+   },
+   {
+    "t": "Add more bug reports in a wider variety of styles and lengths",
+    "ok": false,
+    "why": "This probes whether bugs are caught, which already works. The failures are on other messages."
+   },
+   {
+    "t": "Check that each ticket title accurately summarizes the report",
+    "ok": false,
+    "why": "Title quality matters for real tickets, but it does not detect tickets that should not exist."
+   },
+   {
+    "t": "Repeat each bug report several times to measure call stability",
+    "ok": false,
+    "why": "Stability on bug reports says nothing about behavior on greetings or how-to questions."
+   }
+  ],
+  "takeaway": "Test both when a behavior should happen and when it should not.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Small eval differences may be noise",
+  "difficulty": "hard",
+  "stem": "A team compares two prompts on a 20-case eval, with the results shown. Prompt B is much longer and harder to maintain. The lead wants to adopt B because it scored higher on the first run. What is the soundest next step?",
+  "options": [
+   {
+    "t": "Adopt B, since it scored higher on the same set of twenty cases",
+    "ok": false,
+    "why": "A gap of one or two cases is within the movement seen between reruns, so it does not show B is better."
+   },
+   {
+    "t": "Keep A permanently, since shorter prompts generally perform better",
+    "ok": false,
+    "why": "Length alone does not decide quality. B might be better, and the current data simply cannot tell."
+   },
+   {
+    "t": "Expand the set and repeat trials before deciding between them",
+    "ok": true,
+    "why": "More cases and trials shrink the noise enough to show whether B's extra maintenance buys a real gain."
+   },
+   {
+    "t": "Merge the extra text from B into A and ship the combined prompt",
+    "ok": false,
+    "why": "This creates an untested third prompt, and there is still no evidence the extra text helps."
+   }
+  ],
+  "takeaway": "A gain smaller than run-to-run variation is not yet a gain.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "Eval runs",
+   "lang": "text",
+   "code": "run   prompt_A   prompt_B\n1     16/20      17/20\n2     17/20      16/20\n3     15/20      18/20"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "Evaluate retrieval separately from answer generation",
+  "difficulty": "medium",
+  "stem": "A legal research tool retrieves passages, then Claude writes an answer from them. The only metric is whether the final answer is correct, and it stands at 68%. Half the team blames search and half blames the prompt. What should the eval add?",
+  "options": [
+   {
+    "t": "A check of whether the passage holding the answer was retrieved",
+    "ok": true,
+    "why": "Scoring each stage shows whether failures start in search or in writing, which settles where to work."
+   },
+   {
+    "t": "A judge that rates how fluent and well organized each answer is",
+    "ok": false,
+    "why": "Fluency does not locate the failure, since a polished answer can come from missing passages."
+   },
+   {
+    "t": "A larger set of questions so the 68% figure becomes more precise",
+    "ok": false,
+    "why": "A tighter end-to-end number still cannot say which of the two stages is failing."
+   },
+   {
+    "t": "A comparison run in which a larger model tier writes the answers",
+    "ok": false,
+    "why": "This tests one remedy before knowing whether the writing step is what fails."
+   }
+  ],
+  "takeaway": "Measure each pipeline stage to know which one to fix.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Fast eval subset per change, full suite pre-release",
+  "difficulty": "hard",
+  "stem": "A full eval of 3,000 cases takes 90 minutes. Developers change prompts about ten times a day and have stopped running it. Releases happen once a week. Which arrangement best fits this team?",
+  "options": [
+   {
+    "t": "Run the full 3,000 cases after every change and wait for each result",
+    "ok": false,
+    "why": "Ten 90-minute waits a day is the friction that already led developers to skip the eval."
+   },
+   {
+    "t": "Replace the full set with a fixed set of 100 representative cases",
+    "ok": false,
+    "why": "Permanently dropping 2,900 cases loses coverage that a weekly release can easily afford to run."
+   },
+   {
+    "t": "Run a small targeted set per change and the full set before release",
+    "ok": true,
+    "why": "Quick feedback keeps developers testing during the day, and the weekly full run catches what the subset misses."
+   },
+   {
+    "t": "Run the full set once a month and review production errors weekly",
+    "ok": false,
+    "why": "Several weekly releases would ship without the regression check, and users would find the failures."
+   }
+  ],
+  "takeaway": "Match eval size to how often you run it.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Run large offline evals through batch processing",
+  "difficulty": "easy",
+  "stem": "Each night a team runs 20,000 stored test inputs through Claude, then grades the outputs with a judge. Results are read the next morning. Each input is a single independent request with no client-side tool loop. Finance asks for a lower bill without changing models. What fits best?",
+  "options": [
+   {
+    "t": "Submit both stages as Message Batches",
+    "ok": true,
+    "why": "Batches cost half the standard price and results are not needed until morning, so slower completion is acceptable."
+   },
+   {
+    "t": "Stream every request so that output is processed as soon as it arrives",
+    "ok": false,
+    "why": "Streaming changes when text arrives, not what it costs, and nobody is waiting on it overnight."
+   },
+   {
+    "t": "Run the requests at much higher concurrency to finish more quickly",
+    "ok": false,
+    "why": "Finishing sooner does not lower the price per token and is more likely to hit rate limits."
+   },
+   {
+    "t": "Grade a random tenth of the outputs and estimate the rest from it",
+    "ok": false,
+    "why": "This saves money by losing coverage, when a pricing option keeps every case."
+   }
+  ],
+  "takeaway": "Offline evals are a natural fit for discounted batch processing.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Set the pass threshold from a measured baseline",
+  "difficulty": "medium",
+  "stem": "A claims team wants Claude to categorize damage reports. A manager proposes a release bar of 99% agreement with the official label. The team has never measured how often two experienced adjusters agree with each other. What should they do before fixing the bar?",
+  "options": [
+   {
+    "t": "Accept 99%, since an automated system should beat manual work",
+    "ok": false,
+    "why": "If the labels themselves are disputed more than 1% of the time, no system could meet this bar."
+   },
+   {
+    "t": "Measure adjuster agreement on a sample and set the bar from it",
+    "ok": true,
+    "why": "Human performance shows what is achievable on this task and gives the threshold a grounded reference point."
+   },
+   {
+    "t": "Set the bar at whatever the first prompt scores, then raise it",
+    "ok": false,
+    "why": "The first prompt's score reflects current effort, not what the business needs or what is achievable."
+   },
+   {
+    "t": "Use a public benchmark score for text classification as the bar",
+    "ok": false,
+    "why": "Other tasks have different categories and ambiguity, so their scores do not transfer to damage reports."
+   }
+  ],
+  "takeaway": "Ground success thresholds in a measured baseline.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Normalize values before strict exact-match grading",
+  "difficulty": "easy",
+  "stem": "An invoice extraction eval compares Claude's total with the labeled value as raw strings. Many failures look like the one below. The accounting system accepts either form. How should the developer handle this?",
+  "exhibit": {
+   "title": "Failed case",
+   "lang": "json",
+   "code": "{\n  \"field\": \"total_due\",\n  \"expected\": \"1250.00\",\n  \"actual\": \"$1,250\",\n  \"result\": \"FAIL\"\n}"
+  },
+  "options": [
+   {
+    "t": "Parse both as numbers before comparing",
+    "ok": true,
+    "why": "The amounts are equal and the consumer accepts both, so normalizing removes false failures and stays exact."
+   },
+   {
+    "t": "Hand every mismatch to a model judge that decides if it is close",
+    "ok": false,
+    "why": "A judge adds cost and leniency for a comparison that code can decide exactly."
+   },
+   {
+    "t": "Edit the labels to include currency signs and thousands separators",
+    "ok": false,
+    "why": "Outputs may still vary in form, so matching one more spelling leaves the grader fragile."
+   },
+   {
+    "t": "Count the field as passed whenever the first digits of both agree",
+    "ok": false,
+    "why": "This would accept wrong amounts such as 125 for 1250, which defeats the check."
+   }
+  ],
+  "takeaway": "Compare meaning-bearing values, not their surface spelling.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "Grade summaries against a required-facts checklist",
+  "difficulty": "medium",
+  "stem": "A care home summarizes shift notes for the next nurse. The eval scores word overlap with one reference summary. Summaries that omit a new allergy sometimes score higher than complete ones worded differently. What should replace the metric? (Select TWO.)",
+  "options": [
+   {
+    "t": "A per-case checklist of facts that the summary must include",
+    "ok": true,
+    "why": "It tests directly for the omissions that matter, whatever wording the summary uses."
+   },
+   {
+    "t": "A check that no stated fact is absent from the source notes",
+    "ok": true,
+    "why": "A handover must not invent details either, and overlap with a reference does not detect that."
+   },
+   {
+    "t": "Word overlap averaged over three reference summaries per case",
+    "ok": false,
+    "why": "More references forgive wording but one missing allergy still barely changes the overlap."
+   },
+   {
+    "t": "A limit on summary length so that nurses can read it quickly",
+    "ok": false,
+    "why": "Length is a useful constraint, but it does nothing to show that critical facts survived."
+   },
+   {
+    "t": "A judge asked whether the summary reads clearly and fluently",
+    "ok": false,
+    "why": "A fluent summary can drop the allergy, so this measures style rather than safety of handover."
+   }
+  ],
+  "takeaway": "Grade summaries on required content and faithfulness, not wording overlap.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ }
+]

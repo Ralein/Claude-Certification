@@ -1,0 +1,327 @@
+[
+ {
+  "objective": "3.2",
+  "scenario": 1,
+  "angle": "pass invocation arguments into a skill with placeholder",
+  "difficulty": "easy",
+  "stem": "Your team writes a /replay-ticket skill for debugging the support agent. A developer types /replay-ticket 4821, and the instructions should name that ticket in the steps to run. What should the skill body use where the ticket number belongs?",
+  "options": [
+   {
+    "t": "The $ARGUMENTS placeholder, which is replaced with the text after the name",
+    "ok": true,
+    "why": "Whatever follows the command name is substituted for the placeholder before Claude reads the skill."
+   },
+   {
+    "t": "An argument-hint line in the frontmatter, such as [ticket-id], for the value",
+    "ok": false,
+    "why": "The hint only shows in autocomplete. It does not place the value into the instructions."
+   },
+   {
+    "t": "A $TICKET_ID environment variable that each developer exports beforehand",
+    "ok": false,
+    "why": "This ignores the number typed with the command and adds a setup step for every use."
+   },
+   {
+    "t": "A sentence asking Claude to find the ticket number earlier in the chat",
+    "ok": false,
+    "why": "The number arrives with the command, and there may be no earlier mention to find."
+   }
+  ],
+  "takeaway": "Use $ARGUMENTS to insert what the user typed after a skill or command name.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "team slash command belongs in project commands folder",
+  "difficulty": "easy",
+  "stem": "You want every developer to get a /pr-summary command when they clone or pull the repository, with no extra setup, and changes to it reviewed like code. Where should you create it?",
+  "options": [
+   {
+    "t": "In ~/.claude/commands/ on your own machine, then announce it in team chat",
+    "ok": false,
+    "why": "User-level commands stay on your machine and are not delivered by clone or pull."
+   },
+   {
+    "t": "In the project CLAUDE.md, as a section describing how to summarize a PR",
+    "ok": false,
+    "why": "This adds guidance to every session but does not define a /pr-summary command."
+   },
+   {
+    "t": "In .claude/commands/ inside the repository, committed to version control",
+    "ok": true,
+    "why": "Project commands are shared with everyone who has the repository and go through normal review."
+   },
+   {
+    "t": "In a .claude/settings.json entry that lists the command text for the team",
+    "ok": false,
+    "why": "Settings configure permissions and behavior. Commands are defined as Markdown files."
+   }
+  ],
+  "takeaway": "Put shared slash commands in the project's .claude/commands folder.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "personal variant uses a different name from team skill",
+  "difficulty": "medium",
+  "stem": "The team has a committed /commit-msg skill. You want your own version that writes longer messages, while still being able to run the team's version, and without affecting anyone else. What should you do?",
+  "options": [
+   {
+    "t": "Edit the committed skill and ask teammates to ignore the longer messages",
+    "ok": false,
+    "why": "This changes behavior for everyone, which you want to avoid."
+   },
+   {
+    "t": "Create ~/.claude/skills/commit-msg/ with your longer instructions in it",
+    "ok": false,
+    "why": "A personal skill with the same name takes precedence, so /commit-msg would no longer run the team's."
+   },
+   {
+    "t": "Create ~/.claude/skills/commit-msg-long/ with your longer instructions",
+    "ok": true,
+    "why": "A distinct name keeps both available to you and leaves teammates untouched."
+   },
+   {
+    "t": "Create .claude/skills/commit-msg-long/ in the repository and commit it",
+    "ok": false,
+    "why": "A project skill is shared, so your personal variant would appear for the whole team."
+   }
+  ],
+  "takeaway": "Give personal variants a new name in your user skills folder.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 2,
+  "angle": "argument-hint prompts for required parameters",
+  "difficulty": "easy",
+  "stem": "Developers keep running your /new-migration command without saying which table it is for. They would like to see, while typing the command, that a table name and change type are expected. What should you add?",
+  "options": [
+   {
+    "t": "A description line saying the command needs a table and a change type",
+    "ok": false,
+    "why": "A description explains the purpose and helps Claude match it, but is not the input hint shown while typing."
+   },
+   {
+    "t": "A rule in CLAUDE.md telling developers to supply both values each time",
+    "ok": false,
+    "why": "CLAUDE.md guides Claude, not the person typing, and adds context to every session."
+   },
+   {
+    "t": "A $ARGUMENTS placeholder at the top of the body of the command file",
+    "ok": false,
+    "why": "This substitutes what was typed but shows the developer nothing while typing."
+   },
+   {
+    "t": "An argument-hint entry in the frontmatter, such as [table] [change-type]",
+    "ok": true,
+    "why": "The hint appears during autocomplete, telling developers what to type after the command."
+   }
+  ],
+  "takeaway": "Use argument-hint to show expected parameters during autocomplete.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 3,
+  "angle": "skill description decides automatic invocation",
+  "difficulty": "medium",
+  "stem": "A skill for checking citation format works when typed as /cite-check, but Claude never loads it on its own when developers ask it to \"verify the references in this report\". Its file is shown, and the frontmatter parses. What should you change?",
+  "options": [
+   {
+    "t": "Add disable-model-invocation: false so that Claude may load the skill",
+    "ok": false,
+    "why": "That is already the default, so it changes nothing about why Claude does not choose the skill."
+   },
+   {
+    "t": "Rewrite the description to say it verifies report citations and references",
+    "ok": true,
+    "why": "Claude matches requests against the description, which currently names none of the words or tasks involved."
+   },
+   {
+    "t": "Move the skill's body into CLAUDE.md so that it is present in each session",
+    "ok": false,
+    "why": "This spends context on every task when a clearer description would load it on demand."
+   },
+   {
+    "t": "Add an argument-hint so that Claude knows the skill expects a report name",
+    "ok": false,
+    "why": "The hint aids a person typing the command. It does not tell Claude when the skill applies."
+   }
+  ],
+  "takeaway": "Write skill descriptions with the task and the words people actually use.",
+  "source": "https://code.claude.com/docs/en/skills",
+  "exhibit": {
+   "title": "cite-check/SKILL.md",
+   "lang": "markdown",
+   "code": "---\nname: cite-check\ndescription: Utility for quality.\n---\nCheck every citation against its source list."
+  }
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "context fork isolates verbose codebase analysis",
+  "difficulty": "medium",
+  "stem": "A /map-dependencies skill reads dozens of files and prints long traces. Engineers only need its closing summary, and after running it, the main session often loses track of the task they were doing. The skill needs nothing from the earlier conversation. What should you add?",
+  "options": [
+   {
+    "t": "A line at the end of the skill asking Claude to forget the traces afterwards",
+    "ok": false,
+    "why": "Text already in context stays there. An instruction cannot remove it."
+   },
+   {
+    "t": "A context: fork setting in the frontmatter so that it runs in a subagent",
+    "ok": true,
+    "why": "The verbose reading happens in a separate context and only the result returns to the main session."
+   },
+   {
+    "t": "An allowed-tools list in the frontmatter that names Read, Grep and Glob",
+    "ok": false,
+    "why": "Tool settings do not change where the output goes. The reading would still fill the main context."
+   },
+   {
+    "t": "A disable-model-invocation setting so the skill runs on request only",
+    "ok": false,
+    "why": "This controls who starts the skill, not how much it adds to the conversation."
+   }
+  ],
+  "takeaway": "Fork verbose, self-contained skills so only their results reach the main session.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 4,
+  "angle": "background knowledge hidden from slash menu",
+  "difficulty": "hard",
+  "stem": "A skill explains how a legacy billing system works. Claude should load it by itself when relevant, but engineers keep choosing /legacy-billing from the menu expecting it to do something. Its description already triggers reliably. Which TWO statements about the fix are correct? (Select TWO.)",
+  "options": [
+   {
+    "t": "Setting user-invocable: false removes it from the menu that engineers see",
+    "ok": true,
+    "why": "This field is meant for background knowledge that is not a meaningful action to type."
+   },
+   {
+    "t": "Setting disable-model-invocation: true removes it from the menu that engineers see",
+    "ok": false,
+    "why": "That field stops Claude loading it, which is the opposite of what is wanted, and people can still type it."
+   },
+   {
+    "t": "Claude can still load the skill from its description after that change",
+    "ok": true,
+    "why": "Its description stays in context, so automatic loading keeps working."
+   },
+   {
+    "t": "Claude can no longer load it unless an engineer mentions the skill by name",
+    "ok": false,
+    "why": "Hiding it from the menu does not stop model invocation."
+   },
+   {
+    "t": "Moving the text into CLAUDE.md is required to keep automatic loading",
+    "ok": false,
+    "why": "Automatic loading works for skills, and CLAUDE.md would put the text in every session."
+   }
+  ],
+  "takeaway": "user-invocable: false hides a skill from people while Claude can still use it.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "side-effect skill should be human-invoked only",
+  "difficulty": "medium",
+  "stem": "A committed /publish-review skill posts Claude's findings on the pull request. During an ordinary local session, Claude invoked it unasked after a developer said the code looked ready. Developers should still be able to type it. What is the right change?",
+  "options": [
+   {
+    "t": "Set user-invocable: false so that the skill cannot be triggered by accident",
+    "ok": false,
+    "why": "This blocks developers from typing it while leaving Claude free to invoke it."
+   },
+   {
+    "t": "Soften the description so that Claude is less likely to match it to chat",
+    "ok": false,
+    "why": "This lowers the odds but still allows an unrequested post."
+   },
+   {
+    "t": "Delete the skill and have developers paste the posting steps when needed",
+    "ok": false,
+    "why": "This removes the accidental run but loses the shared, repeatable command."
+   },
+   {
+    "t": "Set disable-model-invocation: true in the skill's frontmatter fields",
+    "ok": true,
+    "why": "Claude can no longer start it on its own, while developers can still run it by name."
+   }
+  ],
+  "takeaway": "Mark skills with external effects so that only a person can invoke them.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 5,
+  "angle": "inject live diff into skill before Claude reads it",
+  "difficulty": "hard",
+  "stem": "A /review-diff skill used in CI says \"first run git diff origin/main and then review it\". In some runs Claude skims a few files instead and never runs the command, so reviews miss changes. The diff is modest and the command is pre-approved. What is the most reliable change?",
+  "exhibit": {
+   "title": "SKILL.md",
+   "lang": "markdown",
+   "code": "---\ndescription: Reviews the current branch diff\nallowed-tools: Bash(git diff *)\n---\nFirst run git diff origin/main.\nThen review every changed hunk."
+  },
+  "options": [
+   {
+    "t": "Put the command on a !`git diff origin/main` line so its output is inlined",
+    "ok": true,
+    "why": "The command runs before Claude sees the skill, so the diff is in the prompt and no step can be skipped."
+   },
+   {
+    "t": "Write the run-the-diff instruction in capitals and repeat it at the end",
+    "ok": false,
+    "why": "It still relies on Claude choosing to make the call."
+   },
+   {
+    "t": "Add context: fork so that the review starts from a clean, empty context",
+    "ok": false,
+    "why": "A forked reviewer can skip the command just as easily."
+   },
+   {
+    "t": "Raise the effort setting for the skill so that Claude plans more carefully",
+    "ok": false,
+    "why": "More reasoning may help but does not guarantee the command is run."
+   }
+  ],
+  "takeaway": "Use dynamic context injection when a skill must start from live command output.",
+  "source": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "objective": "3.2",
+  "scenario": 6,
+  "angle": "always-applicable standard belongs in CLAUDE.md not skill",
+  "difficulty": "medium",
+  "stem": "Your rule that every extraction schema field carries a description is stored in a skill. Claude follows it when the skill happens to load, but often not when making quick schema edits. The rule is two lines long and applies to all work in this repository. Where should it go?",
+  "options": [
+   {
+    "t": "Keep the skill and broaden its description so that it loads more often",
+    "ok": false,
+    "why": "Loading would still depend on the model's judgment for a rule that always applies."
+   },
+   {
+    "t": "Turn it into a slash command that developers type before editing schemas",
+    "ok": false,
+    "why": "This depends on people remembering, and quick edits are exactly when they will not."
+   },
+   {
+    "t": "Put the two lines in the project CLAUDE.md so they load in every session",
+    "ok": true,
+    "why": "A short standard that always applies is what CLAUDE.md is for, and the context cost is tiny."
+   },
+   {
+    "t": "Keep the skill and add context: fork so it runs beside the schema edits",
+    "ok": false,
+    "why": "A forked skill runs separately and does not put the rule into the editing context."
+   }
+  ],
+  "takeaway": "Always-on standards go in CLAUDE.md; skills are for task-specific material.",
+  "source": "https://code.claude.com/docs/en/memory"
+ }
+]

@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "3.3",
+  "angle": "tail sampling keeps errors and slow traces plus baseline",
+  "difficulty": "medium",
+  "stem": "An agent service produces 2 million traces a day and can afford to store only 5% of them. Engineers need the rare failed and very slow runs for debugging, and they also need healthy runs to compare them against. Which sampling design fits best?",
+  "options": [
+   {
+    "t": "Keep all errored and slow traces, plus a random share of the rest",
+    "ok": true,
+    "why": "Deciding after a trace completes retains the rare cases in full while the random share provides a healthy comparison group."
+   },
+   {
+    "t": "Keep a random 5% of all traces, decided when each request starts",
+    "ok": false,
+    "why": "This would discard about 95% of the rare failures, which are the traces engineers most need."
+   },
+   {
+    "t": "Keep every errored and slow trace and none of the successful ones",
+    "ok": false,
+    "why": "Without healthy runs there is nothing to compare against, so engineers cannot tell which features are unusual."
+   },
+   {
+    "t": "Keep the first 5% of traces each day until the storage budget is used",
+    "ok": false,
+    "why": "This captures only the early hours, missing problems that appear later and biasing every comparison."
+   }
+  ],
+  "takeaway": "Sample after completion: keep the interesting traces and a random baseline.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "reweight biased sample before estimating failure rate",
+  "difficulty": "hard",
+  "stem": "A team keeps every failed trace and a random 2% of successful ones. In one day's stored data there are 300 failed and 700 successful traces. A manager reports that 30% of requests failed. What is the correct estimate of the failure rate?",
+  "exhibit": {
+   "title": "Stored traces for one day",
+   "lang": "text",
+   "code": "outcome   stored   sampling rate\nfailed       300   100%\nsuccess      700     2%"
+  },
+  "options": [
+   {
+    "t": "About 0.9%, after scaling the successes up by their sampling rate",
+    "ok": true,
+    "why": "700 sampled successes stand for 35,000 requests, so 300 failures out of 35,300 is just under one percent."
+   },
+   {
+    "t": "About 30%, since 300 of the 1,000 stored traces are failures",
+    "ok": false,
+    "why": "Stored traces are not a random sample: failures were kept fifty times more often than successes."
+   },
+   {
+    "t": "About 43%, comparing the 300 stored failures with the 700 successes",
+    "ok": false,
+    "why": "That is the ratio of stored failures to stored successes. It is not a share of requests and ignores the unequal sampling."
+   },
+   {
+    "t": "It cannot be estimated, because the success traces were only sampled",
+    "ok": false,
+    "why": "A known random sampling rate lets the successes be scaled back to an estimate of the true total."
+   }
+  ],
+  "takeaway": "Undo unequal sampling rates before computing any rate from stored traces.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "compare failure cohort attributes against success cohort",
+  "difficulty": "medium",
+  "stem": "Of an agent's failed runs, 80% used the search_inventory tool. An engineer concludes the tool is causing failures and wants to rewrite it. Trace data for successful runs from the same period is available. What should the team check first?",
+  "options": [
+   {
+    "t": "How often successful runs from the same period also used the tool",
+    "ok": true,
+    "why": "If successes use it about as often, the tool is simply common and tells nothing about why runs fail."
+   },
+   {
+    "t": "How long the tool takes in failed runs, at the median and the p95",
+    "ok": false,
+    "why": "Latency in failures alone has no reference point and does not test whether the tool is linked to failing."
+   },
+   {
+    "t": "Which arguments appear most often in failed calls to the inventory tool",
+    "ok": false,
+    "why": "This may help later, but common arguments in failures could be equally common in successful calls."
+   },
+   {
+    "t": "Whether the failed runs share one user, so that they can be excluded",
+    "ok": false,
+    "why": "User concentration is worth knowing, but it does not test the claim that this tool drives failures."
+   }
+  ],
+  "takeaway": "A feature common among failures matters only if it is rarer among successes.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "stratified sampling covers small languages and tenants",
+  "difficulty": "medium",
+  "stem": "Each week a team reads 200 randomly sampled conversations to find quality problems. Japanese is 1% of traffic, so only about two Japanese conversations appear. A Japanese customer reports frequent mistakes that the reviews never noticed. How should the sampling change?",
+  "options": [
+   {
+    "t": "Sample a set number per language and reweight for totals",
+    "ok": true,
+    "why": "Guaranteeing coverage per segment surfaces problems in small groups, and weighting keeps the overall estimate unbiased."
+   },
+   {
+    "t": "Double the random sample to 400 conversations reviewed every week",
+    "ok": false,
+    "why": "This yields only about four Japanese conversations and doubles the effort, mostly on well-covered languages."
+   },
+   {
+    "t": "Review only Japanese conversations until the complaint has been resolved",
+    "ok": false,
+    "why": "This helps the complaint but stops monitoring everyone else and does not fix the gap for other small segments."
+   },
+   {
+    "t": "Sample only conversations where users pressed the thumbs-down button",
+    "ok": false,
+    "why": "Feedback is sparse and self-selected, so small segments and silent mistakes would still be missed."
+   }
+  ],
+  "takeaway": "Stratify samples so small segments are actually seen.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "aggregate tool errors by tool and version across traces",
+  "difficulty": "medium",
+  "stem": "An operations agent calls twelve tools. Individual traces show occasional tool errors that the agent works around, and no single trace looks alarming. Run costs have crept up over a month. Which two analyses would show whether tool errors are behind it, and by how much? (Select TWO.)",
+  "options": [
+   {
+    "t": "Error and retry rates per tool and tool version, across all traces",
+    "ok": true,
+    "why": "Aggregation exposes a tool that fails often enough to add extra turns everywhere, which no single trace makes obvious."
+   },
+   {
+    "t": "Cost per run compared between runs with and without tool errors",
+    "ok": true,
+    "why": "Comparing the two groups sizes how much errors add to cost, showing whether they can explain the creep."
+   },
+   {
+    "t": "A close reading of the ten most expensive traces from the past week",
+    "ok": false,
+    "why": "Outliers show extreme cases but may not represent the small frequent errors that raise the typical cost."
+   },
+   {
+    "t": "The total number of tool calls per day, charted over the last month",
+    "ok": false,
+    "why": "A total shows growth without saying which tool errs or whether errors rather than traffic explain it."
+   },
+   {
+    "t": "The average duration of each complete run compared with last month",
+    "ok": false,
+    "why": "Duration may rise for many reasons and does not identify a tool or its error behavior."
+   }
+  ],
+  "takeaway": "Aggregate by dimension to find problems too small to see in one trace.",
+  "source": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "objective": "3.3",
+  "angle": "open coding failed transcripts before choosing fixes",
+  "difficulty": "hard",
+  "stem": "A travel agent has 600 runs marked as failed by users. The team has guesses about causes but has not read any. A lead proposes adding an instruction for each guess to the system prompt today. What should the team do first?",
+  "options": [
+   {
+    "t": "Read a sample of failed runs, label what went wrong, and count each category",
+    "ok": true,
+    "why": "Grounding categories in real transcripts shows which problems exist and how large each is before effort is spent."
+   },
+   {
+    "t": "Add the suggested instructions and watch whether the failure count falls",
+    "ok": false,
+    "why": "Unverified guesses may not match any real cause, and several simultaneous edits make effects impossible to attribute."
+   },
+   {
+    "t": "Ask a model to fix the system prompt using only the failure count and guesses",
+    "ok": false,
+    "why": "It would have the same lack of evidence as the team, so its changes would be guesses too."
+   },
+   {
+    "t": "Chart failures by hour and day to find when the failures are most common",
+    "ok": false,
+    "why": "Timing may hint at load issues but does not show what the agent did wrong in those runs."
+   }
+  ],
+  "takeaway": "Read and categorize real failures before prescribing fixes.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "3.3",
+  "angle": "sample size too small for rare failure mode",
+  "difficulty": "medium",
+  "stem": "A safety-relevant mistake is believed to happen in about 1 of every 1,000 agent runs. An engineer reviews 200 random traces after a fix, finds no case of it, and declares the problem resolved. Why is that conclusion weak, and what should be done?",
+  "options": [
+   {
+    "t": "200 runs would likely show none anyway; screen far more runs for this mistake",
+    "ok": true,
+    "why": "With a 0.1% rate, a clean sample of 200 is expected even without any fix, so a much larger targeted check is needed."
+   },
+   {
+    "t": "Random sampling is invalid for safety issues; review only recent complaints",
+    "ok": false,
+    "why": "Random sampling is valid, just underpowered here. Complaints alone miss mistakes nobody reported."
+   },
+   {
+    "t": "One clean sample is enough; confirm it by reviewing the same 200 again",
+    "ok": false,
+    "why": "Re-reading the same traces adds no new evidence about how often the mistake occurs."
+   },
+   {
+    "t": "The sample was too early; wait a week and review another 200 traces",
+    "ok": false,
+    "why": "Another 200 would still most likely contain none whether or not the fix worked."
+   }
+  ],
+  "takeaway": "Zero hits means little when the sample is smaller than the failure's frequency.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "aggregate gain hiding per-segment decline from mix shift",
+  "difficulty": "hard",
+  "stem": "After a release, overall task success rose from 82% to 86%. A team splits traces by request type and finds the table shown. A manager wants to roll the release out further because success is up. What is the best reading?",
+  "exhibit": {
+   "title": "Success by request type",
+   "lang": "text",
+   "code": "type       before          after\nsimple     90% of 60,000   88% of 85,000\ncomplex    70% of 40,000   67% of  9,400"
+  },
+  "options": [
+   {
+    "t": "Both types got worse; the total rose because easy requests grew in share",
+    "ok": true,
+    "why": "Each segment declined, so the higher total comes from a shift toward simple requests rather than any improvement."
+   },
+   {
+    "t": "The release helped overall; small drops within types are normal noise",
+    "ok": false,
+    "why": "Both groups are large and fell, and the overall gain is explained by the change in mix."
+   },
+   {
+    "t": "Only the complex type matters; simple requests are too easy to judge",
+    "ok": false,
+    "why": "Simple requests also declined and are most of the traffic, so ignoring them hides harm."
+   },
+   {
+    "t": "The results conflict, so the trace data must have a collection error",
+    "ok": false,
+    "why": "Segment and total moving in opposite directions is a known effect of changing proportions, not an error."
+   }
+  ],
+  "takeaway": "Check segments when the mix changes; a total can rise while every part falls.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "rank failure patterns by frequency times impact",
+  "difficulty": "easy",
+  "stem": "Trace analysis of a billing agent finds three problems: a formatting slip in 6% of runs that users ignore, a wrong refund amount in 0.4% of runs, and a slow tool in 2% of runs. There is capacity to fix only one this sprint. Which should be chosen?",
+  "options": [
+   {
+    "t": "The wrong refunds, since harm per case outweighs rarity",
+    "ok": true,
+    "why": "Prioritizing by frequency together with severity puts money errors first, even though they occur least often."
+   },
+   {
+    "t": "The formatting slip, since it affects the largest share of all the runs",
+    "ok": false,
+    "why": "Frequency alone ignores that users are not harmed by the slip, while refund errors lose real money."
+   },
+   {
+    "t": "The slow tool, since it sits between the others on frequency and severity",
+    "ok": false,
+    "why": "Picking the middle case is not a measure of impact. Slowness costs far less than a wrong refund."
+   },
+   {
+    "t": "Whichever was reported first, to keep the team's queue fair and orderly",
+    "ok": false,
+    "why": "Order of discovery says nothing about user harm or business risk."
+   }
+  ],
+  "takeaway": "Quantify both how often and how badly before choosing what to fix.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "3.3",
+  "angle": "deterministic conversation-level sampling keeps multi-turn traces whole",
+  "difficulty": "medium",
+  "stem": "A support bot samples 10% of requests independently for tracing. Analysts trying to study how conversations go wrong find that most conversations have only a turn or two stored, with gaps between them. The storage budget cannot grow. What should change?",
+  "options": [
+   {
+    "t": "Decide sampling per conversation ID, keeping all turns of chosen ones",
+    "ok": true,
+    "why": "The same budget then yields complete conversations, which is what analysis of multi-turn failures needs."
+   },
+   {
+    "t": "Raise the per-request rate to 30% so that fewer turns are missing",
+    "ok": false,
+    "why": "It triples storage, which is not allowed, and most conversations would still have gaps."
+   },
+   {
+    "t": "Keep sampled turns and have analysts infer the missing ones from context",
+    "ok": false,
+    "why": "Inference cannot recover what the model, tools or user did in turns that were never stored."
+   },
+   {
+    "t": "Store only the final turn of every conversation instead of random turns",
+    "ok": false,
+    "why": "The final turn omits where the conversation went wrong, and tool activity from earlier turns is lost."
+   }
+  ],
+  "takeaway": "Sample at the unit you analyze; for conversations, sample by conversation ID.",
+  "source": "Exam guide"
+ }
+]

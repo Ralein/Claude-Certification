@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "3.5",
+  "angle": "small stable corpus fits, so cache it instead of indexing",
+  "difficulty": "medium",
+  "stem": "An HR assistant answers questions from a 120-page policy handbook that fits comfortably in the context window and changes once a year. Traffic is steady all day. Many questions require combining rules from several chapters. The two-person team has no search infrastructure. Which retrieval architecture should you recommend?",
+  "options": [
+   {
+    "t": "Put the whole handbook in a cached system prompt prefix for every request",
+    "ok": true,
+    "why": "The corpus is small and stable, traffic keeps the cache warm, and cross-chapter questions are answered with all rules visible and nothing new to operate."
+   },
+   {
+    "t": "Build a chunked vector index and pass the top few passages with each question",
+    "ok": false,
+    "why": "This suits a corpus too large to load. Here it adds infrastructure and can miss one of the chapters a combined answer needs."
+   },
+   {
+    "t": "Give the model a search tool over the chapters and let it read them as needed",
+    "ok": false,
+    "why": "Agentic search would work, but it adds round trips per question when a steadily used, cached handbook can simply be present."
+   },
+   {
+    "t": "Generate a summary of each chapter once and load only those summaries",
+    "ok": false,
+    "why": "Summaries drop the exceptions and thresholds that policy answers depend on, and the full text already fits without that loss."
+   }
+  ],
+  "takeaway": "A small, stable corpus with steady traffic is often best loaded whole and cached.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "fast-changing codebase favors tool-based search over indexing",
+  "difficulty": "medium",
+  "stem": "A team wants Claude to help debug a monorepo far larger than the context window. Dozens of commits merge every hour, and engineers often ask about code on their own unmerged branches. Questions usually start from an error message or symbol name, and a minute of latency is acceptable. Which design fits best?",
+  "options": [
+   {
+    "t": "Embed the repository each night and retrieve the closest chunks for each question",
+    "ok": false,
+    "why": "A nightly index is stale within the hour and knows nothing about unmerged branches, which are a stated part of the workload."
+   },
+   {
+    "t": "Let the agent search and read the working checkout with file and text search tools",
+    "ok": true,
+    "why": "Searching the live checkout is current by construction, covers the engineer's branch, and symbol names make good search terms. The latency budget allows several steps."
+   },
+   {
+    "t": "Load a generated map of every module and its summary, then answer from that map",
+    "ok": false,
+    "why": "A map helps navigation, but debugging needs the actual lines on the engineer's branch, which summaries do not contain."
+   },
+   {
+    "t": "Re-index on every merge with an event pipeline and keep hybrid retrieval in front",
+    "ok": false,
+    "why": "This narrows staleness for merged code at real operating cost and still misses the unmerged branches engineers ask about."
+   }
+  ],
+  "takeaway": "When content changes constantly and search terms are precise, let the agent search the live source.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "high volume and tight latency favor a prebuilt pipeline",
+  "difficulty": "medium",
+  "stem": "A retailer's help widget receives about 40 questions per second. Nearly all are single-fact lookups answered by one of 200,000 help articles, which are updated weekly. The product owner requires a complete answer within three seconds and a predictable cost per question. Which architecture should you choose?",
+  "options": [
+   {
+    "t": "An agent that searches, reads results, refines its query and repeats until satisfied",
+    "ok": false,
+    "why": "Iteration helps hard investigations, but it makes latency and cost vary by question, which conflicts with both stated requirements for simple lookups."
+   },
+   {
+    "t": "A set of subagents that each search one product area and return findings",
+    "ok": false,
+    "why": "Parallel research multiplies token spend and coordination time for questions that one article answers."
+   },
+   {
+    "t": "A prebuilt index refreshed weekly, with one retrieval step before one model call",
+    "ok": true,
+    "why": "A fixed single retrieval and single generation gives bounded latency and cost, and weekly updates are easy for an index to follow."
+   },
+   {
+    "t": "The full article collection in a cached prefix so that no retrieval step is needed",
+    "ok": false,
+    "why": "Two hundred thousand articles will not fit in a context window, so caching cannot make this design possible."
+   }
+  ],
+  "takeaway": "Simple, high-volume, latency-bound lookups suit a fixed retrieve-then-answer pipeline.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "dependent multi-hop investigations need iterative search",
+  "difficulty": "easy",
+  "stem": "Compliance analysts ask questions such as which suppliers are affected by a recall. Answering means finding the recall notice, reading which component it names, finding the purchase orders for that component, and then looking up those suppliers. One-shot retrieval returns only the recall notice. Analysts accept waits of a few minutes. What should you change?",
+  "options": [
+   {
+    "t": "Raise the number of retrieved chunks so more related records arrive at once",
+    "ok": false,
+    "why": "The purchase orders do not resemble the question, so a larger top-k mostly adds other text about recalls."
+   },
+   {
+    "t": "Add a reranker so that the most relevant passages are placed first",
+    "ok": false,
+    "why": "Reranking reorders candidates already found. The later records are never candidates because their search terms are not yet known."
+   },
+   {
+    "t": "Rewrite each question into several paraphrases and merge the retrieved results",
+    "ok": false,
+    "why": "Paraphrases of the original question still do not contain the component name that only appears inside the recall notice."
+   },
+   {
+    "t": "Give the model search and lookup tools so each result can shape the next query",
+    "ok": true,
+    "why": "Each hop depends on what the previous one revealed, which needs iterative tool use, and the minutes of latency allow it."
+   }
+  ],
+  "takeaway": "When the next query depends on the last result, use agentic search.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "contextual retrieval restores identity lost by chunking",
+  "difficulty": "medium",
+  "stem": "A pipeline over thousands of financial filings often retrieves the right kind of passage from the wrong company. The exhibit shows a typical stored chunk. Users ask questions that name a company and a period. The answer must still come from a single retrieval pass. Which change addresses the cause?",
+  "exhibit": {
+   "title": "Stored chunk",
+   "lang": "text",
+   "code": "chunk_id: 88213\ntext: \"Revenue grew 3% over the previous quarter,\n  driven mainly by the services segment.\n  Operating margin was unchanged.\""
+  },
+  "options": [
+   {
+    "t": "Prepend a short generated note naming company and period to each chunk before indexing",
+    "ok": true,
+    "why": "The chunk itself says neither which company nor which quarter. Adding that context lets both lexical and embedding search match the question."
+   },
+   {
+    "t": "Tell the model to check that each retrieved passage belongs to the company asked about",
+    "ok": false,
+    "why": "The passage carries no company name, so the model has nothing to check against, and the right chunk may still be absent."
+   },
+   {
+    "t": "Retrieve several times more chunks so the correct company is likely to be included",
+    "ok": false,
+    "why": "More anonymous chunks raise cost and still leave the model unable to tell which belongs to which company."
+   },
+   {
+    "t": "Double the chunk size so that each passage carries more of the surrounding discussion",
+    "ok": false,
+    "why": "Larger chunks may still not repeat the company name or period, which often appear only on the cover or section heading."
+   }
+  ],
+  "takeaway": "If chunks cannot be identified on their own, add document context before indexing them.",
+  "source": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "objective": "3.5",
+  "angle": "escalate low-confidence retrievals to agentic search fallback",
+  "difficulty": "hard",
+  "stem": "A support pipeline does one retrieval and one answer call. It meets its two-second target and handles 92% of questions well. The other 8% need information spread across several documents. Those users are technicians who say they would gladly wait 30 seconds for a correct answer. Which design is best?",
+  "options": [
+   {
+    "t": "Replace the pipeline with an agent that searches iteratively for every question",
+    "ok": false,
+    "why": "This fixes the hard 8% by making the well-served 92% slower and costlier, breaking a target they currently meet."
+   },
+   {
+    "t": "Keep the pipeline and increase its top-k until the hard questions improve",
+    "ok": false,
+    "why": "A larger top-k raises cost and noise on every question, and it does not let one result lead to another search."
+   },
+   {
+    "t": "Keep the pipeline and route detected weak-evidence cases to an agentic search path",
+    "ok": true,
+    "why": "Most traffic keeps its speed and cost, while the minority that needs multiple documents gets iteration, and those users accept the wait."
+   },
+   {
+    "t": "Keep the pipeline and have it reply that these questions need a human specialist",
+    "ok": false,
+    "why": "Escalating is a safe floor when waiting cannot help, but the information exists in the corpus and technicians will wait for it."
+   }
+  ],
+  "takeaway": "Serve the common case with a pipeline and fall back to iterative search for the hard minority.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "full-context cost at volume breaks the budget",
+  "difficulty": "hard",
+  "stem": "A team prototyped by loading an entire product library into every request, and answer quality was excellent. Finance caps cost at $0.05 per question. Traffic is bursty, so assume the cache is warm for every request, which is the best case. Based on the measurements, what should you recommend?",
+  "exhibit": {
+   "title": "Cost per question (prototype)",
+   "lang": "text",
+   "code": "cached library tokens read : 600,000\ncache read price per MTok  : $0.20\nquestion + answer cost     : $0.01\nlibrary size next year     : about 2x"
+  },
+  "options": [
+   {
+    "t": "Keep full-context loading and pre-warm the cache ahead of each traffic burst",
+    "ok": false,
+    "why": "The figures already assume a warm cache. Reads alone cost about $0.12, so pre-warming cannot bring the total under the cap."
+   },
+   {
+    "t": "Keep full-context loading but move the question-answering call to a smaller tier",
+    "ok": false,
+    "why": "This may lower the price for now, but the library doubling next year keeps cost growing with corpus size, and quality must be re-proven."
+   },
+   {
+    "t": "Keep full-context loading and submit the questions through batch processing",
+    "ok": false,
+    "why": "A batch discount cannot serve interactive questions, since results may take far longer than a user will wait."
+   },
+   {
+    "t": "Move to indexed retrieval that sends only relevant passages with each question",
+    "ok": true,
+    "why": "Cache reads cost about $0.12 per question, over the cap even in the best case, and will roughly double. Retrieval decouples cost from library size."
+   }
+  ],
+  "takeaway": "Price the full-context design in its best case before optimizing around it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "3.5",
+  "angle": "corpus-wide counts need extraction, not top-k retrieval",
+  "difficulty": "hard",
+  "stem": "Legal staff ask a contract assistant questions like \"How many of our 9,000 supplier contracts allow termination without cause?\" The pipeline retrieves the top 20 chunks and answers with small, confident counts that are wrong. The same few attributes are asked about repeatedly. Which approach fits this query pattern?",
+  "options": [
+   {
+    "t": "Raise top-k to several hundred chunks and use a tier with a larger context window",
+    "ok": false,
+    "why": "A few hundred chunks still cover a fraction of 9,000 contracts, so the count stays a sample presented as a total."
+   },
+   {
+    "t": "Extract those attributes from every contract once into a table and query it",
+    "ok": true,
+    "why": "An exact count needs every contract examined. One-time extraction, refreshed on change, turns repeated aggregate questions into reliable database queries."
+   },
+   {
+    "t": "Let an agent run repeated searches with varied wording until no new hits appear",
+    "ok": false,
+    "why": "This finds more matches but cannot show it saw every contract, and it repeats that expense for each question."
+   },
+   {
+    "t": "Add contextual retrieval so that each chunk names its contract and supplier",
+    "ok": false,
+    "why": "Better chunk identity improves lookup precision, but retrieval still returns a subset and cannot produce a complete count."
+   }
+  ],
+  "takeaway": "Top-k retrieval finds examples; counting across a corpus needs full extraction into queryable data.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "structured records need queries rather than document retrieval",
+  "difficulty": "easy",
+  "stem": "A warehouse assistant must answer questions about current stock levels, reorder points and open shipments. All of this lives in a relational database with a documented schema. A developer proposes exporting the rows to text nightly and adding them to the existing document index. What should you recommend instead? (Select TWO.)",
+  "options": [
+   {
+    "t": "Expose narrow read-only query tools that the model calls with item or shipment identifiers",
+    "ok": true,
+    "why": "Live, exact values come straight from the system of record, and narrow tools keep what the model can read under control."
+   },
+   {
+    "t": "Re-embed the exported rows every hour so that stock figures are closer to current",
+    "ok": false,
+    "why": "Hourly copies are still stale, and similarity search over rows does not reliably return the exact item asked about."
+   },
+   {
+    "t": "Keep the document index for procedures and policies, which are unstructured text",
+    "ok": true,
+    "why": "Written procedures are a good fit for retrieval. Each kind of source then uses the access method that matches it."
+   },
+   {
+    "t": "Load a full table dump into the context window at the start of every session",
+    "ok": false,
+    "why": "A dump is large, goes stale during the session, and makes the model search rows that a query could select exactly."
+   },
+   {
+    "t": "Add a reranker to the index so the right exported row is ranked above similar ones",
+    "ok": false,
+    "why": "Reranking does not fix staleness or guarantee the exact row, since many rows look nearly identical as text."
+   }
+  ],
+  "takeaway": "Query structured data with tools and keep retrieval for unstructured text.",
+  "source": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "objective": "3.5",
+  "angle": "build a labeled retrieval set before choosing architecture",
+  "difficulty": "medium",
+  "stem": "An engineering lead wants to replace a RAG pipeline with agentic search because \"retrieval is bad\". The evidence is a handful of user complaints. Nobody has checked whether the needed passages were retrieved in those cases, and there is no labeled question set. The rebuild would take six weeks. What should you do first?",
+  "options": [
+   {
+    "t": "Prototype agentic search and compare its answers with the pipeline on the complaints",
+    "ok": false,
+    "why": "A few complaints cannot show how either design performs overall, and the prototype presumes the cause before it is known."
+   },
+   {
+    "t": "Add contextual retrieval and a reranker, which improve most retrieval pipelines",
+    "ok": false,
+    "why": "These help when retrieval is the failure, which has not been established. The complaints might come from generation or missing content."
+   },
+   {
+    "t": "Label real questions with source passages and measure whether retrieval returns them",
+    "ok": true,
+    "why": "This separates retrieval misses from generation errors and gaps in the corpus, and gives a baseline for judging any new design."
+   },
+   {
+    "t": "Ask users to rate each answer and decide after a month of collected feedback",
+    "ok": false,
+    "why": "Ratings show dissatisfaction but not whether the right passage was retrieved, so they cannot point to an architecture."
+   }
+  ],
+  "takeaway": "Measure retrieval on labeled questions before replacing the retrieval architecture.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ }
+]

@@ -1,0 +1,105 @@
+[
+{"objective":"8.1","angle":"thin descriptions cause wrong choice between similar tools","difficulty":"medium",
+"stem":"A hotel chain's assistant often calls the wrong tool when guests ask what they will be charged if they cancel. Traces show it choosing get_rate, which returns today's room price. Both handlers work correctly. Which change should the developer make first?",
+"exhibit":{"title":"Current tool definitions","lang":"json","code":"[\n  {\"name\": \"get_rate\",\n   \"description\": \"Gets pricing info.\"},\n  {\"name\": \"get_policy\",\n   \"description\": \"Gets policy info.\"}\n]"},
+"options":[
+{"t":"Rewrite both descriptions to say what each returns, when to use it and when not","ok":true,"why":"The model chooses tools from their descriptions, and these give it almost nothing to separate a price from a cancellation fee."},
+{"t":"Add a system prompt line that says cancellation questions must go to get_policy","ok":false,"why":"This patches one question type, while the two vague descriptions will keep causing other mix-ups."},
+{"t":"Set tool_choice to get_policy whenever the guest's message contains \"cancel\"","ok":false,"why":"Keyword routing misfires on messages that mention cancelling but need something else, and skips the model's judgment."},
+{"t":"Merge the two into one lookup tool that returns both prices and policy text","ok":false,"why":"This removes the choice but returns unneeded data on each call, before the simple description fix was tried."}
+],
+"takeaway":"Fix tool selection at the source: detailed descriptions that separate similar tools.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"trim oversized raw records from tool result","difficulty":"easy",
+"stem":"A freight broker's agent looks up shipments. Each call returns the carrier API's full record of about 300 fields, and after a few lookups the context is mostly this data. Users ask only about status, location and arrival time. What is the best change?",
+"options":[
+{"t":"Have the handler return just the few fields the agent needs for its next step","ok":true,"why":"Shaping the result in your code keeps the context small and makes the relevant values easy to find."},
+{"t":"Add a system prompt instruction telling Claude to ignore the irrelevant fields","ok":false,"why":"The fields still enter the context and are paid for on every later turn, whether or not they are used."},
+{"t":"Move to a model with a larger context window so more lookups fit in one chat","ok":false,"why":"This delays the problem and costs more without removing the noise from each result."},
+{"t":"Summarize each full record with a second model call before returning it","ok":false,"why":"The wanted fields are known and structured, so plain code can select them without another model call."}
+],
+"takeaway":"Return high-signal fields only; filter in code before the model sees the data.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"instructive error result so the model can recover","difficulty":"easy",
+"stem":"A clinic's booking tool rejects dates that are not in YYYY-MM-DD form. When that happens the handler returns the text \"failed\", and Claude tells the patient that no appointments exist. What should the handler return instead?",
+"options":[
+{"t":"A tool_result with is_error true that states the problem and the expected format","ok":true,"why":"Claude can then correct the argument and call again instead of treating the failure as an empty schedule."},
+{"t":"An empty list of appointments, so that the conversation continues without errors","ok":false,"why":"This states something false, that nothing is available, and hides the reason the call failed."},
+{"t":"A raised exception that ends the request, so the application can show a notice","ok":false,"why":"The patient loses the conversation over a fixable format mistake that the model could correct itself."},
+{"t":"A tool_result with is_error true that carries the full server stack trace","ok":false,"why":"A trace adds noise and internal detail while still not saying plainly which format is expected."}
+],
+"takeaway":"Error results should say what went wrong and what to try next.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"8.1","angle":"approval gate for irreversible action lives in code","difficulty":"medium",
+"stem":"A charity's donor agent has a send_refund tool. Finance requires that no refund leave without a staff member approving the exact amount and recipient. The team runs its own tool loop on the Messages API. Which design meets the requirement?",
+"options":[
+{"t":"In the loop, hold each send_refund call until staff approve its arguments","ok":true,"why":"Your code executes client tools, so it can block the action and show the reviewer exactly what would be sent."},
+{"t":"Tell Claude in the system prompt to ask staff before it calls send_refund","ok":false,"why":"A prompt makes the check likely but not certain, and finance requires that no refund skip it."},
+{"t":"Add a required boolean called approved that Claude sets to true after asking","ok":false,"why":"The model fills the field itself, so it is a claim rather than proof that anyone approved."},
+{"t":"Log each refund and have staff review the log at the end of each day","ok":false,"why":"Review after execution cannot stop a refund that has already left the account."}
+],
+"takeaway":"Enforce approvals in the code that executes the tool, not in text the model writes.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
+{"objective":"8.1","angle":"internal private data requires a client-executed tool","difficulty":"easy",
+"stem":"A manufacturer wants Claude to check stock levels in a warehouse database that is reachable only inside the company network. The application calls the Messages API from a server inside that network. How should the capability be provided?",
+"options":[
+{"t":"As a user-defined tool that the application executes and answers with tool_result","ok":true,"why":"The application can reach the database, so it runs the query itself and returns only what Claude needs."},
+{"t":"As the code execution server tool, with the connection string in the system prompt","ok":false,"why":"That sandbox runs on Anthropic's side and cannot reach a private network, and the prompt would expose a secret."},
+{"t":"As the web fetch server tool, pointed at the database server's internal address","ok":false,"why":"Server tools run on Anthropic's infrastructure, which cannot reach an internal address."},
+{"t":"As a nightly export of all stock rows pasted into each request's system prompt","ok":false,"why":"Levels would be up to a day old and the full table would fill the context on each call."}
+],
+"takeaway":"When only your systems can reach the data, execute the tool on your side.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
+{"objective":"8.1","angle":"idempotency protects writes whose result was lost","difficulty":"hard",
+"stem":"A print shop's agent places supplier orders through place_order. Twice the supplier's gateway timed out after accepting the order, the handler returned an error, Claude tried again, and duplicate stock arrived. The supplier's API accepts an idempotency key. Which fix is most reliable?",
+"options":[
+{"t":"Have the handler derive one key per intended order and reuse it on every retry","ok":true,"why":"The supplier then recognizes a repeat of the same order, whether the retry comes from the model or from code."},
+{"t":"Return a timeout error telling Claude not to call place_order again this session","ok":false,"why":"This relies on the model complying and also blocks legitimate later orders, including ones that never reached the supplier."},
+{"t":"Add a required idempotency_key parameter that Claude generates for each call","ok":false,"why":"The model may invent a new value when it retries, so the duplicate protection would not be dependable."},
+{"t":"Raise the gateway timeout so that fewer order requests end with an unknown result","ok":false,"why":"Timeouts become rarer, but any lost response still leads to a second order."}
+],
+"takeaway":"Make retried writes safe with an idempotency key that your code controls.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"8.1","angle":"tool search for large catalog with rare use","difficulty":"hard",
+"stem":"An IT helpdesk agent connects 140 tools across eight systems. A few are used in most chats and the rest rarely, but each is needed some weeks. Definitions take a large share of context, and Claude sometimes picks a near-miss tool. What should the developer do?",
+"options":[
+{"t":"Enable tool search, deferring rare tools and keeping the common few loaded","ok":true,"why":"Only relevant definitions enter context, which cuts the overhead and helps selection while every tool stays reachable."},
+{"t":"Delete the rarely used tools so that the model has a much shorter list","ok":false,"why":"The stem says each tool is needed some weeks, so removing them would break real requests."},
+{"t":"Shorten every description to one line so the full list costs less context","ok":false,"why":"Thinner descriptions make near-miss selections more likely, which is one of the two problems."},
+{"t":"Cache the tool definitions so the large prefix costs less on each request","ok":false,"why":"Caching lowers the price, but the definitions still occupy context and selection is unchanged."}
+],
+"takeaway":"For large, mostly idle tool sets, load definitions on demand with tool search.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"},
+{"objective":"8.1","angle":"take caller identity from session, not model arguments","difficulty":"hard",
+"stem":"A utility company's chat agent has get_bill(customer_id). The customer is already signed in to the website. In testing, a user typed another account number and the agent returned that stranger's bill. Which change closes the gap?",
+"exhibit":{"title":"Test trace","lang":"text","code":"user: show me the bill for account 88213\ntool_use get_bill {\"customer_id\": \"88213\"}\ntool_result: {\"name\": \"R. Okafor\", \"due\": 214.10}\n(signed-in account: 40517)"},
+"options":[
+{"t":"Drop the parameter and have the handler use the signed-in account's ID","ok":true,"why":"Authorization then depends on the authenticated session, which nothing typed in the chat can change."},
+{"t":"Tell Claude to refuse account numbers other than the signed-in customer's","ok":false,"why":"A determined user can talk a model around an instruction, and the handler would still serve any ID."},
+{"t":"Add a pattern to the schema so that customer_id must be a valid account number","ok":false,"why":"A stranger's account number is perfectly valid in form, so format checking does not stop this."},
+{"t":"Require Claude to confirm the account number with the user before calling","ok":false,"why":"The user who wants someone else's bill will simply confirm the number they typed."}
+],
+"takeaway":"Never let the model supply values that decide what a user is allowed to access.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"},
+{"objective":"8.1","angle":"strict tool use for schema type violations","difficulty":"medium",
+"stem":"A logistics service passes Claude's arguments for create_shipment straight to a typed API. About one call in fifty sends quantity as the string \"two\" or omits the required country field, and the API rejects it. Descriptions are already detailed. What is the most direct fix?",
+"options":[
+{"t":"Set strict to true on the tool so that inputs conform to its schema","ok":true,"why":"Strict tool use guarantees that the tool input matches the schema, which covers both wrong types and missing required fields."},
+{"t":"Add several more sentences to the description about types and required fields","ok":false,"why":"This may lower the error rate, but it cannot guarantee conformance, and descriptions are already detailed."},
+{"t":"Set tool_choice to the tool so that Claude is forced to call it each time","ok":false,"why":"Forcing controls whether the tool is called, not whether its arguments match the schema."},
+{"t":"Coerce words to numbers and fill a default country inside the handler","ok":false,"why":"Guessing a missing country can ship to the wrong place, and the model's malformed input still arrives."}
+],
+"takeaway":"Use strict tool use when arguments must match the schema exactly.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"},
+{"objective":"8.1","angle":"consolidate chained lookups into one task tool","difficulty":"medium",
+"stem":"In a gym's support bot, nearly every membership question needs find_member, then get_plan_id, then get_plan_details, three model round trips in a fixed order. Users complain about delay, and the model sometimes passes the wrong ID between steps. Which two changes help most? (Select TWO.)",
+"options":[
+{"t":"Offer one tool that takes an email and returns the member's plan details","ok":true,"why":"The fixed chain runs in code, which removes two round trips and the chance of carrying over a wrong ID."},
+{"t":"Make that tool return only the plan facts that support questions need","ok":true,"why":"A compact result keeps the combined lookup from flooding the context and makes the answer easy to read."},
+{"t":"Tell Claude to call all three tools in parallel in a single response","ok":false,"why":"Each call needs the previous result, so they cannot run at the same time."},
+{"t":"Force the first call with tool_choice so that Claude starts the chain","ok":false,"why":"This does not remove any round trip or stop an ID being passed wrongly later."},
+{"t":"Allow more output tokens per response so each step has more room","ok":false,"why":"The delay comes from separate round trips, not from responses being cut short."}
+],
+"takeaway":"When steps always run together in order, do them in one tool.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"}
+]

@@ -1,0 +1,193 @@
+[
+{"objective":"5.1","angle":"Cached tokens still occupy the context window","difficulty":"medium",
+"stem":"A publisher caches a 150k-token style archive and expects that this frees space for long manuscripts, since cache reads are so cheap. Requests with large manuscripts still fail as too long. The window is 200k and only a few archive pages matter for any given manuscript. What should the developer do?",
+"options":[
+{"t":"Send only the archive sections relevant to each manuscript","ok":true,"why":"Cached content still counts toward the window. Since little of the archive matters per job, selecting it frees real space."},
+{"t":"Add a second cache breakpoint so the archive is stored in two halves","ok":false,"why":"More breakpoints change what is billed as cached, not how many tokens occupy the window."},
+{"t":"Switch the archive to the one-hour cache lifetime for better reuse","ok":false,"why":"Lifetime affects how long an entry survives, not its size in the request."},
+{"t":"Raise max_tokens so that the model has more room for the manuscript","ok":false,"why":"max_tokens reserves output space and does nothing to make oversized input fit."}
+],
+"takeaway":"Caching changes the price of tokens, not the space they take.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Stuffing the window degrades recall","difficulty":"medium",
+"stem":"An airline puts all 40 maintenance manuals, about 700k tokens, into each request on a 1M-window model. Requests succeed, but answers often miss a relevant warning, and tests show accuracy is much higher when only the right manual is included. What is the best change?",
+"options":[
+{"t":"Retrieve and include only the manuals that match each question","ok":true,"why":"More context is not automatically better. The tests show recall improves when irrelevant material is removed."},
+{"t":"Move to a model with a larger output limit for longer answers","ok":false,"why":"The misses come from finding information in input, not from a lack of output room."},
+{"t":"Repeat the warnings section of every manual at the end of the input","ok":false,"why":"It grows an already crowded context and requires knowing which warnings matter in advance."},
+{"t":"Cache the full set of manuals so the model can process it more deeply","ok":false,"why":"Caching lowers cost and latency but does not improve attention to the content."}
+],
+"takeaway":"Fitting in the window is not the same as being used well; curate the context.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Recount tokens when moving to newer tokenizer","difficulty":"medium",
+"stem":"A news service moves from an older model to one with a newer tokenizer. Its chunker still uses token counts stored from the old model, and some chunks now overflow the limit the team set, although the article text is unchanged. What is the fix?",
+"options":[
+{"t":"Recount the chunks against the new model and update the size limits","ok":true,"why":"Newer models can produce about 30 percent more tokens for the same text, so stored counts no longer apply."},
+{"t":"Keep the stored counts and trim each chunk by a fixed thirty percent","ok":false,"why":"The increase varies with content, so a fixed trim is still a guess."},
+{"t":"Keep the stored counts and raise max_tokens to absorb the extra size","ok":false,"why":"max_tokens governs output, while the overflow is in the input chunks, so a larger reply limit leaves the chunks too big."},
+{"t":"Turn on prompt caching so the extra tokens no longer count as input","ok":false,"why":"Cached tokens still count toward the window and the chunk limit, so the overflowing chunks stay just as large."}
+],
+"takeaway":"Token counts belong to a model; recount when you change it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/token-counting"},
+
+{"objective":"5.1","angle":"Token count is an estimate, leave headroom","difficulty":"medium",
+"stem":"A bank's gateway forwards a request only if the counting endpoint reports fewer tokens than the window allows. A few requests counted just a few tokens under the limit are still rejected as too long. The model ID is identical for both calls. What should the developer change?",
+"options":[
+{"t":"Set the gateway threshold below the window to leave a safety margin","ok":true,"why":"The count is an estimate and actual input can differ slightly, so a threshold at the very edge is fragile."},
+{"t":"Count each request twice and forward it when the two results agree","ok":false,"why":"Two estimates from the same method can agree and still differ from the actual figure."},
+{"t":"Add cache_control to the counting call so the figures match exactly","ok":false,"why":"Token counting does not use caching logic, and this does not remove estimation error."},
+{"t":"Lower max_tokens so that the estimate for the input becomes smaller","ok":false,"why":"The failure is about input size, which max_tokens does not change, so the same borderline requests are still rejected."}
+],
+"takeaway":"Treat token counts as close estimates and keep headroom.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/token-counting"},
+
+{"objective":"5.1","angle":"Stop sequence matching content ends output early","difficulty":"medium",
+"stem":"A documentation generator sets a stop sequence so that output ends after one section. The generator builds one page section per request. For pages that include Markdown examples, output ends halfway through. A response record is shown. What is happening?",
+"exhibit":{"title":"Request and response fields","lang":"json","code":"{\"stop_sequences\": [\"###\"],\n \"max_tokens\": 8000}\n\n{\"stop_reason\": \"stop_sequence\",\n \"stop_sequence\": \"###\",\n \"usage\": {\"output_tokens\": 612}}"},
+"options":[
+{"t":"The delimiter also occurs inside the content, so generation halts there","ok":true,"why":"Markdown level-three headings contain ###. A delimiter that cannot appear in content avoids the early stop."},
+{"t":"The output limit was reached, so the model closed with the delimiter","ok":false,"why":"Only 612 of 8,000 tokens were used and the stop reason names the sequence."},
+{"t":"The model judged the section finished and added the marker on its own","ok":false,"why":"The API reports that the configured sequence matched, which ends generation whether or not the section is done."},
+{"t":"A safety check declined the Markdown example and ended the response","ok":false,"why":"A decline is reported as a refusal stop reason, not as a stop sequence match."}
+],
+"takeaway":"Choose stop sequences that cannot occur in legitimate output.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"5.1","angle":"Truncated JSON from output limit","difficulty":"easy",
+"stem":"A catalog job asks for JSON describing up to 200 products. The job runs nightly for a retailer and sends one category per request. Large categories fail to parse, as in the log shown. What is the best first change?",
+"exhibit":{"title":"Job log","lang":"text","code":"category: garden  products: 188\nstop_reason: max_tokens\ntail: ...{\"sku\":\"G-0141\",\"name\":\"Hose re\nJSON parse error: unterminated string"},
+"options":[
+{"t":"Raise max_tokens, or split large categories, and check the stop reason","ok":true,"why":"The output was cut off by the limit. More room or smaller batches fixes it, and checking the stop reason catches recurrences."},
+{"t":"Add an instruction that the JSON must always be valid and complete","ok":false,"why":"The model is not told when it is near the limit, so the instruction cannot prevent the cut."},
+{"t":"Repair the text in code by appending the missing closing brackets","ok":false,"why":"It yields parseable output that silently lacks products, which leaves the catalog quietly incomplete."},
+{"t":"Retry the same request several times until the output parses cleanly","ok":false,"why":"At the same limit a large category will usually be cut again, and each attempt is billed."}
+],
+"takeaway":"A max_tokens stop means incomplete output; make room or make the job smaller.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"5.1","angle":"Handling judge variance on borderline eval cases","difficulty":"hard",
+"stem":"A team uses a model to grade chatbot replies as pass or fail against the rubric \"Is this reply helpful?\". Rerunning the grader on unchanged replies flips about 15% of verdicts, mostly replies that answer correctly but omit next steps. What should the team do first?",
+"options":[
+{"t":"Define what passes, including whether next steps are required","ok":true,"why":"The flips cluster on a case the rubric leaves open. A concrete criterion removes the ambiguity that run-to-run variation exposes."},
+{"t":"Run the grader five times per reply and take the majority verdict","ok":false,"why":"It stabilizes the number but the verdict on these replies still rests on an undefined standard."},
+{"t":"Move the grader to a more capable model tier to steady its verdicts","ok":false,"why":"A stronger model still has to guess whether next steps matter, because the rubric still does not say."},
+{"t":"Drop the flipping replies from the evaluation set as unreliable cases","ok":false,"why":"It hides a real behavior the team needs a decision on and biases the score."}
+],
+"takeaway":"When judge verdicts flip in one pattern, fix the rubric before adding votes.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.1","angle":"Store the response when identical replay is required","difficulty":"hard",
+"stem":"A regulated lender must show an auditor the exact explanation each applicant received, months later. A developer plans to store only the prompt and model ID and regenerate the text on request, using a legacy model that accepts temperature 0. What should the developer do instead?",
+"options":[
+{"t":"Store the response text itself with the request details at issue time","ok":true,"why":"Regeneration is not guaranteed to reproduce text, even at temperature 0 with a fixed model ID. Only the stored output is proof."},
+{"t":"Keep the plan and pin the model ID so regenerated text stays identical","ok":false,"why":"Pinning fixes the weights but not determinism, and the model may also be retired before the audit."},
+{"t":"Keep the plan and add a fixed set of examples to steady the wording","ok":false,"why":"Examples narrow variation but cannot guarantee the same characters months later, and an auditor needs the exact text."},
+{"t":"Keep the plan and cache the prompt so later calls reuse the computation","ok":false,"why":"Caching covers the input prefix for minutes or an hour, not the generated output for months."}
+],
+"takeaway":"If you must show what was said, save what was said.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"5.1","angle":"Supply current date; training knowledge has a cutoff","difficulty":"easy",
+"stem":"A visa-information bot computes \"days until your permit expires\" and is often wrong by many months. The bot is used by international students checking their own deadlines. The prompt includes the expiry date but nothing about today. What is the most reliable fix?",
+"options":[
+{"t":"Pass today's date into the request from the application's clock","ok":true,"why":"The model has no live clock and can only guess the date from training. The application knows it exactly."},
+{"t":"Tell the model to think carefully about what today's date must be","ok":false,"why":"Reasoning cannot recover information that is not in the context, and today's date was never provided."},
+{"t":"Switch to the newest model so its training data reaches the present","ok":false,"why":"Every model has a cutoff, and time keeps passing after release, so the same gap returns with any model."},
+{"t":"Raise effort so the model estimates the current date more precisely","ok":false,"why":"More effort does not supply a missing fact, so the day count would still rest on a guess."}
+],
+"takeaway":"Give the model time-sensitive facts instead of relying on training data.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+
+{"objective":"5.1","angle":"Exact character limits need code checks","difficulty":"medium",
+"stem":"A clinic sends appointment reminders by SMS with a strict 160-character limit. The prompt says to stay under 160 characters, yet about 4% of messages are a little longer. No over-length message may be sent. What should the developer do?",
+"options":[
+{"t":"Check length in code and ask for a shorter rewrite when it is over","ok":true,"why":"The model works in tokens and does not count characters reliably. A code check enforces the hard rule."},
+{"t":"Set max_tokens to 40 so that no reply can exceed 160 characters","ok":false,"why":"Tokens do not map to a fixed number of characters, and a cut would produce broken messages."},
+{"t":"Add several examples of correctly sized messages to the prompt","ok":false,"why":"It may lower the rate, but the requirement is that none over the limit is sent."},
+{"t":"Raise effort so that the model counts the characters before replying","ok":false,"why":"More reasoning can help but still does not guarantee the count, and no over-length reminder may be sent."}
+],
+"takeaway":"Enforce exact limits in code; prompts only make them likely.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"},
+
+{"objective":"5.1","angle":"Splitting output larger than one response","difficulty":"medium",
+"stem":"A training company needs a course workbook far longer than the model's maximum output for one response. The chapters follow a fixed outline and each depends on the outline more than on the other chapters' prose. What is the best approach?",
+"options":[
+{"t":"Generate one chapter per request, passing the outline and key terms","ok":true,"why":"Output beyond one response's limit must span requests, and the outline keeps the independent chapters consistent."},
+{"t":"Set max_tokens to the workbook's length so it arrives in one reply","ok":false,"why":"max_tokens cannot exceed the model's maximum output, so a workbook this long cannot arrive in one reply."},
+{"t":"Pick a model with a larger context window to hold the whole workbook","ok":false,"why":"The window also covers input, and the constraint here is the per-response output limit."},
+{"t":"Raise effort so the model can compress all chapters into one response","ok":false,"why":"Compression would produce a shorter book, which is not what was asked."}
+],
+"takeaway":"Work larger than one response's output limit must be split.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Images and PDF pages per request limits","difficulty":"medium",
+"stem":"An inspection firm sends the request summarized below to a model with a 200k-token context window, and it is rejected. The task compares each photo with a checklist, with no comparison between photos. Which TWO changes would each let the work proceed? (Select TWO.)",
+"exhibit":{"title":"Request summary","lang":"text","code":"images:      180 site photos\ntext:        inspection checklist\nresult:      400 invalid_request_error"},
+"options":[
+{"t":"Split the photos into groups of 100 or fewer, each sent with the checklist","ok":true,"why":"Models with a 200k window allow 100 images per request, and no cross-photo comparison is needed."},
+{"t":"Use a model with a 1M window that accepts more images, checking the token total","ok":true,"why":"Larger-window models allow up to 600 images, provided the total size and tokens also fit."},
+{"t":"Cache the photos so they stop counting toward the request's image limit","ok":false,"why":"Caching affects billing, not the number of images or window usage, so all 180 photos are still sent in one request."},
+{"t":"Raise max_tokens so the response has room to cover all 180 photos","ok":false,"why":"The rejection concerns what is sent in, which output limits do not affect."},
+{"t":"Lower effort so each photo is processed using a smaller share of the window","ok":false,"why":"Effort does not change the input tokens or image count of a request."}
+],
+"takeaway":"Image and page counts are capped per request and depend on the model.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Choosing effort level through an eval sweep","difficulty":"medium",
+"stem":"A new feature grades essays against a rubric. The feature will score thousands of essays each term. One engineer insists on high effort because \"grading is important\"; another wants low to save money. The team has 200 essays already scored by teachers. How should the level be chosen?",
+"options":[
+{"t":"Run the essays at several levels and compare agreement, cost and latency","ok":true,"why":"The effect of effort depends on the task, and labeled data lets the team measure the trade-off directly."},
+{"t":"Choose high, since important tasks call for the deepest reasoning available","ok":false,"why":"Importance does not show that more effort changes the scores, and it may only add cost."},
+{"t":"Choose low, and raise it later if teachers complain about the grades","ok":false,"why":"It ships untested grading to students when a labeled set can answer the question first."},
+{"t":"Keep the model default, since it is already tuned for tasks like grading","ok":false,"why":"A default is a starting point and varies by model; it says nothing about this rubric."}
+],
+"takeaway":"Pick effort by sweeping levels on your own labeled examples.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Streaming improves perceived wait, not generation time","difficulty":"medium",
+"stem":"A real-estate app generates long listing reports. Quality, total cost and completion time are all acceptable to the business, but users abandon the page while staring at a blank screen until the full report arrives. What should the developer change?",
+"options":[
+{"t":"Stream the response and render text as it arrives","ok":true,"why":"The complaint is the blank wait, not total time. Streaming shows progress without changing quality or cost."},
+{"t":"Lower the effort level so that the whole report finishes much sooner","ok":false,"why":"It risks quality that is currently acceptable and still leaves a blank screen until completion."},
+{"t":"Move to the smallest model tier to shorten the time to a full report","ok":false,"why":"It changes quality to address a display problem, at the risk of report quality the business currently accepts."},
+{"t":"Reduce max_tokens so that reports are shorter and return more quickly","ok":false,"why":"It truncates reports and does not show anything earlier, so users face the same blank screen until the reply ends."}
+],
+"takeaway":"Stream to fix a blank wait; change the model or effort to fix real slowness.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/streaming"},
+
+{"objective":"5.1","angle":"Corrections do not persist across separate sessions","difficulty":"easy",
+"stem":"An editor corrects a model in one session: the company writes \"e-mail\" with a hyphen. It complies there, but a new session the next day uses \"email\" again. The editor believes the model learned and then forgot. What should the developer do?",
+"options":[
+{"t":"Put the house style rule in the system prompt used by every session","ok":true,"why":"Conversations do not train the model. Anything that should persist has to be supplied in each request."},
+{"t":"Repeat the correction across many sessions until the model retains it","ok":false,"why":"Repeating it in chats does not change the model's weights, so a new session starts without the hyphen rule."},
+{"t":"Enable prompt caching so the correction is remembered between sessions","ok":false,"why":"Caching reuses a prefix you send again for a short time; it adds no memory."},
+{"t":"Pin the model ID so that learned preferences are kept from day to day","ok":false,"why":"Pinning fixes which model runs, and no preferences were stored in it."}
+],
+"takeaway":"Persistent preferences must be in the context, not in an earlier chat.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
+
+{"objective":"5.1","angle":"Raise effort only for the hard request class","difficulty":"hard",
+"stem":"A customs broker routes every request through low effort and meets its latency target. Evals show failures only on multi-country tariff questions, about 5% of traffic, which the code can already identify by form type. Those users accept slower answers. What should the developer do?",
+"options":[
+{"t":"Send that form type at higher effort and leave other traffic at low","ok":true,"why":"Failures are confined to an identifiable class whose users tolerate latency, so only it needs the extra reasoning."},
+{"t":"Raise effort for all requests, so that no tariff question is missed","ok":false,"why":"It slows and costs 95% of traffic that already passes, risking the latency target."},
+{"t":"Keep low effort and add to the prompt that tariff questions need care","ok":false,"why":"Wording is a weaker control than effort, and there is no reason to avoid effort for this class."},
+{"t":"Keep low effort and have users resubmit any answer they find doubtful","ok":false,"why":"It leaves known failures in place and asks users to detect them."}
+],
+"takeaway":"Match effort to the request class when you can identify it.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"5.1","angle":"Refusal is a 200 response, retrying same model repeats","difficulty":"medium",
+"stem":"A chemistry-homework app retries any response with empty text up to five times. Its error handler currently treats any empty reply like a temporary server fault. Students see a spinner. The log shows one such request. What should the developer change?",
+"exhibit":{"title":"Request log","lang":"text","code":"try 1  HTTP 200  stop_reason=refusal  text=\"\"\ntry 2  HTTP 200  stop_reason=refusal  text=\"\"\n...\ntry 5  HTTP 200  stop_reason=refusal  text=\"\""},
+"options":[
+{"t":"Branch on the refusal stop reason and show a message or use a fallback","ok":true,"why":"A refusal is a normal 200 response, and resending to the same model tends to repeat it."},
+{"t":"Retry with exponential backoff so the refusal has time to clear","ok":false,"why":"Backoff suits rate limits and overload, not a decision about the content."},
+{"t":"Treat it as a server error and raise the retry limit beyond five","ok":false,"why":"The status is 200 and more attempts only add cost, while the same refusal keeps coming back."},
+{"t":"Raise max_tokens, since empty text means the answer ran out of space","ok":false,"why":"Running out of space is reported as max_tokens, not refusal, and these responses name refusal instead."}
+],
+"takeaway":"Check stop_reason; do not blindly retry refusals.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"}
+]

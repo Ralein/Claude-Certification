@@ -1,0 +1,317 @@
+[
+{
+"objective": "4.4",
+"angle": "Measure baseline run-to-run noise before comparing",
+"difficulty": "medium",
+"stem": "A team will compare two prompts on 100 cases, scored pass or fail. They have never run the current prompt more than once, and they can afford about four full runs in total. They expect the difference between prompts to be a few points. What should the design include?",
+"options": [
+{
+"t": "One run of each prompt on 100 cases, keeping the two spare runs in reserve",
+"ok": false,
+"why": "With no measure of run-to-run movement, a gap of a few points cannot be told apart from chance."
+},
+{
+"t": "Two runs of each prompt on the same cases, to see how much each varies alone",
+"ok": true,
+"why": "The budget allows it, and repeated runs of the same configuration show the noise that the few-point difference must exceed."
+},
+{
+"t": "One run of the current prompt and three runs of the new prompt, keeping the best",
+"ok": false,
+"why": "Keeping the best of three favors the new prompt by chance and leaves the current prompt's variation unmeasured."
+},
+{
+"t": "Four runs of the new prompt, compared with the current score from last quarter",
+"ok": false,
+"why": "An old score may reflect a different model, data or grader, and the current prompt's noise stays unknown."
+}
+],
+"takeaway": "Know how much a configuration varies against itself before reading a difference between two.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Paired design: same cases for both configurations",
+"difficulty": "easy",
+"stem": "An analyst plans to compare two extraction prompts by drawing 200 random invoices for prompt A and a different 200 for prompt B. Invoice difficulty varies widely between suppliers. The budget covers 400 calls in total. What is a better use of the same budget?",
+"options": [
+{
+"t": "Give the harder suppliers to prompt B so that the new prompt is properly stressed",
+"ok": false,
+"why": "This builds a difference in difficulty into the comparison, so a gap would not be attributable to the prompts."
+},
+{
+"t": "Draw 400 invoices for prompt A alone and compare with prompt B's earlier demo",
+"ok": false,
+"why": "A demo is not a measured result on comparable inputs, so there is nothing sound to compare the 400 against."
+},
+{
+"t": "Run both prompts on one shared set of 200 invoices and compare them case by case",
+"ok": true,
+"why": "Pairing removes invoice difficulty from the difference, so the comparison reflects the prompts and is far less noisy."
+},
+{
+"t": "Keep two separate samples but sample them again until supplier mixes look alike",
+"ok": false,
+"why": "Matching mixes reduces imbalance, yet different invoices still differ. Using identical ones removes that source entirely."
+}
+],
+"takeaway": "Compare configurations on identical cases.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Stable outputs: spend budget on more cases",
+"difficulty": "hard",
+"stem": "A classification task has a budget of 1,200 calls per configuration. A pilot ran 100 cases six times each and found almost every case gave the same label on every run. Cases come from a very diverse stream, and the current 100 cover few of its categories. How should the 1,200 calls be spent?",
+"options": [
+{
+"t": "About 1,200 different cases with one trial each, sampled across categories",
+"ok": true,
+"why": "Repeats add almost nothing when labels barely change, while diversity is the uncovered source of uncertainty."
+},
+{
+"t": "The same 100 cases run twelve times each, so that each pass rate is precise",
+"ok": false,
+"why": "The pilot shows outputs are already stable, so extra repeats measure the same thing and leave categories uncovered."
+},
+{
+"t": "About 400 cases with three trials each, taking the majority label for every case",
+"ok": false,
+"why": "A sensible hedge when labels flip between runs, but here they hardly do, so two thirds of the calls are wasted."
+},
+{
+"t": "The 100 cases once, saving the rest of the budget for a later confirmation run",
+"ok": false,
+"why": "This keeps the narrow coverage that limits the conclusion, and a confirmation on the same cases shares the gap."
+}
+],
+"takeaway": "When run-to-run variance is small, buy coverage with more cases, not more trials.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "High per-case variance on critical set needs repeats",
+"difficulty": "hard",
+"stem": "A security team compares two system prompts on 25 attack scenarios, which are the complete list they care about. Early runs show the same scenario succeeding sometimes and failing other times. They can afford 1,000 calls in total. How should the calls be used?",
+"options": [
+{
+"t": "Write 475 more scenarios and run each one once under each of the two prompts",
+"ok": false,
+"why": "New scenarios widen coverage, but the team defined these 25 as the target and single trials cannot estimate flaky success."
+},
+{
+"t": "Run each scenario once per prompt and rerun those where the two prompts differ",
+"ok": false,
+"why": "A single trial can show agreement by luck, so rare successes under either prompt would be missed and never rerun."
+},
+{
+"t": "Run every scenario about 20 times per prompt and compare the attack success rates",
+"ok": true,
+"why": "The case list is fixed and outcomes vary by run, so repeated trials per scenario are what separate prompt effect from chance."
+},
+{
+"t": "Lower the temperature so outputs stop varying, then run each scenario once per prompt",
+"ok": false,
+"why": "Changed sampling would not match production and does not guarantee identical outputs, so attacks could still vary."
+}
+],
+"takeaway": "With a fixed case list and unstable outcomes, spend the budget on trials per case.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Model and prompt changed together confound result",
+"difficulty": "easy",
+"stem": "A team tested the current setup against a candidate that uses a new model tier and also a rewritten prompt. The candidate scored 6 points higher. Finance wants to know whether the higher-priced tier is what earned the gain. What should the team run?",
+"options": [
+{
+"t": "The candidate again on a larger case set, to confirm that the gain is real",
+"ok": false,
+"why": "This can firm up the 6 points but cannot say how much comes from the tier and how much from the prompt."
+},
+{
+"t": "The rewritten prompt on the current model tier, to compare with both earlier results",
+"ok": true,
+"why": "Holding the prompt fixed while changing only the tier separates the two contributions that are now mixed."
+},
+{
+"t": "The current prompt on a third, even larger tier to see the upper limit of quality",
+"ok": false,
+"why": "This adds another configuration without isolating the effect of the tier already in question."
+},
+{
+"t": "A judge asked to read the outputs and say which of the two changes helped more",
+"ok": false,
+"why": "A judge reads finished outputs and cannot know which change produced a given quality difference."
+}
+],
+"takeaway": "To attribute a gain, change one factor at a time.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Small gap inside noise is inconclusive",
+"difficulty": "medium",
+"stem": "A manager wants to ship prompt B today because it beat prompt A. The candidate costs the same, nothing is broken in production, and next week's release window is just as good. What is the most accurate advice?",
+"exhibit": {
+"title": "Pass rates, 50 cases",
+"lang": "text",
+"code": "          run 1   run 2   run 3\nprompt A   80%     86%     82%\nprompt B   86%     80%     88%\nmean A = 82.7%     mean B = 84.7%"
+},
+"options": [
+{
+"t": "Ship B, because its mean across three runs is two points higher than A's",
+"ok": false,
+"why": "Each prompt swings by six to eight points between runs, so a two point gap in means is well inside the noise."
+},
+{
+"t": "Ship B, because its best run of 88% is higher than anything that A reached",
+"ok": false,
+"why": "Comparing best runs rewards luck. B also produced a run at 80%, matching A's worst result."
+},
+{
+"t": "Treat it as inconclusive and add more cases before choosing, keeping A for now",
+"ok": true,
+"why": "The runs overlap heavily, there is no urgency, and a larger set would narrow the noise enough to decide."
+},
+{
+"t": "Conclude the prompts are equal and stop testing, since their ranges overlap",
+"ok": false,
+"why": "Overlap means this test could not resolve a difference, not that there is none. A larger set may show one."
+}
+],
+"takeaway": "A gap smaller than the run-to-run swing is not yet a result.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Runs at different times used different data snapshots",
+"difficulty": "medium",
+"stem": "Prompt A was evaluated on the first of the month and prompt B three weeks later, on the same questions, against a live knowledge base that editors update daily. B scored 9 points higher. The judge version is pinned. What should be done before crediting the prompt?",
+"options": [
+{
+"t": "Re-score A's saved answers with the judge to confirm the old score still holds",
+"ok": false,
+"why": "The judge is pinned, so re-scoring would reproduce the score. The saved answers still came from older documents."
+},
+{
+"t": "Run both prompts side by side against the same frozen copy of the knowledge base",
+"ok": true,
+"why": "Three weeks of edits are confounded with the prompt. Running both on the same snapshot leaves the prompt as the difference."
+},
+{
+"t": "Run B three more times today and check that its advantage over A's score persists",
+"ok": false,
+"why": "This measures B's noise on current documents, while A's figure still comes from a different knowledge base."
+},
+{
+"t": "Add more questions to the set and repeat only the newer prompt on the larger set",
+"ok": false,
+"why": "A would have no results on the added questions, and the difference in document versions remains."
+}
+],
+"takeaway": "Freeze the environment and run both arms against it.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Cheaper config needs predefined non-inferiority margin",
+"difficulty": "hard",
+"stem": "A team wants to move a summarizer to a cheaper tier if quality is not meaningfully worse. On 40 cases the cheaper tier scored 88% and the current one 90%. An engineer says there is \"no significant difference\" and proposes switching. What should the design require?",
+"options": [
+{
+"t": "Switch now, since a two point gap on this set is too small to matter to users",
+"ok": false,
+"why": "With 40 cases one flip is 2.5 points, so the true gap could be much larger than the observed one."
+},
+{
+"t": "A test showing the cheaper tier scoring higher than the current tier before switching",
+"ok": false,
+"why": "The goal is acceptable equivalence at lower cost. Requiring superiority would reject a saving the team would accept."
+},
+{
+"t": "An agreed largest tolerable drop, and enough cases to rule out a bigger one",
+"ok": true,
+"why": "Absence of a detected difference in a small test is not equivalence. A stated margin with adequate sample supports the switch."
+},
+{
+"t": "Three more runs of each tier on the same 40 cases, then compare the mean scores",
+"ok": false,
+"why": "Repeats reduce run noise but the 40 cases remain too few to show the gap on the wider workload is small."
+}
+],
+"takeaway": "To adopt something cheaper, show the loss is within a stated margin, not merely undetected.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"angle": "Trials share mutable state and contaminate results",
+"difficulty": "medium",
+"stem": "Two agent configurations are compared on 30 tasks that create and edit tickets in a test system. Configuration A runs first, then B, on the same instance. B fails many tasks with \"ticket already exists\". Which two changes make the comparison fair? (Select TWO.)",
+"options": [
+{
+"t": "Restore the test system to the same starting state before every single trial",
+"ok": true,
+"why": "B is meeting data left by A. Resetting per trial gives each configuration the same environment."
+},
+{
+"t": "Instruct both configurations to reuse an existing ticket whenever one is found",
+"ok": false,
+"why": "This changes the task and the behavior under test to work around a harness fault."
+},
+{
+"t": "Alternate or randomize which configuration runs first across the set of tasks",
+"ok": true,
+"why": "It guards against remaining order effects, such as time or load, that could favor whichever arm always goes first."
+},
+{
+"t": "Remove the tasks on which B reported that a ticket already existed from both",
+"ok": false,
+"why": "Dropping failed tasks shrinks and skews the set, while contamination can still affect the tasks that remain."
+},
+{
+"t": "Run configuration B several more times on the used instance and average them",
+"ok": false,
+"why": "Each further run adds more leftover tickets, so averaging mixes increasingly contaminated results."
+}
+],
+"takeaway": "Isolate trials: same starting state for every run, and no fixed order.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective": "4.4",
+"angle": "Inspect per-case flips, not only totals",
+"difficulty": "medium",
+"stem": "A new prompt and the old one both score 85% on 200 paired cases, and the team plans to switch for its shorter length. The assistant handles medication questions. What should be checked before treating the two as equivalent?",
+"exhibit": {
+"title": "Paired outcomes",
+"lang": "text",
+"code": "                 new: pass   new: fail\nold: pass           146          24\nold: fail            24           6"
+},
+"options": [
+{
+"t": "Nothing more, since identical totals on paired cases show identical behavior",
+"ok": false,
+"why": "Totals match only because 24 gains offset 24 losses. Behavior changed on 48 of the 200 cases."
+},
+{
+"t": "The 24 newly failing cases, to see whether any of them are serious for patients",
+"ok": true,
+"why": "Equal averages hide a swap of failures. In a medication setting, what now breaks matters more than the total."
+},
+{
+"t": "The 6 cases that fail under both prompts, since they are clearly the hardest ones",
+"ok": false,
+"why": "They are worth fixing, but they behave the same under either prompt and do not inform the switch."
+},
+{
+"t": "The 146 cases that pass under both, to confirm that they were graded correctly",
+"ok": false,
+"why": "A grading audit has value, yet these cases do not differ between prompts and are not where the risk is."
+}
+],
+"takeaway": "In paired comparisons, review what flipped; equal totals can hide large changes.",
+"source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+}
+]

@@ -1,0 +1,732 @@
+[
+ {
+  "objective": "4.1",
+  "angle": "replay the captured request to split harness from model",
+  "difficulty": "medium",
+  "stem": "An invoice-processing agent sometimes picks the wrong supplier account. One engineer blames the model, another blames the code that assembles the context. The team logs the exact request body of every API call, including failed ones. Which step best separates the two explanations?",
+  "options": [
+   {
+    "t": "Inspect the logged request for a failure, then resend that exact body several times",
+    "ok": true,
+    "why": "If the logged request already holds wrong data, the harness built it badly. If it is correct and replays still fail, the model step is at fault."
+   },
+   {
+    "t": "Rerun the whole agent on the failing invoice from the start and watch what it does",
+    "ok": false,
+    "why": "A fresh run rebuilds the context and calls live tools, so it may differ from the failure and mixes both suspects."
+   },
+   {
+    "t": "Ask Claude in a new session why it might choose the wrong supplier for that invoice",
+    "ok": false,
+    "why": "A new session has no memory of the failing call, so the answer would be speculation rather than evidence."
+   },
+   {
+    "t": "Add a rule to the system prompt on matching supplier accounts and see if errors drop",
+    "ok": false,
+    "why": "Changing the prompt before locating the fault may hide it and tells nothing about how the request was assembled."
+   }
+  ],
+  "takeaway": "The logged request body shows what the model saw; replay it to test the model step alone.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "harness alters thinking blocks before returning tool results",
+  "difficulty": "medium",
+  "stem": "After a team added a sanitizer that rewrites stored assistant messages before they are resent, tool-using conversations began failing with a 400 error that mentions thinking blocks. Conversations without tools still work. The sanitizer trims whitespace and drops empty fields from every content block. What is the fix?",
+  "options": [
+   {
+    "t": "Turn off thinking for tool-using requests, so that no thinking blocks need to be handled",
+    "ok": false,
+    "why": "This removes reasoning the agent may rely on in order to work around a bug in the team's own code."
+   },
+   {
+    "t": "Pass assistant content blocks back exactly as received, and exempt them from the sanitizer",
+    "ok": true,
+    "why": "Thinking blocks carry a signature and must be returned unchanged, including empty ones, when tool results are sent back."
+   },
+   {
+    "t": "Delete all thinking blocks from the history before the tool results are sent back",
+    "ok": false,
+    "why": "The blocks are required when returning tool results, so removing them is another modification that can be rejected."
+   },
+   {
+    "t": "Retry the failed request with backoff, since signature checks can fail now and then",
+    "ok": false,
+    "why": "The request was altered by the sanitizer, so the same altered body will be rejected every time."
+   }
+  ],
+  "takeaway": "Return assistant content blocks unmodified, thinking blocks included, during tool use.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "objective": "4.1",
+  "angle": "pause_turn treated as the final answer",
+  "difficulty": "easy",
+  "stem": "A market-research app using the server-side web search tool sometimes returns a report that breaks off after several searches. The app treats any response that is not a client tool_use as finished. A logged response is shown. What should the harness do?",
+  "options": [
+   {
+    "t": "Raise max_tokens so the response has room to complete all of its searches in one call",
+    "ok": false,
+    "why": "pause_turn comes from the server tool loop reaching its iteration limit, not from the output token budget."
+   },
+   {
+    "t": "Send a new user message asking Claude to continue the report from where it stopped",
+    "ok": false,
+    "why": "Adding a user turn changes the conversation. A paused turn is resumed by returning the assistant content itself."
+   },
+   {
+    "t": "Append the assistant content to the messages and send the request again to continue",
+    "ok": true,
+    "why": "A paused turn is continued by sending the response back unchanged, which lets the server loop carry on."
+   },
+   {
+    "t": "Run the pending web search in the application and return its output as a tool_result",
+    "ok": false,
+    "why": "Server tools run on Anthropic's side. The application does not execute them or supply their results."
+   }
+  ],
+  "takeaway": "On pause_turn, send the assistant content back to let the turn finish.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+  "exhibit": {
+   "title": "Logged response (trimmed)",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"pause_turn\",\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Next I will compare pricing.\"},\n    {\"type\": \"server_tool_use\", \"name\": \"web_search\"},\n    {\"type\": \"web_search_tool_result\"}\n  ]\n}"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "compaction summary loses an exact identifier",
+  "difficulty": "medium",
+  "stem": "A migration agent runs for hours with compaction enabled. Late in one run it updated table orders_v2 although the user had specified orders_v3 at the start. The summary that replaced the early turns says \"migrate the orders table\". Which change best prevents a repeat?",
+  "options": [
+   {
+    "t": "Turn compaction off so that the whole conversation stays in the context for the run",
+    "ok": false,
+    "why": "An hours-long run would eventually exhaust the context window, trading one failure for a certain one."
+   },
+   {
+    "t": "Raise effort so that Claude reasons harder about which table the summary is referring to",
+    "ok": false,
+    "why": "The version suffix is gone from the context. More reasoning cannot recover a detail that was not kept."
+   },
+   {
+    "t": "Lower the compaction trigger so that summaries are made more often and stay up to date",
+    "ok": false,
+    "why": "More frequent summaries create more chances to lose exact values unless what they keep is changed."
+   },
+   {
+    "t": "Keep exact identifiers in a notes file or in compaction instructions that require them",
+    "ok": true,
+    "why": "The exact name was lost in summarization. Storing it durably, or telling compaction to preserve it, keeps it available."
+   }
+  ],
+  "takeaway": "Summaries lose exact values; keep critical identifiers somewhere compaction cannot drop them.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/compaction"
+ },
+ {
+  "objective": "4.1",
+  "angle": "context editing clears a result needed later",
+  "difficulty": "hard",
+  "stem": "A claims agent reads the policy terms with a tool at the start, then makes dozens of claim lookups. Context editing clears old tool results. Late in long sessions it states coverage limits that match no policy, while claim lookups stay accurate. The team wants to keep the token savings. What is the best change?",
+  "options": [
+   {
+    "t": "Exclude the policy-terms tool from clearing, so its result stays while others are removed",
+    "ok": true,
+    "why": "The one result needed throughout is being cleared. Excluding that tool keeps it and still saves on bulky claim lookups."
+   },
+   {
+    "t": "Disable context editing, so that every tool result remains available for the whole session",
+    "ok": false,
+    "why": "This fixes the symptom but gives up the savings, which the stem says the team wants to keep."
+   },
+   {
+    "t": "Raise the trigger threshold, so that clearing starts much later in each long session",
+    "ok": false,
+    "why": "This only delays the failure. Long enough sessions would still clear the policy terms."
+   },
+   {
+    "t": "Tell Claude in the system prompt to quote coverage limits only when it is certain of them",
+    "ok": false,
+    "why": "Once the terms are cleared Claude cannot quote them correctly; caution does not restore the missing source."
+   }
+  ],
+  "takeaway": "When clearing old results, protect the few that the agent needs for the whole task.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "objective": "4.1",
+  "angle": "overlapping tool descriptions cause wrong tool choice",
+  "difficulty": "easy",
+  "stem": "An IT help agent has tools search_kb, described as \"Search for information\", and search_tickets, described as \"Search for information about issues\". In 20% of traces it searches past tickets when the user asks for an official procedure. Arguments are well formed and both tools work. What should change first?",
+  "options": [
+   {
+    "t": "Force search_kb with tool_choice on the first turn of each new conversation with a user",
+    "ok": false,
+    "why": "Forcing one tool would be wrong for questions that really are about past tickets, and it skips the underlying ambiguity."
+   },
+   {
+    "t": "Rewrite both descriptions to say what each source holds and when to choose one or the other",
+    "ok": true,
+    "why": "The model is choosing between two nearly identical descriptions. Distinct descriptions address the cause at little cost."
+   },
+   {
+    "t": "Merge the two into one tool that searches both sources and returns a combined list",
+    "ok": false,
+    "why": "Merging is a larger change and may mix unofficial ticket notes into answers that need the official procedure."
+   },
+   {
+    "t": "Add a routing classifier in front of the agent that picks the search tool for each request",
+    "ok": false,
+    "why": "A classifier adds cost and another failure point before the simplest fix, clearer descriptions, has been tried."
+   }
+  ],
+  "takeaway": "Wrong tool selection between similar tools usually starts in their descriptions.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "4.1",
+  "angle": "ambiguous units in tool result produce wrong amounts",
+  "difficulty": "medium",
+  "stem": "A billing assistant told a customer a refund of $4,990 was issued; the real refund was $49.90. The trace shows the refund tool returned {\"amount\": 4990} and the model copied the figure with a dollar sign. The API behind the tool works in cents. Which fix is the most reliable?",
+  "options": [
+   {
+    "t": "Return the value from the tool with an explicit unit, such as a formatted currency string",
+    "ok": true,
+    "why": "The result was ambiguous. Making the tool state the unit removes the guess for every conversation."
+   },
+   {
+    "t": "Add a system prompt line telling Claude that monetary values from tools are given in cents",
+    "ok": false,
+    "why": "This works until a tool returns dollars, and it relies on the model converting correctly each time."
+   },
+   {
+    "t": "Add an output check that blocks any reply which mentions an amount above a set limit",
+    "ok": false,
+    "why": "A limit catches some large errors but lets a $4.99 refund shown as $499 pass, and blocks real large refunds."
+   },
+   {
+    "t": "Switch to a larger model tier that is better at judging whether an amount is plausible",
+    "ok": false,
+    "why": "Plausibility is a weak safeguard. A $4,990 refund can be real, so the data has to say what unit it uses."
+   }
+  ],
+  "takeaway": "Make tool results self-describing; do not leave units for the model to guess.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "objective": "4.1",
+  "angle": "cohort by host reveals configuration drift",
+  "difficulty": "medium",
+  "stem": "A support bot runs on six servers behind a load balancer. Roughly one answer in six ignores the company's tone and escalation rules. It looked random until an engineer grouped the traces by server, as shown below. What should the engineer do next?",
+  "exhibit": {
+   "title": "Failure rate by server, last 24 hours",
+   "lang": "text",
+   "code": "host      requests   rule_violations\napp-1     4,120      9\napp-2     4,080      11\napp-3     4,155      1,968\napp-4     4,101      8\napp-5     4,097      10\napp-6     4,133      12"
+  },
+  "options": [
+   {
+    "t": "Strengthen the escalation rules in the system prompt and deploy to all six servers",
+    "ok": false,
+    "why": "Five servers follow the current rules well, so the prompt text is not the thing that differs on the sixth."
+   },
+   {
+    "t": "Treat it as model non-determinism and add a retry when a violation is detected",
+    "ok": false,
+    "why": "Non-determinism would spread evenly across hosts. A failure concentrated on one host has a local cause."
+   },
+   {
+    "t": "Compare the request that app-3 sends, including system prompt and model ID, with another host",
+    "ok": true,
+    "why": "The failures concentrate on one host, so diffing the assembled requests will show the stale prompt or setting."
+   },
+   {
+    "t": "Ask the provider to investigate, giving request IDs from the failing responses",
+    "ok": false,
+    "why": "The same API serves every host. Check what differs in your own deployment before escalating."
+   }
+  ],
+  "takeaway": "Failures that cluster on one host point to configuration drift, not model randomness.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "parallel workers overwrite each other's changes",
+  "difficulty": "medium",
+  "stem": "A coding pipeline runs four agents in parallel in one checkout. Sometimes a feature that an agent reported as done is missing from the final code. Each agent's transcript shows its edit succeeded and its tests passed at that moment. Two of the agents often touch the same registry file. What is the most likely origin?",
+  "options": [
+   {
+    "t": "The agents are reporting success for edits that they planned but did not actually make",
+    "ok": false,
+    "why": "The transcripts show the edits succeeding and tests passing, so the changes existed for a time."
+   },
+   {
+    "t": "The orchestration design, in which agents that share one checkout can overwrite one another's edits to a file",
+    "ok": true,
+    "why": "A change that existed and then vanished, in a shared file, is a concurrent-write problem. Isolation or sequencing fixes it."
+   },
+   {
+    "t": "The test suite, which is too weak to notice that the registry entry for a feature is absent",
+    "ok": false,
+    "why": "A stronger test would reveal the loss sooner, but it does not explain how the edit disappeared."
+   },
+   {
+    "t": "The model, which loses track of earlier edits to a file once its context has grown large",
+    "ok": false,
+    "why": "Losing track would be visible in one agent's transcript. Here the correct edit was made and later removed."
+   }
+  ],
+  "takeaway": "When successful edits disappear in parallel work, suspect shared state before the model.",
+  "source": "https://code.claude.com/docs/en/worktrees"
+ },
+ {
+  "objective": "4.1",
+  "angle": "orchestrator ignores a worker's max-turns result",
+  "difficulty": "medium",
+  "stem": "A compliance pipeline reported that all 200 vendor files were checked, but 14 were only partly reviewed. The orchestrator collects whatever text each Agent SDK worker produced and marks the file done. One affected worker's log is shown. Which change addresses the failure?",
+  "options": [
+   {
+    "t": "Raise max_turns for all workers high enough that no vendor file can reach the limit",
+    "ok": false,
+    "why": "A higher limit helps some files but no finite value guarantees completion, and the status would still be ignored."
+   },
+   {
+    "t": "Tell each worker in its prompt to finish the whole review before it returns any text",
+    "ok": false,
+    "why": "The turn limit is enforced by the harness, so a worker cannot obey this once it runs out of turns."
+   },
+   {
+    "t": "Check each worker's result subtype, and count only successful results as reviewed",
+    "ok": true,
+    "why": "The harness received a clear failure status and ignored it. Reading it lets the pipeline retry or flag those files."
+   },
+   {
+    "t": "Add a second agent that reads each returned summary and judges whether it looks complete",
+    "ok": false,
+    "why": "A judge guesses at something the SDK already reports exactly, at extra cost and with its own errors."
+   }
+  ],
+  "takeaway": "Read the result status of every worker; returned text is not proof of completion.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+  "exhibit": {
+   "title": "Worker log, file 37",
+   "lang": "text",
+   "code": "turn 29  assistant  \"Sections 1-4 look compliant.\"\nturn 30  tool_use   read_section {\"n\": 5}\nresult   subtype=error_max_turns  num_turns=30\norchestrator  file 37 -> REVIEWED"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "subagent caveat lost in free-form summary",
+  "difficulty": "hard",
+  "stem": "A due-diligence system's final memo said a target firm has no pending litigation. The legal subagent's transcript says it searched two of five court databases; the other three were unreachable. Its returned summary reads \"No pending litigation found.\" The orchestrator quoted it faithfully. Which fix most directly addresses the failure?",
+  "options": [
+   {
+    "t": "Require the subagent to return findings with its coverage and failures in set fields",
+    "ok": true,
+    "why": "The gap was known inside the subagent and dropped at the handoff. Required fields force it to reach the orchestrator."
+   },
+   {
+    "t": "Have the orchestrator instruct itself to hedge every conclusion that comes from a subagent",
+    "ok": false,
+    "why": "Blanket hedging hides which findings are actually weak, and the orchestrator still would not know about the gap."
+   },
+   {
+    "t": "Add retries to the court database tool so that unreachable sources are less frequent",
+    "ok": false,
+    "why": "Fewer outages help, but any future partial search would still be reported as a clean result."
+   },
+   {
+    "t": "Give the orchestrator the court search tool so that it can repeat the search itself",
+    "ok": false,
+    "why": "Duplicating the work is costly and leaves the lossy handoff in place for every other subagent."
+   }
+  ],
+  "takeaway": "A handoff must carry what was not checked, not only what was found.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "4.1",
+  "angle": "error text returned as success causes repeat calls",
+  "difficulty": "easy",
+  "stem": "An agent that books meeting rooms often calls the same booking tool eight or nine times in a row with identical arguments. The tool result each time is the plain text \"Request processed.\" with no booking ID. The calendar service log shows each attempt was rejected for a missing cost center. What is the origin of the loop?",
+  "options": [
+   {
+    "t": "The model, which fails to remember that it has already called the tool with those arguments",
+    "ok": false,
+    "why": "The earlier calls and results are in the history. The model repeats because nothing tells it what happened."
+   },
+   {
+    "t": "The tool, which hides the rejection and gives the model nothing that it can act on",
+    "ok": true,
+    "why": "A rejected booking reported as processed leaves the model unable to see the missing field. It should return an error naming it."
+   },
+   {
+    "t": "The harness, which lets one tool be called repeatedly without any limit on the count",
+    "ok": false,
+    "why": "A call limit would stop the loop, but the booking would still fail and nobody would learn why."
+   },
+   {
+    "t": "The user request, which did not include a cost center when the meeting was requested",
+    "ok": false,
+    "why": "A missing detail is normal. A clear error would let the agent ask for it instead of looping."
+   }
+  ],
+  "takeaway": "Return specific errors the model can act on, not vague acknowledgments.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "4.1",
+  "angle": "tool returns another customer's record",
+  "difficulty": "hard",
+  "stem": "A bank's assistant showed one customer the balance belonging to another customer. The team has already added a prompt rule about privacy, and a reviewer pulled the trace of the incident. Based on the trace, which two changes should be made? (Select TWO.)",
+  "exhibit": {
+   "title": "Trace excerpt",
+   "lang": "text",
+   "code": "session.customer_id = C-1042\nassistant tool_use get_balance {\"customer_id\":\"C-1042\"}\ncache GET key=\"balance\"          -> HIT\ntool_result {\"customer_id\":\"C-7719\",\"balance\":\"8,210.55\"}\nassistant \"Your balance is $8,210.55.\""
+  },
+  "options": [
+   {
+    "t": "Include the customer ID in the tool's cache key, and clear the entries stored under the old key",
+    "ok": true,
+    "why": "The request named the right customer, but the key is just \"balance\", so another customer's entry was served."
+   },
+   {
+    "t": "Add a prompt instruction for Claude to compare the returned customer ID with the one it asked for",
+    "ok": false,
+    "why": "A model check is probabilistic. The wrong record would still enter the context and could be quoted."
+   },
+   {
+    "t": "Assign a new session to every message, so that no earlier customer's ID can carry over",
+    "ok": false,
+    "why": "The session and the tool call both show C-1042, so the session layer behaved correctly."
+   },
+   {
+    "t": "Reject in code any tool result whose customer ID differs from the signed-in session's ID",
+    "ok": true,
+    "why": "A deterministic check outside the model stops any future data-layer mistake from reaching the customer."
+   },
+   {
+    "t": "Validate the model's customer_id argument against the ID format before the tool is run",
+    "ok": false,
+    "why": "The argument was exactly the session's ID. Format validation would have passed and changed nothing."
+   }
+  ],
+  "takeaway": "Fix the faulty layer, and verify ownership of returned data in code before the model sees it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "model invents an ID absent from all inputs",
+  "difficulty": "hard",
+  "stem": "A logistics agent occasionally files a claim against a shipment number that does not exist. In each failing trace, the number appears in no user message and in no tool result; the closest lookup returned an empty list. It happens in about 0.5% of runs. A false claim costs real money. What is the best control?",
+  "options": [
+   {
+    "t": "Add a prompt instruction never to invent shipment numbers, and monitor whether the rate falls",
+    "ok": false,
+    "why": "An instruction can lower the rate but cannot guarantee it, and each remaining miss costs money."
+   },
+   {
+    "t": "Raise effort on the claim step so that Claude reasons about where each number came from",
+    "ok": false,
+    "why": "More reasoning may help somewhat, but it leaves an expensive action dependent on probability."
+   },
+   {
+    "t": "Have the claim tool reject any shipment number not found in the system of record",
+    "ok": true,
+    "why": "The fault is model output, and a deterministic check at the action boundary stops every invented number before cost is incurred."
+   },
+   {
+    "t": "Fix the lookup tool so that an empty result is returned as an error with is_error set",
+    "ok": false,
+    "why": "An empty result is a true answer here. Flagging it may help the model, but it does not block a fabricated argument."
+   }
+  ],
+  "takeaway": "When a fabricated value can trigger a costly action, validate it in code at the action.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "4.1",
+  "angle": "citation exists but does not support the claim",
+  "difficulty": "medium",
+  "stem": "A policy assistant uses the citations feature, and a launch dashboard reports that 99% of answers contain a citation. Legal then finds an answer saying refunds are allowed after 60 days, citing a passage about 60-day data retention. Which check would catch this class of failure?",
+  "options": [
+   {
+    "t": "Require at least two citations per answer, so that each claim has a second supporting source",
+    "ok": false,
+    "why": "Two irrelevant citations are no better than one. Counting citations does not test support."
+   },
+   {
+    "t": "Grade sampled answers on whether each cited passage actually supports the claim beside it",
+    "ok": true,
+    "why": "The cited text is real but about something else. Only a support check, by a grader or human, detects that."
+   },
+   {
+    "t": "Verify that every cited span exists word for word in the source document it points to",
+    "ok": false,
+    "why": "The span here does exist. This check finds fabricated quotes, not real quotes used for the wrong claim."
+   },
+   {
+    "t": "Track the share of answers with citations per topic and alert when a topic's share drops",
+    "ok": false,
+    "why": "This answer had a citation, so presence metrics would count it as healthy."
+   }
+  ],
+  "takeaway": "A citation proves the text exists, not that it supports the claim.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "4.1",
+  "angle": "right passage retrieved but ranked below cutoff",
+  "difficulty": "hard",
+  "stem": "A support search fails on many product questions even though the documents exist. An engineer analyzes 40 failing cases, shown below. Raising the number of passages sent to the prompt from 5 to 50 doubles latency past the SLO. What should be tried?",
+  "options": [
+   {
+    "t": "Re-chunk the whole corpus into smaller pieces and rebuild the search index from scratch",
+    "ok": false,
+    "why": "The passages are already found within 50 results, so the problem is their order rather than how they are split."
+   },
+   {
+    "t": "Rewrite the answer prompt so that Claude says when the passages do not contain the answer",
+    "ok": false,
+    "why": "This makes failures honest but leaves the right passage outside the prompt, so users still get no answer."
+   },
+   {
+    "t": "Switch to a different embedding model and re-embed all documents before testing again",
+    "ok": false,
+    "why": "A new embedding model is a heavy change for passages that the current one already surfaces in the top 50."
+   },
+   {
+    "t": "Add a reranking step that reorders the top 50 and passes the best 5 into the prompt",
+    "ok": true,
+    "why": "Recall at 50 is high and precision at 5 is poor, which is the gap a reranker fills without enlarging the prompt."
+   }
+  ],
+  "takeaway": "Good recall with a poor top-k calls for reranking, not for a new index.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Where the answering passage appeared (40 failures)",
+   "lang": "text",
+   "code": "in top 5  (reaches prompt)   2\nin top 20                   26\nin top 50                   37\nnot in top 50                3"
+  }
+ },
+ {
+  "objective": "4.1",
+  "angle": "chunk boundary separates rule from its exception",
+  "difficulty": "medium",
+  "stem": "An insurance assistant says water damage is covered, omitting that flood damage is excluded. In the source, the exclusion is the paragraph after the coverage rule. The index splits documents every 200 words, and the retrieved chunk ends just before the exclusion. Which fix addresses the origin?",
+  "options": [
+   {
+    "t": "Chunk along the policy's sections, so that each rule stays together with its exclusions",
+    "ok": true,
+    "why": "The split separated a rule from its exception. Structure-aware chunks keep them in one retrievable unit."
+   },
+   {
+    "t": "Tell Claude to add a general warning that exclusions may apply to any coverage statement",
+    "ok": false,
+    "why": "A generic warning does not tell the customer that floods are excluded, which is the missing fact."
+   },
+   {
+    "t": "Raise the grounding bar so that Claude answers only from text that is present in chunks",
+    "ok": false,
+    "why": "The answer was already grounded in the chunk. The chunk itself was incomplete."
+   },
+   {
+    "t": "Add a second model call that checks each answer against the chunk that was retrieved",
+    "ok": false,
+    "why": "Checking against the same truncated chunk would confirm the answer, because the exclusion is not in it."
+   }
+  ],
+  "takeaway": "Chunk so that a rule and its exceptions cannot be retrieved apart.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "permission filter hides documents from some users",
+  "difficulty": "medium",
+  "stem": "An internal assistant answers a travel-policy question correctly for most staff but says \"no policy found\" for employees who joined after a merger. Prompts, model and index are identical for everyone. Retrieval applies each user's document permissions. Which evidence should be gathered first?",
+  "options": [
+   {
+    "t": "The model's responses for both groups, replayed with higher effort to see if they converge",
+    "ok": false,
+    "why": "If the passages differ between groups, the model is answering different inputs, so effort is not the variable."
+   },
+   {
+    "t": "The embedding similarity scores for the question, to see whether the wording differs by group",
+    "ok": false,
+    "why": "The question and index are the same for all. The difference between users is which documents they may see."
+   },
+   {
+    "t": "The passages retrieved for one affected and one unaffected user, with the filters applied",
+    "ok": true,
+    "why": "The only stated difference is permissions. Comparing retrieval results shows whether the policy is filtered out."
+   },
+   {
+    "t": "The system prompt as sent for an affected user, to check it mentions the merged company",
+    "ok": false,
+    "why": "Prompts are identical for everyone, so this cannot explain why only one group fails."
+   }
+  ],
+  "takeaway": "When failures follow a user group, compare what each group's retrieval is allowed to return.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.1",
+  "angle": "injected instructions inside a retrieved document",
+  "difficulty": "medium",
+  "stem": "A procurement assistant began recommending one vendor in unrelated answers, always with the same unusual sentence. The system prompt and model ID have not changed. The behavior appears only when a particular supplier brochure, added last week, is among the retrieved passages. What is the diagnosis?",
+  "options": [
+   {
+    "t": "Model drift on the provider side that happens to show up on procurement questions this week",
+    "ok": false,
+    "why": "The behavior tracks one document exactly, which drift in the model would not do."
+   },
+   {
+    "t": "A grounding failure, where Claude invents vendor claims that the passages do not contain",
+    "ok": false,
+    "why": "The sentence recurs verbatim with one document, which suggests it is copying from content, not inventing."
+   },
+   {
+    "t": "A ranking problem, where one brochure is retrieved far more often than its relevance justifies",
+    "ok": false,
+    "why": "Over-retrieval would explain frequency, but not why retrieval changes Claude's recommendation and wording."
+   },
+   {
+    "t": "Text in the brochure is acting as instructions, so quarantine it and harden ingestion",
+    "ok": true,
+    "why": "A behavior tied to one untrusted document, with fixed wording, is the signature of indirect prompt injection."
+   }
+  ],
+  "takeaway": "Behavior that appears only when one document is retrieved points to injected content.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "4.1",
+  "angle": "eval passes while production assembles a different prompt",
+  "difficulty": "easy",
+  "stem": "A new summarization prompt scores 94% offline but users report poor summaries. The eval script builds requests from a prompt file. The production service builds its own, adding a system preamble and truncating documents to 8,000 characters. What should the team do first?",
+  "options": [
+   {
+    "t": "Make the eval build requests through the same code path that production uses",
+    "ok": true,
+    "why": "The eval is measuring a request that production never sends. Sharing the assembly code makes scores meaningful."
+   },
+   {
+    "t": "Add more documents to the eval set until the offline score matches user experience",
+    "ok": false,
+    "why": "More cases built the wrong way still skip the preamble and truncation."
+   },
+   {
+    "t": "Collect user ratings on every summary and use them in place of the offline eval",
+    "ok": false,
+    "why": "Ratings are useful but slow and sparse, and they do not fix a test that runs different requests."
+   },
+   {
+    "t": "Remove the truncation in production, since it is the likeliest cause of poor summaries",
+    "ok": false,
+    "why": "Truncation may well matter, but an eval that reproduces production would show which difference is responsible."
+   }
+  ],
+  "takeaway": "Evaluate the request production actually sends, not a lookalike.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "4.1",
+  "angle": "behavior shift on an unchanged model ID",
+  "difficulty": "hard",
+  "stem": "A team's extraction quality dipped slightly on Tuesday. They call one dateless model ID from the current generation. Their deploy log shows no prompt, code or tool changes, and their logged requests look the same before and after. A vendor's input documents are unchanged too. Which explanation and action fit best?",
+  "options": [
+   {
+    "t": "The dateless ID is an alias that moved to a newer model, so pin a dated snapshot instead",
+    "ok": false,
+    "why": "For the current generation a dateless ID is itself a fixed snapshot, not a pointer that moves."
+   },
+   {
+    "t": "Serving infrastructure may have changed, so collect request IDs and failing examples and report the issue",
+    "ok": true,
+    "why": "Weights are fixed per ID, and the team's inputs are unchanged. Infrastructure can still shift behavior slightly."
+   },
+   {
+    "t": "The model's weights were updated in place, so rewrite the prompt to suit the new behavior",
+    "ok": false,
+    "why": "Weights for an existing model ID are not updated, so this assumption would lead to chasing the wrong cause."
+   },
+   {
+    "t": "Sampling randomness explains it, so no evidence needs collecting and no action is needed",
+    "ok": false,
+    "why": "A shift that starts on one day and persists is worth measuring and reporting, not dismissing as noise."
+   }
+  ],
+  "takeaway": "A model ID's weights stay fixed, but surrounding infrastructure can change; collect evidence.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "4.1",
+  "angle": "subagent refusal read as an empty finding",
+  "difficulty": "medium",
+  "stem": "A threat-intelligence orchestrator reports \"no known exploits\" for some severe vulnerabilities. For those items the exploit-research worker, which calls the Messages API directly, returned HTTP 200 with empty content. The orchestrator treats empty worker output as nothing found. Which two changes are needed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Have the worker code check stop_reason and report a refusal as its own distinct outcome",
+    "ok": true,
+    "why": "An empty 200 can be a refusal. Passing that status up stops the orchestrator from reading it as a finding."
+   },
+   {
+    "t": "Retry each empty worker call on the same model until it returns some text to report",
+    "ok": false,
+    "why": "The same model usually declines the same request again, so this adds cost without a reliable answer."
+   },
+   {
+    "t": "Treat a worker with no answer as unresolved, and route it to fallback or to a person",
+    "ok": true,
+    "why": "Absence of output is not evidence of absence. The item needs another path before any conclusion is stated."
+   },
+   {
+    "t": "Alert on the HTTP error rate of worker calls, so that failed research is noticed quickly",
+    "ok": false,
+    "why": "These calls return 200, so an error-rate alert would stay silent for every one of them."
+   },
+   {
+    "t": "Ask the orchestrator model to guess the exploit status from the vulnerability's severity",
+    "ok": false,
+    "why": "Guessing replaces missing research with invention, which is worse for a threat report than admitting a gap."
+   }
+  ],
+  "takeaway": "A declined subtask is an unknown result, never a negative finding.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "4.1",
+  "angle": "select evidence for multi-turn non-reproducible failure",
+  "difficulty": "medium",
+  "stem": "A tutoring product gets reports that the tutor sometimes reveals the final answer after many turns. Engineers cannot reproduce it by typing similar chats. Current logs keep only each user message and final reply. Which two additions to logging would most help isolate the origin? (Select TWO.)",
+  "options": [
+   {
+    "t": "The exact system prompt and message list sent with each model call, per turn",
+    "ok": true,
+    "why": "This shows whether the rule and earlier context were present on the failing turn, and allows exact replay."
+   },
+   {
+    "t": "The average response latency for each session, broken down by time of day",
+    "ok": false,
+    "why": "Latency does not explain why content broke a rule and cannot be used to reproduce a conversation."
+   },
+   {
+    "t": "The total tokens billed per student, aggregated at the end of every month",
+    "ok": false,
+    "why": "Monthly totals cannot be tied to a particular failing turn or show what the model received."
+   },
+   {
+    "t": "Tool calls and results, model ID and stop reason for every step in the turn",
+    "ok": true,
+    "why": "A tool result may carry the answer key, or a different model may have served the turn. Step records show both."
+   },
+   {
+    "t": "A nightly summary of each conversation written by a second model for reviewers",
+    "ok": false,
+    "why": "A summary loses the exact inputs and may omit the detail that triggered the behavior."
+   }
+  ],
+  "takeaway": "To reproduce multi-turn failures, log what each model call received and what each step returned.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/observability"
+ }
+]

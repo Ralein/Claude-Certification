@@ -1,0 +1,114 @@
+[
+{"objective":"6.3","angle":"JSON outputs replace prompt-only format requests","difficulty":"easy",
+"stem":"A nightly job asks Claude to \"respond only with JSON\" and feeds the reply to a parser. About 2% of replies start with a sentence of explanation or omit a field, and the job crashes. The model in use supports structured outputs. What is the best fix?",
+"options":[
+{"t":"Use output_config.format with a JSON schema for the reply","ok":true,"why":"Structured outputs constrain the response to the schema, removing both stray prose and missing required fields."},
+{"t":"Repeat the JSON-only instruction and add an example of a reply","ok":false,"why":"This raises the success rate but offers no guarantee, so a small share of crashes would likely remain."},
+{"t":"Strip any text before the first brace, then parse what is left","ok":false,"why":"It handles the preamble but does nothing about missing fields, which also crash the job."},
+{"t":"Retry the request up to five times whenever parsing fails","ok":false,"why":"Retries spend calls on a failure that can be prevented up front with a supported feature."}
+],
+"takeaway":"When code parses the reply, constrain it with a schema instead of asking nicely.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Strict tool use guarantees tool input shape","difficulty":"medium",
+"stem":"An agent books rooms by calling a create_booking tool. Logs show occasional inputs where \"guests\" is the string \"two\" or the date field is missing, and the booking service rejects them. The team wants inputs that always match the tool's input schema. What should they set?",
+"exhibit":{"title":"Rejected tool call","lang":"json","code":"{\n  \"type\": \"tool_use\",\n  \"name\": \"create_booking\",\n  \"input\": {\n    \"room\": \"B2\",\n    \"guests\": \"two\"\n  }\n}"},
+"options":[
+{"t":"output_config.format with the booking schema","ok":false,"why":"That constrains the text reply. It does not govern the inputs Claude puts into tool calls."},
+{"t":"tool_choice set to force the create_booking tool","ok":false,"why":"Forcing decides that the tool is called, not that its arguments match the schema."},
+{"t":"strict set to true on the create_booking tool","ok":true,"why":"Strict tool use enforces the input schema, so types and required properties match what the service expects."},
+{"t":"A longer tool description that lists each type","ok":false,"why":"A better description reduces mistakes but cannot guarantee that every input conforms."}
+],
+"takeaway":"Use strict tool use when invalid tool inputs would break your system.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"},
+
+{"objective":"6.3","angle":"Check stop reason before parsing structured output","difficulty":"medium",
+"stem":"A service uses JSON outputs with a schema, yet json.loads still fails now and then on unterminated strings. It happens only on unusually large invoices. The developer had assumed structured outputs made parse errors impossible. What should the handler do?",
+"options":[
+{"t":"Check stop_reason first, and treat max_tokens as incomplete","ok":true,"why":"Hitting the token limit cuts the JSON mid-way. Detect it, then retry with more room or less input."},
+{"t":"Append closing quotes and braces until the text parses","ok":false,"why":"A repaired fragment may parse while silently lacking line items, which corrupts invoice data."},
+{"t":"Remove long string fields from the schema to shorten output","ok":false,"why":"It drops data the service presumably needs, and large invoices with many lines can still overflow."},
+{"t":"Catch the exception and resend the identical request","ok":false,"why":"A large invoice will tend to hit the same limit again, since nothing about the request changed."}
+],
+"takeaway":"A schema does not protect against truncation, so check stop_reason.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Refusal can break the expected schema","difficulty":"medium",
+"stem":"A content pipeline uses structured outputs. One response arrives with HTTP 200 and stop_reason \"refusal\", and the parser raises an error because the expected fields are absent. How should the code handle this kind of response?",
+"options":[
+{"t":"Retry the same request on the same model until the fields appear","ok":false,"why":"A refusal repeats on the same model with the same content, so this loops without progress."},
+{"t":"Fill the missing fields with defaults so the pipeline can continue","ok":false,"why":"Defaults would record a result that was never produced and hide that content was declined."},
+{"t":"Treat HTTP 200 as success and loosen the schema to allow gaps","ok":false,"why":"Loosening weakens validation for every good response and still does not handle a refusal."},
+{"t":"Branch on stop_reason and route the item to a refusal path","ok":true,"why":"A refusal is a distinct outcome that need not match the schema, so it must be detected and handled before parsing."}
+],
+"takeaway":"Handle refusal as its own outcome before reading structured fields.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"6.3","angle":"Schema-valid values still need business validation","difficulty":"hard",
+"stem":"An expense system extracts receipts with structured outputs. Every response parses and matches the schema. An audit finds totals that differ from the sum of line items, and a few dates in the future. What should the developer add?",
+"options":[
+{"t":"A stricter schema with more required fields and narrower types","ok":false,"why":"The responses already conform. Types cannot express that a total equals a sum or a date is in the past."},
+{"t":"Checks in code on sums and dates, flagging failures for review","ok":true,"why":"A schema guarantees shape, not truth. Cross-field and date rules must be verified by the application."},
+{"t":"Strict tool use in place of the JSON output format for receipts","ok":false,"why":"It guarantees the same kind of structural validity, so wrong values would pass just as before."},
+{"t":"A prompt line saying that all extracted values must be accurate","ok":false,"why":"A general demand for accuracy gives no verification and lets the errors reach the ledger."}
+],
+"takeaway":"Valid structure is not correct content; validate meaning in code.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+
+{"objective":"6.3","angle":"Citations and JSON format cannot be combined","difficulty":"medium",
+"stem":"A compliance tool must return extracted fields, each backed by a citation into the source document. The developer enables citations and also sets output_config.format, and every request returns a 400 error. What design meets both needs?",
+"options":[
+{"t":"Keep citations on, ask for one labeled line per field, and parse the lines","ok":true,"why":"Citations are incompatible with a JSON output format, but a simple line layout can be cited and then parsed in code."},
+{"t":"Keep both settings and retry with backoff until the request succeeds","ok":false,"why":"The combination is rejected by design, so the 400 will occur on every attempt."},
+{"t":"Drop citations and add a quote field that the schema marks as required","ok":false,"why":"The quote would be model-written text with no API-verified pointer into the document, which is weaker than citations."},
+{"t":"Keep citations on and ask for a JSON object and no other text at all","ok":false,"why":"The request succeeds, but JSON-only instructions can leave few or no citations in the response."}
+],
+"takeaway":"For cited extraction, use a parseable text layout rather than a JSON format.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/citations"},
+
+{"objective":"6.3","angle":"Allow null so missing values are not fabricated","difficulty":"medium",
+"stem":"A schema for parsing résumés makes \"graduation_year\" a required integer. Many résumés give no year, and reviewers find invented years in the output. Downstream code wants the key to exist on each record. What change is best?",
+"options":[
+{"t":"Make graduation_year optional and remove it from the required list","ok":false,"why":"This allows omission, but downstream code expects the key to be present on each record."},
+{"t":"Keep it required as an integer and tell the model not to guess years","ok":false,"why":"The schema still demands an integer, so the model has no valid way to say the year is missing."},
+{"t":"Keep it required, typed as integer or null, with null for no year","ok":true,"why":"The key is always present and there is a legitimate value for absent data, which removes the pressure to invent."},
+{"t":"Change it to a required string so that any text can be returned","ok":false,"why":"It permits honest text but also arbitrary formats, which pushes parsing problems downstream."}
+],
+"takeaway":"Give a schema an honest way to express missing data.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Enum restricts values code branches on","difficulty":"easy",
+"stem":"A router reads a \"priority\" string from Claude's structured reply and branches on \"low\", \"medium\" or \"high\". Some replies hold \"High\", \"urgent\" or \"medium-high\" and fall through to no branch. What should the developer do?",
+"options":[
+{"t":"Lowercase the value in code and map unknown words to medium","ok":false,"why":"It silently downgrades urgent items and needs a mapping that will never cover every variant."},
+{"t":"Define priority as an enum of the three values in the schema","ok":true,"why":"An enum restricts the output to exactly those strings, so every reply reaches a branch."},
+{"t":"List the three allowed words in the property's description","ok":false,"why":"A description guides but does not enforce, so other wordings can still appear."},
+{"t":"Add a fourth branch that sends other values to a person","ok":false,"why":"It is a useful safety net, but leaves a preventable variation to be handled by hand."}
+],
+"takeaway":"Use an enum for any value your code switches on.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Unsupported numeric constraints need code validation","difficulty":"hard",
+"stem":"A developer adds \"minimum\": 1 and \"maximum\": 5 to a rating property in a hand-written JSON output schema sent with curl. The request now returns a 400 error. The rating must be a whole number from 1 to 5. What is the best change?",
+"exhibit":{"title":"Schema property","lang":"json","code":"\"rating\": {\n  \"type\": \"integer\",\n  \"minimum\": 1,\n  \"maximum\": 5\n}"},
+"options":[
+{"t":"Keep both limits and add strict true to the output format","ok":false,"why":"The limits are unsupported schema keywords, so no strictness setting makes the request acceptable."},
+{"t":"Change the type to number and keep the minimum and maximum","ok":false,"why":"The numeric constraints remain unsupported for numbers too, and fractions would now be allowed."},
+{"t":"Drop both limits and describe the range in a description","ok":false,"why":"The request succeeds, but nothing enforces the range, and the requirement says it must hold."},
+{"t":"Use an enum of the integers 1 to 5 in place of the limits","ok":true,"why":"Numerical constraints are not supported, while enum is, so listing the five values enforces the range."}
+],
+"takeaway":"Express a small fixed range as an enum; check other bounds in code.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"},
+
+{"objective":"6.3","angle":"Select two: defensive handling of free-text replies","difficulty":"hard",
+"stem":"A legacy integration runs a model version without structured output support and cannot be upgraded this quarter. It asks for JSON and receives free text that is usually, but not always, clean JSON. Bad records must never reach the database. Which two measures belong in the parser? (Select TWO.)",
+"options":[
+{"t":"Extract the JSON from the reply and validate it against a schema","ok":true,"why":"Extraction tolerates surrounding text or fences, and validation checks fields and types before anything is stored."},
+{"t":"Reject replies that fail, with a bounded retry, then set them aside","ok":true,"why":"Invalid output never reaches the database, retries cover occasional slips, and persistent failures remain visible."},
+{"t":"Repair broken JSON by guessing the missing values from context","ok":false,"why":"Guessed values create plausible but false records, which is the outcome that must be prevented."},
+{"t":"Store the raw reply in the table and let later readers interpret it","ok":false,"why":"This lets malformed records into the database and moves the parsing problem to every consumer."},
+{"t":"Set temperature to zero and drop validation for the clean replies","ok":false,"why":"Sampling settings do not guarantee format, so removing validation leaves the database exposed."}
+],
+"takeaway":"Treat free text as untrusted: extract, validate, and fail closed.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"}
+]

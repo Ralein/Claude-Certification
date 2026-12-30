@@ -1,0 +1,336 @@
+[
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "examples fix inconsistently interpreted transformation prose",
+ "difficulty": "easy",
+ "stem": "A developer asked Claude Code to \"normalize the log lines into structured records.\" Three attempts gave three different field layouts, although each was defensible. She added two paragraphs of description and the variation continued. The records feed a dashboard that expects a fixed set of fields. What should she do next?",
+ "options": [
+  {
+   "t": "Give two or three real input lines, each paired with the exact record that she expects from it",
+   "ok": true,
+   "why": "Concrete input and output pairs remove the ambiguity that prose leaves about names, nesting and formats."
+  },
+  {
+   "t": "Write a longer description that defines each field in more formal and careful language",
+   "ok": false,
+   "why": "More prose has already failed once; it still leaves the shape open to interpretation."
+  },
+  {
+   "t": "Run the same request several times and keep whichever layout she happens to like best",
+   "ok": false,
+   "why": "This picks a result by luck and gives Claude nothing to follow for later lines."
+  },
+  {
+   "t": "Ask Claude to explain its layout choice each time before it writes any of the code",
+   "ok": false,
+   "why": "Explanations reveal guesses but do not tell Claude which layout she wants."
+  }
+ ],
+ "takeaway": "When prose is read several ways, show input and expected output.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "write tests first and iterate on failures",
+ "difficulty": "medium",
+ "stem": "A team wants Claude to implement a discount engine with many rules: stacking, caps, expiry and rounding. They can state the expected price for any order, but earlier prose specs produced code that looked right and was wrong on boundaries. Which workflow is most reliable?",
+ "options": [
+  {
+   "t": "Write tests for rules and boundaries first, then iterate by sharing each run's failures",
+   "ok": true,
+   "why": "Tests turn expected prices into an objective check, and failures tell Claude exactly what to correct."
+  },
+  {
+   "t": "Have Claude implement the engine, then ask it to review its own code against the prose",
+   "ok": false,
+   "why": "A self-review reads the same ambiguous prose and has no expected values to compare with."
+  },
+  {
+   "t": "Have Claude implement the engine, then write tests that confirm what the code now returns",
+   "ok": false,
+   "why": "Tests derived from the code lock in its boundary mistakes instead of exposing them."
+  },
+  {
+   "t": "Describe the rules again in more detail and ask Claude to think harder about boundaries",
+   "ok": false,
+   "why": "Effort does not supply the expected values that would reveal a wrong boundary."
+  }
+ ],
+ "takeaway": "Expected behavior written as tests gives iteration a clear target.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 2,
+ "angle": "interacting defects reported together in one message",
+ "difficulty": "hard",
+ "stem": "A generated pagination module has three problems: the cursor encodes the row offset, deleting rows shifts pages, and the response type lacks a stable ordering key. Fixing any one changes what the others need. The developer has a few minutes to write feedback. What should she send?",
+ "options": [
+  {
+   "t": "One message describing all three problems and how they depend on each other",
+   "ok": true,
+   "why": "The fixes share a design, so Claude needs the whole picture to choose one cursor scheme that solves all three."
+  },
+  {
+   "t": "The cursor problem first, then the others after that fix has been verified",
+   "ok": false,
+   "why": "A cursor fix made without the ordering requirement is likely to be redone when the next problem arrives."
+  },
+  {
+   "t": "Three messages sent at once, one for each problem, so that each is handled alone",
+   "ok": false,
+   "why": "Treating them separately invites three local patches that may contradict one another."
+  },
+  {
+   "t": "A single request to rewrite the module from scratch without listing problems",
+   "ok": false,
+   "why": "A rewrite without the known defects may reproduce them. It also discards code that may already be sound."
+  }
+ ],
+ "takeaway": "Report interacting problems together; handle independent ones one at a time.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "interview pattern surfaces unforeseen design questions",
+ "difficulty": "medium",
+ "stem": "An engineer must add caching to a permissions service in a domain she does not know well. Her request is one sentence. She suspects there are failure cases and invalidation questions she has not thought of. How should she start with Claude?",
+ "options": [
+  {
+   "t": "Ask Claude to interview her about invalidation, staleness and failure cases before it implements",
+   "ok": true,
+   "why": "Questions draw out decisions she has not considered, before code commits to unstated assumptions."
+  },
+  {
+   "t": "Ask Claude to implement a standard cache with common defaults, then correct whatever looks wrong",
+   "ok": false,
+   "why": "She may not recognize a wrong default, and permission data makes a silent mistake costly."
+  },
+  {
+   "t": "Ask Claude to write tests first, using the single sentence of requirements as the source",
+   "ok": false,
+   "why": "Tests cannot encode invalidation rules that nobody has decided yet. She does not yet know what behavior to assert."
+  },
+  {
+   "t": "Give Claude two examples of cached lookups with their inputs and their outputs",
+   "ok": false,
+   "why": "Examples show the happy path and do not expose what happens when permissions change."
+  }
+ ],
+ "takeaway": "In an unfamiliar domain, have Claude ask questions before it builds.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 4,
+ "angle": "independent small issues fixed and verified sequentially",
+ "difficulty": "medium",
+ "stem": "A generated CLI tool has two unrelated problems: the help text misspells a flag, and a date filter is off by one day across time zones. The second fix may take several attempts to get right. What is the most efficient way to work through them?",
+ "options": [
+  {
+   "t": "Fix and verify them one at a time, so the time zone work has a clean signal",
+   "ok": true,
+   "why": "The problems do not affect each other, and separating them keeps the harder iteration focused and checkable."
+  },
+  {
+   "t": "Report both together with equal detail, so Claude can design one combined change",
+   "ok": false,
+   "why": "There is no shared design to find, and mixing them muddies which change affected the date behavior."
+  },
+  {
+   "t": "Fix the typo by hand, then ask Claude to rewrite the whole tool to fix the date",
+   "ok": false,
+   "why": "A rewrite risks working behavior for the sake of one filter. It also leaves the hand-fixed typo unverified by any run."
+  },
+  {
+   "t": "Ask Claude to interview you about both problems before touching either one",
+   "ok": false,
+   "why": "Both problems are already clearly stated, so questions add little. She can simply fix and check each one."
+  }
+ ],
+ "takeaway": "Independent problems are best iterated separately.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "specific failing case with expected output fixes edge",
+ "difficulty": "medium",
+ "stem": "A migration script generated in CI handles typical rows but crashes when `middle_name` is null and writes the text \"None\" when `suffix` is null. Telling Claude to \"handle nulls properly\" produced another variant that still differed from what the team wants. What feedback works best?",
+ "options": [
+  {
+   "t": "Give sample rows with those nulls and the exact output row each should produce",
+   "ok": true,
+   "why": "The expected rows state the null behavior unambiguously and can be checked on every iteration."
+  },
+  {
+   "t": "Explain that robust scripts check for nulls and ask Claude to apply that practice",
+   "ok": false,
+   "why": "This restates the vague request and does not say what each null should become."
+  },
+  {
+   "t": "Ask Claude to wrap every field access in error handling so that no row can crash",
+   "ok": false,
+   "why": "This hides the crash and may silently write wrong values. The team wants a particular value for each null."
+  },
+  {
+   "t": "Paste the stack trace for the crash and leave the \"None\" output for a later run",
+   "ok": false,
+   "why": "It shows one failure but still not the output wanted for either null."
+  }
+ ],
+ "takeaway": "Specify edge-case behavior with concrete inputs and expected outputs.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 5,
+ "angle": "clear context after two failed corrections",
+ "difficulty": "hard",
+ "stem": "While tuning a pipeline script, a developer has corrected the same retry behavior twice. Each new attempt partly repeats an earlier wrong one. The session is long, and she now understands precisely what was missing from her first request. What should she do?",
+ "exhibit": {
+  "title": "Session so far",
+  "lang": "text",
+  "code": "> add retry to the upload step\n< retries all errors, including 4xx\n> only retry transient failures\n< retries 4xx except 404\n> no, not 4xx at all\n< retries 4xx when a header is present"
+ },
+ "options": [
+  {
+   "t": "Run `/clear` and then send one better prompt that states which failures to retry",
+   "ok": true,
+   "why": "The failed attempts are anchoring the work; a fresh context with the precise criterion usually succeeds."
+  },
+  {
+   "t": "Send a third correction, repeating \"not 4xx\" with firmer and clearer wording",
+   "ok": false,
+   "why": "Two corrections have failed, and a third adds to a context full of wrong versions."
+  },
+  {
+   "t": "Run `/compact` so that the earlier attempts are summarized, then continue",
+   "ok": false,
+   "why": "A summary keeps the trace of the wrong approaches that are pulling the output."
+  },
+  {
+   "t": "Raise the effort level and ask Claude to try again in the same conversation",
+   "ok": false,
+   "why": "The missing piece is a precise requirement, not more deliberation. She now knows that requirement and can simply state it."
+  }
+ ],
+ "takeaway": "After two failed corrections, restart with a better prompt.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 1,
+ "angle": "pairs and stated criterion improve summary iteration",
+ "difficulty": "medium",
+ "stem": "A developer is refining the code that writes the human-handoff summary. Claude keeps producing summaries that reviewers call \"too long on history, missing the ask.\" Asking for \"concise, useful summaries\" changed little. Which TWO additions to the next request would help most? (Select TWO.)",
+ "options": [
+  {
+   "t": "Two real cases, each with its transcript and the summary reviewers would accept",
+   "ok": true,
+   "why": "Concrete pairs show the wanted shape and level of detail better than adjectives."
+  },
+  {
+   "t": "The criterion that the first line states the customer's request and the open decision",
+   "ok": true,
+   "why": "A checkable statement names the missing element and can be verified on each iteration."
+  },
+  {
+   "t": "A request that Claude write the summaries with more care and professional judgment",
+   "ok": false,
+   "why": "This is as vague as the request that already failed. It names neither the missing ask nor the excess history."
+  },
+  {
+   "t": "A rule that each summary must be shorter than the previous attempt that was made",
+   "ok": false,
+   "why": "Shortening alone can remove the ask along with the history. Length is only half of the reviewers' complaint."
+  },
+  {
+   "t": "Several more restatements of the reviewers' complaint in slightly different words",
+   "ok": false,
+   "why": "Repeating the complaint does not show what an acceptable summary looks like."
+  }
+ ],
+ "takeaway": "Replace adjectives with examples and checkable criteria.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 3,
+ "angle": "performance requirement expressed as measurable test",
+ "difficulty": "medium",
+ "stem": "A merge function that deduplicates findings works on small inputs but takes minutes on 20,000 findings. The developer has asked twice to \"make it faster\" and received micro-optimizations. It must finish within five seconds and keep its current results. What should she provide?",
+ "options": [
+  {
+   "t": "A benchmark test with the 20,000-item input and time limit, alongside the result tests",
+   "ok": true,
+   "why": "It defines done, lets Claude measure each attempt, and guards the existing behavior while it changes the approach."
+  },
+  {
+   "t": "A request to use a hash-based algorithm, leaving the results to be checked by eye",
+   "ok": false,
+   "why": "It may help, but dictates a method without measuring the target or protecting the output."
+  },
+  {
+   "t": "A profiler screenshot from production, with a request to optimize the slowest line",
+   "ok": false,
+   "why": "Evidence helps, but without a target and result tests she cannot tell when to stop or what broke."
+  },
+  {
+   "t": "A third request that states speed is urgent and that large inputs matter most",
+   "ok": false,
+   "why": "Urgency adds no measurable target. Claude still cannot tell when the change is good enough."
+  }
+ ],
+ "takeaway": "Turn performance goals into tests Claude can run.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "3.5",
+ "scenario": 6,
+ "angle": "example pair resolves ambiguous field mapping",
+ "difficulty": "medium",
+ "stem": "A converter maps vendor records to the internal format. The prose spec says to \"split addresses into their components\", and the output shown is not what the team wants: the suite belongs in `unit`. What is the most effective next step?",
+ "options": [
+  {
+   "t": "Show that input with its expected `street` and `unit` values, plus one varied case",
+   "ok": true,
+   "why": "The pair settles how to split, and a second form of address helps Claude generalize beyond one string."
+  },
+  {
+   "t": "Add to the spec that addresses must be split correctly into all of their components",
+   "ok": false,
+   "why": "\"Correctly\" does not say which parts go in which field. Claude already believes its current output is a valid split."
+  },
+  {
+   "t": "Ask Claude to add a special case that handles exactly the string \"Suite 400, 12 Oak St\"",
+   "ok": false,
+   "why": "That fixes one record and leaves other unit formats wrong. Other vendor records would keep failing the same way."
+  },
+  {
+   "t": "Ask Claude to interview you about the address format before it changes the converter",
+   "ok": false,
+   "why": "The team already knows the expected split, so showing it is faster."
+  }
+ ],
+ "takeaway": "Show the expected mapping, including a variation, when a spec is ambiguous.",
+ "source": "Exam guide",
+ "exhibit": {
+  "title": "Current output",
+  "lang": "json",
+  "code": "input:  \"Suite 400, 12 Oak St\"\noutput: {\n  \"street\": \"Suite 400, 12 Oak St\",\n  \"unit\": null\n}"
+ }
+}
+]

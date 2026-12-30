@@ -1,0 +1,199 @@
+[
+{"objective":"7.3","angle":"leftover API key variable overrides workload federation","difficulty":"medium",
+"stem":"A platform team configured Workload Identity Federation for a Kubernetes service and set the federation variables. The authentication history page in the Console shows no exchange attempts, yet requests succeed and are attributed to an old key. What should the team change?",
+"exhibit":{"title":"Pod environment","lang":"text","code":"ANTHROPIC_FEDERATION_RULE_ID=fdrl_01...\nANTHROPIC_ORGANIZATION_ID=7d1e...\nANTHROPIC_SERVICE_ACCOUNT_ID=svac_01...\nANTHROPIC_IDENTITY_TOKEN_FILE=/var/run/secrets/anthropic.com/token\nANTHROPIC_API_KEY=sk-ant-REDACTED"},
+"options":[
+{"t":"Remove ANTHROPIC_API_KEY from the pod so federation is used","ok":true,"why":"An API key in the environment ranks above federation in credential precedence, so the SDK never attempts a token exchange."},
+{"t":"Widen the federation rule's subject match to include this pod","ok":false,"why":"A rule mismatch would show failed exchanges in the history. No exchange is being attempted at all."},
+{"t":"Shorten the projected token's lifetime so that it rotates more often","ok":false,"why":"Token rotation matters once exchanges happen. Here the SDK never reads the token file."},
+{"t":"Add the service account to the default workspace and redeploy the pod","ok":false,"why":"Every service account already belongs to it, and membership would not cause an exchange to start."}
+],
+"takeaway":"Unset API key variables when migrating to federation, because they take precedence.",
+"source":"https://platform.claude.com/docs/en/manage-claude/wif-reference"},
+{"objective":"7.3","angle":"blanked credential variable still occupies precedence slot","difficulty":"medium",
+"stem":"To move a CI job to Workload Identity Federation, a developer blanked the old key in the pipeline file instead of removing the line. The federation variables are correct, but the job now fails with an authentication error about an empty credential. What is the best fix?",
+"exhibit":{"title":"Pipeline environment block","lang":"yaml","code":"env:\n  ANTHROPIC_API_KEY: \"\"\n  ANTHROPIC_FEDERATION_RULE_ID: fdrl_01...\n  ANTHROPIC_ORGANIZATION_ID: 7d1e...\n  ANTHROPIC_IDENTITY_TOKEN_FILE: ./oidc.jwt"},
+"options":[
+{"t":"Delete the ANTHROPIC_API_KEY line so the variable is not set at all","ok":true,"why":"A variable set to an empty string can still occupy its place in the precedence chain, ahead of federation."},
+{"t":"Restore the old key as a fallback in case the token exchange fails","ok":false,"why":"A real key would win over federation, so the job would silently keep using the static credential."},
+{"t":"Fetch a fresh identity token immediately before each API request","ok":false,"why":"Token freshness is not the problem described. The empty key blocks the federation path before any exchange."},
+{"t":"Pass the empty string to the client constructor to override the variable","ok":false,"why":"A constructor argument ranks highest of all, so passing an empty credential keeps federation from being used."}
+],
+"takeaway":"Unset unused credential variables; do not set them to empty strings.",
+"source":"https://platform.claude.com/docs/en/manage-claude/wif-reference"},
+{"objective":"7.3","angle":"reused identity token fails federation with jti_reused","difficulty":"medium",
+"stem":"A batch worker authenticates with Workload Identity Federation by fetching its own identity token once at startup and caching it. It works for an hour, then every token refresh fails, and the authentication history shows the reason jti_reused. What is the right fix?",
+"options":[
+{"t":"Obtain a new identity token from the provider before each exchange","ok":true,"why":"Tokens with a jti claim are single use by default, so each refresh needs a token that was never exchanged."},
+{"t":"Disable the jti check on the issuer so the cached token can be replayed","ok":false,"why":"This removes replay protection for every rule on the issuer, and the worker can simply fetch new tokens."},
+{"t":"Raise the federation rule's token lifetime to the maximum it permits","ok":false,"why":"This delays the failure to the next refresh. The cached identity token would still be rejected then."},
+{"t":"Retry the failed exchange with exponential backoff and random jitter","ok":false,"why":"Sending the same token again fails for the same reason. Retry loops are a common cause of this error."}
+],
+"takeaway":"Mint a fresh identity token for every federation exchange.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"},
+{"objective":"7.3","angle":"proxy forwarding browser headers is treated as browser","difficulty":"hard",
+"stem":"A healthcare company with HIPAA readiness enabled put a back-end proxy in front of the Messages API. The key works in server-side tests, but calls from the web app return 401 with the message below. What should the developer change?",
+"exhibit":{"title":"Proxy code and response","lang":"text","code":"upstream = copy(incoming_request)      # all headers kept\nupstream.url = \"https://api.anthropic.com/v1/messages\"\nupstream.headers[\"x-api-key\"] = SERVER_KEY\nreturn send(upstream)\n\n401 authentication_error\n\"CORS requests are not allowed for this Organization...\""},
+"options":[
+{"t":"Build a new upstream request in the proxy so the browser's headers are not carried over","ok":true,"why":"The copied Origin header makes the API treat the call as coming from a browser, which this organization blocks."},
+{"t":"Add the anthropic-dangerous-direct-browser-access header to every proxied request","ok":false,"why":"HIPAA readiness blocks browser requests even with that header, and a server proxy should not claim to be a browser."},
+{"t":"Rotate the server key, because a 401 means the credential is expired or revoked","ok":false,"why":"The same key works in server-side tests, and the message points at CORS rather than the credential."},
+{"t":"Allow the web app's origin in the proxy's own CORS response headers to the browser","ok":false,"why":"This governs the browser-to-proxy hop. The rejection happens between the proxy and the API."}
+],
+"takeaway":"A proxy should create a fresh upstream request, not forward the browser's request as it is.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"},
+{"objective":"7.3","angle":"disable reversibly when leak is only suspected","difficulty":"hard",
+"stem":"A monitoring alert suggests that one production key may have appeared in a partner's log export. The security lead cannot confirm it yet. A replacement key is already deployed to the main service, but nobody is sure whether an older batch job still uses the suspect key. What is the best action now?",
+"options":[
+{"t":"Disable the suspect key, watch for failing callers, then decide whether to delete","ok":true,"why":"Disabling stops any misuse at once and can be undone if an unmigrated job turns out to need it."},
+{"t":"Delete the suspect key at once so that it can never be used by anyone again","ok":false,"why":"Deletion is permanent, and the team does not yet know which jobs would break."},
+{"t":"Leave the key active until the security lead confirms that the log really had it","ok":false,"why":"A possibly exposed key stays usable while the investigation runs, although disabling it is reversible."},
+{"t":"Move the suspect key into a secrets manager and limit who is able to read it","ok":false,"why":"Better storage does nothing about a copy that may already exist outside the company."}
+],
+"takeaway":"When unsure of a leak or of consumers, disable first because it is reversible.",
+"source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+{"objective":"7.3","angle":"set key expiration for time-boxed contractor access","difficulty":"easy",
+"stem":"A contractor will build a prototype over the next five days and needs to call Claude from a laptop. Company policy does not allow contractors to sign in to the CLI. The team lead wants access to end even if everyone forgets about it. What should the lead arrange?",
+"options":[
+{"t":"A key in a sandbox workspace, created with a custom expiration date at handover","ok":true,"why":"The expiry ends access without anyone having to act, and the sandbox workspace limits what the key reaches."},
+{"t":"A key in a sandbox workspace, plus a calendar reminder to delete it next week","ok":false,"why":"This depends on someone remembering, which is exactly what the lead wants to avoid."},
+{"t":"A key in a sandbox workspace with a low spend limit and no expiration date","ok":false,"why":"The limit caps cost but the key keeps working indefinitely."},
+{"t":"A key in the production workspace that expires after thirty days by preset","ok":false,"why":"It outlasts the five days of work and exposes production resources to a prototype."}
+],
+"takeaway":"Give temporary access an expiry chosen at creation, since it cannot be changed later.",
+"source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+{"objective":"7.3","angle":"one key per service enables usage attribution","difficulty":"hard",
+"stem":"Six microservices in one production workspace share a single API key. Output token usage doubled overnight. Grouping usage by key shows one row, and the team cannot tell which service caused it. What change would answer this question next time, with the least restructuring?",
+"options":[
+{"t":"Give each service its own key, then group usage reports by key ID","ok":true,"why":"Usage rows carry the key ID, so separate keys attribute traffic to each service without moving anything."},
+{"t":"Give each service its own workspace with separate limits and keys","ok":false,"why":"This also attributes usage, but it splits files, batches and caches, which is more restructuring than asked."},
+{"t":"Rotate the shared key weekly and compare usage before and after","ok":false,"why":"All six services would move to the new key together, so the rows would still not separate them."},
+{"t":"Log the workspace ID response header in each service's telemetry","ok":false,"why":"All six share one workspace, so the header is identical and reveals nothing about which one spiked."}
+],
+"takeaway":"One credential per workload makes usage traceable.",
+"source":"https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api"},
+{"objective":"7.3","angle":"console role limits are not security control for keys","difficulty":"hard",
+"stem":"A law firm wants paralegals who write prompts to be unable to download files that the production application uploads. A manager proposes giving them the Workspace Limited Developer role in the production workspace, noting that the Console hides downloads for that role. What should the developer advise?",
+"options":[
+{"t":"Keep them out of the production workspace and give them a separate development one","ok":true,"why":"The role's download limit applies to the Console only. With a key they could still read files, but not another workspace's files."},
+{"t":"Accept the plan, since the role stops those members from downloading any file there","ok":false,"why":"The limit is a Console interface restriction. With an API key this role has the same access as a developer."},
+{"t":"Accept the plan, but require their keys to expire after one day and be renewed","ok":false,"why":"Short-lived keys still grant file access in the production workspace during the day they are valid."},
+{"t":"Give them the Workspace Billing role, which lets them view usage but edit prompts","ok":false,"why":"That role is for billing information, is inherited from the organization role, and does not support prompt work."}
+],
+"takeaway":"Separate by workspace when access must really be blocked; interface limits are not a boundary.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workspaces"},
+{"objective":"7.3","angle":"why legacy workspace keys should be replaced","difficulty":"medium",
+"stem":"A security reviewer at a media company finds that several production services still use legacy workspace keys created two years ago. An engineer replies that the keys work fine and asks what risk justifies the migration work. Which two points are accurate reasons? (Select TWO.)",
+"options":[
+{"t":"A workspace key keeps working after the people who set it up have left","ok":true,"why":"Someone who copied it before leaving can still use it, because it is not tied to their account."},
+{"t":"A workspace key is not linked to an identity, so actions trace only to the key","ok":true,"why":"Personal and service account keys show who acted, which gives better auditing than an anonymous key."},
+{"t":"A workspace key can call the Admin API and manage organization members","ok":false,"why":"Keys scoped to a single workspace, including workspace keys, do not work on the Admin API."},
+{"t":"A workspace key cannot be disabled, so a leak can only be handled by archiving","ok":false,"why":"Keys on the API keys page can be disabled or deleted individually without archiving anything."},
+{"t":"A workspace key works in every workspace of the organization at once","ok":false,"why":"It works in the one workspace where it was created, so its reach is not the problem."}
+],
+"takeaway":"Prefer identity-linked credentials: they end with their owner and show who acted.",
+"source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+{"objective":"7.3","angle":"files are scoped to the key's workspace","difficulty":"medium",
+"stem":"An insurer uploaded policy documents through the Files API using a development key and saved the file IDs in a configuration table. At launch, the service switched to a key for the new production workspace. Requests that reference those IDs now fail because the files are not found. What is the right response?",
+"options":[
+{"t":"Upload the documents with a production credential and store the new file IDs","ok":true,"why":"Files belong to the workspace that created them, so the production key cannot see the development uploads."},
+{"t":"Go back to the development key in production so that the saved file IDs resolve","ok":false,"why":"This removes the environment separation and runs customer traffic on a development credential."},
+{"t":"Scope the production key to the organization so that it can read every workspace","ok":false,"why":"Each request still runs in exactly one workspace, and this broadens the production key's reach for one lookup."},
+{"t":"Retry the requests with backoff until the files have propagated across workspaces","ok":false,"why":"Files do not propagate between workspaces, so no amount of waiting makes them visible."}
+],
+"takeaway":"Plan environment promotion knowing that files, batches and skills stay in their workspace.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workspaces"},
+{"objective":"7.3","angle":"removing CI secret does not revoke the key","difficulty":"easy",
+"stem":"A team stops using an AI review workflow. A developer deletes the ANTHROPIC_API_KEY repository secret and the workflow file, then marks the security ticket \"key retired\". The key had been copied into that secret from the Claude Console. What is still required?",
+"options":[
+{"t":"Disable or delete the key itself in the Claude Console","ok":true,"why":"Removing the stored copy leaves the credential valid. Anyone holding another copy could still use it."},
+{"t":"Rewrite the repository history to erase the workflow file","ok":false,"why":"A workflow that reads a secret by name does not contain the key, so history holds nothing to erase."},
+{"t":"Rotate the repository's access tokens for all collaborators","ok":false,"why":"Repository tokens control access to GitHub, not whether the Anthropic key remains valid."},
+{"t":"Nothing more, since a deleted secret cannot be read back","ok":false,"why":"Being unreadable in GitHub does not revoke it, and copies elsewhere still work."}
+],
+"takeaway":"Deleting where a key is stored is not the same as revoking the key.",
+"source":"https://code.claude.com/docs/en/github-actions"},
+{"objective":"7.3","angle":"redact authorization headers from HTTP debug logs","difficulty":"medium",
+"stem":"While chasing a timeout, a developer enabled full HTTP request logging in a shipping company's production service. Logs flow to a central system that hundreds of employees can search. The developer still needs request IDs and timings for a few more days. What should they do?",
+"exhibit":{"title":"Log excerpt","lang":"text","code":"POST https://api.anthropic.com/v1/messages\n  Authorization: Bearer sk-ant-REDACTED-IN-THIS-ITEM\n  anthropic-version: 2026-10-21\n<- 200  request-id: req_018Ee...  elapsed: 41.2s"},
+"options":[
+{"t":"Redact credential headers in the logger now, then rotate the logged key","ok":true,"why":"Redaction keeps the useful fields, and the key already written to a widely readable system must be treated as exposed."},
+{"t":"Keep logging as it is, but restrict the log index to the platform team","ok":false,"why":"The key has already been readable by many people, and it would continue to be written to disk."},
+{"t":"Switch to the x-api-key header so that the logger records no bearer token","ok":false,"why":"The same secret would simply be logged under a different header name."},
+{"t":"Turn off all request logging and delete the existing entries from the index","ok":false,"why":"This loses the needed timings, and deleting entries does not undo exposure that already happened."}
+],
+"takeaway":"Strip credentials before logging, and rotate any key that reached a log.",
+"source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+{"objective":"7.3","angle":"managed agent sessions get per-user credentials from vaults","difficulty":"medium",
+"stem":"A scheduling product runs Claude Managed Agents. Each end user connects their own calendar account through a remote MCP server, and one shared agent definition serves everyone. The developer must get each user's token to the server without the model ever seeing it. Which design fits?",
+"options":[
+{"t":"Store each user's token in a vault and reference that vault when creating the session","ok":true,"why":"Vault credentials are supplied per session and injected when the agent connects to the server, outside the model's context."},
+{"t":"Create a separate agent for each user with that user's token in the system prompt","ok":false,"why":"A prompt is model context, so the token would be visible and could be repeated in output."},
+{"t":"Have the user paste the token as the first message of each session they start","ok":false,"why":"Messages become session history, which exposes the secret to the model and to anyone reading events."},
+{"t":"Add a token parameter to each calendar tool and let the model fill it in per call","ok":false,"why":"The model can only fill the parameter if it has the token, which is what must be avoided."}
+],
+"takeaway":"Supply per-user secrets through a session's vault, never through prompts or tool arguments.",
+"source":"https://platform.claude.com/docs/en/managed-agents/vaults"},
+{"objective":"7.3","angle":"CLI sign-in instead of long-lived laptop key","difficulty":"easy",
+"stem":"A new data scientist wants to try prompts from their own laptop with the Python SDK. A colleague offers to send the team's shared key over chat. The organization uses the Claude Console and allows CLI sign-in. What is the best way to give access?",
+"options":[
+{"t":"Add them to a workspace and have them sign in with the CLI","ok":true,"why":"They get a short-lived token tied to their own identity, and there is no secret to copy or leak."},
+{"t":"Send the shared key through an encrypted message that expires","ok":false,"why":"The transfer is safer, but the shared long-lived key still ends up on another laptop."},
+{"t":"Put the shared key in a .env file that the repository ignores","ok":false,"why":"This avoids committing it, but usage is still anonymous and the shared secret spreads further."},
+{"t":"Give them an Admin API key so they can manage their own keys","ok":false,"why":"That grants organization management rights far beyond what trying prompts requires."}
+],
+"takeaway":"For local development, prefer a sign-in tied to the person over a copied key.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"},
+{"objective":"7.3","angle":"reduce blast radius with expiry and IP allowlist","difficulty":"medium",
+"stem":"A manufacturer's server has no identity provider, so it must use a static key. It always calls the API from two fixed outbound IP addresses. Security wants a stolen copy of the key to be of little use to the thief. Which two measures help most with that goal? (Select TWO.)",
+"options":[
+{"t":"Restrict use to the two known addresses with IP allowlisting","ok":true,"why":"A copied key then fails from anywhere else, which the fixed outbound addresses make practical."},
+{"t":"Set an expiration on the key and replace it before it lapses","ok":true,"why":"A stolen copy stops working on its own after a bounded time, even if the theft goes unnoticed."},
+{"t":"Send the key in the Authorization header rather than in x-api-key","ok":false,"why":"Both headers carry the same secret, so a thief can use it either way."},
+{"t":"Keep a second identical copy of the key in a backup vault","ok":false,"why":"A backup helps availability and adds another place from which the key could leak."},
+{"t":"Encrypt the request bodies before the server sends them to the API","ok":false,"why":"The API needs readable requests over TLS, and this does nothing about who can use a stolen key."}
+],
+"takeaway":"Bound a static key by where it works and how long it lives.",
+"source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+{"objective":"7.3","angle":"iOS app with no back end uses App Attest","difficulty":"hard",
+"stem":"A solo developer is building an iOS flashcard app that only needs the Messages API. The developer will not run any server, the organization is on the Claude Console, and no secret may ship inside the app. Which approach meets all of these constraints?",
+"options":[
+{"t":"Register the app for App Attest so the device obtains short-lived tokens","ok":true,"why":"App Attest lets an iOS app call Claude directly with no embedded key and no server of your own."},
+{"t":"Build a small proxy service that holds the key and checks each app user","ok":false,"why":"This is sound when a back end is acceptable, but the developer will not run any server."},
+{"t":"Encrypt the API key inside the app and decrypt it just before each request","ok":false,"why":"The app must hold the means to decrypt, so a determined user can still recover the key."},
+{"t":"Download the key from cloud storage at first launch and keep it in Keychain","ok":false,"why":"Every install receives the real long-lived key, which a user can capture from their own device."}
+],
+"takeaway":"An Apple app without a back end can use App Attest rather than shipping a key.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"},
+{"objective":"7.3","angle":"browser SDK acceptable when users bring own key","difficulty":"hard",
+"stem":"A team publishes a free, static prompt playground with no back end and no company key. Each visitor types in their own API key, which stays in that browser tab, to test prompts against their own account. The browser SDK refuses to start. What is the reasonable choice?",
+"options":[
+{"t":"Enable dangerouslyAllowBrowser, and tell visitors how their key is handled","ok":true,"why":"The only credential in the page belongs to the person using it, so no one else's secret is exposed."},
+{"t":"Add a server that stores each visitor's key and makes the calls for them","ok":false,"why":"The team would now hold other people's secrets, a larger risk that the current design avoids."},
+{"t":"Ship a company key with a tiny spend limit so visitors need not enter one","ok":false,"why":"That publishes the company's own credential to every visitor, which is what the warning guards against."},
+{"t":"Refuse to build it, since keys must never be present in browser code","ok":false,"why":"The rule protects a key from other users. Here each person handles only their own key."}
+],
+"takeaway":"Browser calls are risky because users see the key; it differs when the key is their own.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"},
+{"objective":"7.3","angle":"tool's third-party secret stays in the handler","difficulty":"medium",
+"stem":"A custom tool lets Claude look up shipment status in a carrier's API that requires a secret token. A developer's first draft puts the token in the system prompt and asks Claude to pass it as a tool argument. Where should the token go instead?",
+"options":[
+{"t":"In a secrets store that the tool handler reads when it calls the carrier","ok":true,"why":"Your code executes the tool, so it can add the token itself and the model never needs it."},
+{"t":"In the tool's description, marked as confidential and not to be repeated","ok":false,"why":"Descriptions are part of the model's context, and a confidentiality note does not stop disclosure."},
+{"t":"In a default value of the tool's input schema, so it is filled in for Claude","ok":false,"why":"The schema is sent to the model, so the secret would still be in its context."},
+{"t":"In the first user message, which is removed from the history afterwards","ok":false,"why":"The model still reads it on that request and may repeat it in its reply or arguments."}
+],
+"takeaway":"Secrets belong in the code that executes a tool, not in anything the model reads.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"},
+{"objective":"7.3","angle":"committed MCP config references token by environment variable","difficulty":"medium",
+"stem":"A team commits .mcp.json so everyone gets the same internal ticketing server. Each developer has a personal token for that server. A reviewer flags the pull request below. What change keeps the shared configuration and removes the problem?",
+"exhibit":{"title":".mcp.json in the pull request","lang":"json","code":"{\n  \"mcpServers\": {\n    \"tickets\": {\n      \"type\": \"http\",\n      \"url\": \"https://tickets.internal.example/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer tk_live_9f3a...\"\n      }\n    }\n  }\n}"},
+"options":[
+{"t":"Use ${TICKETS_TOKEN} in the header, and have each developer set it","ok":true,"why":"Claude Code expands environment variables in .mcp.json, so the file is shared while each token stays local."},
+{"t":"Add .mcp.json to .gitignore and send each developer a copy by chat","ok":false,"why":"This stops the commit but loses the shared, versioned configuration and passes secrets around."},
+{"t":"Replace the token with a shared read-only token and keep the literal value","ok":false,"why":"A secret is still committed, and actions can no longer be traced to the individual developer."},
+{"t":"Keep the literal token and limit who has access to the repository","ok":false,"why":"Everyone with access, and every clone and fork, would hold one person's live token."}
+],
+"takeaway":"Commit the configuration, not the secret: expand it from each user's environment.",
+"source":"https://code.claude.com/docs/en/mcp"}
+]
