@@ -1,0 +1,582 @@
+[
+ {
+  "objective": "1.2",
+  "angle": "Fork a session to try an alternative safely",
+  "difficulty": "easy",
+  "stem": "An agent has spent an hour analyzing a data pipeline and proposed a batch design. An architect now wants to explore a streaming design from the same analysis, while keeping the batch thread exactly as it is for later. What should the application do?",
+  "options": [
+   {
+    "t": "Resume the session with forking enabled, and explore the new idea in the copy",
+    "ok": true,
+    "why": "A fork gets its own session ID with a copy of the history, so the analysis carries over and the original stays unchanged."
+   },
+   {
+    "t": "Resume the original session and ask the agent to consider streaming as well",
+    "ok": false,
+    "why": "This appends the new exploration to the batch thread, which the architect wants kept as it is."
+   },
+   {
+    "t": "Start a new session and ask for a streaming design for the same data pipeline",
+    "ok": false,
+    "why": "A fresh session lacks the hour of analysis, so it would have to rediscover the pipeline first."
+   },
+   {
+    "t": "Enable file checkpointing so the batch design can be restored after exploring",
+    "ok": false,
+    "why": "File checkpointing restores edited files. It does not branch or preserve the conversation history."
+   }
+  ],
+  "takeaway": "Fork to branch a conversation; the original session is left intact.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Store lookup fails when the working directory differs",
+  "difficulty": "hard",
+  "stem": "A service mirrors sessions to a shared SessionStore. A follow-up handled by a second worker starts with no memory of the earlier exchange, although the store holds the transcript under that session ID. The settings of both runs are shown. What should be fixed?",
+  "exhibit": {
+   "title": "Run settings",
+   "lang": "text",
+   "code": "run 1  host=w-a  cwd=/srv/jobs/a81f/repo  session=9c2e\nrun 2  host=w-b  cwd=/srv/jobs/5d07/repo  resume=9c2e\nstore  contains session 9c2e (214 entries)"
+  },
+  "options": [
+   {
+    "t": "Use the same working directory path when resuming as in the original run",
+    "ok": true,
+    "why": "The store key includes an encoding of the working directory, so a different path looks up a different location and finds nothing."
+   },
+   {
+    "t": "Route every follow-up to the original host so its local files are used",
+    "ok": false,
+    "why": "This gives up the point of a shared store, and it breaks as soon as that host is replaced."
+   },
+   {
+    "t": "Switch the follow-up from resume to continue so the newest session loads",
+    "ok": false,
+    "why": "Continue also looks within the current directory's key, and it might select another job's session."
+   },
+   {
+    "t": "Add retries to the store's load method to cover slow reads between hosts",
+    "ok": false,
+    "why": "The transcript is present and the lookup uses the wrong key, so repeating the same lookup returns the same result."
+   }
+  ],
+  "takeaway": "Keep the working directory stable across hosts that resume from a session store.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Hydrating ephemeral containers suit sporadic long-lived sessions",
+  "difficulty": "medium",
+  "stem": "A project-assistant product has 20,000 users. Each returns a few times a week and expects the agent to remember earlier work. Sessions sit idle for days, and finance objects to the cost of always-on containers. Which hosting pattern fits best?",
+  "options": [
+   {
+    "t": "Short-lived containers that load each session from a session store and write back to it",
+    "ok": true,
+    "why": "Compute runs only while a user is active, and the durable transcript brings the conversation back on the next visit."
+   },
+   {
+    "t": "One persistent container per user that stays warm between their visits",
+    "ok": false,
+    "why": "This keeps memory but pays for 20,000 mostly idle containers, which is what finance objects to."
+   },
+   {
+    "t": "A fresh container for each message with no session store configured",
+    "ok": false,
+    "why": "Compute is cheap, but the transcript is lost with the container, so the agent cannot remember earlier work."
+   },
+   {
+    "t": "A few large shared containers that keep every transcript on local disk",
+    "ok": false,
+    "why": "This lowers idle cost but loses history on restart or scale-down and ties users to particular machines."
+   }
+  ],
+  "takeaway": "For long idle gaps, persist the transcript and release the compute.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Sticky routing for long-running in-memory sessions",
+  "difficulty": "medium",
+  "stem": "A chat service keeps a live agent subprocess per conversation inside long-running containers. After moving from one container to eight behind a round-robin load balancer, follow-up messages often start new, empty conversations. No session store is configured. What is the smallest correct fix for normal operation?",
+  "options": [
+   {
+    "t": "Route requests with the same session ID consistently to the container that holds it",
+    "ok": true,
+    "why": "The subprocess and transcript live in one container, so hashing on the session ID keeps follow-ups where the state is."
+   },
+   {
+    "t": "Keep round-robin and have clients resend the whole chat history each turn",
+    "ok": false,
+    "why": "This rebuilds state outside the agent session, loses tool results, and adds tokens to every message."
+   },
+   {
+    "t": "Give each container a larger memory allocation so it can keep more sessions",
+    "ok": false,
+    "why": "Capacity is not the issue. A request reaching the wrong container still finds no session there."
+   },
+   {
+    "t": "Switch every follow-up to continue so a container picks its newest session",
+    "ok": false,
+    "why": "The newest local session may belong to a different user, and the right one may be on another machine."
+   }
+  ],
+  "takeaway": "In-process session state requires routing that keeps a session on its container.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Resume after turn limit instead of restarting",
+  "difficulty": "easy",
+  "stem": "A nightly documentation agent stops partway through a large module set. The result message is shown, and the completed pages look correct. The operator wants the remaining modules done with as little repeated work as possible. What should the job do?",
+  "exhibit": {
+   "title": "Result message",
+   "lang": "json",
+   "code": "{\n  \"type\": \"result\",\n  \"subtype\": \"error_max_turns\",\n  \"num_turns\": 40,\n  \"session_id\": \"d4a1\"\n}"
+  },
+  "options": [
+   {
+    "t": "Resume session d4a1 with a higher turn limit and let it continue the remaining modules",
+    "ok": true,
+    "why": "The session keeps the files read and decisions made, so it can carry on from where the limit stopped it."
+   },
+   {
+    "t": "Start a brand new session with the same prompt and a higher turn limit than was used before",
+    "ok": false,
+    "why": "This repeats the exploration and may redo or overwrite pages that are already finished."
+   },
+   {
+    "t": "Retry the identical run with exponential backoff until it succeeds",
+    "ok": false,
+    "why": "A turn limit is not a transient fault. The same settings are likely to stop in a similar place."
+   },
+   {
+    "t": "Treat the run as complete, since the finished pages look correct",
+    "ok": false,
+    "why": "The subtype reports that the limit was hit before the task ended, so modules remain undocumented."
+   }
+  ],
+  "takeaway": "A limit stop is resumable: keep the session and raise the budget.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Session store retries require idempotent appends",
+  "difficulty": "hard",
+  "stem": "A team's custom database adapter for SessionStore occasionally rejects a write after having committed part or all of it. Resumed transcripts then contain repeated entries, as shown. Which change to the adapter is correct?",
+  "exhibit": {
+   "title": "Stored entries",
+   "lang": "text",
+   "code": "seq  uuid    type\n101  a7f0    user\n102  b9c3    assistant\n103  b9c3    assistant\n104  -       (no uuid, metadata)\n105  e118    user"
+  },
+  "options": [
+   {
+    "t": "Skip entries whose uuid is already stored, and keep those without one",
+    "ok": true,
+    "why": "Rejected batches are retried and can redeliver entries. Deduplicating by uuid is safe, while entries lacking one must be preserved."
+   },
+   {
+    "t": "Disable the SDK's retries by making append always report that it succeeded",
+    "ok": false,
+    "why": "Hiding failures means batches that were not committed are silently lost, which is worse than duplicates."
+   },
+   {
+    "t": "Drop any entry whose content matches the previous entry of the same type",
+    "ok": false,
+    "why": "Two legitimate entries can have equal content, and order may differ after a retry, so this can delete real history."
+   },
+   {
+    "t": "Discard every entry that has no uuid, since those cannot be deduplicated",
+    "ok": false,
+    "why": "Entries without a uuid are part of the transcript and should be kept, so removing them corrupts the session."
+   }
+  ],
+  "takeaway": "Make transcript appends idempotent on entry uuid.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "objective": "1.2",
+  "angle": "File checkpoint backups do not travel with session store",
+  "difficulty": "hard",
+  "stem": "A team wants both features in ephemeral containers: transcripts mirrored to a SessionStore, and the SDK's file checkpointing so users can undo edits after moving to another host. When they enable both, the query fails at startup. What should the design do instead?",
+  "options": [
+   {
+    "t": "Keep the session store and version the workspace files with git or snapshots",
+    "ok": true,
+    "why": "Checkpoint backups are written only to local disk and the combination is rejected, so file history needs its own durable mechanism."
+   },
+   {
+    "t": "Extend the store adapter so that its append method also saves the file backups",
+    "ok": false,
+    "why": "The backups are not passed to the adapter, and the SDK still refuses to run with both options enabled."
+   },
+   {
+    "t": "Keep checkpointing and have each new host rebuild file state from the transcript",
+    "ok": false,
+    "why": "A transcript is not a reliable record of file contents, and without the store the new host lacks it anyway."
+   },
+   {
+    "t": "Turn off local session persistence so that the store becomes the only writer",
+    "ok": false,
+    "why": "Disabling persistence removes the local writes the mirror is built from, and that option also conflicts with a store."
+   }
+  ],
+  "takeaway": "Transcript durability and file history are separate concerns with separate tools.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Rewind does not restore edits made by subagents",
+  "difficulty": "medium",
+  "stem": "A refactoring run uses background subagents that edit files with the Edit tool. The result is wrong, so the engineer rewinds to the checkpoint before the prompt. Files the main agent never touched still contain the subagents' changes. What should the team rely on for recovery?",
+  "options": [
+   {
+    "t": "Commit before the run and use version control to revert the whole change",
+    "ok": true,
+    "why": "Session checkpoints usually do not capture subagent edits, while version control records every file regardless of who changed it."
+   },
+   {
+    "t": "Rewind to an earlier checkpoint so that the subagents' edits are included",
+    "ok": false,
+    "why": "Those edits were never captured for these files, so going further back does not restore them."
+   },
+   {
+    "t": "Resume each subagent and have it rewind its own private set of checkpoints",
+    "ok": false,
+    "why": "Resuming restores a subagent's conversation. It does not provide a checkpoint history that reverts its files."
+   },
+   {
+    "t": "Fork the session before the run, then switch back to the original branch",
+    "ok": false,
+    "why": "Forking copies conversation history only. File changes on disk remain visible to both branches."
+   }
+  ],
+  "takeaway": "Do not depend on session checkpoints to undo delegated edits.",
+  "source": "https://code.claude.com/docs/en/checkpointing"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Restoring subagent transcripts requires listing subkeys",
+  "difficulty": "hard",
+  "stem": "A SessionStore adapter implements only append and load. After resuming on a new host, the main conversation is intact, but asking to continue an earlier subagent fails because its history is unavailable. The store does contain entries under that session's subagents path. What is the fix?",
+  "options": [
+   {
+    "t": "Implement the adapter method that lists the subkeys that are stored under a session",
+    "ok": true,
+    "why": "Resume uses that method to discover subagent transcripts. Without it, only the main transcript is restored to the new host."
+   },
+   {
+    "t": "Implement the method that lists all sessions for a given project key",
+    "ok": false,
+    "why": "Listing sessions supports continue and session pickers. It does not tell resume which subagent files exist."
+   },
+   {
+    "t": "Copy subagent entries into the main transcript inside the append method",
+    "ok": false,
+    "why": "This mixes separate conversations and would corrupt the history that the main agent resumes from."
+   },
+   {
+    "t": "Define the subagent with persistent memory so it can recall its earlier work",
+    "ok": false,
+    "why": "Memory holds notes the agent chose to write. It does not restore the subagent's earlier conversation."
+   }
+  ],
+  "takeaway": "A complete session store restores subagent transcripts, not only the main one.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Retention of stored transcripts is the adapter owner's job",
+  "difficulty": "easy",
+  "stem": "A healthcare company's policy requires deleting agent transcripts after 90 days. Sessions are mirrored to an object store through a SessionStore adapter. An auditor finds transcripts from over a year ago, although local cleanup settings are at their defaults. What should the team do?",
+  "options": [
+   {
+    "t": "Add an expiry rule for stored transcripts on the backing store itself",
+    "ok": true,
+    "why": "The SDK never deletes from a store on its own, so expiry has to be enforced by the backend or by the team's job."
+   },
+   {
+    "t": "Lower the local cleanup period setting so the SDK purges the store too",
+    "ok": false,
+    "why": "That setting sweeps local transcripts only and has no effect on what the adapter has written remotely."
+   },
+   {
+    "t": "Stop mirroring so that no new transcripts reach the object store at all",
+    "ok": false,
+    "why": "This breaks resume across hosts and leaves the year-old transcripts exactly where they are."
+   },
+   {
+    "t": "Enable compaction so that older turns are replaced in the stored data",
+    "ok": false,
+    "why": "Compaction shortens what the model sees. Raw entries already stored are not removed to meet a retention rule."
+   }
+  ],
+  "takeaway": "If you store transcripts, you own their retention.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Save durable facts before old tool results are cleared",
+  "difficulty": "medium",
+  "stem": "A security investigation agent runs for hours. Context editing clears old tool results to save space. Later in the run the agent cannot recall which hosts it had already confirmed as compromised, and it scans them again. Which change best preserves the needed state?",
+  "options": [
+   {
+    "t": "Have the agent record each confirmed finding in memory files as it goes",
+    "ok": true,
+    "why": "Notes written outside the context survive clearing and interruption, and the agent can read them back when needed."
+   },
+   {
+    "t": "Turn off context editing so that every raw scan result stays in context",
+    "ok": false,
+    "why": "This would keep the data only until the window fills, which is the problem editing was added to solve."
+   },
+   {
+    "t": "Cache the prompt so that earlier scan results remain available to Claude",
+    "ok": false,
+    "why": "Caching lowers the cost of repeated prefixes. It does not keep content that has been removed from the request."
+   },
+   {
+    "t": "Ask the agent in the system prompt to remember every compromised host",
+    "ok": false,
+    "why": "An instruction cannot retain information that is no longer in the context sent to the model."
+   }
+  ],
+  "takeaway": "Pair context clearing with a place to persist what must survive it.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Standing constraints lost to compaction belong in CLAUDE.md",
+  "difficulty": "medium",
+  "stem": "A long-running Agent SDK coding task breaks a standing rule hours into a run. The session trace is shown, and the rule applies to every run in this repository. Where should the team put it?",
+  "options": [
+   {
+    "t": "In the project CLAUDE.md file, so that it is supplied again after every compaction",
+    "ok": true,
+    "why": "Project instructions are reloaded rather than depending on a summary of the first turn, and they apply to every run."
+   },
+   {
+    "t": "In the first user message, written in capitals with a warning label",
+    "ok": false,
+    "why": "The first message is still part of the history that compaction summarizes, so emphasis does not guarantee it survives."
+   },
+   {
+    "t": "In a progress note that the agent writes when it feels that is useful",
+    "ok": false,
+    "why": "Recording would depend on the agent's choice and timing, when this is a known rule that can be set up front."
+   },
+   {
+    "t": "In a session fork made at the start, to be consulted when in doubt",
+    "ok": false,
+    "why": "A fork is a separate conversation. The running agent does not read it while working."
+   }
+  ],
+  "takeaway": "Put standing rules in instructions that are reloaded, not in early chat turns.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+  "exhibit": {
+   "title": "Session trace",
+   "lang": "text",
+   "code": "09:02 user      \"Upgrade the SDK. Never modify src/client_gen/.\"\n13:47 system    compact_boundary (trigger=auto)\n13:58 tool_use  Edit src/client_gen/models.py"
+  }
+ },
+ {
+  "objective": "1.2",
+  "angle": "Curate contradictory memory notes and verify live facts",
+  "difficulty": "medium",
+  "stem": "An operations agent appends a new memory note after every incident and acts on what the notes say. It recently ran a failover check against the wrong region. The relevant file is shown. Which two changes best address this? (Select TWO.)",
+  "exhibit": {
+   "title": "/memories/payments.md",
+   "lang": "text",
+   "code": "Jan 14: payments DB primary is in region A.\nMar 02: restarted queue workers, resolved.\nMay 21: primary moved to region B.\nAug 09: DB primary in region A slow, tuned pool."
+  },
+  "options": [
+   {
+    "t": "Instruct the agent to revise or remove outdated notes instead of only appending",
+    "ok": true,
+    "why": "Keeping the file current and coherent removes competing claims that the agent must otherwise guess between."
+   },
+   {
+    "t": "Have the agent confirm changeable facts against the live system before acting",
+    "ok": true,
+    "why": "Any note can go stale or be wrong. Checking the real configuration catches that before a command runs."
+   },
+   {
+    "t": "Keep appending, and have the agent read the whole file before every action",
+    "ok": false,
+    "why": "It would still see conflicting claims, including a later note that repeats the old region."
+   },
+   {
+    "t": "Delete the whole memory directory at the start of every new incident",
+    "ok": false,
+    "why": "This removes the stale lines along with the useful knowledge that memory exists to carry forward."
+   },
+   {
+    "t": "Move the file into the system prompt so the notes are always in context",
+    "ok": false,
+    "why": "The contradiction remains, and the prompt grows with every incident while becoming harder to update."
+   }
+  ],
+  "takeaway": "Treat memory as a curated record, and verify facts that can change.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Checkpoint after each step rather than only at end",
+  "difficulty": "easy",
+  "stem": "An agent processes 800 insurance claims in one run that takes about five hours. It writes results to the database only when the whole batch finishes. Hosts are reclaimed with little notice a few times a week, and each time the run starts over. What should change first?",
+  "options": [
+   {
+    "t": "Persist each claim's result and completion status as soon as that claim is finished",
+    "ok": true,
+    "why": "A restart can skip completed claims, so an interruption costs at most the claim in progress instead of hours."
+   },
+   {
+    "t": "Move to a more expensive host class that the provider reclaims much less often than this",
+    "ok": false,
+    "why": "This lowers the frequency of loss but any interruption still throws away everything done so far."
+   },
+   {
+    "t": "Raise the parallelism so that the batch finishes in about an hour",
+    "ok": false,
+    "why": "A shorter run is hit less often, yet an interruption still loses the whole batch and request rates rise."
+   },
+   {
+    "t": "Save the conversation transcript at the end so it can be resumed",
+    "ok": false,
+    "why": "Saving at the end never happens when the host is reclaimed mid-run, so nothing is available to resume."
+   }
+  ],
+  "takeaway": "Commit progress incrementally so restarts repeat as little as possible.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Carry distilled state into a fresh session across hosts",
+  "difficulty": "medium",
+  "stem": "A CI pipeline runs an analysis agent on one runner and, after a human picks an option, an implementation agent on another. Runners share no disk. The implementation needs only the chosen plan and affected files, not the exploration. What is the simplest robust design?",
+  "options": [
+   {
+    "t": "Save the plan and file list as job output and prompt a new session",
+    "ok": true,
+    "why": "The next stage gets exactly what it needs as application state, with no dependence on moving transcript files between hosts."
+   },
+   {
+    "t": "Copy the transcript file to the second runner and resume the session",
+    "ok": false,
+    "why": "This can work, but it depends on file placement and carries the whole exploration that is not needed."
+   },
+   {
+    "t": "Build a SessionStore adapter and resume the session on the next runner",
+    "ok": false,
+    "why": "A store solves resume across hosts, but it is extra infrastructure when only a plan and file list matter."
+   },
+   {
+    "t": "Keep the first runner alive until the human decides, then continue there",
+    "ok": false,
+    "why": "This holds compute for an unbounded wait and fails if the runner is recycled."
+   }
+  ],
+  "takeaway": "If a later stage needs only conclusions, persist conclusions rather than sessions.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "State needed to restart a multi-step pipeline safely",
+  "difficulty": "hard",
+  "stem": "A worker runs a Messages API loop that migrates customer records: read, transform, write, notify. The team wants any worker to take over after a crash without repeating writes or emails. Which two items must the durable record include? (Select TWO.)",
+  "options": [
+   {
+    "t": "The message history, including tool calls and their results",
+    "ok": true,
+    "why": "The API is stateless, so a new worker can continue the conversation only by sending this history again."
+   },
+   {
+    "t": "A status for each write and email, keyed so replays can be rejected",
+    "ok": true,
+    "why": "History alone may miss an action that happened just before the crash. A side-effect ledger lets the new worker check."
+   },
+   {
+    "t": "The process ID and memory address of the worker that crashed",
+    "ok": false,
+    "why": "These are meaningless to another worker and do not describe what was done or what remains."
+   },
+   {
+    "t": "The prompt cache entry ID, so the new worker can reload the context",
+    "ok": false,
+    "why": "The cache is a billing and latency optimization and is not a retrievable record of the conversation."
+   },
+   {
+    "t": "The sampling settings, so the model repeats the same decisions",
+    "ok": false,
+    "why": "No sampling setting guarantees identical output, so recovery cannot depend on the model repeating itself."
+   }
+  ],
+  "takeaway": "Durable recovery needs both the conversation and a record of side effects.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Managed session statefulness conflicts with zero data retention",
+  "difficulty": "hard",
+  "stem": "A bank wants long-running agents that resume after pauses with server-side history, and it proposes Anthropic-hosted Managed Agents with cloud environments. Its contract also requires zero data retention for this workload. No exception or legacy arrangement exists. What should the architect advise?",
+  "options": [
+   {
+    "t": "Keep state in the bank's own systems and use a ZDR-eligible API loop",
+    "ok": true,
+    "why": "Managed Agents sessions are stateful and not eligible here, so the bank must own persistence to meet its retention requirement."
+   },
+   {
+    "t": "Use Managed Agents and delete each session once its work has finished",
+    "ok": false,
+    "why": "Deleting later still means data was retained while the session existed, which does not make the service eligible."
+   },
+   {
+    "t": "Use Managed Agents, since a session's history is only context, not storage",
+    "ok": false,
+    "why": "History, sandbox state and outputs are stored server-side, which is precisely what makes sessions resumable."
+   },
+   {
+    "t": "Use Managed Agents and encrypt each message before sending it in an event",
+    "ok": false,
+    "why": "The model must read the content to work on it, and encryption would not change the service's retention eligibility."
+   }
+  ],
+  "takeaway": "Managed persistence means retention, so check it against data requirements first.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Draining a long-running worker during planned redeploy",
+  "difficulty": "medium",
+  "stem": "Deployments are planned, happen daily, and allow workers a short grace period. Sessions are already mirrored to a store, yet ticket updates are sometimes left half-known, as the log shows. What should the workers do when told to shut down?",
+  "options": [
+   {
+    "t": "Stop taking new work, finish the current tool step, persist the session, then exit",
+    "ok": true,
+    "why": "A planned shutdown leaves time to reach a clean boundary, so the next worker resumes from a known state with no half-done update."
+   },
+   {
+    "t": "Exit at once and let the replacement worker resume from the store",
+    "ok": false,
+    "why": "A call cut off midway leaves its outcome unknown, which this avoidable interruption would create every day."
+   },
+   {
+    "t": "Refuse the shutdown until every agent task has fully completed",
+    "ok": false,
+    "why": "Long tasks can run for hours, which would block deployments and security patches indefinitely."
+   },
+   {
+    "t": "Restart every unfinished task from its first prompt on the new workers",
+    "ok": false,
+    "why": "Completed tool actions would be repeated, including ticket updates, and earlier work would be thrown away."
+   }
+  ],
+  "takeaway": "Use planned shutdowns to stop at a safe boundary.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting",
+  "exhibit": {
+   "title": "Worker log",
+   "lang": "text",
+   "code": "14:00:01 tool_use  update_ticket id=311  (started)\n14:00:02 SIGTERM   received from deploy\n14:00:02 process   exit immediately\n14:00:40 new-worker  outcome of update_ticket: unknown"
+  }
+ }
+]

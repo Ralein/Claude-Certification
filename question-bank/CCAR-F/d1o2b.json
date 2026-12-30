@@ -1,0 +1,518 @@
+[
+ {
+  "objective": "1.2",
+  "scenario": 3,
+  "angle": "delegations need explicit boundaries between similar tasks",
+  "difficulty": "easy",
+  "stem": "The coordinator gives the web search subagent the task \"research battery recycling\" and the document analysis subagent the task \"look into battery recycling\". Both return the same policy overview, and nobody examines the uploaded plant data. What is the best change?",
+  "options": [
+   {
+    "t": "Give each one its own questions and sources, and say what to leave to the other",
+    "ok": true,
+    "why": "Distinct scope and boundaries stop the overlap and point the analysis subagent at the uploaded data."
+   },
+   {
+    "t": "Ask the synthesis subagent to remove repeated points from the two results",
+    "ok": false,
+    "why": "This tidies the output after the effort is wasted, and the plant data is still unexamined."
+   },
+   {
+    "t": "Merge the two subagents into one that both searches and reads documents",
+    "ok": false,
+    "why": "This discards useful specialization to solve what clearer delegation would fix."
+   },
+   {
+    "t": "Run the search first and paste all of its output into the analysis prompt",
+    "ok": false,
+    "why": "This serializes the work and gives no direction about what the analysis should cover."
+   }
+  ],
+  "takeaway": "Delegate with a clear objective and a boundary, not just a topic name.",
+  "source": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 3,
+  "angle": "re-delegate targeted queries after synthesis finds gaps",
+  "difficulty": "medium",
+  "stem": "The synthesis subagent's output notes \"no data found on costs after 2023\" and \"Asian markets not covered\". The coordinator passes it straight to report generation, and users complain about holes. The sources likely exist. What should the coordinator do?",
+  "options": [
+   {
+    "t": "Send targeted follow-ups for those gaps, then run synthesis again",
+    "ok": true,
+    "why": "The coordinator evaluates the draft, fills the named holes with focused work and re-synthesizes before reporting."
+   },
+   {
+    "t": "Restart the whole research run with the same topic and a higher limit",
+    "ok": false,
+    "why": "This repeats finished work and gives no subagent any instruction about the missing areas."
+   },
+   {
+    "t": "Have the report subagent fill those two gaps from its own general knowledge",
+    "ok": false,
+    "why": "This produces uncited claims in a system that promises cited reports."
+   },
+   {
+    "t": "Ask synthesis to omit gap notes so that the report reads as complete",
+    "ok": false,
+    "why": "This hides the weakness from users without improving coverage."
+   }
+  ],
+  "takeaway": "Treat synthesis as a checkpoint and loop back on specific gaps.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 3,
+  "angle": "direct subagent channel loses central observability",
+  "difficulty": "medium",
+  "stem": "To save a hop, an engineer proposes a shared queue so the synthesis subagent can send requests straight to the search subagent. Reports must be auditable, and search failures are currently retried and logged in one place. What is the main drawback?",
+  "options": [
+   {
+    "t": "The coordinator no longer sees or controls those requests and their failures",
+    "ok": true,
+    "why": "Routing through the coordinator gives one place for logging, error handling and deciding what information flows where."
+   },
+   {
+    "t": "The search subagent cannot run at the same time as the synthesis subagent",
+    "ok": false,
+    "why": "Subagents can run concurrently. A queue does not by itself prevent that."
+   },
+   {
+    "t": "The synthesis subagent would gain the coordinator's full conversation history",
+    "ok": false,
+    "why": "A queue between subagents gives neither of them the coordinator's history."
+   },
+   {
+    "t": "The search subagent could no longer be restricted to its own search tools",
+    "ok": false,
+    "why": "Tool restrictions come from its definition and are unaffected by who sends it requests."
+   }
+  ],
+  "takeaway": "Keep the coordinator as the hub so behavior stays visible and consistent.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 3,
+  "angle": "report written before background results arrive",
+  "difficulty": "hard",
+  "stem": "In your Agent SDK research system, the coordinator sometimes publishes reports that ignore the subagents' findings. A typical log is shown. What should you change?",
+  "exhibit": {
+   "title": "Coordinator log",
+   "lang": "text",
+   "code": "tool_use    Agent(search)     -> status: async_launched\ntool_use    Agent(documents)  -> status: async_launched\nassistant   \"Here is the final report: ...\"\n-- later turn --\nnotification  search report received\nnotification  documents report received"
+  },
+  "options": [
+   {
+    "t": "Instruct the coordinator to wait for both reports before it writes",
+    "ok": true,
+    "why": "Subagents run in the background by default. When the next step depends on a report, the coordinator should wait for it."
+   },
+   {
+    "t": "Give the coordinator web search so its early draft has current facts",
+    "ok": false,
+    "why": "This duplicates the subagents' job and still ignores their findings."
+   },
+   {
+    "t": "Set background to true in both of the research subagent definitions",
+    "ok": false,
+    "why": "That keeps them in the background, which is the behavior that let the coordinator run ahead."
+   },
+   {
+    "t": "Add a second report turn that appends late findings to the first draft",
+    "ok": false,
+    "why": "The first draft would still rest on unsupported claims and might contradict what is appended."
+   }
+  ],
+  "takeaway": "If the next step needs a subagent's report, make the coordinator wait for it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "restrict coordinator tools so it actually delegates",
+  "difficulty": "medium",
+  "stem": "Your design has a coordinator that plans and replies, and a billing specialist that applies detailed dispute rules. Logs show the coordinator, which holds every billing tool, usually handles disputes itself and skips those rules. What is the best change?",
+  "options": [
+   {
+    "t": "Take billing tools from the coordinator and leave them with the specialist",
+    "ok": true,
+    "why": "With no way to act on disputes itself, the coordinator must use the specialist that carries the rules."
+   },
+   {
+    "t": "Copy the specialist's dispute rules into the billing tool descriptions",
+    "ok": false,
+    "why": "Descriptions should explain tool use, and this abandons the specialist while bloating every definition."
+   },
+   {
+    "t": "Ask the coordinator in its prompt to prefer delegating billing disputes",
+    "ok": false,
+    "why": "A preference leaves the shortcut available, so some disputes would still bypass the rules."
+   },
+   {
+    "t": "Have the specialist review each dispute after the coordinator resolves it",
+    "ok": false,
+    "why": "Actions such as refunds would already be taken before the rules are applied."
+   }
+  ],
+  "takeaway": "Scope each agent's tools to its role, including the coordinator's.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "aggregation silently drops one customer concern",
+  "difficulty": "medium",
+  "stem": "A customer raises three issues. Three subagents each investigate one correctly, but in about one case in ten the coordinator's reply addresses only two. The trace shows all three reports arrived. What is the most targeted fix?",
+  "options": [
+   {
+    "t": "Have the coordinator list the issues first and check each before replying",
+    "ok": true,
+    "why": "An explicit checklist carried through aggregation catches an omitted concern at the step where it is being lost."
+   },
+   {
+    "t": "Give each subagent more turns so that its investigation is more thorough",
+    "ok": false,
+    "why": "The investigations are already correct and their reports arrive."
+   },
+   {
+    "t": "Merge the three subagents into one so that nothing has to be combined",
+    "ok": false,
+    "why": "A large change that gives up parallel, focused work when the fault is in composing the reply."
+   },
+   {
+    "t": "Ask the customer to send each separate issue in a message of its own",
+    "ok": false,
+    "why": "This pushes the system's limitation onto the customer and hurts first-contact resolution."
+   }
+  ],
+  "takeaway": "Track every item from decomposition through to the final answer.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "separate subagent invocations share no memory",
+  "difficulty": "easy",
+  "stem": "Your coordinator calls the account-research subagent for a customer, then later spawns it again with the prompt \"check that other charge too\". The second run asks which account and which charge. What explains this?",
+  "options": [
+   {
+    "t": "Each new spawn starts fresh, without the history of the earlier run",
+    "ok": true,
+    "why": "Separate spawns share no memory, so the coordinator must pass what is needed or explicitly resume the earlier agent."
+   },
+   {
+    "t": "The subagent's memory is cleared because the customer sent a message",
+    "ok": false,
+    "why": "Customer messages do not clear anything. A new spawn never held the earlier history."
+   },
+   {
+    "t": "The first run hit its turn limit and threw away everything it found",
+    "ok": false,
+    "why": "Nothing indicates a limit was hit, and a fresh spawn would lack the history anyway."
+   },
+   {
+    "t": "The second run used a different model tier that cannot read old results",
+    "ok": false,
+    "why": "Model choice does not determine whether an earlier conversation is in context."
+   }
+  ],
+  "takeaway": "Do not assume a subagent remembers its previous assignment.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "hub gives one consistent failure policy",
+  "difficulty": "medium",
+  "stem": "In a prototype, subagents call one another directly. When the order system is down, one retries forever, another tells the customer the order does not exist, and a third says nothing. You must make failure behavior consistent. What is the best restructuring?",
+  "options": [
+   {
+    "t": "Route results and failures to a coordinator that decides the response",
+    "ok": true,
+    "why": "A hub applies one policy for retry, fallback and customer wording, with each failure visible in one place."
+   },
+   {
+    "t": "Add identical failure instructions to each of the subagents' system prompts",
+    "ok": false,
+    "why": "Prompts may drift or be followed differently, and each agent still sees only part of the case."
+   },
+   {
+    "t": "Give every subagent the escalate tool so any of them can hand off",
+    "ok": false,
+    "why": "This could create duplicate tickets and still does not define a shared response to outages."
+   },
+   {
+    "t": "Raise timeouts on the order system so that failures become rare",
+    "ok": false,
+    "why": "Outages will still happen, and inconsistent handling would remain."
+   }
+  ],
+  "takeaway": "Centralize error handling in the coordinator.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 2,
+  "angle": "tightly coupled change stays in one context",
+  "difficulty": "hard",
+  "stem": "You must change a data model, then its serializer, then the API handler. Each step depends on choices made in the previous one, and the files are small. A teammate suggests one subagent per step, run in turn. Which is the best choice?",
+  "options": [
+   {
+    "t": "Do it in the main session so each step keeps the earlier decisions",
+    "ok": true,
+    "why": "The steps share fine-grained context and are small, so handoffs would lose detail without saving time or space."
+   },
+   {
+    "t": "Use the three subagents so that each one has a smaller, cleaner context",
+    "ok": false,
+    "why": "Context is not under pressure here, and each subagent would have to be told or rediscover prior choices."
+   },
+   {
+    "t": "Run the three subagents in parallel so that the change lands sooner",
+    "ok": false,
+    "why": "Later steps depend on earlier decisions, so parallel agents would guess incompatible designs."
+   },
+   {
+    "t": "Use the three subagents and add a fourth to repair any mismatches",
+    "ok": false,
+    "why": "This creates an integration problem and then pays another agent to clean it up."
+   }
+  ],
+  "takeaway": "Delegate separable work; keep interdependent reasoning together.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 2,
+  "angle": "parent condenses subagent report shown to user",
+  "difficulty": "medium",
+  "stem": "A security-review subagent returns 12 findings with file and line numbers. What developers see in the main session is a three-sentence summary that drops most of them. The subagent transcript confirms all 12 were reported. What should you change?",
+  "options": [
+   {
+    "t": "Tell the main agent to reproduce the subagent's findings verbatim",
+    "ok": true,
+    "why": "The parent receives the report but may condense it in its reply, so the instruction belongs on the main agent."
+   },
+   {
+    "t": "Instruct the subagent to make its report longer and more emphatic",
+    "ok": false,
+    "why": "It already reported all findings. The loss happens after the report reaches the parent."
+   },
+   {
+    "t": "Raise the subagent's turn limit so it can finish writing",
+    "ok": false,
+    "why": "The transcript shows a complete report, so it was not cut short."
+   },
+   {
+    "t": "Spawn a second security reviewer and merge the two sets of findings",
+    "ok": false,
+    "why": "More findings would be condensed in the same way by the main agent."
+   }
+  ],
+  "takeaway": "If users need the full report, tell the coordinator not to summarize it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 4,
+  "angle": "limit nesting depth for delegated subagents",
+  "difficulty": "medium",
+  "stem": "Your audit asks the main agent to assign one subagent per service. You want exactly one layer of delegation, with parallel service audits kept. A trace is shown. What should you configure?",
+  "exhibit": {
+   "title": "Agent tree",
+   "lang": "text",
+   "code": "main\n|- audit: billing\n|  |- helper: billing-routes\n|  |  |- helper: billing-routes-auth\n|- audit: orders\n|  |- helper: orders-db"
+  },
+  "options": [
+   {
+    "t": "Set the environment variable for subagent spawn depth to 1",
+    "ok": true,
+    "why": "A depth of one lets the main agent delegate while preventing subagents from spawning their own, enforced by the runtime."
+   },
+   {
+    "t": "Set the concurrent subagent limit environment variable to 1",
+    "ok": false,
+    "why": "This serializes the service audits and does not express how deep delegation may go."
+   },
+   {
+    "t": "Add to the main prompt that subagents should avoid delegating",
+    "ok": false,
+    "why": "It steers behavior but does not guarantee the single layer you require."
+   },
+   {
+    "t": "Remove the Agent tool from the main agent's available tools",
+    "ok": false,
+    "why": "Then no service subagents could be spawned at all."
+   }
+  ],
+  "takeaway": "Use depth limits to control how far delegation can recurse.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 4,
+  "angle": "specify concise return format from subagents",
+  "difficulty": "easy",
+  "stem": "Explorer subagents were added to protect the main context, yet it still fills quickly. Each final report pastes entire files and raw Grep output, though the coordinator only needs to know where things happen and why. What should you change?",
+  "options": [
+   {
+    "t": "Ask each explorer for key findings with file paths and line numbers",
+    "ok": true,
+    "why": "Only the final report enters the main context, so defining a compact format keeps the benefit of delegation."
+   },
+   {
+    "t": "Give each explorer fewer tools so that it can gather less material",
+    "ok": false,
+    "why": "This weakens exploration. The problem is what gets returned, not what gets read."
+   },
+   {
+    "t": "Spawn more explorers so that each report covers a smaller area",
+    "ok": false,
+    "why": "The combined size stays similar if each one still pastes raw content."
+   },
+   {
+    "t": "Have the coordinator read the files itself instead of delegating",
+    "ok": false,
+    "why": "That puts even more raw material directly into the main context."
+   }
+  ],
+  "takeaway": "Tell subagents what to return, not only what to do.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 5,
+  "angle": "verify subagent success claim with evidence",
+  "difficulty": "hard",
+  "stem": "A test-writing subagent reports \"all new tests pass\", and the CI coordinator posts that on the pull request. Twice the tests failed in the next stage; the subagent had run only one file. What is the most reliable change?",
+  "options": [
+   {
+    "t": "Have the pipeline run the new tests and report from the exit status",
+    "ok": true,
+    "why": "A real execution result is deterministic evidence, so the comment no longer depends on the subagent's own claim."
+   },
+   {
+    "t": "Have the coordinator ask the subagent to confirm that the tests passed",
+    "ok": false,
+    "why": "The same agent is likely to restate its belief without any new evidence."
+   },
+   {
+    "t": "Tell the subagent to run every test file before it claims success",
+    "ok": false,
+    "why": "Good guidance, but the comment would still rest on a self-report that may not be followed."
+   },
+   {
+    "t": "Use a second subagent to read the report and judge if it is plausible",
+    "ok": false,
+    "why": "Plausibility cannot show whether tests pass, and no code is executed."
+   }
+  ],
+  "takeaway": "Where a claim can be checked mechanically, check it instead of trusting it.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 5,
+  "angle": "refused spawn must not count as reviewed",
+  "difficulty": "hard",
+  "stem": "Your CI coordinator spawns one review subagent per changed package and then posts a summary comment. The end of a run on a large pull request is shown. What should the coordinator do? (Select TWO.)",
+  "exhibit": {
+   "title": "CI run log",
+   "lang": "text",
+   "code": "changed packages: 30\nAgent(review pkg-01..pkg-08)  -> running\nAgent(review pkg-09)  -> Concurrent subagent limit reached\n...\nAgent(review pkg-30)  -> Concurrent subagent limit reached\nposted: \"Reviewed all changes. No blocking issues.\""
+  },
+  "options": [
+   {
+    "t": "Review the packages in batches, spawning more as earlier ones finish",
+    "ok": true,
+    "why": "The limit is on how many run at once, so queuing lets all 30 be reviewed while respecting it."
+   },
+   {
+    "t": "State in the comment which packages were reviewed and which were not",
+    "ok": true,
+    "why": "If any spawn is refused or skipped, the report must not claim coverage that did not happen."
+   },
+   {
+    "t": "Spawn a helper subagent that launches the refused reviews on its behalf",
+    "ok": false,
+    "why": "This works around a deliberate limit and adds a layer without adding any honesty about coverage."
+   },
+   {
+    "t": "Treat a refused spawn as a review that found no problems in that package",
+    "ok": false,
+    "why": "This is exactly the false assurance that the log reveals."
+   },
+   {
+    "t": "Review only the eight largest packages and describe the change as checked",
+    "ok": false,
+    "why": "It silently skips 22 packages and still overstates what was reviewed."
+   }
+  ],
+  "takeaway": "Work within concurrency limits and report coverage truthfully.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 6,
+  "angle": "route by document type with a fallback",
+  "difficulty": "medium",
+  "stem": "A coordinator sends invoices, receipts and purchase orders to matching extraction subagents. A new supplier sends credit notes. The coordinator sends them to the invoice subagent, and refunds are booked as charges. What is the best design change?",
+  "options": [
+   {
+    "t": "Classify each file first and hold unrecognized types for review",
+    "ok": true,
+    "why": "A type that matches no specialist should be held rather than forced into the nearest one, especially with money involved."
+   },
+   {
+    "t": "Run all three specialists on each file and keep the fullest record",
+    "ok": false,
+    "why": "Completeness does not show correctness, and a credit note would still be read as a charge."
+   },
+   {
+    "t": "Tell the invoice subagent to treat any unusual file as an invoice",
+    "ok": false,
+    "why": "This formalizes the misrouting that is booking refunds as charges."
+   },
+   {
+    "t": "Replace the specialists with one subagent that handles all types",
+    "ok": false,
+    "why": "A large redesign that loses focused rules and does not by itself recognize unfamiliar documents."
+   }
+  ],
+  "takeaway": "Give a router an explicit path for inputs that fit no specialist.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 6,
+  "angle": "deduplicate records from overlapping chunks",
+  "difficulty": "medium",
+  "stem": "To avoid cutting rows at boundaries, your coordinator gives extraction subagents page ranges that overlap by one page. Totals downstream are now too high because rows on shared pages appear twice. Identical rows can also occur legitimately. What should the coordinator do?",
+  "options": [
+   {
+    "t": "Tag each row with page and position, and merge only rows matching both",
+    "ok": true,
+    "why": "Location identifies the same physical row, so overlap copies collapse while genuine repeats elsewhere remain."
+   },
+   {
+    "t": "Drop any row whose values exactly match a row it has already seen",
+    "ok": false,
+    "why": "This also removes legitimate identical line items and makes totals too low."
+   },
+   {
+    "t": "Remove the overlap so that no page is ever given to two subagents",
+    "ok": false,
+    "why": "Duplicates stop, but rows split across a boundary would again be cut."
+   },
+   {
+    "t": "Ask each subagent to skip rows it thinks a neighbor will report",
+    "ok": false,
+    "why": "A subagent cannot know what its neighbor saw, so rows may be doubled or lost."
+   }
+  ],
+  "takeaway": "Aggregation needs a reliable identity for items, not just equal values.",
+  "source": "Exam guide"
+ }
+]

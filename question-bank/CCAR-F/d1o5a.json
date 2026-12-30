@@ -1,0 +1,105 @@
+[
+{"objective":"1.5","scenario":1,"angle":"PostToolUse normalizes mixed date and status formats","difficulty":"medium",
+"stem":"The agent tells customers wrong delivery dates and misreads order states. The three tools come from different vendors' MCP servers, which you cannot modify. The results are shown. The system prompt already explains each format, yet errors continue. What should you do?",
+"exhibit":{"title":"Tool results","lang":"json","code":"get_customer   -> {\"since\": \"03/04/2025\"}\nlookup_order   -> {\"ship_at\": 1767052800, \"status\": 3}\nprocess_refund -> {\"at\": \"2026-12-02T10:00:00Z\",\n                   \"status\": \"OK\"}"},
+"options":[
+{"t":"Add a PostToolUse hook that converts dates and status codes to one readable form","ok":true,"why":"The hook rewrites every result in code before Claude reads it, so the model no longer has to decode formats."},
+{"t":"Add few-shot examples showing how each timestamp and status code should be interpreted","ok":false,"why":"Examples help, but the model still performs the conversion each time, which is the step that keeps failing."},
+{"t":"Add a PreToolUse hook that rewrites the arguments the agent sends to these three tools","ok":false,"why":"PreToolUse acts on outgoing inputs. The problem lies in the values that come back."},
+{"t":"Ask Claude to call a date conversion tool whenever it sees a numeric timestamp","ok":false,"why":"This still depends on the model noticing and choosing to convert, and leaves status codes unhandled."}
+],
+"takeaway":"Normalize heterogeneous tool results in PostToolUse, before the model interprets them.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":1,"angle":"Block over-limit refunds and redirect to escalation","difficulty":"medium",
+"stem":"Refunds over $500 require a human. The agent occasionally processes larger ones despite the prompt. You want a guaranteed stop that still resolves the customer's case. Which TWO elements should your design include? (Select TWO.)",
+"options":[
+{"t":"A PreToolUse hook on process_refund that denies amounts above the limit","ok":true,"why":"It inspects the amount before execution, so an oversized refund never reaches the backend."},
+{"t":"A denial reason telling the agent to call escalate_to_human with the case details","ok":true,"why":"The reason reaches Claude and steers it to the permitted path, so the case is not left stuck."},
+{"t":"A PostToolUse hook that alerts finance when a refund above the limit succeeds","ok":false,"why":"The money has already moved by then. This detects violations but does not stop them."},
+{"t":"A stronger system prompt that repeats the limit and states the consequences","ok":false,"why":"The prompt already states the rule, and stronger wording still leaves a chance of failure."},
+{"t":"A matcher that removes process_refund from the agent for the rest of the session","ok":false,"why":"Matchers only filter when hooks fire, and removing refunds would block legitimate small ones too."}
+],
+"takeaway":"Deny the violating call before it runs and tell the model which path to take instead.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":2,"angle":"Run formatter after every edit with PostToolUse","difficulty":"easy",
+"stem":"CLAUDE.md asks Claude to run the code formatter after changing a file. Claude does so most of the time, but unformatted files still reach pull requests. The team wants formatting on every edit. What should you configure?",
+"options":[
+{"t":"A PreToolUse hook on Edit and Write that runs the formatter first","ok":false,"why":"Before the edit, the new content does not exist yet, so the formatter would process the old file."},
+{"t":"A PostToolUse hook matching Edit and Write that runs the formatter","ok":true,"why":"It fires after each successful file change, so formatting no longer depends on the model remembering."},
+{"t":"A custom slash command that formats all changed files when a developer runs it","ok":false,"why":"This relies on a person remembering instead of the model, so files will still be missed."},
+{"t":"A firmer CLAUDE.md line marked as mandatory, placed at the very top of the file","ok":false,"why":"This may improve the rate, but CLAUDE.md remains guidance and the team asked for every edit."}
+],
+"takeaway":"Actions that must follow every edit belong in a PostToolUse hook.","source":"https://code.claude.com/docs/en/hooks-guide"},
+
+{"objective":"1.5","scenario":3,"angle":"Failed MCP calls bypass PostToolUse normalization","difficulty":"hard",
+"stem":"A PostToolUse hook rewrites your search tool's errors into a uniform format with a category and a retry hint. It works on test data, but in production the subagent still sees raw vendor error strings. The log is shown. What is the cause?",
+"exhibit":{"title":"Hook log","lang":"text","code":"call 1 search -> ok            PostToolUse fired\ncall 2 search -> isError:true  (PostToolUse not fired)\ncall 3 search -> ok            PostToolUse fired"},
+"options":[
+{"t":"Error results from MCP tools fire PostToolUseFailure, so PostToolUse never sees them","ok":true,"why":"PostToolUse runs only after success, so failed calls need their own handler on the failure event."},
+{"t":"The hooks run in parallel, so the error reaches Claude before the hook has finished","ok":false,"why":"The log shows the hook never fired for the failed call, so timing is not the explanation."},
+{"t":"The matcher is too narrow and leaves out the tool name used when a call fails","ok":false,"why":"A tool keeps the same name whether it succeeds or fails, and calls 1 and 3 match."},
+{"t":"Subagent tool calls do not run hooks, so only the coordinator's calls are rewritten","ok":false,"why":"Calls 1 and 3 come from the same subagent and fire the hook, so hooks do run there."}
+],
+"takeaway":"Handle failed tool calls in PostToolUseFailure; PostToolUse sees only successes.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":3,"angle":"Replace noisy tool output rather than append","difficulty":"medium",
+"stem":"The web search tool returns pages full of navigation text and ad markup, which fills the search subagent's context. You wrote a PostToolUse hook that adds a cleaned version through additionalContext. Context usage went up instead of down. What should the hook do?",
+"options":[
+{"t":"Return the cleaned text as updatedToolOutput in place of the raw result","ok":true,"why":"updatedToolOutput replaces what Claude sees, while additionalContext is added next to the original result."},
+{"t":"Return the cleaned text in systemMessage so that the model reads that copy","ok":false,"why":"systemMessage is shown to the user rather than the model, so Claude would still read only the raw page."},
+{"t":"Return decision block with the cleaned text as the reason for the block","ok":false,"why":"After a tool has run, the reason is added beside the result, and the noisy original is still visible."},
+{"t":"Keep additionalContext and tell the subagent to ignore the raw result above","ok":false,"why":"The raw text still occupies the context window whether or not the model is told to ignore it."}
+],
+"takeaway":"additionalContext appends; updatedToolOutput replaces.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"Server-wide MCP matcher needs wildcard suffix","difficulty":"medium",
+"stem":"Your PreToolUse hook should check every tool from the ticketing MCP server, registered under the key tickets. It never runs, although the agent calls tools such as mcp__tickets__close_issue many times a day. The configuration is shown. What is wrong?",
+"exhibit":{"title":"Hook options","lang":"python","code":"hooks={\n  \"PreToolUse\": [\n    HookMatcher(\n      matcher=\"mcp__tickets\",\n      hooks=[check_ticket_call])\n  ]\n}"},
+"options":[
+{"t":"The matcher is compared as an exact name, so it needs mcp__tickets__.* to match","ok":true,"why":"A matcher with only name characters is an exact string, and no tool is named just mcp__tickets."},
+{"t":"MCP tool calls can be checked only in PostToolUse, after the server has replied","ok":false,"why":"MCP tools appear as ordinary tools in PreToolUse, so they can be matched and blocked."},
+{"t":"The matcher must be the bare server key tickets, without the mcp prefix","ok":false,"why":"Tool names carry the mcp__server__tool form, and the word tickets alone equals none of them."},
+{"t":"Matchers filter on tool arguments, so the server name has to be checked in the callback","ok":false,"why":"For tool events, matchers test the tool name. Arguments are what the callback would inspect."}
+],
+"takeaway":"Match all tools of an MCP server with mcp__server__.* rather than the server prefix alone.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"Edit matcher misses files written through Bash","difficulty":"hard",
+"stem":"A PreToolUse hook with matcher Write|Edit denies changes to the lockfile. A review finds the lockfile was altered anyway, and the transcript shows no denied or approved Write or Edit call on it. The agent has Bash. What is the most likely explanation?",
+"options":[
+{"t":"The agent changed the file with a shell command, which that matcher does not cover","ok":true,"why":"Bash redirects and package commands modify files without any Write or Edit call, so the hook never ran."},
+{"t":"An allow rule for Edit took priority over the hook and let the change go through","ok":false,"why":"A hook deny is not overridden by allow rules, and the transcript shows no Edit on the file."},
+{"t":"The hook timed out on that call, so the change proceeded without any decision","ok":false,"why":"A PreToolUse timeout blocks the call, and there is no Write or Edit call on the lockfile anyway."},
+{"t":"The session was compacted, which removed the hook registration from the agent","ok":false,"why":"Hooks are registered in application options, outside the conversation, so compaction does not remove them."}
+],
+"takeaway":"A file-protection hook on edit tools does not cover writes made by shell commands.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"Only PreToolUse can stop a destructive command","difficulty":"easy",
+"stem":"A teammate wrote a PostToolUse hook that inspects Bash commands and returns a block decision when one would drop a database table. In a test, the table was dropped and Claude then received the hook's message. What should change?",
+"options":[
+{"t":"Move the check to a PreToolUse hook that denies the command","ok":true,"why":"PreToolUse runs before execution, so a denial there means the command never runs."},
+{"t":"Keep PostToolUse but exit with code 2 instead of returning a block decision","ok":false,"why":"After execution, exit code 2 only shows the message to Claude. The table is already gone."},
+{"t":"Keep PostToolUse and replace the tool output with a warning about the drop","ok":false,"why":"Changing what Claude reads does not undo the effect the command had on the database."},
+{"t":"Move the check to a Stop hook that reviews all commands before the run ends","ok":false,"why":"A Stop hook runs even later, long after the destructive command has finished."}
+],
+"takeaway":"To prevent an action, intercept it before it runs.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":5,"angle":"Redact secrets from test output before reading","difficulty":"medium",
+"stem":"During CI runs, a failing test prints a live access token in its log. Claude reads the Bash output and has quoted the token in a pull request comment. You cannot change the test this week. What should the pipeline's agent do with that output?",
+"options":[
+{"t":"Use a PostToolUse hook that masks token patterns in the output Claude receives","ok":true,"why":"The result is rewritten in code before the model sees it, so the token cannot be repeated in a comment."},
+{"t":"Add a review prompt instruction never to quote secrets that appear in test logs","ok":false,"why":"The token stays in context, and an instruction cannot guarantee that it is never repeated."},
+{"t":"Use a PreToolUse hook that scans the test command for tokens before it runs","ok":false,"why":"The token is in the test's output, not in the command, so there is nothing to find beforehand."},
+{"t":"Stop the agent from running tests at all until the test has been corrected","ok":false,"why":"This removes useful verification from every pull request when only the output needs cleaning."}
+],
+"takeaway":"Mask sensitive data in PostToolUse so it never enters the model's context.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":6,"angle":"Pre-write hook rejects records with inconsistent totals","difficulty":"medium",
+"stem":"Claude saves each extracted invoice by calling save_record. A small share have line items that do not add up to the total, usually from a misread digit, and Claude can fix them when told. Bad records must never be saved. What should you add?",
+"options":[
+{"t":"A PostToolUse hook that checks the sum and flags saved records for later cleanup","ok":false,"why":"The record is already saved when the hook runs, which breaks the requirement."},
+{"t":"A PreToolUse hook that denies save_record on a mismatch and states both figures","ok":true,"why":"The bad record is stopped before writing, and the reason gives Claude what it needs to re-read and retry."},
+{"t":"A prompt instruction to verify the arithmetic carefully before calling save_record","ok":false,"why":"This lowers the error rate but cannot promise that a bad record is never saved."},
+{"t":"A PreToolUse hook that silently overwrites the total with the sum of the line items","ok":false,"why":"The misread digit may be in a line item, so this would save a consistent but wrong record."}
+],
+"takeaway":"Validate before the write and return a specific reason so the model can correct the data.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"}
+]

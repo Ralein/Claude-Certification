@@ -1,0 +1,167 @@
+[
+{"objective":"1.5","scenario":1,"angle":"updatedInput replaces the entire tool input","difficulty":"hard",
+"stem":"A PreToolUse hook rounds refund amounts to two decimals before process_refund runs. It returns updatedInput containing only {\"amount\": 42.10} with an allow decision. Since it was deployed, every refund that reaches the hook fails. What is the likely cause?",
+"options":[
+{"t":"updatedInput replaces all the arguments, so order_id and other fields were dropped","ok":true,"why":"The hook must return the unchanged fields along with the modified one, or the tool receives an incomplete call."},
+{"t":"PreToolUse cannot modify arguments, so the returned object is treated as a denial","ok":false,"why":"Rewriting arguments with updatedInput is a supported PreToolUse feature."},
+{"t":"The allow decision conflicts with updatedInput, so Claude Code discards both of them entirely","ok":false,"why":"Pairing allow with updatedInput is the normal way to auto-approve a rewritten call."},
+{"t":"Rounding in a hook runs after execution, so the refund is sent twice and rejected","ok":false,"why":"PreToolUse runs before execution, so nothing is sent twice."}
+],
+"takeaway":"When rewriting tool input, return every original field along with your change.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":1,"angle":"Hook allow cannot override a deny rule","difficulty":"medium",
+"stem":"For a supervised pilot, a developer added a PreToolUse hook that returns allow for process_refund when a supervisor flag is set. The agent's options also list process_refund in disallowed_tools. The flag is set. What happens to refund requests?",
+"options":[
+{"t":"Refunds remain blocked, because a deny rule holds even when a hook returns allow","ok":true,"why":"Deny rules are evaluated regardless of a hook's allow, so the pilot needs the rule changed."},
+{"t":"Refunds run, because hooks are evaluated first and an allow ends the evaluation","ok":false,"why":"Hooks do run first, but their allow does not skip the deny and ask steps that follow."},
+{"t":"The supervisor is prompted to settle the conflict between the hook and the rule","ok":false,"why":"A matching deny rule denies the call outright without asking the approval callback."},
+{"t":"Refunds run only in bypassPermissions mode, where the deny rule is not applied","ok":false,"why":"Deny rules still apply in bypassPermissions mode, so changing mode would not help."}
+],
+"takeaway":"A hook can tighten permissions, but its allow never overrides a deny rule.","source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"1.5","scenario":1,"angle":"systemMessage reaches the user, not Claude","difficulty":"medium",
+"stem":"A hook blocks refunds for orders older than 90 days. The agent retries the same call several times, then tells the customer there is a technical problem. The hook output is shown. What should you change?",
+"exhibit":{"title":"Hook output","lang":"json","code":"{\n  \"systemMessage\": \"Order is over 90 days old.\n     Offer store credit instead.\",\n  \"hookSpecificOutput\": {\n    \"hookEventName\": \"PreToolUse\",\n    \"permissionDecision\": \"deny\"\n  }\n}"},
+"options":[
+{"t":"Move the explanation into permissionDecisionReason so that Claude receives it","ok":true,"why":"For a deny, that field is what Claude reads. systemMessage is shown to the user, so the model got no explanation."},
+{"t":"Change the decision from deny to ask so that the agent is told why it was stopped","ok":false,"why":"Ask requests confirmation from a person, and it does not turn systemMessage into model context."},
+{"t":"Add a PostToolUse hook that sends the same explanation after each blocked call","ok":false,"why":"A denied call never executes, so PostToolUse does not fire for it."},
+{"t":"Add a system prompt rule telling the agent never to retry a refund that fails","ok":false,"why":"This stops retries but leaves the agent without the reason or the store credit alternative."}
+],
+"takeaway":"Put what the model needs to know in permissionDecisionReason.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":1,"angle":"Crashing guard lets call proceed unless blocked","difficulty":"hard",
+"stem":"A PreToolUse callback queries a fraud service before process_refund. During an outage of that service the callback raised exceptions, and refunds were approved by an allow rule without any fraud check. Policy says no check means no refund. What should you change?",
+"options":[
+{"t":"Set the matcher to block on failure, and let errors propagate from the callback","ok":true,"why":"By default a failed callback lets the action continue. The on-failure block setting makes a broken check stop the refund."},
+{"t":"Catch the exception inside the callback and return an empty object in that case","ok":false,"why":"An empty result means no decision, so the call would proceed to the allow rule as before."},
+{"t":"Raise the callback timeout so that the fraud service has longer to respond","ok":false,"why":"The service was failing rather than slow, and more time does not turn an error into a decision."},
+{"t":"Move the check to PostToolUse and reverse refunds when the service recovers","ok":false,"why":"Money would leave without a check, which policy forbids, and reversal may not succeed."}
+],
+"takeaway":"Decide what a guard does when it breaks; for critical checks, fail closed.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":2,"angle":"Exit code 1 does not block tool calls","difficulty":"medium",
+"stem":"A team's PreToolUse command hook should stop Claude Code from pushing to the release branch. The script runs and prints its warning, but the push still happens. What is the fix?",
+"exhibit":{"title":"check-push.sh","lang":"bash","code":"cmd=$(jq -r '.tool_input.command')\nif echo \"$cmd\" | grep -q 'push origin release'; then\n  echo \"Release branch is protected\" >&2\n  exit 1\nfi\nexit 0"},
+"options":[
+{"t":"Change the blocking branch so that it exits with code 2","ok":true,"why":"Exit 2 is the blocking error whose stderr goes to Claude. Exit 1 is non-blocking, so the command continues."},
+{"t":"Print the warning to stdout so it is read as a block","ok":false,"why":"Plain text on stdout is not a decision, and exit 1 would still be non-blocking."},
+{"t":"Register the script under PostToolUse, where the push command is known to be final","ok":false,"why":"By then the push has already happened and cannot be blocked."},
+{"t":"Mark the hook as async so that the warning is processed before the command runs","ok":false,"why":"An async hook lets execution continue and cannot block anything."}
+],
+"takeaway":"In command hooks, exit 2 blocks; exit 1 does not.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":2,"angle":"Stop hook must avoid endless continuation","difficulty":"medium",
+"stem":"A Stop hook runs the unit tests and blocks Claude from stopping when they fail. One failure comes from a missing external service that Claude cannot fix, and sessions now loop until Claude Code overrides the hook. Which TWO changes are sensible? (Select TWO.)",
+"options":[
+{"t":"Check stop_hook_active and let Claude stop when a continuation already failed","ok":true,"why":"The field shows Claude is already continuing because of a Stop hook, which lets the script break the cycle."},
+{"t":"Exclude tests that need the unavailable service from what the hook runs","ok":true,"why":"The gate then judges only failures Claude can act on, while remaining tests still protect the work."},
+{"t":"Raise the continuation cap so that Claude has more chances to fix the failure","ok":false,"why":"No number of attempts creates the missing service, so this only wastes more turns."},
+{"t":"Exit with code 1 on every failure so that the hook keeps reporting problems","ok":false,"why":"Exit 1 is non-blocking, so this silently removes the gate even for real failures."},
+{"t":"Move the test run to a PreToolUse hook that fires before every file edit","ok":false,"why":"Running tests before edits does not verify finished work and would block the edits that fix failures."}
+],
+"takeaway":"A Stop hook should block only on fixable conditions and recognize its own continuations.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":3,"angle":"Parallel hooks cannot chain transformations","difficulty":"hard",
+"stem":"You registered two PostToolUse hooks for search results: one converts dates to ISO format, the other sorts results by the converted date. Sorting is wrong on some runs and correct on others. The registration is shown. What is the fix?",
+"exhibit":{"title":"Hook registration","lang":"python","code":"\"PostToolUse\": [\n  HookMatcher(matcher=\"mcp__search__query\",\n              hooks=[convert_dates]),\n  HookMatcher(matcher=\"mcp__search__query\",\n              hooks=[sort_by_date]),\n]"},
+"options":[
+{"t":"Combine conversion and sorting into one hook that runs the two steps in order","ok":true,"why":"Matching hooks run in parallel and finish in any order, so dependent steps must live in one callback."},
+{"t":"List the converting hook first and give the sorting hook a much longer timeout","ok":false,"why":"Registration order and timeouts do not make one parallel hook wait for another's output."},
+{"t":"Move the date conversion to PreToolUse so that it finishes before sorting starts","ok":false,"why":"Before the tool runs there are no results to convert."},
+{"t":"Mark the sorting hook async so that it starts after the conversion has returned","ok":false,"why":"Async lets the agent continue without waiting and cannot modify the output at all."}
+],
+"takeaway":"Hooks for one event run in parallel; put ordered steps in a single hook.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":3,"angle":"Most restrictive hook decision wins","difficulty":"easy",
+"stem":"Two PreToolUse hooks match the web fetch tool. One returns allow for any HTTPS address. The other returns deny for domains on a blocked list. A subagent requests an HTTPS page on a blocked domain. What happens?",
+"options":[
+{"t":"The fetch is denied, because a deny decision outranks an allow from another hook","ok":true,"why":"When hooks disagree, deny takes priority over defer, ask and allow."},
+{"t":"The fetch runs, because the allowing hook was registered before the denying one","ok":false,"why":"Registration order does not decide the outcome, and the hooks run in parallel."},
+{"t":"Whichever hook happens to finish first decides it, so the outcome can vary from run to run","ok":false,"why":"Claude Code combines the decisions and applies the most restrictive one, so timing does not matter."},
+{"t":"The conflict is passed to the model, which chooses using the denial reason","ok":false,"why":"Permission decisions are resolved by the harness, not by the model."}
+],
+"takeaway":"Across multiple PreToolUse hooks, the most restrictive decision applies.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":3,"angle":"Scope a hook rule by subagent type","difficulty":"medium",
+"stem":"Only the web search subagent should be limited to an approved domain list. The document analysis subagent must still fetch any link cited in uploaded files. Both use the same fetch tool, and one PreToolUse hook serves the whole application. What should the hook do?",
+"options":[
+{"t":"Read agent_type from the hook input and apply the list only to the search subagent","ok":true,"why":"Hook input identifies the subagent making the call, so one hook can apply different rules deterministically."},
+{"t":"Use a matcher naming the search subagent so the hook fires only for its calls","ok":false,"why":"For PreToolUse, the matcher tests the tool name rather than the calling agent."},
+{"t":"Tell the analysis subagent to add a marker in the URL that the hook will skip","ok":false,"why":"This depends on model behavior, and the search subagent could add the same marker."},
+{"t":"Apply the list to both and let the analysis subagent report links it cannot fetch","ok":false,"why":"This breaks the analysis requirement to follow cited links."}
+],
+"takeaway":"Use the hook input's agent fields to apply per-subagent rules.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":3,"angle":"Async hooks suit side effects only","difficulty":"medium",
+"stem":"Two hooks make each subagent tool call slow: one sends an audit record to a remote server, and one removes personal data from results before the model reads them. Someone proposes returning async output from both. Which TWO statements are correct? (Select TWO.)",
+"options":[
+{"t":"The audit hook can return async, since it does not need to change the call","ok":true,"why":"Logging is a side effect, so the agent can continue without waiting for it."},
+{"t":"The redaction hook must stay synchronous, since async output cannot alter results","ok":true,"why":"By the time an async hook finishes, the agent has moved on with the unredacted data."},
+{"t":"Both can return async, because the agent applies late hook output to the next turn","ok":false,"why":"Async outputs cannot block, modify or inject context into the operation."},
+{"t":"Neither can return async, because every hook must finish before the next tool call","ok":false,"why":"Async output exists precisely so that side-effect hooks need not be awaited."},
+{"t":"The redaction hook can return async if its timeout is set high enough to finish","ok":false,"why":"A timeout limits how long it may run, not whether its result can still change the output."}
+],
+"takeaway":"Make hooks async only when the agent does not need their result.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"additionalContext annotates results with legacy warning","difficulty":"medium",
+"stem":"When the agent reads files under legacy/billing, it often copies an obsolete error-handling pattern into new code. You want Claude to see the real file contents plus a warning, only when such a file is read. What should you build?",
+"options":[
+{"t":"A PostToolUse hook on Read that adds a note through additionalContext for those paths","ok":true,"why":"The file content is untouched, and the warning appears right beside it only when a legacy file is read."},
+{"t":"A PostToolUse hook on Read that rewrites obsolete patterns in the returned content","ok":false,"why":"The agent would see code that does not exist on disk, which breaks edits and misleads analysis."},
+{"t":"A PreToolUse hook on Read that denies access to everything under the legacy folder","ok":false,"why":"The agent must still read this code to understand and maintain the system."},
+{"t":"A system prompt paragraph that describes every obsolete pattern in the billing code","ok":false,"why":"It loads into every session and sits far from the moment the legacy file is read."}
+],
+"takeaway":"Use additionalContext to attach situational guidance without altering the tool result.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":4,"angle":"Communication preference needs no hook","difficulty":"easy",
+"stem":"Engineers want the agent's codebase explanations to start with a short summary before details. A colleague suggests a hook that inspects each final answer and forces a rewrite when the summary is missing. Nobody has tried instructing the agent yet. What is the best first step?",
+"options":[
+{"t":"Describe the wanted answer shape in the system prompt and check real outputs","ok":true,"why":"It is a style preference with no hard consequence, so a clear instruction is the proportionate first step."},
+{"t":"Add a Stop hook that blocks until the answer begins with a heading called Summary","ok":false,"why":"This adds forced retries to enforce a preference before simple guidance has been tried."},
+{"t":"Add a PostToolUse hook that reminds Claude about the format after each tool call","ok":false,"why":"Repeating the reminder on every call adds noise where one system instruction would do."},
+{"t":"Run a second model call that rewrites each answer into the preferred structure","ok":false,"why":"This adds cost and latency and may lose detail for a simple formatting wish."}
+],
+"takeaway":"Reserve hooks for guarantees; state ordinary preferences in the prompt first.","source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"1.5","scenario":5,"angle":"If field narrows when command hook spawns","difficulty":"medium",
+"stem":"In CI, a PreToolUse hook on Bash starts a slow interpreter to inspect git push commands. It currently starts for every Bash call, adding minutes to each run. Branch protection already enforces the rule on the server. What should you change?",
+"options":[
+{"t":"Add an if condition such as Bash(git push *) to this hook's handler entry","ok":true,"why":"The if field filters on arguments, so the process starts only for matching commands. It is best-effort, and server rules remain."},
+{"t":"Change the matcher to git push to match only those","ok":false,"why":"Matchers test the tool name, which is Bash, so this matcher would never fire."},
+{"t":"Move the hook to PostToolUse so it no longer delays commands before they run","ok":false,"why":"It would still start for every call and could no longer stop a push."},
+{"t":"Mark the hook async so that Claude does not wait for the interpreter to finish","ok":false,"why":"The hook could no longer block a push, and the process would still start every time."}
+],
+"takeaway":"Matchers select tools; the if field also filters by arguments.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":5,"angle":"Scan outgoing review comment before posting","difficulty":"medium",
+"stem":"Claude posts review comments through an MCP tool. Some comments have included internal hostnames from configuration files, and the repository is public. Comments must never contain them, and Claude may still read those files for analysis. Where should the check go?",
+"options":[
+{"t":"In a PreToolUse hook on the comment tool that inspects the body and denies matches","ok":true,"why":"It checks the exact outgoing text at the only point of publication, while reading stays unrestricted."},
+{"t":"In a PreToolUse hook on Read that denies any file containing internal hostnames","ok":false,"why":"Claude needs those files for analysis, so this removes a capability you want to keep."},
+{"t":"In a PostToolUse hook on the comment tool that deletes comments containing them","ok":false,"why":"The comment is public for a while and notifications may already be sent."},
+{"t":"In the review prompt, which lists the hostname patterns that must not be quoted","ok":false,"why":"This lowers the risk but cannot guarantee that a hostname never appears."}
+],
+"takeaway":"Guard data leaving the system by inspecting the outgoing tool call.","source":"https://code.claude.com/docs/en/hooks"},
+
+{"objective":"1.5","scenario":6,"angle":"Unknown status codes flagged, not guessed","difficulty":"hard",
+"stem":"A PostToolUse hook translates numeric status codes from a vendor's lookup tool. The vendor added code 7 last week, and records with that code were processed as active. The hook is shown. How should it handle codes it does not know?",
+"exhibit":{"title":"Normalization code","lang":"python","code":"STATUS = {1: \"active\",\n          2: \"suspended\",\n          3: \"closed\"}\n\nlabel = STATUS.get(code, \"active\")"},
+"options":[
+{"t":"Pass through the raw code, marked as unknown, so it can be handled as an exception","ok":true,"why":"A default invents a fact. An explicit unknown keeps the original value and lets the record be routed for review."},
+{"t":"Default to closed, since treating any unfamiliar record as inactive is clearly the safer guess","ok":false,"why":"This is still an invented value and could wrongly reject valid records."},
+{"t":"Remove the status field from the result so that Claude cannot act on a wrong label","ok":false,"why":"Silent removal hides that a new state exists and may read as no status at all."},
+{"t":"Ask Claude in the system prompt to infer the meaning of new codes from other fields","ok":false,"why":"Guessing from context is unreliable for a value that only the vendor defines."}
+],
+"takeaway":"A normalizer should surface unfamiliar values instead of mapping them to a default.","source":"Exam guide"},
+
+{"objective":"1.5","scenario":6,"angle":"Rewrite arguments to the downstream format","difficulty":"easy",
+"stem":"Claude calls create_record with dates copied as written in each document, such as \"3 March 2026\". The downstream system accepts only ISO 8601 and rejects the rest. Every source uses written month names, so conversion is unambiguous. What is the most reliable fix?",
+"options":[
+{"t":"A PreToolUse hook that converts the date and returns the full updated input","ok":true,"why":"The call is corrected in code before it leaves, so the downstream system always receives the required format."},
+{"t":"A PostToolUse hook that converts the date after the record has been rejected","ok":false,"why":"The request has already failed, and changing what Claude sees does not resend it."},
+{"t":"A tool description note asking Claude to supply all dates in ISO 8601 format","ok":false,"why":"Helpful guidance, but copying the document's wording can still happen on some inputs."},
+{"t":"A retry loop that asks Claude to reformat rejected dates","ok":false,"why":"This works eventually but spends an extra call on a conversion that code can do directly."}
+],
+"takeaway":"Use PreToolUse with updatedInput to make outgoing arguments conform.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"}
+]

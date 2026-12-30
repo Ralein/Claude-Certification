@@ -1,0 +1,166 @@
+[
+{"objective":"1.4","scenario":1,"angle":"Sequence dependent concerns, parallelize independent ones","difficulty":"hard",
+"stem":"A customer asks for three things: a refund for a double charge, a credit for any overdraft fee that double charge caused, and a new delivery address on an open order. The agent currently handles all concerns in parallel and has issued credits before knowing a double charge existed. What ordering should you design?",
+"options":[
+{"t":"Handle all three strictly one after another, in the order the customer wrote them","ok":false,"why":"It is safe for the credit but slows the unrelated address change, and the written order may not match dependencies."},
+{"t":"Confirm the double charge before the credit, and run the address change alongside","ok":true,"why":"Only the credit depends on the charge finding. The address change is independent, so it can proceed at the same time."},
+{"t":"Keep all three parallel, but add a final step that reverses any credit that proves wrong","ok":false,"why":"Issuing money and then taking it back harms the customer and relies on a reversal that may fail."},
+{"t":"Escalate the whole message to a person, since one concern depends on another","ok":false,"why":"A simple dependency is easy to order. Escalating everything sacrifices first-contact resolution for routine work."}
+],
+"takeaway":"Map dependencies between concerns: order the dependent ones and parallelize the rest.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":1,"angle":"Resolve what you can and escalate only the rest","difficulty":"medium",
+"stem":"A customer wants a standard replacement for a broken lamp and also a price match against another retailer, which policy does not cover. Currently the agent escalates the entire conversation, and the replacement waits two days in the queue. Which TWO behaviors should you build? (Select TWO.)",
+"options":[
+{"t":"Complete the replacement now, since it falls within the agent's authority","ok":true,"why":"Routine work should not wait on an unrelated exception, and finishing it helps first-contact resolution."},
+{"t":"Escalate the price match with a summary that notes the replacement is already done","ok":true,"why":"The human gets only the open decision and knows not to issue a second replacement."},
+{"t":"Deny the price match outright so the whole case can be closed without a human","ok":false,"why":"Policy does not cover it, which calls for a human decision rather than an invented refusal."},
+{"t":"Approve a partial price match as a goodwill gesture to avoid an escalation","ok":false,"why":"The agent has no authority for this. It creates a policy exception that no one approved."},
+{"t":"Hold both concerns until the human has ruled on the price match request","ok":false,"why":"This is today's delay in another form. Nothing about the replacement depends on the price decision."}
+],
+"takeaway":"Split escalation by concern so one exception does not block routine work.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":1,"angle":"Required tool parameters enforce handoff completeness","difficulty":"medium",
+"stem":"Human agents say many escalation tickets lack the root cause or a recommended action, although the system prompt asks for both. The tool definition is shown. What is the most effective change?",
+"exhibit":{"title":"escalate_to_human definition","lang":"json","code":"{\n  \"name\": \"escalate_to_human\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"notes\": {\"type\": \"string\"}\n    }\n  }\n}"},
+"options":[
+{"t":"Add a few-shot example of an excellent ticket to the system prompt so the agent copies its shape","ok":false,"why":"An example helps style, but the single optional string still accepts an empty or partial note."},
+{"t":"Replace notes with required fields for each item, and reject calls with blank values","ok":true,"why":"Named required fields prompt the model for each item, and the server check refuses incomplete handoffs."},
+{"t":"Lengthen the description of the notes field to list everything a ticket should mention","ok":false,"why":"This is better guidance, yet one free-text optional field cannot be checked for missing parts."},
+{"t":"Have humans send incomplete tickets back to the agent for another attempt","ok":false,"why":"This adds delay and human work for a defect that the tool could stop at submission."}
+],
+"takeaway":"Encode handoff requirements as required, validated tool fields instead of free text.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":1,"angle":"Pause for approval and keep resumable state","difficulty":"medium",
+"stem":"Refunds above a limit need a manager's approval, which takes up to a day. The agent currently tells the customer the refund is on its way and calls process_refund as soon as approval is requested. What should the workflow do instead?",
+"options":[
+{"t":"Keep the chat open and poll the approval system until the manager answers","ok":false,"why":"A day-long wait in an active loop burns turns and fails if the customer leaves or the process restarts."},
+{"t":"Record a pending request, tell the customer, and execute only once approval is recorded","ok":true,"why":"The refund is gated on a real approval, the state survives the wait, and the customer gets an honest status."},
+{"t":"Issue the refund at once and ask the manager to reverse it if it is not approved","ok":false,"why":"This removes the approval control, because the money moves before anyone has decided."},
+{"t":"Ask the agent in its prompt to state clearly that approval is still outstanding","ok":false,"why":"Better wording fixes the message, but the refund call would still run before approval."}
+],
+"takeaway":"Gate the action on a recorded approval and persist the pending state across the wait.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":2,"angle":"Side-effect skill should be user-invoked only","difficulty":"easy",
+"stem":"Your team has a release skill that tags a version and publishes it. During an ordinary bug fix, Claude decided the work looked finished and ran the skill on its own. Releases must start only when a developer asks. What should you change?",
+"options":[
+{"t":"Rewrite the skill description to say it should be used only for releases","ok":false,"why":"Claude can still judge that a release is due and load the skill from its description."},
+{"t":"Set disable-model-invocation: true in the skill's frontmatter","ok":true,"why":"Claude can no longer trigger the skill itself, while a developer can still run it by name."},
+{"t":"Set user-invocable: false in the skill's frontmatter so it stays out of the menu","ok":false,"why":"This is the reverse setting. It hides the command from users and leaves Claude able to invoke it."},
+{"t":"Move the release steps into CLAUDE.md with a warning not to release unprompted","ok":false,"why":"This puts release steps in every session's context and still depends on Claude obeying the warning."}
+],
+"takeaway":"Use disable-model-invocation for workflows that only a person should start.","source":"https://code.claude.com/docs/en/skills"},
+
+{"objective":"1.4","scenario":2,"angle":"Deny rule enforces secret file protection","difficulty":"easy",
+"stem":"CLAUDE.md says never to open the local .env file, which holds live credentials. A transcript shows Claude read it while debugging a configuration error. The security team wants Claude Code's file tools blocked from reading it for everyone on the project. What should you do?",
+"options":[
+{"t":"Move the instruction to the top of CLAUDE.md and state why the file is sensitive","ok":false,"why":"This may improve compliance, but CLAUDE.md is guidance and does not block a read."},
+{"t":"Add a Read deny rule for .env to the project's shared settings file","ok":true,"why":"A deny rule is enforced by Claude Code regardless of what the model decides, and committing it covers the team."},
+{"t":"Ask each developer to reject the prompt whenever Claude tries to read that file","ok":false,"why":"Reads inside the project may not prompt at all, and relying on each person's attention is weak."},
+{"t":"Add the file to .gitignore so that it is no longer part of the repository","ok":false,"why":"That prevents commits, but the file stays on disk where the Read tool can open it."}
+],
+"takeaway":"Permission deny rules enforce what CLAUDE.md can only request.","source":"https://code.claude.com/docs/en/permissions"},
+
+{"objective":"1.4","scenario":3,"angle":"Bound refinement rounds in code and report gaps","difficulty":"medium",
+"stem":"The coordinator re-delegates to search whenever synthesis reports a gap. On obscure topics this repeats dozens of times, because some gaps cannot be filled by any source. The prompt says to stop when further searching seems unhelpful. What should you add?",
+"options":[
+{"t":"A stronger prompt instruction to stop as soon as a gap looks impossible to fill","ok":false,"why":"The coordinator already has this guidance and keeps judging that one more search might help."},
+{"t":"A rule in code that accepts the first synthesis and never searches a second time","ok":false,"why":"It stops the loop but discards refinement that fills real gaps on most topics."},
+{"t":"A round limit enforced in code, with unfilled gaps written into the report","ok":true,"why":"The cap guarantees termination while keeping useful refinement, and readers learn what could not be established."},
+{"t":"A larger context window so that the coordinator can remember every earlier search","ok":false,"why":"Remembering past searches may reduce repeats but does not guarantee the loop ever ends."}
+],
+"takeaway":"Give iterative handoffs a hard bound and surface what remains unresolved.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":3,"angle":"Workflow gate needs a defined failure path","difficulty":"hard",
+"stem":"A gate blocks synthesis until both web search and document analysis return success. When the document store was down, jobs hung for hours, although users would have accepted a web-only report that said so. What should the gate do?",
+"exhibit":{"title":"Gate condition","lang":"python","code":"while not (search.ok and analysis.ok):\n    retry(failed_agents)\nsynthesize(search, analysis)"},
+"options":[
+{"t":"Proceed once retries are exhausted, passing the failure so the report states the gap","ok":true,"why":"The gate still waits for a real attempt, then continues with an honest, explicit limitation instead of hanging."},
+{"t":"Add exponential backoff so that retries put less load on the unavailable store","ok":false,"why":"Backoff is polite to the store, but the loop still never ends while it stays down."},
+{"t":"Treat a failed analysis as an empty successful result so that synthesis can start","ok":false,"why":"This hides the outage, and readers would believe the documents were analyzed and held nothing."},
+{"t":"Remove the gate and let synthesis start whenever either of the two agents returns","ok":false,"why":"On normal days synthesis would often run on half the evidence without any need."}
+],
+"takeaway":"A gate needs a bounded path for failure that stays honest about what is missing.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":3,"angle":"Choose which research rules need hard enforcement","difficulty":"medium",
+"stem":"You are reviewing rules in the coordinator prompt. Legal says two kinds of failure are unacceptable even once, while the others only affect polish. Which TWO rules should you enforce in code? (Select TWO.)",
+"options":[
+{"t":"Text from confidential uploaded files must not be sent to web search","ok":true,"why":"A leak cannot be undone, so the search path needs a check that does not depend on the model."},
+{"t":"Reports must not be published without a named human reviewer's sign-off","ok":true,"why":"Publication is irreversible and the sign-off is a recorded fact that code can verify before releasing."},
+{"t":"Summaries should lead with the most surprising finding where one exists","ok":false,"why":"This is an editorial preference that needs judgment about what counts as surprising."},
+{"t":"Subagents should prefer recent sources unless older work is clearly central","ok":false,"why":"The rule has built-in exceptions, so guidance fits better than a rigid check."},
+{"t":"Reports should avoid jargon that a general business reader would not know","ok":false,"why":"Readability is a matter of degree and audience, which a deterministic check cannot judge well."}
+],
+"takeaway":"Enforce in code the rules where one violation is unacceptable; leave judgment calls to prompts.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":3,"angle":"Deterministic condition needs code, not verifier agent","difficulty":"easy",
+"stem":"Every report must contain the headings Methods, Findings, Limitations and Sources before delivery. A colleague proposes a verifier subagent that reads each report and confirms the headings are present. What should you recommend?",
+"options":[
+{"t":"Use the verifier subagent, giving it the list of headings and a strict prompt","ok":false,"why":"It would usually work, but adds cost and latency and can still misjudge a simple presence test."},
+{"t":"Check the headings with a few lines of code and return any missing ones for repair","ok":true,"why":"Heading presence is exact, so code checks it reliably, quickly and at no model cost."},
+{"t":"Ask the report subagent to confirm in its reply that all four headings are present","ok":false,"why":"A self-report is weaker than any external check, since the same agent may overlook its own omission."},
+{"t":"Add an example report with the four headings to the report subagent's prompt","ok":false,"why":"An example raises compliance but does not guarantee it, and nothing would catch a miss."}
+],
+"takeaway":"Use code for exact conditions and save model checks for matters of judgment.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":4,"angle":"Human approval rule for production database commands","difficulty":"medium",
+"stem":"Engineers use your agent interactively. Most shell commands are harmless, but commands run through the prod-db CLI can change live data. The team wants a person to approve each such call, while other work continues without interruption. What should you configure?",
+"options":[
+{"t":"An ask rule for prod-db commands, with the approval callback showing the command","ok":true,"why":"Matching calls are routed to a person every time, and other commands follow their normal permissions."},
+{"t":"A deny rule for prod-db commands, so that engineers run them in a separate terminal","ok":false,"why":"This is safe but removes the capability, while the team asked for approval rather than prohibition."},
+{"t":"A system prompt line asking the agent to check with the engineer before using prod-db","ok":false,"why":"The agent may skip the question, so the approval is not guaranteed for each call."},
+{"t":"Approval prompts on every Bash command, so no database call can slip through","ok":false,"why":"This interrupts all the harmless work and trains engineers to approve without reading."}
+],
+"takeaway":"Use ask rules to require human approval for specific risky calls only.","source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"1.4","scenario":4,"angle":"Fixed known sequence belongs in application code","difficulty":"hard",
+"stem":"Your tool scaffolds new services with five steps that are identical every time and must run in order. The team gave one agent all the steps in a prompt and now wants a gate on each because steps get reordered. Claude is needed only to write the handler code in step three. What design fits best?",
+"exhibit":{"title":"Required steps","lang":"text","code":"1. copy template\n2. register service in catalog\n3. write handler code   <- needs judgment\n4. run tests\n5. open pull request"},
+"options":[
+{"t":"Keep the single agent and add a prerequisite hook for each of the five steps in turn","ok":false,"why":"It can work, but builds elaborate gates to force a free agent to behave like a simple script."},
+{"t":"Script the sequence in code and call Claude only for the step that needs judgment","ok":true,"why":"Order becomes a property of the program, and the model's flexibility is used only where it adds value."},
+{"t":"Give each step its own subagent and have a coordinator agent run them in order","ok":false,"why":"A model still decides the order, and four of the steps need no agent at all."},
+{"t":"Number the steps more clearly in the prompt and add an example of a correct run","ok":false,"why":"This raises the success rate but cannot guarantee order for a sequence that never varies."}
+],
+"takeaway":"If the sequence never changes, orchestrate it in code and use the model for judgment steps.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":4,"angle":"Separate contexts for unrelated bundled tasks","difficulty":"medium",
+"stem":"An engineer sends one request: find why nightly builds fail, draft docs for the billing module, and list unused feature flags. The single agent mixes findings between tasks and forgets the flags. The tasks share no information. What should you do?",
+"options":[
+{"t":"Run each task in its own subagent and combine the three results into one reply","ok":true,"why":"Isolated contexts stop cross-contamination, each task is tracked, and the engineer still receives a single answer."},
+{"t":"Keep one agent and ask it to restate all three tasks after every tool call","ok":false,"why":"This may reduce forgetting but adds noise, and findings still share one crowded context."},
+{"t":"Reply that the request is too broad and ask the engineer to send one task only","ok":false,"why":"The tasks are clear and separable, so pushing the decomposition back to the engineer is unnecessary."},
+{"t":"Run the tasks as sequential turns in the same session, saving docs for last","ok":false,"why":"Order improves focus somewhat, but earlier exploration stays in context and can still bleed into later tasks."}
+],
+"takeaway":"Unrelated tasks in one request are best isolated and then merged into one response.","source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"1.4","scenario":5,"angle":"Repository rules enforce human approval before merge","difficulty":"medium",
+"stem":"Your pipeline lets Claude review pull requests using a token that can also approve and merge them. After a manipulated pull request description, Claude approved and merged a change that no person had seen. Policy requires human approval for every merge. What is the best fix?",
+"options":[
+{"t":"Tell Claude in the review prompt that it must never approve or merge a pull request","ok":false,"why":"The same untrusted text that manipulated it once can override a prompt instruction again."},
+{"t":"Require a human approval in branch protection and remove merge rights from the token","ok":true,"why":"The repository itself then enforces policy, so no model output can merge a change without a person."},
+{"t":"Strip suspicious phrases from pull request descriptions before Claude reads them","ok":false,"why":"Filtering cannot catch every manipulation, and the token would still be able to merge."},
+{"t":"Have a second Claude instance confirm each approval before the merge goes ahead","ok":false,"why":"Two models can be misled by the same input, and policy asks for a person."}
+],
+"takeaway":"Enforce approval requirements in the platform and give the agent no power to bypass them.","source":"https://code.claude.com/docs/en/github-actions"},
+
+{"objective":"1.4","scenario":6,"angle":"Classify first, then force matching extraction schema","difficulty":"medium",
+"stem":"Incoming files are invoices, receipts or purchase orders, each with its own extraction tool. With all tools offered at once, Claude sometimes fills the invoice schema from a purchase order. Every document must be classified before extraction. What design enforces this?",
+"options":[
+{"t":"Describe the three document types in detail in every extraction tool's description","ok":false,"why":"Better descriptions help selection but still let Claude skip classification and pick the wrong tool."},
+{"t":"Make one classification call, then have code offer only that type's extraction tool","ok":true,"why":"Code holds the order: extraction cannot begin without a type, and the wrong schemas are not available."},
+{"t":"Set tool_choice to any so that Claude is obliged to call one of the three tools","ok":false,"why":"This guarantees some tool call, not that classification happened or that the matching tool was chosen."},
+{"t":"Merge the three schemas into one tool whose fields are all optional for each file","ok":false,"why":"A loose merged schema permits mixed and missing fields and makes validation much weaker."}
+],
+"takeaway":"Enforce step order in code by exposing only the tools that the current step allows.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":6,"angle":"Explicit status field routes records downstream","difficulty":"easy",
+"stem":"Some scanned forms have an illegible policy number. The downstream system expects a record for every form and currently treats all records as ready for payment. Extraction returns null for the number, and these records fail later with confusing errors. What should the handoff include?",
+"options":[
+{"t":"A best guess for the number, so the downstream system always receives a value","ok":false,"why":"A guessed policy number can pay the wrong account, which is far worse than a visible gap."},
+{"t":"A status such as needs_review with the reason, which downstream routes to a person","ok":true,"why":"Every form still produces a record, and incomplete ones are explicitly kept out of automatic payment."},
+{"t":"Nothing for these forms, since incomplete records should not reach downstream at all","ok":false,"why":"The system expects a record per form, so silently dropping them loses claims without trace."},
+{"t":"The same record with null, plus a longer error log kept by the extraction service","ok":false,"why":"A separate log does not tell the downstream system to hold the record back."}
+],
+"takeaway":"Signal incomplete work with explicit status so the next stage can route it safely.","source":"Exam guide"}
+]

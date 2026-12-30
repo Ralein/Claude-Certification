@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "1.2",
+  "angle": "PreToolUse deny for a rule that must always hold",
+  "difficulty": "easy",
+  "stem": "An Agent SDK assistant manages a company's cloud resources. Its system prompt says never to delete production databases, yet in a red-team test a crafted ticket led it to issue a delete command. The rule must hold regardless of what the model decides. What should the developer add?",
+  "options": [
+   {
+    "t": "A stronger system prompt that repeats the rule and explains why production data matters",
+    "ok": false,
+    "why": "The prompt already states the rule. Instructions shape behavior but cannot guarantee it under adversarial input."
+   },
+   {
+    "t": "A PreToolUse hook that inspects each delete command and denies those aimed at production",
+    "ok": true,
+    "why": "The hook runs in application code before execution, so a matching call is blocked whatever the model was persuaded to do."
+   },
+   {
+    "t": "A PostToolUse hook that detects a production delete and alerts the on-call engineer at once",
+    "ok": false,
+    "why": "It runs after the tool has succeeded, so the database is already gone when the alert fires."
+   },
+   {
+    "t": "A Stop hook that reviews the session's commands and fails the run if a delete appears",
+    "ok": false,
+    "why": "This also acts after execution. Marking the run failed does not restore the deleted database."
+   }
+  ],
+  "takeaway": "To prevent an action deterministically, intercept it before it runs.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "PostToolUse hook records every successful file change",
+  "difficulty": "easy",
+  "stem": "Compliance requires a log entry for every file that an Agent SDK code agent successfully changes. A system prompt asks the agent to call a log_change tool after each edit, but some edits have no entry. The agent changes files only with Write and Edit. What is the right fix?",
+  "options": [
+   {
+    "t": "Register a PostToolUse hook on Write and Edit that writes the log entry from code",
+    "ok": true,
+    "why": "The hook fires after each successful matching call, so logging no longer depends on the model remembering."
+   },
+   {
+    "t": "Make the log_change tool's description state that it is mandatory after every single file edit",
+    "ok": false,
+    "why": "A clearer description raises compliance but still leaves the logging to model discretion."
+   },
+   {
+    "t": "Register a PreToolUse hook on Write and Edit that records each change the agent asks to make",
+    "ok": false,
+    "why": "It records attempts, including edits later denied or failed, while the requirement is for successful changes."
+   },
+   {
+    "t": "Ask the agent for a list of changed files in its final answer and save that list",
+    "ok": false,
+    "why": "A self-reported list can omit files, and a run that stops early may give none."
+   }
+  ],
+  "takeaway": "Use PostToolUse for actions that must follow every successful tool call.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Stop hook blocks finishing until tests pass",
+  "difficulty": "medium",
+  "stem": "A team's Agent SDK bot fixes bugs and opens pull requests. It sometimes finishes by saying tests pass when it never ran them. The team requires that the agent cannot end its turn while the test suite fails. Which design enforces this?",
+  "options": [
+   {
+    "t": "A PreToolUse hook on Edit that runs the full test suite before every file edit is allowed",
+    "ok": false,
+    "why": "It tests code before the change and runs constantly, without checking the state at the moment of finishing."
+   },
+   {
+    "t": "A system prompt step saying to run the tests and report the output before finishing",
+    "ok": false,
+    "why": "This helps, but the agent can still skip it or misreport, which is the observed failure."
+   },
+   {
+    "t": "A Stop hook that runs the tests and, if they fail, blocks stopping with the failure output",
+    "ok": true,
+    "why": "The check runs in code whenever the agent tries to finish, and the failure text gives it what to fix."
+   },
+   {
+    "t": "A larger max_turns value so that the agent has enough room to run tests before it ends",
+    "ok": false,
+    "why": "Extra room does not make the agent run tests or stop it from ending early."
+   }
+  ],
+  "takeaway": "A Stop hook can turn a definition of done into a gate.",
+  "source": "https://code.claude.com/docs/en/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Custom loop must branch on stop_reason, not text",
+  "difficulty": "easy",
+  "stem": "A developer's custom agent loop on the Messages API stops as soon as a response contains any text block. Users report that tasks end after the agent says \"Let me check that for you,\" with no result. What is the correct change?",
+  "exhibit": {
+   "title": "Loop code",
+   "lang": "python",
+   "code": "while True:\n    resp = client.messages.create(**req)\n    if any(b.type == \"text\" for b in resp.content):\n        break\n    req[\"messages\"] += run_tools(resp)"
+  },
+  "options": [
+   {
+    "t": "Break only when the text block contains a phrase such as \"task complete\" from the model",
+    "ok": false,
+    "why": "Matching wording is fragile; the model may phrase completion differently or use the phrase early."
+   },
+   {
+    "t": "Keep looping while stop_reason is tool_use, and handle the other stop reasons on exit",
+    "ok": true,
+    "why": "A response can carry text and tool_use together. The stop reason says whether tools are waiting to run."
+   },
+   {
+    "t": "Break only when the response has no text block and also has no thinking block in it",
+    "ok": false,
+    "why": "Final answers normally contain text, so this would fail to stop on the real end of the task."
+   },
+   {
+    "t": "Run exactly ten iterations for every request and return whatever the last response holds",
+    "ok": false,
+    "why": "A fixed count wastes calls on short tasks and cuts off long ones."
+   }
+  ],
+  "takeaway": "Drive the loop with stop_reason; text can accompany tool calls.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "1.2",
+  "angle": "All parallel tool results go in one user message",
+  "difficulty": "medium",
+  "stem": "A custom harness works until Claude requests two tools in one response. The harness then sends each tool_result in its own request, and the first of these requests fails with a 400 error about a tool_use id without a result. What should the harness do?",
+  "options": [
+   {
+    "t": "Disable parallel tool use in every request so that only one call can ever be asked for",
+    "ok": false,
+    "why": "It avoids the case but loses parallel speed and leaves the harness unable to handle multiple blocks."
+   },
+   {
+    "t": "Run both tools, then send both tool_result blocks together in one user message",
+    "ok": true,
+    "why": "Every tool_use in the assistant turn needs its matching result in the next user message."
+   },
+   {
+    "t": "Drop the second tool_use block from the assistant turn before sending the first result",
+    "ok": false,
+    "why": "Editing the assistant turn discards a requested action, and the model's plan no longer matches history."
+   },
+   {
+    "t": "Put the two results in two consecutive assistant messages right after the tool_use blocks",
+    "ok": false,
+    "why": "Tool results belong in a user message, not in assistant turns."
+   }
+  ],
+  "takeaway": "Answer all tool calls from one turn in a single user message.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Subagent description drives when Claude delegates",
+  "difficulty": "easy",
+  "stem": "A developer defines a security-review subagent in an Agent SDK application. The main agent has the Agent tool but reviews authentication code itself and never delegates. The definition's description reads \"Helper agent.\" What is the most direct fix?",
+  "options": [
+   {
+    "t": "Rewrite the description to say what it does and when to use it, such as auth changes",
+    "ok": true,
+    "why": "Claude reads the description to decide when to delegate, so a specific trigger makes the match clear."
+   },
+   {
+    "t": "Lengthen the subagent's prompt with a detailed checklist of common security flaws to find",
+    "ok": false,
+    "why": "The prompt guides the subagent once it runs, but it is not what makes the lead choose it."
+   },
+   {
+    "t": "Give the subagent a larger model so that the main agent prefers it over doing the work",
+    "ok": false,
+    "why": "The model setting affects quality inside the subagent, not the decision to delegate."
+   },
+   {
+    "t": "Remove the Read tool from the main agent so that it has no way to review any code",
+    "ok": false,
+    "why": "This breaks the main agent's ordinary work to force a delegation that a description can guide."
+   }
+  ],
+  "takeaway": "Write subagent descriptions as clear statements of when to delegate.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "angle": "allowed_tools pre-approves but does not remove tools",
+  "difficulty": "medium",
+  "stem": "A developer wants a documentation agent that can read and search but can never run shell commands. They set allowed_tools=[\"Read\",\"Grep\",\"Glob\"] and permission_mode=\"bypassPermissions\". In testing, the agent ran a Bash command. What is the correct explanation and fix?",
+  "options": [
+   {
+    "t": "The list is only applied after the first turn; add a system prompt that forbids shell use",
+    "ok": false,
+    "why": "Allow rules apply throughout the session, and a prompt would not reliably block Bash."
+   },
+   {
+    "t": "Allowed tools only pre-approve; add Bash to disallowed_tools so that it is removed",
+    "ok": true,
+    "why": "Unlisted tools remain available, and bypass mode approves them. A bare deny entry removes Bash entirely."
+   },
+   {
+    "t": "The names are case-sensitive; rewrite the entries in lowercase so the restriction applies",
+    "ok": false,
+    "why": "The tool names shown are correct. The problem is what the option does, not its spelling."
+   },
+   {
+    "t": "Bash is always available to agents; wrap it in a PostToolUse hook that reverts its effects",
+    "ok": false,
+    "why": "Bash can be removed, and undoing arbitrary shell effects afterward is not reliable."
+   }
+  ],
+  "takeaway": "allowed_tools grants approval; disallowed_tools takes capability away.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Write/Edit matcher misses file writes made via Bash",
+  "difficulty": "hard",
+  "stem": "A hook is meant to stop an agent from changing anything under config/. The agent has Read, Edit, Write and Bash. An incident shows a file there was modified although the hook's code is correct. The setup is shown. What is the root cause?",
+  "exhibit": {
+   "title": "Agent options",
+   "lang": "python",
+   "code": "options = ClaudeAgentOptions(\n  hooks={\n    \"PreToolUse\": [\n      HookMatcher(matcher=\"Write|Edit\",\n                  hooks=[protect_config])\n    ]\n  }\n)"
+  },
+  "options": [
+   {
+    "t": "PreToolUse hooks run after the tool, so the file was changed before the check took place",
+    "ok": false,
+    "why": "PreToolUse runs before execution. A correct deny from it prevents the matched call."
+   },
+   {
+    "t": "The matcher covers only Write and Edit, so a Bash command can change files without the hook",
+    "ok": true,
+    "why": "A shell redirect or sed command is a Bash call. It never matches, so the hook is not consulted."
+   },
+   {
+    "t": "A pipe in the matcher means both tools must be called together before the hook will fire",
+    "ok": false,
+    "why": "The pipe lists alternatives, so the hook fires for either tool on its own."
+   },
+   {
+    "t": "Hooks passed in options are advisory, so only settings files can deny a tool call",
+    "ok": false,
+    "why": "SDK callback hooks can deny calls using the same decision fields as command hooks."
+   }
+  ],
+  "takeaway": "Check every path to an effect, not just the obvious editing tools.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Block action when a guard hook itself fails",
+  "difficulty": "hard",
+  "stem": "A PreToolUse hook calls a policy service before any Bash command. During a policy service outage the callback raised errors, and commands still ran under the existing allow rules. The security lead says an unchecked command must never run. What should change?",
+  "options": [
+   {
+    "t": "Set the matcher's on-failure behavior to block, and let errors propagate from the guard",
+    "ok": true,
+    "why": "By default a failed callback lets the call continue. Blocking on failure makes the guard fail closed."
+   },
+   {
+    "t": "Catch the error inside the callback and return an empty object so the run stays stable",
+    "ok": false,
+    "why": "An empty result makes no decision, so the command would still proceed without any policy check."
+   },
+   {
+    "t": "Move the same check into a PostToolUse hook, which runs even when the service is slow",
+    "ok": false,
+    "why": "A check after execution cannot stop the command that has already run."
+   },
+   {
+    "t": "Increase the hook timeout to several minutes so that the service has time to recover",
+    "ok": false,
+    "why": "A longer wait does not help when the callback raises errors, and it stalls the agent."
+   }
+  ],
+  "takeaway": "Guards should fail closed: configure what happens when the check itself breaks.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Locking down a headless agent's approvals",
+  "difficulty": "medium",
+  "stem": "An unattended Agent SDK job should auto-approve Read and Grep, refuse anything else that would need approval, and never wait for a human. No settings files are loaded. Which two settings together achieve this? (Select TWO.)",
+  "options": [
+   {
+    "t": "allowed_tools set to Read and Grep",
+    "ok": true,
+    "why": "Allow rules approve exactly these calls so they run without any prompt."
+   },
+   {
+    "t": "permission_mode set to dontAsk",
+    "ok": true,
+    "why": "Any call that would otherwise prompt is denied instead, which suits an unattended job."
+   },
+   {
+    "t": "permission_mode set to bypassPermissions",
+    "ok": false,
+    "why": "This approves unlisted tools as well, the opposite of refusing them."
+   },
+   {
+    "t": "permission_mode set to acceptEdits",
+    "ok": false,
+    "why": "This auto-approves file edits, which the job should not be able to make."
+   },
+   {
+    "t": "a canUseTool callback that returns allow",
+    "ok": false,
+    "why": "It would approve whatever reaches it, so other tools would run rather than be refused."
+   }
+  ],
+  "takeaway": "Pair an explicit allow list with dontAsk for a locked-down unattended agent.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ }
+]

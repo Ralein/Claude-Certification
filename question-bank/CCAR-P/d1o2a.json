@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "1.2",
+  "angle": "Permission filtering in prompt fails access control",
+  "difficulty": "medium",
+  "stem": "An HR assistant must show each employee only the documents their role allows. The proposed design is below. The team reports that test users have not seen any forbidden content so far. Which part fails the access-control requirement?",
+  "exhibit": {
+   "title": "Proposed request path",
+   "lang": "text",
+   "code": "1. retrieve top 8 chunks from index of ALL HR documents\n2. system prompt: 'User role: {role}. Never reveal\n   content above this role.'\n3. send chunks + question to Claude\n4. return answer to user"
+  },
+  "options": [
+   {
+    "t": "Retrieval returns restricted chunks and relies on Claude to withhold them",
+    "ok": true,
+    "why": "Access must be enforced before content reaches the model. A prompt instruction is guidance that injection or an unusual question can defeat."
+   },
+   {
+    "t": "The role is placed in the system prompt where it should be in the user turn",
+    "ok": false,
+    "why": "Moving the role does not stop restricted text from entering the context, and user turns are easier for users to influence."
+   },
+   {
+    "t": "Eight chunks are too few, so answers may omit documents the user may see",
+    "ok": false,
+    "why": "This concerns answer completeness, a quality issue, and does not affect whether forbidden content can be disclosed."
+   },
+   {
+    "t": "The answer is returned without a second model checking it for leaks",
+    "ok": false,
+    "why": "An output check is a weaker extra layer. It would not be needed for this leak if restricted chunks were never retrieved."
+   }
+  ],
+  "takeaway": "Filter by the user's permissions at retrieval; never rely on the model to hide what it was given.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Long synchronous requests hit gateway timeouts",
+  "difficulty": "easy",
+  "stem": "A consultancy designs a report analyzer. A browser uploads a long PDF, a web server calls Claude with a high effort setting, and the response returns on the same HTTP request. The company gateway closes connections after 60 seconds. Test analyses of large reports take two to five minutes. What fails first, and what fixes it?",
+  "options": [
+   {
+    "t": "The model context limit, so split every report into chunks before analysis",
+    "ok": false,
+    "why": "The tests complete in two to five minutes, so the reports fit. Chunking does not guarantee each request finishes within 60 seconds."
+   },
+   {
+    "t": "The gateway cuts the request, so submit a job and let the client fetch results",
+    "ok": true,
+    "why": "Work lasting minutes cannot ride a 60-second connection. An asynchronous job decouples processing time from the request."
+   },
+   {
+    "t": "The web server memory, so add more instances behind a load balancer",
+    "ok": false,
+    "why": "More instances raise concurrency, but each individual long request would still be cut at 60 seconds by the gateway."
+   },
+   {
+    "t": "The API rate limit, so queue uploads and process them one at a time",
+    "ok": false,
+    "why": "Nothing indicates a rate limit at this stage, and serial processing does not shorten any single two-minute analysis."
+   }
+  ],
+  "takeaway": "Match the interaction style to processing time: long work needs an asynchronous path.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Input token limit binds before request limit",
+  "difficulty": "medium",
+  "stem": "A media firm plans a launch where its summarizer must handle a sustained 120 requests per minute. Each request sends a large article bundle, and nothing is cached. The account limits for the chosen model class are shown. Which limit is exceeded first?",
+  "exhibit": {
+   "title": "Capacity sheet",
+   "lang": "text",
+   "code": "limit   account ceiling per minute\nRPM     4,000\nITPM    2,000,000\nOTPM    400,000\n\nper request: 30,000 input tokens, 800 output tokens"
+  },
+  "options": [
+   {
+    "t": "Requests per minute, because the launch produces a burst of concurrent calls",
+    "ok": false,
+    "why": "At 120 requests per minute the design uses about 3 percent of the 4,000 request ceiling."
+   },
+   {
+    "t": "Output tokens per minute, because summaries are generated for every article",
+    "ok": false,
+    "why": "Output totals 96,000 tokens per minute, under a quarter of the 400,000 ceiling."
+   },
+   {
+    "t": "Input tokens per minute, since the design needs 3.6 million against 2 million",
+    "ok": true,
+    "why": "120 requests times 30,000 tokens is 3.6 million input tokens per minute, well over the ceiling while other limits have room."
+   },
+   {
+    "t": "No limit is exceeded, since each figure is below its ceiling for a single request",
+    "ok": false,
+    "why": "Limits apply to the total over time, so one request fitting says nothing about 120 requests each minute."
+   }
+  ],
+  "takeaway": "Check requests, input and output tokens separately against expected load.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Feedback stage has no path to improvement",
+  "difficulty": "easy",
+  "stem": "A travel company's design shows input validation, retrieval, a Claude call and output checks. Under 'feedback' it says user thumbs-up and thumbs-down are written to a log table. The requirement says answer quality must improve after launch. What is the most important gap?",
+  "options": [
+   {
+    "t": "The log should use a faster database so that feedback is stored without delay",
+    "ok": false,
+    "why": "Storage speed does not affect quality when nothing reads or acts on the stored feedback."
+   },
+   {
+    "t": "The ratings should use a five-point scale to capture finer differences of opinion",
+    "ok": false,
+    "why": "A finer scale adds detail, but the data still sits unused without review and testing."
+   },
+   {
+    "t": "No process turns the ratings into reviewed cases, evaluations and tested changes",
+    "ok": true,
+    "why": "A feedback stage needs an owner and a path from signals to diagnosed failures, an evaluation set and verified fixes."
+   },
+   {
+    "t": "Claude should receive all recent ratings in its system prompt on each request",
+    "ok": false,
+    "why": "Raw ratings in the prompt are noisy, grow without bound and are not tested before affecting users."
+   }
+  ],
+  "takeaway": "Feedback is only a loop when it flows into evaluation and verified changes.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Free-text parsing breaks downstream maintainability",
+  "difficulty": "easy",
+  "stem": "A lender's pipeline asks Claude to describe each application in prose, then a script uses regular expressions to pull income, term and amount into a database. The script needs patching after most prompt edits. The team wants a maintainable interface between model and code. What should change?",
+  "options": [
+   {
+    "t": "Keep adding regular expression patterns to the script to cover each new phrasing as soon as it appears",
+    "ok": false,
+    "why": "This treats each symptom while the contract between model and code remains unspecified and fragile."
+   },
+   {
+    "t": "Request structured output with a defined schema, and validate the returned values in code",
+    "ok": true,
+    "why": "A schema gives a stable interface that survives prompt edits, and code validation still catches wrong values."
+   },
+   {
+    "t": "Freeze the prompt so that no one can edit it without rewriting the parser first",
+    "ok": false,
+    "why": "Freezing blocks needed improvements and does not stop model upgrades from changing the phrasing."
+   },
+   {
+    "t": "Lower the temperature so that the prose comes out in the same form each time",
+    "ok": false,
+    "why": "No sampling setting guarantees identical wording, so the parser would still depend on luck."
+   }
+  ],
+  "takeaway": "Define a schema at the model-code boundary and validate the values that cross it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Shared service account creates confused deputy",
+  "difficulty": "medium",
+  "stem": "A sales agent answers reps' questions by querying the CRM. The design uses one service account with read access to every region, and the system prompt tells Claude which region the rep belongs to. Policy says reps may see only their own region. What should the architect require?",
+  "options": [
+   {
+    "t": "Run each query under the rep's own identity and CRM permissions",
+    "ok": true,
+    "why": "The CRM then enforces the rule itself, whatever Claude is asked or tricked into requesting."
+   },
+   {
+    "t": "Add few-shot examples that show Claude refusing requests about other regions",
+    "ok": false,
+    "why": "Examples improve behavior but leave a credential able to read everything, so one failure breaks the policy."
+   },
+   {
+    "t": "Log every query the agent makes and review cross-region access each week",
+    "ok": false,
+    "why": "Review detects violations after data has been shown, while the requirement is that reps cannot see it."
+   },
+   {
+    "t": "Keep the service account and filter region names from the final answer text",
+    "ok": false,
+    "why": "Text filtering misses records that do not name a region, and the data has already been retrieved."
+   }
+  ],
+  "takeaway": "An agent should act with the end user's permissions, not a broader shared credential.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Cross-tenant answer cache leaks data",
+  "difficulty": "medium",
+  "stem": "A multi-tenant SaaS vendor proposes to cut cost by caching Claude's final answers, keyed on the normalized question text, in one shared store. Answers are built from each tenant's own documents. Load tests show a 30 percent hit rate and good latency. What is the decisive problem?",
+  "options": [
+   {
+    "t": "Cached answers can go stale when a tenant edits its source documents later",
+    "ok": false,
+    "why": "Staleness is real and needs expiry rules, but it is less severe than showing one tenant another's data."
+   },
+   {
+    "t": "A 30 percent hit rate is too low to justify running a separate cache service",
+    "ok": false,
+    "why": "Whether the savings suffice is a cost question that only matters once the design is safe to operate."
+   },
+   {
+    "t": "A tenant asking the same question can receive an answer built from another tenant's data",
+    "ok": true,
+    "why": "The key omits tenant and permissions, so identical wording returns content built from someone else's documents."
+   },
+   {
+    "t": "Normalizing the question text may merge questions that have different meanings",
+    "ok": false,
+    "why": "This can return a poor answer, a quality risk, but the key's missing tenant scope is a breach."
+   }
+  ],
+  "takeaway": "Any cache of generated content must be scoped by tenant and permissions.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Duplicated prompts harm maintainability",
+  "difficulty": "medium",
+  "stem": "Six services at a bank each contain a copied system prompt with the same compliance wording, edited separately by their teams. Legal now changes the wording monthly and needs proof that every service uses the current version. Which change best meets this requirement?",
+  "options": [
+   {
+    "t": "Send a monthly reminder to the six teams with the new wording and a due date",
+    "ok": false,
+    "why": "Reminders rely on manual copying and give no evidence of which wording each service actually runs."
+   },
+   {
+    "t": "Keep one versioned prompt component that every service loads and records in its request logs",
+    "ok": true,
+    "why": "A single source updates everyone, and logging the version with each request gives the proof legal asks for."
+   },
+   {
+    "t": "Ask Claude in each service to rewrite outdated compliance wording as it runs",
+    "ok": false,
+    "why": "The model cannot know current legal text reliably, and rewritten wording would not be an approved version."
+   },
+   {
+    "t": "Merge the six services into one application so there is only one prompt to edit",
+    "ok": false,
+    "why": "A large restructuring is far heavier than sharing one versioned component, and it couples unrelated teams."
+   }
+  ],
+  "takeaway": "Put shared instructions in one versioned source and record which version served each request.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "In-process conversation state blocks horizontal scaling",
+  "difficulty": "medium",
+  "stem": "A support platform keeps each conversation's message history in the memory of the app server that started it, and a load balancer uses sticky sessions. It must handle ten times today's traffic and deploy several times a day without dropping chats. What should change?",
+  "options": [
+   {
+    "t": "Give each server much more memory so that it can hold many more conversations",
+    "ok": false,
+    "why": "Capacity rises, but every deploy or crash still loses the histories held on that server."
+   },
+   {
+    "t": "Ask Claude to keep the history on its side so servers can stay stateless",
+    "ok": false,
+    "why": "The Messages API is stateless, so the application must send the history with each call."
+   },
+   {
+    "t": "Store history in a shared durable store that any app server can read",
+    "ok": true,
+    "why": "Servers become interchangeable, so they can scale out and restart without losing conversations."
+   },
+   {
+    "t": "Deploy only at night, when few conversations are active on each of the servers",
+    "ok": false,
+    "why": "This breaks the several-deploys-a-day requirement and does nothing for crashes or scaling."
+   }
+  ],
+  "takeaway": "Keep conversation state outside the app process so instances can scale and restart freely.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Identify two requirement violations before launch",
+  "difficulty": "hard",
+  "stem": "A clinic's design review lists two requirements: live chat replies within 10 seconds, and an audit trail showing who accessed which patient record. The proposal answers chat through the Message Batches API, has Claude read records with one shared database login, and logs prompts for 30 days. Which two changes are required? (Select TWO.)",
+  "options": [
+   {
+    "t": "Move live chat from Message Batches to the synchronous Messages API",
+    "ok": true,
+    "why": "Batches are asynchronous with no latency guarantee, so they cannot promise replies within 10 seconds."
+   },
+   {
+    "t": "Pass the clinician's identity to the data layer and log each record access",
+    "ok": true,
+    "why": "A shared login cannot show who accessed which record; per-user identity and access logs can."
+   },
+   {
+    "t": "Cache the system prompt so that each batch request costs less to process",
+    "ok": false,
+    "why": "This reduces cost, which is not a stated requirement, and does not make batch processing timely."
+   },
+   {
+    "t": "Shorten prompt log retention from 30 days to reduce the amount of data held",
+    "ok": false,
+    "why": "Retention may matter for privacy, but neither stated requirement calls for it, and shorter logs do not identify users."
+   },
+   {
+    "t": "Use the most capable model tier so that fewer replies need to be repeated",
+    "ok": false,
+    "why": "A larger tier tends to be slower and does nothing for access auditing."
+   }
+  ],
+  "takeaway": "Test each stated requirement against the component that must satisfy it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ }
+]

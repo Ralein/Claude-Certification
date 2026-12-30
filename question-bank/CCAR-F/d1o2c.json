@@ -1,0 +1,518 @@
+[
+ {
+  "objective": "1.2",
+  "scenario": 3,
+  "angle": "partition research by source type",
+  "difficulty": "easy",
+  "stem": "Your system has a web search subagent and a document analysis subagent. The coordinator asks both to \"find market size figures\", and the search subagent spends much of its time on copies of the internal PDFs that the other one already holds. How should the coordinator divide the work?",
+  "options": [
+   {
+    "t": "Give the uploaded files to analysis and external public sources to search",
+    "ok": true,
+    "why": "Splitting by source type gives each subagent a territory that matches its tools and removes the repeated reading."
+   },
+   {
+    "t": "Give recent years to one subagent and earlier years to the other one",
+    "ok": false,
+    "why": "Both would still handle the same PDFs, each for a different period, so the overlap remains."
+   },
+   {
+    "t": "Give the whole question to search and use analysis to check its answer",
+    "ok": false,
+    "why": "This leaves search handling copies of internal files and makes the document specialist a mere checker."
+   },
+   {
+    "t": "Keep both assignments and have synthesis discard the repeated figures",
+    "ok": false,
+    "why": "Deduplicating afterwards does not recover the time and tokens spent on duplicate work."
+   }
+  ],
+  "takeaway": "Divide work along lines that match each subagent's sources and tools.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 3,
+  "angle": "stopping rule for refinement loop",
+  "difficulty": "hard",
+  "stem": "You added a loop in which the coordinator reviews synthesis, delegates follow-ups and re-synthesizes. Now some runs cycle eight or more times, chasing minor details and data that does not exist. What is the best change?",
+  "options": [
+   {
+    "t": "Define coverage criteria, cap the rounds and report remaining gaps",
+    "ok": true,
+    "why": "Criteria say when the report is good enough, the cap bounds the loop, and open gaps are disclosed rather than chased."
+   },
+   {
+    "t": "Remove the loop and send the first synthesis straight to the report",
+    "ok": false,
+    "why": "This ends the cycling but returns to shipping reports with obvious, fixable holes."
+   },
+   {
+    "t": "Keep looping until the synthesis subagent reports no gaps at all",
+    "ok": false,
+    "why": "Some data does not exist, so that condition may never be met."
+   },
+   {
+    "t": "Run exactly three follow-up rounds on every topic that is submitted",
+    "ok": false,
+    "why": "Complete drafts would get needless rounds, and the rule says nothing about what is worth pursuing."
+   }
+  ],
+  "takeaway": "Refinement loops need a definition of enough and a bound.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "inspect each handoff to locate lost information",
+  "difficulty": "medium",
+  "stem": "For disputes, your coordinator delegates to an account subagent and a policy subagent, then composes a reply. Some replies cite the wrong return window. You do not know whether the cause is the delegation, the subagent or the composing step. What should you do first?",
+  "options": [
+   {
+    "t": "Trace a failing case through each delegation prompt and report",
+    "ok": true,
+    "why": "Comparing what went in and came out at each handoff shows where the window became wrong before any redesign."
+   },
+   {
+    "t": "Add the full returns policy to the coordinator's system prompt",
+    "ok": false,
+    "why": "This may mask the symptom while a faulty delegation or subagent keeps passing bad information."
+   },
+   {
+    "t": "Add a checking subagent that reviews each reply before sending",
+    "ok": false,
+    "why": "An extra stage adds cost and complexity without telling you where the error starts."
+   },
+   {
+    "t": "Rewrite the policy subagent's prompt to stress return windows",
+    "ok": false,
+    "why": "It guesses that the subagent is at fault, which has not been shown."
+   }
+  ],
+  "takeaway": "Locate the faulty handoff before changing the architecture.",
+  "source": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "scale number of subagents to case complexity",
+  "difficulty": "medium",
+  "stem": "Your coordinator may spawn any number of investigation subagents. A sample of recent traces is shown. Which change to the coordinator prompt is most useful?",
+  "exhibit": {
+   "title": "Spawn counts",
+   "lang": "text",
+   "code": "request                                   subagents\n\"Where is my parcel?\"                         5\n\"Change my email address\"                     4\n\"Charged 3 times across 2 accounts,\n  one refund missing\"                         1"
+  },
+  "options": [
+   {
+    "t": "Give guidance with examples on how many to use at each level of complexity",
+    "ok": true,
+    "why": "The model needs a sense of proportion. Calibrated examples steer simple cases to none or one and complex cases to several."
+   },
+   {
+    "t": "Require exactly three subagents for every case so that effort is consistent",
+    "ok": false,
+    "why": "Simple questions would be over-served and some complex ones still under-served."
+   },
+   {
+    "t": "Forbid subagents unless the customer asks for a detailed investigation",
+    "ok": false,
+    "why": "Customers rarely phrase it that way, so complex disputes would go without help."
+   },
+   {
+    "t": "Tell the coordinator to think carefully before it decides to spawn any",
+    "ok": false,
+    "why": "It offers no yardstick, so the same misjudgments are likely to continue."
+   }
+  ],
+  "takeaway": "Teach the coordinator how much effort different requests deserve.",
+  "source": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "justify multi-agent cost with measured benefit",
+  "difficulty": "hard",
+  "stem": "A multi-agent version of your support agent uses several times more tokens per case. In a pilot, first-contact resolution rose sharply on disputes spanning several accounts, about 8% of volume, and was unchanged elsewhere. Finance wants costs controlled. What do you propose?",
+  "options": [
+   {
+    "t": "Use subagents only for the multi-account disputes that benefit",
+    "ok": true,
+    "why": "It keeps the measured gain while the other 92% of cases stay on the cheaper single agent."
+   },
+   {
+    "t": "Use subagents for every case, since the best cases improved a lot",
+    "ok": false,
+    "why": "Most traffic would cost several times more for no measured improvement."
+   },
+   {
+    "t": "Drop the multi-agent design, since 92% of cases did not improve",
+    "ok": false,
+    "why": "This gives up a large gain on the hardest cases when targeted use is possible."
+   },
+   {
+    "t": "Use subagents for every case, but move them all to a smaller tier",
+    "ok": false,
+    "why": "Still pays overhead where there is no benefit and may erode the gain on disputes."
+   }
+  ],
+  "takeaway": "Spend multi-agent tokens where evaluation shows they pay off.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 1,
+  "angle": "coordinator reconciles conflicting specialist recommendations",
+  "difficulty": "medium",
+  "stem": "A retention subagent recommends a 50 dollar goodwill credit. A policy subagent reports that credits for this fault are capped at 20 dollars. Both reports reach the coordinator. What should the coordinator be designed to do?",
+  "options": [
+   {
+    "t": "Apply the policy cap as binding and explain the offer on that basis",
+    "ok": true,
+    "why": "A policy limit is a constraint, not an opinion, and the coordinator must resolve reports against it."
+   },
+   {
+    "t": "Offer the midpoint so that both specialists' views are reflected",
+    "ok": false,
+    "why": "A 35 dollar credit still breaks the cap. Averaging treats a rule as a preference."
+   },
+   {
+    "t": "Offer the higher amount, since it serves first-contact resolution",
+    "ok": false,
+    "why": "Resolution targets do not authorize exceeding policy."
+   },
+   {
+    "t": "Present both amounts to the customer and let them pick either one",
+    "ok": false,
+    "why": "This exposes internal disagreement and offers an amount the company does not allow."
+   }
+  ],
+  "takeaway": "The coordinator resolves subagent conflicts using explicit rules, not compromise.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 2,
+  "angle": "turn-limited subagent output is partial",
+  "difficulty": "medium",
+  "stem": "A subagent asked to update every call site stops at its maxTurns limit. The Agent tool result is marked partial and lists 14 of roughly 40 sites as done. The work so far is correct. What should the main agent do?",
+  "options": [
+   {
+    "t": "Resume that subagent to finish, then check for remaining sites",
+    "ok": true,
+    "why": "Resuming keeps its history of what was done, and a final search verifies that nothing is left."
+   },
+   {
+    "t": "Report success, because the changes that were made are correct",
+    "ok": false,
+    "why": "Most call sites are untouched, so the refactor is incomplete and may break the build."
+   },
+   {
+    "t": "Revert the 14 edits and start a new subagent on all 40 sites",
+    "ok": false,
+    "why": "This discards correct work and may hit the same limit again."
+   },
+   {
+    "t": "Spawn a new subagent with the same prompt and no other details",
+    "ok": false,
+    "why": "It starts without knowing what was done and would spend turns rediscovering it."
+   }
+  ],
+  "takeaway": "Treat a partial report as unfinished and continue from where it stopped.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 2,
+  "angle": "choose model per subagent role by evaluation",
+  "difficulty": "medium",
+  "stem": "All your subagents run on the same large model. One only locates files by name and pattern, and another designs schema migrations. Cost is high. What is the best way to reduce it?",
+  "options": [
+   {
+    "t": "Try a smaller model on the file locator and compare its results",
+    "ok": true,
+    "why": "Subagents can use different models. The simple role is the natural candidate, confirmed by checking quality."
+   },
+   {
+    "t": "Move every subagent to the smallest model to get the largest saving",
+    "ok": false,
+    "why": "Migration design is demanding, and a blanket downgrade risks costly errors."
+   },
+   {
+    "t": "Move the migration designer to a smaller model and keep the rest",
+    "ok": false,
+    "why": "This downgrades the role that most needs capability and keeps the overpowered one."
+   },
+   {
+    "t": "Fold the file locator into the main agent so there is one fewer",
+    "ok": false,
+    "why": "The searching would then run on the large model and add noise to the main context."
+   }
+  ],
+  "takeaway": "Match each subagent's model to its job and verify the result.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 4,
+  "angle": "explore briefly before decomposing unfamiliar codebase",
+  "difficulty": "medium",
+  "stem": "An engineer asks for documentation of an unfamiliar legacy repository. The coordinator immediately assigns subagents to \"frontend\", \"backend\" and \"database\". The repository turns out to be a set of batch jobs, and two subagents find almost nothing. What should the coordinator do differently?",
+  "options": [
+   {
+    "t": "Scan the structure first, then partition by what actually exists",
+    "ok": true,
+    "why": "A short look at layout and entry points lets the decomposition follow the real system rather than an assumed one."
+   },
+   {
+    "t": "Keep the three roles and add more, such as mobile and infrastructure",
+    "ok": false,
+    "why": "More guessed categories still do not reflect this repository and add wasted agents."
+   },
+   {
+    "t": "Give each of the three subagents the whole repository to document",
+    "ok": false,
+    "why": "This duplicates reading and produces three overlapping documents."
+   },
+   {
+    "t": "Ask the engineer to draw up the list of subagents before every task",
+    "ok": false,
+    "why": "The engineer asked because the code is unfamiliar, and the agent can discover its structure."
+   }
+  ],
+  "takeaway": "Decompose after a quick survey when the territory is unknown.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 4,
+  "angle": "subagent reports what it did not check",
+  "difficulty": "medium",
+  "stem": "A subagent asked whether a function is safe to delete replies \"No callers found\". It had searched only the src directory. The coordinator advised deletion, and a script elsewhere broke. What should delegated reports include?",
+  "options": [
+   {
+    "t": "What was searched and what was left out, with the conclusion",
+    "ok": true,
+    "why": "Stated coverage lets the coordinator judge whether the evidence supports deletion or a wider search is needed."
+   },
+   {
+    "t": "A confidence score from one to ten given by the subagent itself",
+    "ok": false,
+    "why": "It could be highly confident about its narrow search and still have missed the scripts."
+   },
+   {
+    "t": "A full transcript of every tool call that the subagent has made",
+    "ok": false,
+    "why": "This floods the coordinator, when a short statement of coverage is enough."
+   },
+   {
+    "t": "A firm yes or no with no hedging, so decisions can be quick",
+    "ok": false,
+    "why": "Removing qualifications hides exactly the limit that caused the breakage."
+   }
+  ],
+  "takeaway": "A negative finding is only as good as the stated scope behind it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 4,
+  "angle": "coordinator tracks what was already delegated",
+  "difficulty": "hard",
+  "stem": "In a long session, the coordinator has delegated the question \"how is config loaded?\" three separate times, each time to a fresh explorer, and received much the same answer. Its context has been compacted twice. What is the best remedy?",
+  "options": [
+   {
+    "t": "Keep a notes file of delegated questions and findings to consult",
+    "ok": true,
+    "why": "A durable record survives compaction, so the coordinator can check it before spawning and pass findings on."
+   },
+   {
+    "t": "Tell the coordinator to remember which questions it has asked",
+    "ok": false,
+    "why": "Compaction can drop that history, and an instruction does not preserve it."
+   },
+   {
+    "t": "Limit the session to a single explorer spawn from start to end",
+    "ok": false,
+    "why": "This blocks legitimate new questions along with the repeated ones."
+   },
+   {
+    "t": "Have each explorer check whether another one already answered",
+    "ok": false,
+    "why": "A fresh explorer has no view of earlier runs unless given that record."
+   }
+  ],
+  "takeaway": "Persist the coordinator's progress so it does not redo work.",
+  "source": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 4,
+  "angle": "coordinator failed to forward one subagent result",
+  "difficulty": "easy",
+  "stem": "A migration plan generated by your agent ignores the database triggers. You inspect the trace shown below. What is the root cause?",
+  "exhibit": {
+   "title": "Coordinator trace",
+   "lang": "text",
+   "code": "Agent(db)    -> \"3 triggers on orders table: ...\"\nAgent(api)   -> \"12 endpoints touch orders: ...\"\nAgent(jobs)  -> \"2 nightly jobs read orders: ...\"\nAgent(plan)  prompt:\n  \"Write a migration plan.\n   API findings: 12 endpoints ...\n   Job findings: 2 nightly jobs ...\"\nplan result: no mention of triggers"
+  },
+  "options": [
+   {
+    "t": "The coordinator left the database findings out of the planner prompt",
+    "ok": true,
+    "why": "The triggers were found, but the planner only knows what its prompt contains."
+   },
+   {
+    "t": "The database subagent did not examine the triggers on the table",
+    "ok": false,
+    "why": "Its report lists three triggers, so it did examine them."
+   },
+   {
+    "t": "The planner subagent ignored findings it judged less important",
+    "ok": false,
+    "why": "It never received them, so it could not have weighed or ignored them."
+   },
+   {
+    "t": "The coordinator split the work so narrowly that triggers had no owner",
+    "ok": false,
+    "why": "The database assignment covered the triggers and returned them."
+   }
+  ],
+  "takeaway": "Check that every upstream finding reaches the stage that needs it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 5,
+  "angle": "incomplete review coverage surfaced, not passed",
+  "difficulty": "medium",
+  "stem": "Your CI coordinator runs security, performance and style subagents. When the security subagent ends early on an API error, the coordinator posts the other two results under the heading \"All checks passed\". The other results are still useful. What should it do?",
+  "options": [
+   {
+    "t": "Post the two results and state that the security review did not run",
+    "ok": true,
+    "why": "This keeps useful feedback and tells readers exactly which assurance is missing."
+   },
+   {
+    "t": "Post nothing at all until all three reviews have succeeded together",
+    "ok": false,
+    "why": "Developers lose valid feedback, and a persistent error would silence the bot."
+   },
+   {
+    "t": "Post the two results and leave the security section out of the comment",
+    "ok": false,
+    "why": "Readers would probably assume security was checked and had no findings."
+   },
+   {
+    "t": "Have the style subagent cover security in the security agent's place",
+    "ok": false,
+    "why": "A style reviewer is not set up for security, so its pass would be a weak substitute."
+   }
+  ],
+  "takeaway": "An unfinished subtask must be visible in the final output.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 5,
+  "angle": "merge overlapping reviewer outputs into one verdict",
+  "difficulty": "medium",
+  "stem": "Four review subagents post separate comment blocks on each pull request. The same null check is often flagged three times in different words, and two blocks sometimes give opposite advice. Each reviewer does find unique issues. What should you add? (Select TWO.)",
+  "options": [
+   {
+    "t": "A coordinator step that merges findings about the same code location",
+    "ok": true,
+    "why": "Grouping by location and issue removes repeats while keeping each reviewer's unique findings."
+   },
+   {
+    "t": "A rule in that step for settling conflicts, such as security over style",
+    "ok": true,
+    "why": "Opposite advice needs an explicit priority so developers receive one actionable recommendation."
+   },
+   {
+    "t": "A single reviewer subagent that replaces the four specialized ones",
+    "ok": false,
+    "why": "This risks losing the unique findings that the specialization produces."
+   },
+   {
+    "t": "An instruction for each reviewer to guess what the others will report",
+    "ok": false,
+    "why": "Parallel reviewers cannot see one another, so guessing leaves both gaps and repeats."
+   },
+   {
+    "t": "A limit of one comment per reviewer, chosen as its most severe finding",
+    "ok": false,
+    "why": "It discards valid findings and can still repeat the same issue several times."
+   }
+  ],
+  "takeaway": "Aggregation should deduplicate and arbitrate, not just concatenate.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 6,
+  "angle": "re-delegate only the failed portion",
+  "difficulty": "medium",
+  "stem": "A coordinator has five subagents extract five parts of an annual report. Validation shows that only the debt schedule fails: its rows do not sum to the stated total. The other four parts validate. What should the coordinator do?",
+  "options": [
+   {
+    "t": "Re-run the debt extraction alone, including the validation error",
+    "ok": true,
+    "why": "The hub can target the failing part with specific feedback and keep the four results already validated."
+   },
+   {
+    "t": "Re-run all five extractions so that the report stays consistent",
+    "ok": false,
+    "why": "This spends more and risks changing parts that were already correct."
+   },
+   {
+    "t": "Adjust the largest debt row so that the schedule matches its total",
+    "ok": false,
+    "why": "This fabricates data to satisfy the check."
+   },
+   {
+    "t": "Re-run the debt extraction with the same prompt as the first time",
+    "ok": false,
+    "why": "Without knowing what failed, the subagent is likely to repeat the mistake."
+   }
+  ],
+  "takeaway": "Retry the failed subtask with the specific error, not the whole job.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "scenario": 6,
+  "angle": "coordinator defines shared output schema upfront",
+  "difficulty": "easy",
+  "stem": "Three subagents extract data from contracts, one batch each. The step that merges their results keeps breaking. A sample from each is shown. What is the best fix?",
+  "exhibit": {
+   "title": "One record per subagent",
+   "lang": "json",
+   "code": "{\"effective_date\": \"2026-03-01\"}\n{\"start\": \"03/01/2026\"}\n{\"commencement\": \"1 March 2026\"}"
+  },
+  "options": [
+   {
+    "t": "Define one schema with field names and formats that all must return",
+    "ok": true,
+    "why": "A shared contract set at delegation makes results combine directly, without guessing how fields correspond."
+   },
+   {
+    "t": "Have the merge step map each new name variant as it shows up",
+    "ok": false,
+    "why": "The mapping never ends, and ambiguous names may be mapped wrongly."
+   },
+   {
+    "t": "Give all three batches to one subagent so the names stay alike",
+    "ok": false,
+    "why": "This loses parallelism and does not guarantee consistency within a long run."
+   },
+   {
+    "t": "Ask each subagent to use clear and consistent names in its output",
+    "ok": false,
+    "why": "Each can be consistent on its own and still differ from the other two."
+   }
+  ],
+  "takeaway": "Set the output contract before fanning out.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ }
+]

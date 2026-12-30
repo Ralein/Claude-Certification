@@ -1,0 +1,817 @@
+[
+ {
+  "objective": "1.1",
+  "angle": "Agent design needs hard turn and spend limits",
+  "difficulty": "easy",
+  "stem": "A team is approving an autonomous research agent for unattended overnight runs. In testing, a few vague requests made it keep searching for hours. The design review asks what must be added so that one bad request cannot run up unlimited cost. What should the developer add?",
+  "options": [
+   {
+    "t": "A system prompt sentence asking the agent to be economical and to stop once it has enough",
+    "ok": false,
+    "why": "Guidance may shorten typical runs, but it gives no guarantee on the unusual request that causes the problem."
+   },
+   {
+    "t": "Hard limits in the harness on turns and on spend, with a defined outcome when either is reached",
+    "ok": true,
+    "why": "Limits enforced by code bound the worst case regardless of model judgment, and a defined outcome keeps the job usable."
+   },
+   {
+    "t": "A lower effort level so that each model call in the loop costs noticeably less than before",
+    "ok": false,
+    "why": "Cheaper calls still add up without bound if the loop can continue indefinitely."
+   },
+   {
+    "t": "A smaller max_tokens value on each request so that the agent's answers stay short",
+    "ok": false,
+    "why": "This caps a single response, not the number of turns, and can truncate tool calls."
+   }
+  ],
+  "takeaway": "Bound every unattended agent with limits that code enforces.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Place human checkpoint right before the irreversible action",
+  "difficulty": "medium",
+  "stem": "An agent prepares quarterly customer notices: it gathers account data, drafts 4,000 letters, checks them and sends them through a mail service. Sending cannot be undone. Managers want one approval step that protects customers without making staff watch the whole run. Where should it go?",
+  "options": [
+   {
+    "t": "Before data gathering, where a manager approves the plan that the agent intends to follow",
+    "ok": false,
+    "why": "A plan can look right while the resulting letters are wrong. Nothing reviews the actual output."
+   },
+   {
+    "t": "After each tool call, where a manager approves the step before the agent goes any further",
+    "ok": false,
+    "why": "Approving every step forces staff to watch the whole run, which they want to avoid."
+   },
+   {
+    "t": "Just before sending, where a manager reviews check results and a sample of the letters",
+    "ok": true,
+    "why": "Drafting and checking are reversible, so one gate before the irreversible send gives protection with little interruption."
+   },
+   {
+    "t": "After sending, where a manager reviews the delivery report and corrects any mistakes found",
+    "ok": false,
+    "why": "Review after an irreversible action cannot protect customers from receiving a wrong notice."
+   }
+  ],
+  "takeaway": "Let reversible work run freely and gate the step that cannot be undone.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Checkable, reversible task is the best first agent",
+  "difficulty": "medium",
+  "stem": "A company wants to pick one project for its first autonomous agent. Leadership wants a high chance of success and low harm if the agent errs. Which candidate fits best?",
+  "options": [
+   {
+    "t": "Upgrading a library across a codebase with a strong test suite, delivered as a pull request",
+    "ok": true,
+    "why": "Tests give feedback at each step, the pull request is reversible, and a human reviews before merge."
+   },
+   {
+    "t": "Adjusting live warehouse robot routes during shifts based on sensor readings as they arrive",
+    "ok": false,
+    "why": "Errors act on physical operations immediately, with little chance to verify or reverse them first."
+   },
+   {
+    "t": "Negotiating and accepting supplier price changes by email on behalf of the purchasing team",
+    "ok": false,
+    "why": "Accepted terms are binding and there is no quick automated check that a concession was wise."
+   },
+   {
+    "t": "Rewriting the employee handbook's tone, with success judged by how staff feel about it",
+    "ok": false,
+    "why": "It is low risk but has no objective feedback to guide iteration and barely needs autonomy."
+   }
+  ],
+  "takeaway": "Good early agent tasks give objective feedback and produce reversible results.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Exact calculations stay in code while model explains",
+  "difficulty": "easy",
+  "stem": "A clinic app must tell nurses a weight-based infusion rate and explain it in plain language. The formula is fixed by protocol, and any arithmetic error is unacceptable. A prototype asks Claude to calculate and explain in one step and is usually right. What is the best design?",
+  "options": [
+   {
+    "t": "Ask for the calculation twice and show the result only when the two answers are the same",
+    "ok": false,
+    "why": "Two matching answers can share the same mistake, and this adds cost without any guarantee."
+   },
+   {
+    "t": "Compute the rate in tested code and pass the value to Claude to explain in plain language",
+    "ok": true,
+    "why": "Deterministic code guarantees the protocol arithmetic, while the model does the language task it is good at."
+   },
+   {
+    "t": "Add several worked examples of the formula so that Claude copies the method more reliably",
+    "ok": false,
+    "why": "Examples raise accuracy, but usually right is not acceptable when an error could harm a patient."
+   },
+   {
+    "t": "Give an agent a calculator tool and instruct it to use the tool for every arithmetic step",
+    "ok": false,
+    "why": "The model still chooses inputs and whether to call the tool, for a formula that never varies."
+   }
+  ],
+  "takeaway": "Zero-tolerance, fixed-formula work belongs in code, not in model judgment.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Give agent ground-truth feedback from the environment",
+  "difficulty": "easy",
+  "stem": "An agent writes data-transformation scripts but cannot execute them. It often declares success on scripts that crash on the first real file. A sandbox and sample input files are available. Which design change helps most?",
+  "options": [
+   {
+    "t": "Instruct the agent to reread every script carefully before stating that the task is complete",
+    "ok": false,
+    "why": "Self-review without execution still relies on the model imagining what the code will do."
+   },
+   {
+    "t": "Let the agent run scripts on the samples in the sandbox and fix errors it observes",
+    "ok": true,
+    "why": "Real execution results give the loop ground truth, so failures are seen and corrected before it reports success."
+   },
+   {
+    "t": "Add a second model that reads each script and votes on whether it looks as if it would run",
+    "ok": false,
+    "why": "Another reading is still a prediction. The available sandbox can show what actually happens."
+   },
+   {
+    "t": "Raise the effort level so that the model reasons longer about likely runtime errors",
+    "ok": false,
+    "why": "More reasoning may catch some bugs but cannot reveal the real data problems that execution shows."
+   }
+  ],
+  "takeaway": "An agent improves most when it can check its work against reality.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Same agent definition, different environments for sessions",
+  "difficulty": "medium",
+  "stem": "A team uses Claude Managed Agents. The same model, prompt and tools must run in an Anthropic cloud sandbox for developer testing and on the company's own servers for production data. How should they set this up?",
+  "options": [
+   {
+    "t": "Create one environment and two copies of the agent, each with its own system prompt",
+    "ok": false,
+    "why": "Where tools execute is set by the environment, not by the agent, so copying the agent changes nothing."
+   },
+   {
+    "t": "Create one agent, plus a cloud environment and a self-hosted environment in which to start sessions",
+    "ok": true,
+    "why": "The agent holds model, prompt and tools, while the environment decides where a session runs."
+   },
+   {
+    "t": "Create one session and switch its environment from cloud to self-hosted at release time",
+    "ok": false,
+    "why": "A session is a running instance within an environment. Production work should start its own sessions."
+   },
+   {
+    "t": "Build the test version on Managed Agents and write a separate harness for production use",
+    "ok": false,
+    "why": "Two implementations can drift apart, and the self-hosted environment already covers production."
+   }
+  ],
+  "takeaway": "Agent says what runs; environment says where it runs.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Pin agent version to stage rollout of changes",
+  "difficulty": "medium",
+  "stem": "A claims team updates its Managed Agents system prompt often. Last week an edit reached every new production session at once and caused errors. The team wants new versions tried on a test queue before production uses them. What should they do?",
+  "options": [
+   {
+    "t": "Create production sessions with a pinned agent version and move the pin after testing",
+    "ok": true,
+    "why": "Passing only the agent ID uses the latest version. Pinning lets production stay put while the test queue tries the new one."
+   },
+   {
+    "t": "Keep passing the agent ID as a string and publish prompt edits only late at night",
+    "ok": false,
+    "why": "Every new session would still pick up the latest version, so timing only delays when errors appear."
+   },
+   {
+    "t": "Put the word \"draft\" in the system prompt until the team has finished testing the change",
+    "ok": false,
+    "why": "A label in the prompt does not control which sessions receive the new version."
+   },
+   {
+    "t": "Create a fresh environment for each prompt edit and point the test queue at that new environment",
+    "ok": false,
+    "why": "Environments configure the sandbox. They do not hold or version the agent's system prompt."
+   }
+  ],
+  "takeaway": "Pin the agent version in production and promote it deliberately.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/sessions"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Managed Agents session budget caps runaway spend",
+  "difficulty": "easy",
+  "stem": "A platform offers customers long-running Managed Agents research jobs. Finance requires a hard per-job spending ceiling, enforced by the service even if the company's own client process disconnects. What should the developer use?",
+  "options": [
+   {
+    "t": "A client script that watches the event stream and interrupts the session past a set cost",
+    "ok": false,
+    "why": "The requirement says enforcement must hold even if the client disconnects, which this script cannot do."
+   },
+   {
+    "t": "A budget on the session, set at creation, that pauses it when the cost cap is reached",
+    "ok": true,
+    "why": "The service enforces the ceiling between model requests and idles the session, independent of the client."
+   },
+   {
+    "t": "A system prompt stating the dollar limit so that the agent plans its work around it",
+    "ok": false,
+    "why": "The model cannot enforce its own spend, so this is a hint rather than a ceiling."
+   },
+   {
+    "t": "A workspace-wide monthly alert that emails finance when total API spend grows unusually fast",
+    "ok": false,
+    "why": "An alert is not per job and does not stop anything by itself."
+   }
+  ],
+  "takeaway": "Set a session budget at creation when spend per job must be capped.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/sessions"
+ },
+ {
+  "objective": "1.1",
+  "angle": "MCP toolsets ask for confirmation by default",
+  "difficulty": "hard",
+  "stem": "A nightly Managed Agents job uses the built-in toolset and a read-only, trusted internal MCP server. No one is online at night. The job now stops partway every run, waiting. The agent's tool configuration is shown. What explains it and what is the fix?",
+  "exhibit": {
+   "title": "Agent tools (excerpt)",
+   "lang": "json",
+   "code": "\"tools\": [\n  { \"type\": \"agent_toolset_20260401\" },\n  {\n    \"type\": \"mcp_toolset\",\n    \"mcp_server_name\": \"inventory\"\n  }\n]"
+  },
+  "options": [
+   {
+    "t": "The built-in toolset defaults to ask; set its policy to always_allow for the nightly runs",
+    "ok": false,
+    "why": "The agent toolset already defaults to always_allow, so it is not what pauses the session."
+   },
+   {
+    "t": "The sandbox blocks the server; switch the environment to unrestricted networking for the job",
+    "ok": false,
+    "why": "A blocked host produces an error, not a session waiting for approval, and this widens access needlessly."
+   },
+   {
+    "t": "The MCP toolset defaults to always_ask; set always_allow for this trusted read-only server",
+    "ok": true,
+    "why": "With no policy given, MCP tool calls wait for approval, which nobody provides overnight."
+   },
+   {
+    "t": "The session has no budget, so it pauses for confirmation before each external tool call",
+    "ok": false,
+    "why": "A missing budget does not pause anything. Budgets only stop a session once a set cap is reached."
+   }
+  ],
+  "takeaway": "In Managed Agents, MCP toolsets wait for approval unless you set a policy.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/permission-policies"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Managed subagent delegation is only one level deep",
+  "difficulty": "hard",
+  "stem": "An architect proposes a Managed Agents design using predefined subagents: a coordinator delegates to three regional leads, and each lead delegates to its own two specialist subagents. No dynamic workflows are planned. What should the developer point out?",
+  "options": [
+   {
+    "t": "It works as drawn, provided that each of the leads is given a larger model tier than its specialists",
+    "ok": false,
+    "why": "Model tier does not affect the delegation depth that the platform allows for subagents."
+   },
+   {
+    "t": "Subagents cannot have separate prompts, so the three leads must share one configuration",
+    "ok": false,
+    "why": "Predefined agents use their own model, system prompt and tools, so separate prompts are supported."
+   },
+   {
+    "t": "Delegation is one level deep, so the coordinator must direct the specialists itself",
+    "ok": true,
+    "why": "Subagents cannot delegate further, so the hierarchy has to be flattened or handled another way."
+   },
+   {
+    "t": "It works only when every session in the design shares one budget and one sandbox",
+    "ok": false,
+    "why": "A budget or sandbox setting does not add a second level of subagent delegation."
+   }
+  ],
+  "takeaway": "Design Managed Agents subagent trees as one coordinator and one layer of workers.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Dynamic workflows for large many-piece parallel audits",
+  "difficulty": "medium",
+  "stem": "A Managed Agents job must audit 600 policy documents, have findings cross-checked in a second phase, and let the user keep chatting with the main agent meanwhile. No follow-up questions to individual workers are needed. Which orchestration option fits?",
+  "options": [
+   {
+    "t": "Subagents, with the main agent delegating one document at a time and reading each report itself",
+    "ok": false,
+    "why": "Every report flows through the main agent's context and turns, which is poorly suited to hundreds of pieces."
+   },
+   {
+    "t": "Dynamic workflows, where a program runs many agents in phases in the background",
+    "ok": true,
+    "why": "Workflows pass results between agents programmatically and leave the main thread free to talk with the user."
+   },
+   {
+    "t": "An advisor model that the main agent consults while it reads all the documents on its own",
+    "ok": false,
+    "why": "An advisor gives guidance but does not parallelize the reading or cross-check in a separate phase."
+   },
+   {
+    "t": "A single session with a very long system prompt that lists all 600 documents to be audited",
+    "ok": false,
+    "why": "One context doing all the work is slow and likely to overflow, with no independent cross-check."
+   }
+  ],
+  "takeaway": "Use workflows for many-piece, phased work; use subagents when you need follow-up conversations.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Limited networking without allowed hosts blocks fetches",
+  "difficulty": "medium",
+  "stem": "A Managed Agents research session cannot retrieve any page from the standards body it was built to monitor. It must reach only that site. The environment is shown. What is the appropriate fix?",
+  "exhibit": {
+   "title": "environment.yaml",
+   "lang": "yaml",
+   "code": "name: standards-watch\nconfig:\n  type: cloud\n  networking:\n    type: limited\n    allow_package_managers: true"
+  },
+  "options": [
+   {
+    "t": "Change networking to unrestricted so the agent can reach the site and anything it links to",
+    "ok": false,
+    "why": "This works but opens far more access than the single site the job needs."
+   },
+   {
+    "t": "Add the site's hostname to allowed_hosts and keep the limited networking mode",
+    "ok": true,
+    "why": "With no hosts listed, web fetches return errors. Listing the one host grants exactly the needed access."
+   },
+   {
+    "t": "Set allow_mcp_servers to true so that outbound web requests are permitted by the sandbox",
+    "ok": false,
+    "why": "That flag covers configured MCP server endpoints and adds no hosts for the web tools."
+   },
+   {
+    "t": "Install curl through the packages field and let the agent download the pages with Bash",
+    "ok": false,
+    "why": "Shell commands go through the same network restriction, so the unlisted host would still be refused."
+   }
+  ],
+  "takeaway": "Under limited networking, list each host the agent needs.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/environments"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Server-kept session history versus stateless Messages API",
+  "difficulty": "easy",
+  "stem": "A stakeholder wants users to close their laptops during a two-hour agent task and later see everything that happened and continue the conversation. The team wants to write as little state-management code as possible and has no retention restrictions. Which choice fits best?",
+  "options": [
+   {
+    "t": "The Messages API, which remembers earlier requests for the same API key automatically",
+    "ok": false,
+    "why": "The Messages API is stateless. The application must store and resend the whole history itself."
+   },
+   {
+    "t": "Managed Agents, whose sessions keep the event history and filesystem on the service side",
+    "ok": true,
+    "why": "Sessions run independently of the client and the history can be fetched later, so little state code is needed."
+   },
+   {
+    "t": "A browser-side agent loop that saves the conversation in local storage after every turn",
+    "ok": false,
+    "why": "The work would stop when the laptop closes, and an API key would be exposed in the browser."
+   },
+   {
+    "t": "A server request that holds the HTTP connection open until the two-hour task is finished",
+    "ok": false,
+    "why": "Long-held connections are fragile and still leave history storage and resumption to build."
+   }
+  ],
+  "takeaway": "Managed Agents sessions hold long-running state for you; the Messages API does not.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Shell CI jobs can drive the agent loop headless",
+  "difficulty": "easy",
+  "stem": "A build team maintains its CI jobs as shell scripts and has no Python or TypeScript services. They want a step where Claude investigates a failed build in the checked-out repository and returns a machine-readable result. What is the least-effort choice?",
+  "options": [
+   {
+    "t": "Run claude -p with --output-format json inside the job and parse the result",
+    "ok": true,
+    "why": "Headless mode runs the same agent loop from a script and emits structured output, with no new service."
+   },
+   {
+    "t": "Write a Python service with the Agent SDK and have the CI job call it over HTTP",
+    "ok": false,
+    "why": "This works but adds a language and a service that the shell-based team would need to maintain."
+   },
+   {
+    "t": "Send the build log to one Messages API call with curl and print whatever it replies",
+    "ok": false,
+    "why": "A single call cannot open files or run commands to investigate the repository."
+   },
+   {
+    "t": "Start an interactive Claude Code session on the runner and type the question by hand",
+    "ok": false,
+    "why": "A CI job has no person at the terminal, so an interactive session would hang or be skipped."
+   }
+  ],
+  "takeaway": "From shell scripts, use headless mode to run the agent loop.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Persist structured progress so long tasks survive restarts",
+  "difficulty": "medium",
+  "stem": "A migration agent converts 900 report templates over several days, with restarts after failures and context resets. The run history is shown. What design change addresses the problem?",
+  "exhibit": {
+   "title": "Run history",
+   "lang": "text",
+   "code": "session 1: converted 212, context reset\nsession 2: started at template 1, re-checked 212\nsession 2: converted 140, crashed\nsession 3: started at template 1, re-checked 352"
+  },
+  "options": [
+   {
+    "t": "Keep a progress file of completed and failed templates that each session reads and updates",
+    "ok": true,
+    "why": "State stored outside the context window survives restarts and tells a fresh session exactly where to continue."
+   },
+   {
+    "t": "Use the largest context window available so that a single session can hold the entire migration history",
+    "ok": false,
+    "why": "A bigger window does not survive a crash or restart, and multi-day history would still grow large."
+   },
+   {
+    "t": "Tell each new session in its prompt to guess which templates were probably finished",
+    "ok": false,
+    "why": "Guessing has no reliable basis and risks skipping work or repeating it."
+   },
+   {
+    "t": "Split the templates among 900 subagents that are all started from one long parent session",
+    "ok": false,
+    "why": "The parent session would still be lost on restart, taking the record of finished work with it."
+   }
+  ],
+  "takeaway": "Long-horizon work needs durable progress state outside the conversation.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Capacity planning for one subprocess per SDK session",
+  "difficulty": "medium",
+  "stem": "A developer sized an Agent SDK chat service like a stateless API proxy: one small container meant to hold 300 concurrent sessions. A load test gave the results below. What explains them, and what should change in the design?",
+  "exhibit": {
+   "title": "Load test",
+   "lang": "text",
+   "code": "container: 2 GB, one Node service\nidle memory: 180 MB\n10 sessions: 1.1 GB, 10 claude processes\n18 sessions: OOM kill\nAPI errors during test: none"
+  },
+  "options": [
+   {
+    "t": "The API rate limit is being exceeded, so the service should add retries with backoff",
+    "ok": false,
+    "why": "Rate limits cause 429 errors, not memory exhaustion inside the container."
+   },
+   {
+    "t": "Each session runs its own CLI subprocess, so size and scale containers by concurrent sessions",
+    "ok": true,
+    "why": "Every live session holds a process with its own state, so capacity is bounded by memory per session."
+   },
+   {
+    "t": "Prompt caching stores prefixes in container memory, so the service should disable caching",
+    "ok": false,
+    "why": "Cache entries are held by the API service, not in the application container."
+   },
+   {
+    "t": "Transcripts are held only in memory, so moving them to disk will remove the memory growth",
+    "ok": false,
+    "why": "Transcripts are already written to local disk. The cost is the running process per session."
+   }
+  ],
+  "takeaway": "Plan Agent SDK capacity per running session, not per request.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Subagents should return distilled findings to orchestrator",
+  "difficulty": "medium",
+  "stem": "In a due-diligence system, an orchestrator sends five subagents to read contract folders. Each returns the full text of every relevant document. The orchestrator now runs out of context before it can write the summary. What is the best change?",
+  "options": [
+   {
+    "t": "Define a compact report format: findings, clause references and confidence, not full text",
+    "ok": true,
+    "why": "The point of isolation is that heavy reading stays in the subagent. References allow targeted rereading later."
+   },
+   {
+    "t": "Run the five subagents one after another so that their documents arrive at different times",
+    "ok": false,
+    "why": "Order does not change the total volume that accumulates in the orchestrator's context."
+   },
+   {
+    "t": "Drop the subagents and let the orchestrator read all of the contract folders by itself",
+    "ok": false,
+    "why": "That places even more raw material in one context and loses the parallelism."
+   },
+   {
+    "t": "Cut off each subagent's returned text at a fixed character count before the orchestrator sees it",
+    "ok": false,
+    "why": "Blind truncation can remove the most important findings, which may sit anywhere in the text."
+   }
+  ],
+  "takeaway": "Specify what subagents return so that only conclusions and pointers reach the lead.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Fresh-context verifier catches author's blind spots",
+  "difficulty": "medium",
+  "stem": "An agent writes infrastructure changes and then reviews them in the same session. It usually approves its own work, including mistakes that stem from a wrong assumption made early on. Human reviewers have limited time. Which addition is most likely to help?",
+  "options": [
+   {
+    "t": "A second review request appended to the same session, asking the agent to double-check",
+    "ok": false,
+    "why": "The early wrong assumption is still in context, so the same reasoning is likely to repeat."
+   },
+   {
+    "t": "A reviewer subagent with the requirements and the diff but not the author's reasoning",
+    "ok": true,
+    "why": "A clean context judges the change against requirements without inheriting the author's assumption."
+   },
+   {
+    "t": "A forked session that copies the author's full history and then reviews the same change",
+    "ok": false,
+    "why": "A fork carries over everything, including the mistaken assumption the review needs to escape."
+   },
+   {
+    "t": "A shorter review checklist placed at the start of the author's original system prompt",
+    "ok": false,
+    "why": "A checklist helps a little, but the author still reviews with its own framing of the problem."
+   }
+  ],
+  "takeaway": "Independent review works best from a context that did not produce the work.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Audit needs a recorded trail of agent actions",
+  "difficulty": "medium",
+  "stem": "A bank approves a self-hosted agent for account-research tasks if auditors can later reconstruct exactly which systems it queried, with what inputs, and when. A developer proposes asking the agent to end each answer with a summary of its steps. What is the better design?",
+  "options": [
+   {
+    "t": "Have the harness record every tool call, input, result and time to append-only storage",
+    "ok": true,
+    "why": "Logging at execution time captures what actually happened, independent of the model's memory or wording."
+   },
+   {
+    "t": "Have the agent write its own step summary, then have a second model check that it sounds complete",
+    "ok": false,
+    "why": "Neither model output is evidence of what was executed, and both can omit or misstate calls."
+   },
+   {
+    "t": "Keep only the final answers and rerun the agent whenever an auditor asks about one",
+    "ok": false,
+    "why": "A rerun can take a different path and see changed data, so it cannot reconstruct the original."
+   },
+   {
+    "t": "Raise the effort level so that the agent's reasoning describes the queries in more detail",
+    "ok": false,
+    "why": "Reasoning text is not a reliable or complete record of the calls that were made."
+   }
+  ],
+  "takeaway": "Build audit evidence in the harness, not from the model's self-report.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Background workers keep interactive lead responsive",
+  "difficulty": "easy",
+  "stem": "In an analyst tool, the user asks for a report that takes a subagent ten minutes to research. The user wants to keep asking the main agent quick questions meanwhile. The quick questions do not depend on the report. How should the delegation run?",
+  "options": [
+   {
+    "t": "In the background, with the report delivered to the main agent in a later turn",
+    "ok": true,
+    "why": "Nothing the user asks next needs the report, so the lead should stay free and handle it when it arrives."
+   },
+   {
+    "t": "In the foreground, so that the main agent waits and returns the finished report first",
+    "ok": false,
+    "why": "Waiting blocks the quick questions for ten minutes, against the stated need."
+   },
+   {
+    "t": "Inside the main agent itself, with each quick question answered between research steps",
+    "ok": false,
+    "why": "Research output would fill the main context and the two activities would compete in one loop."
+   },
+   {
+    "t": "Through the Message Batches API, with the user checking back for results the next day",
+    "ok": false,
+    "why": "A batch request cannot run the multi-step research loop and may take far longer than needed."
+   }
+  ],
+  "takeaway": "Delegate in the background when the lead does not need the result to proceed.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Deterministic aggregation belongs in code, not orchestrator",
+  "difficulty": "medium",
+  "stem": "A pipeline has 50 parallel calls that each return a JSON count of defects found in one batch of photos' text reports. An orchestrator model then adds the counts and ranks factories. Totals are sometimes wrong. What is the best change?",
+  "options": [
+   {
+    "t": "Parse the JSON results and compute totals and rankings in ordinary program code",
+    "ok": true,
+    "why": "Summing and sorting are exact operations that need no judgment, so code removes the error source and its cost."
+   },
+   {
+    "t": "Ask the orchestrator model to show each addition step before it states the factory totals",
+    "ok": false,
+    "why": "Shown work may reduce errors but does not make arithmetic over many items reliable."
+   },
+   {
+    "t": "Add a second orchestrator that recomputes the totals and reports any differences it finds",
+    "ok": false,
+    "why": "This doubles model cost and leaves open which of the two totals is correct."
+   },
+   {
+    "t": "Reduce the number of parallel calls by putting more reports into each of the requests",
+    "ok": false,
+    "why": "Fewer, larger calls may lower extraction quality and the model would still do the sum."
+   }
+  ],
+  "takeaway": "Use models for judgment and code for arithmetic, sorting and joining.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Good subagent boundaries: isolated context and self-contained output",
+  "difficulty": "medium",
+  "stem": "A developer is deciding which parts of a support-engineering agent to move into subagents. Which two parts are the strongest candidates? (Select TWO.)",
+  "options": [
+   {
+    "t": "Searching thousands of log lines when only a short finding matters afterward",
+    "ok": true,
+    "why": "Heavy intermediate output stays in the subagent's context and only the conclusion returns."
+   },
+   {
+    "t": "Checking three independent services for the same symptom at the same time",
+    "ok": true,
+    "why": "Independent checks can run in parallel without needing each other's results."
+   },
+   {
+    "t": "Editing the next line of a fix that depends on the discussion so far",
+    "ok": false,
+    "why": "It needs the conversation history that a fresh subagent would not receive."
+   },
+   {
+    "t": "Asking the user a clarifying question in the middle of the main conversation",
+    "ok": false,
+    "why": "This is part of the main interaction and has no separable, heavy work to isolate."
+   },
+   {
+    "t": "Restating the previous answer to the user in a friendlier tone",
+    "ok": false,
+    "why": "It is trivial and depends entirely on context the main agent already holds."
+   }
+  ],
+  "takeaway": "Delegate work that is bulky or independent and can report back briefly.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Responsibilities that stay with a custom Messages API harness",
+  "difficulty": "medium",
+  "stem": "A team decides to build its own agent harness on the Messages API with client-side tools, instead of adopting a managed runtime. Which two responsibilities must their code take on? (Select TWO.)",
+  "options": [
+   {
+    "t": "Executing requested tool calls and sending the results back in the next request",
+    "ok": true,
+    "why": "For client tools the model only asks. The application runs the operation and returns a tool_result."
+   },
+   {
+    "t": "Storing the conversation history and resending it with each model request",
+    "ok": true,
+    "why": "The Messages API is stateless, so the harness owns the history."
+   },
+   {
+    "t": "Generating the tool arguments from the user's request before the model is called",
+    "ok": false,
+    "why": "The model produces the arguments in its tool_use blocks, guided by the schema."
+   },
+   {
+    "t": "Hosting the model weights and scheduling inference on its own accelerators",
+    "ok": false,
+    "why": "A custom harness still calls the hosted model through the API."
+   },
+   {
+    "t": "Counting every token locally because responses do not report any usage",
+    "ok": false,
+    "why": "Responses include usage fields, so local counting is not required for this."
+   }
+  ],
+  "takeaway": "With your own harness, you own tool execution and conversation state.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Resume failed workflow from last completed step",
+  "difficulty": "easy",
+  "stem": "A six-step document workflow calls Claude at each step. When step five fails on a transient error, the whole run restarts, repeating four expensive steps and sometimes producing different intermediate results. What design change is best?",
+  "options": [
+   {
+    "t": "Save each step's output durably and resume from the first step that has not completed",
+    "ok": true,
+    "why": "Checkpointing avoids repeated cost and keeps earlier results stable while the failed step is retried."
+   },
+   {
+    "t": "Combine the six steps into one large request so there is only one place that can fail",
+    "ok": false,
+    "why": "A failure would then repeat all of the work, and intermediate checks would be lost."
+   },
+   {
+    "t": "Replace the workflow with an agent that decides for itself when to start over again",
+    "ok": false,
+    "why": "The steps are fixed. An agent adds unpredictability without saving completed work."
+   },
+   {
+    "t": "Retry the entire run with exponential backoff until all six steps succeed in one pass",
+    "ok": false,
+    "why": "Backoff spaces retries but still pays repeatedly for steps that already succeeded."
+   }
+  ],
+  "takeaway": "Persist step outputs so that a retry repeats only what failed.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Orchestrator retries need idempotent side effects",
+  "difficulty": "hard",
+  "stem": "An orchestrator reruns a worker whenever the worker times out. A worker that sends onboarding emails sometimes times out after sending, so new hires receive duplicates. The logs confirm the email service accepted the first call. What is the most reliable fix?",
+  "exhibit": {
+   "title": "Orchestrator log",
+   "lang": "text",
+   "code": "09:00:02 worker-3 send_email(hire=881) -> accepted\n09:00:32 worker-3 timeout (no final report)\n09:00:33 orchestrator: retry worker-3\n09:00:41 worker-3 send_email(hire=881) -> accepted"
+  },
+  "options": [
+   {
+    "t": "Make the send tool idempotent with a key per hire and message, checked before sending",
+    "ok": true,
+    "why": "The tool itself then ignores a repeat, so any retry at any layer is safe."
+   },
+   {
+    "t": "Tell the worker in its prompt to remember whether it has already sent each of the emails",
+    "ok": false,
+    "why": "A rerun worker starts with a fresh context and cannot remember the earlier attempt."
+   },
+   {
+    "t": "Double the worker timeout so that slow runs have time to return their final report",
+    "ok": false,
+    "why": "This reduces how often it happens but a timeout after sending can still occur."
+   },
+   {
+    "t": "Stop retrying any worker, and have staff rerun failed onboarding tasks by hand",
+    "ok": false,
+    "why": "It gives up automated recovery, and a manual rerun can duplicate the email just the same."
+   }
+  ],
+  "takeaway": "Any action an orchestrator may retry should be safe to repeat.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Code-defined workflow with one model routing decision",
+  "difficulty": "hard",
+  "stem": "A benefits office processes requests through a regulated sequence: log, verify identity, assess, notify. Only \"assess\" needs judgment, and which of three assessment guides applies depends on the free-text request. Regulators require the outer sequence to be fixed. What design fits?",
+  "options": [
+   {
+    "t": "Code runs the sequence; within assess, a classification call selects the guide to apply",
+    "ok": true,
+    "why": "The regulated order is guaranteed by code, and model judgment is confined to the step that needs it."
+   },
+   {
+    "t": "An agent runs the whole process with four tools and a rule about their required order",
+    "ok": false,
+    "why": "The sequence would depend on model compliance, which cannot satisfy a fixed-order requirement."
+   },
+   {
+    "t": "An orchestrator decides on each request which of the four stages to run and in what order",
+    "ok": false,
+    "why": "Choosing stages and order per request is exactly what the regulation forbids."
+   },
+   {
+    "t": "Code runs the sequence and applies all three assessment guides to every request at once",
+    "ok": false,
+    "why": "Mixing irrelevant guides invites conflicting judgments, when choosing the right one is straightforward."
+   }
+  ],
+  "takeaway": "Fix the regulated skeleton in code and let the model decide only inside a step.",
+  "source": "Exam guide"
+ }
+]

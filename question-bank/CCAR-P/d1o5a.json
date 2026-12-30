@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "1.5",
+  "angle": "Rank competing features against the stated value pillar",
+  "difficulty": "easy",
+  "stem": "A claims department's funded goal is to cut adjuster hours per claim, with model spend under $5,000 a month. Four features are proposed, each fitting the budget. Time studies show adjusters spend most of each claim reading attachments. Which feature should go first?",
+  "options": [
+   {
+    "t": "Summarize claim attachments with page references that the adjuster can quickly check",
+    "ok": true,
+    "why": "It targets the step where the hours go, and page references let adjusters verify quickly, which directly serves the funded measure."
+   },
+   {
+    "t": "Add a friendly chat assistant that answers policyholders' general questions",
+    "ok": false,
+    "why": "This may help customer experience, but the funded goal is adjuster hours and the time study does not point to general questions."
+   },
+   {
+    "t": "Generate a weekly trend report on claim types for the department's leadership",
+    "ok": false,
+    "why": "Leadership insight can be useful, yet it removes almost no time from the work of handling an individual claim."
+   },
+   {
+    "t": "Rewrite adjusters' closing letters so that their tone is warmer and more consistent",
+    "ok": false,
+    "why": "This improves quality of letters. Letters are not where the study shows most of the handling time being spent."
+   }
+  ],
+  "takeaway": "Pick the feature that moves the funded measure where the time or money actually goes.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Latency SLA rules out synchronous second review pass",
+  "difficulty": "medium",
+  "stem": "A checkout fraud explainer must respond within 3 seconds at p95. A proposed self-review pass would catch some wording errors in the explanations, which are also read later by analysts. Based on the measurements, which design gives the most value within the SLA?",
+  "exhibit": {
+   "title": "Load test, p95",
+   "lang": "text",
+   "code": "design                      p95    wording errors\ngenerate only               2.1 s  4.0%\ngenerate + review (inline)  4.3 s  1.5%\nSLA                         3.0 s  -"
+  },
+  "options": [
+   {
+    "t": "Return the first draft inline and run the review afterwards on the stored copy analysts read",
+    "ok": true,
+    "why": "Customers get a reply in 2.1 seconds, within the SLA, and analysts still benefit from the corrected text where timing does not matter."
+   },
+   {
+    "t": "Keep the review inline and ask the business to accept 4.3 seconds because errors fall by more than half",
+    "ok": false,
+    "why": "The 3 second limit is stated as a requirement. A quality gain does not permit breaking it when another design keeps it."
+   },
+   {
+    "t": "Drop the review pass altogether, since any design that adds a model call cannot meet the limit",
+    "ok": false,
+    "why": "This meets the SLA but discards value that could be captured off the request path for analysts."
+   },
+   {
+    "t": "Keep the review inline and stop it at 3 seconds, returning whatever text is complete then",
+    "ok": false,
+    "why": "A cut-off review can return truncated or half-revised text, which is worse for customers than the first draft."
+   }
+  ],
+  "takeaway": "Move value that is not time-critical off the path the SLA measures.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Compare cost per resolved task including failure handling",
+  "difficulty": "medium",
+  "stem": "A service desk must choose a configuration for password and access tickets. Each unresolved ticket goes to a technician at a cost of $4. Using the pilot data, which configuration minimizes total cost per ticket?",
+  "exhibit": {
+   "title": "Pilot results",
+   "lang": "text",
+   "code": "config   model cost/ticket   resolved without technician\nA        $0.02               50%\nB        $0.10               90%\nC        $0.30               92%\nD        $0.01               30%"
+  },
+  "options": [
+   {
+    "t": "Configuration B, at about $0.50 per ticket once technician handoffs are counted in the total",
+    "ok": true,
+    "why": "B costs 0.10 plus 10% of $4, or $0.50. That is below C at $0.62, A at $2.02 and D at $2.81."
+   },
+   {
+    "t": "Configuration A, because its model cost is a fifth of B's and it resolves half the tickets",
+    "ok": false,
+    "why": "Half the tickets then need a technician, giving about $2.02 each. The model saving is tiny next to that."
+   },
+   {
+    "t": "Configuration C, because it resolves the most tickets and so avoids the most technician work",
+    "ok": false,
+    "why": "C avoids 2% more handoffs than B, worth $0.08, but costs $0.20 more per ticket in model spend."
+   },
+   {
+    "t": "Configuration D, because at high ticket volumes the lowest model price dominates the bill",
+    "ok": false,
+    "why": "With 70% handed off, D costs about $2.81 per ticket. Technician time dominates, at any volume."
+   }
+  ],
+  "takeaway": "Optimize cost per completed outcome, not the price of the model call.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Deferred processing meets cost ceiling for overnight work",
+  "difficulty": "easy",
+  "stem": "A bank enriches 2 million transaction descriptions a day. The input file is ready at 6 a.m., and results are needed by 9 a.m. the following day. The current real-time design exceeds the monthly cost ceiling by 30%. What should the architect propose?",
+  "options": [
+   {
+    "t": "Submit the work through Message Batches and keep the same model and prompt",
+    "ok": true,
+    "why": "Batches cost 50% less and expire at 24 hours, inside the 27-hour window, so the ceiling is met without changing quality."
+   },
+   {
+    "t": "Move to the smallest model tier and keep sending each request in real time",
+    "ok": false,
+    "why": "This may meet the budget but puts quality at risk, while the deadline allows a discount that leaves the model unchanged."
+   },
+   {
+    "t": "Process only a sampled 70% of transactions so that spend falls by the needed 30%",
+    "ok": false,
+    "why": "This meets the ceiling by failing the business need, since 600,000 transactions a night would be left unenriched."
+   },
+   {
+    "t": "Send the same real-time requests with higher concurrency so the job ends sooner",
+    "ok": false,
+    "why": "Finishing sooner changes nothing about token prices. The bill would remain 30% over the ceiling."
+   }
+  ],
+  "takeaway": "When a deadline comfortably exceeds batch limits, batch pricing is free savings.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Establish a baseline before promising business impact",
+  "difficulty": "easy",
+  "stem": "An executive asks an architect to build a Claude drafting assistant and report in three months that it \"raised proposal team productivity by 30%.\" Nobody currently records how long proposals take or how often they are reworked. Which two actions would make that claim testable? (Select TWO.)",
+  "options": [
+   {
+    "t": "Measure current drafting time and rework on a sample before the assistant is introduced",
+    "ok": true,
+    "why": "Any claim of improvement needs a before value. Capturing it now, on a defined sample, is cheap and cannot be reconstructed later."
+   },
+   {
+    "t": "Agree now how productivity is defined and compared, such as hours per accepted proposal",
+    "ok": true,
+    "why": "A fixed definition and comparison method stops the 30% from being argued or redefined after results arrive."
+   },
+   {
+    "t": "Build the assistant first and ask the team at the end how much time they think it saved",
+    "ok": false,
+    "why": "Recollected estimates are unreliable and tend to favor the new tool, so the 30% claim could not be defended."
+   },
+   {
+    "t": "Log tokens and requests per user from day one and report their growth as productivity",
+    "ok": false,
+    "why": "Usage shows adoption, not whether proposals are produced faster or with less rework."
+   },
+   {
+    "t": "Run a model benchmark on proposal writing and convert its score into an expected gain",
+    "ok": false,
+    "why": "A benchmark score says nothing about this team's process, its bottlenecks or its current speed."
+   }
+  ],
+  "takeaway": "No agreed measure and baseline, no verifiable outcome.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Simple rule-based feature belongs in code, not model",
+  "difficulty": "easy",
+  "stem": "A utility's roadmap includes using Claude to flag invoices over $10,000 that lack a purchase order number. Both fields are structured columns in the billing database. The stated priority is lowest solution cost with full accuracy. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Implement the check as a database query or code rule, and keep the model out of this step",
+    "ok": true,
+    "why": "The condition is exact and on structured fields, so code is cheaper, faster, auditable and fully accurate."
+   },
+   {
+    "t": "Use the smallest model tier with a short prompt so that each check costs very little",
+    "ok": false,
+    "why": "Even a cheap call costs more than a query and can be wrong, on a rule that needs no language understanding."
+   },
+   {
+    "t": "Use a model with structured outputs so that every flag is returned as a valid boolean",
+    "ok": false,
+    "why": "A valid shape does not make the answer correct, and the comparison requires no model at all."
+   },
+   {
+    "t": "Use a model for the check and add a code rule afterwards to verify its every answer",
+    "ok": false,
+    "why": "If code verifies every answer, the code already solves the task and the model call adds only cost."
+   }
+  ],
+  "takeaway": "Do not pay a model to evaluate a rule that code can state exactly.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Human review cost dominates, so target escalation rate",
+  "difficulty": "medium",
+  "stem": "A loan operation handles 10,000 files a month. Model cost is $0.05 a file. Of all files, 40% go to a human reviewer at $3 each. One proposal cuts model cost by 80%. Another keeps model cost and reduces escalations to 25% at equal accuracy. Which assessment is correct?",
+  "options": [
+   {
+    "t": "Fund the escalation change, which saves about $4,500 a month against about $400",
+    "ok": true,
+    "why": "Review is $12,000 of the $12,500 monthly cost. Cutting 15 points of escalation removes 1,500 reviews at $3 each."
+   },
+   {
+    "t": "Fund the cheaper model, since an 80% reduction is far larger than a 15 point one",
+    "ok": false,
+    "why": "The 80% applies to only $500 of model spend, giving $400. Percentages of different bases cannot be compared directly."
+   },
+   {
+    "t": "Fund neither, since both savings are small next to the value of the loans processed",
+    "ok": false,
+    "why": "The escalation change saves about $54,000 a year at equal accuracy. Loan value is no reason to ignore it."
+   },
+   {
+    "t": "Fund the cheaper model first, since it also lowers the number of files sent to humans",
+    "ok": false,
+    "why": "The proposal states only a cost cut. Nothing shows fewer escalations, and a weaker model could raise them."
+   }
+  ],
+  "takeaway": "Find where the money is before choosing what to optimize, and include human labor.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Choose best option that satisfies every hard ceiling",
+  "difficulty": "medium",
+  "stem": "A hotel chain wants the highest booking conversion from its assistant. Hard limits are p95 latency of 5 seconds and $8,000 monthly spend. The A/B results are shown. Which design should ship?",
+  "exhibit": {
+   "title": "A/B results",
+   "lang": "text",
+   "code": "design          conversion  p95    monthly cost\nbase            3.1%        2.0 s  $3,000\n+ live pricing  3.9%        4.2 s  $6,500\n+ multi-agent   4.3%        9.5 s  $7,800\n+ top tier      4.0%        4.6 s  $14,000"
+  },
+  "options": [
+   {
+    "t": "The live pricing design, which lifts conversion while staying inside both hard limits",
+    "ok": true,
+    "why": "At 4.2 seconds and $6,500 it meets both ceilings and has the best conversion among designs that do."
+   },
+   {
+    "t": "The multi-agent design, which has the highest conversion and also stays under budget",
+    "ok": false,
+    "why": "Its cost fits, but 9.5 seconds breaks the hard latency limit, so its conversion figure cannot be counted."
+   },
+   {
+    "t": "The top tier design, which meets latency and converts better than live pricing does",
+    "ok": false,
+    "why": "It gains 0.1 point but costs $14,000, far over the $8,000 ceiling."
+   },
+   {
+    "t": "The base design, which leaves the largest margin under both of the stated limits",
+    "ok": false,
+    "why": "Margin under a ceiling is not the goal. It gives up 0.8 points of conversion that an allowed design delivers."
+   }
+  ],
+  "takeaway": "Filter by hard constraints first, then maximize the outcome among what remains.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Cascade cheap model with verifiable escalation to meet budget",
+  "difficulty": "hard",
+  "stem": "A platform extracts fields from 1 million documents monthly under a $5,000 ceiling. A small tier costs $0.001 per document and passes a deterministic validation on 80%. A large tier costs $0.012 and meets the accuracy target. The small tier's validated outputs also meet it. Which design is best?",
+  "options": [
+   {
+    "t": "Run the small tier first and rerun only validation failures on the large tier, about $3,400",
+    "ok": true,
+    "why": "Cost is $1,000 plus 200,000 reruns at $0.012. Validated outputs and large-tier reruns both meet the accuracy target."
+   },
+   {
+    "t": "Run the large tier on all documents, about $12,000, because accuracy is the point of extraction",
+    "ok": false,
+    "why": "It meets accuracy but is more than twice the ceiling, while the cascade reaches the same target for much less."
+   },
+   {
+    "t": "Run the small tier on all documents, about $1,000, and accept the failures as they are",
+    "ok": false,
+    "why": "This leaves 200,000 documents failing validation each month, so the accuracy target is not met."
+   },
+   {
+    "t": "Send a random 20% of documents to the large tier and the rest to the small tier, about $3,200",
+    "ok": false,
+    "why": "Random routing ignores which documents fail, so most failing documents stay on the small tier."
+   }
+  ],
+  "takeaway": "Escalation pays when a cheap, reliable check tells you which cases need the expensive path.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "objective": "1.5",
+  "angle": "Skip optimization whose payback exceeds its value",
+  "difficulty": "medium",
+  "stem": "An internal legal Q&A tool costs $90 a month in tokens and meets its quality and latency targets. An engineer proposes two weeks of work, about $8,000, to add model routing that would save $30 a month. What should the architect decide?",
+  "options": [
+   {
+    "t": "Decline the routing work and revisit it if usage or cost grows substantially",
+    "ok": true,
+    "why": "Payback would take over twenty years, and nothing else is failing, so the engineering time is worth more elsewhere."
+   },
+   {
+    "t": "Approve the routing work, since a one-third reduction in token spend is significant",
+    "ok": false,
+    "why": "A third of a very small bill is $360 a year, against an $8,000 cost plus ongoing maintenance of the router."
+   },
+   {
+    "t": "Approve a smaller version that routes only the longest questions to a cheaper tier",
+    "ok": false,
+    "why": "Even a partial build costs engineering time and adds complexity to save less than the already tiny $30."
+   },
+   {
+    "t": "Replace the model with the cheapest tier at once, which needs far less engineering",
+    "ok": false,
+    "why": "The tool meets its targets today. Switching without evaluation risks quality to save a negligible sum."
+   }
+  ],
+  "takeaway": "Count engineering and maintenance cost, not only the token saving.",
+  "source": "Exam guide"
+ }
+]

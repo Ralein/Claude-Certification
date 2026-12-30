@@ -1,0 +1,717 @@
+[
+ {
+  "objective": "1.2",
+  "angle": "Injected email can drive send and read tools",
+  "difficulty": "medium",
+  "stem": "A broker's agent reads inbound customer emails, looks up accounts in the CRM, and sends replies on its own. Anyone on the internet can email the inbox. The design review says the system prompt tells Claude to ignore instructions inside emails. Which trust condition is most likely to break the system?",
+  "options": [
+   {
+    "t": "A crafted email steers the agent to read other accounts and send that data out",
+    "ok": true,
+    "why": "Untrusted text, broad read access and an outbound channel together allow exfiltration; a prompt instruction cannot be relied on to stop it."
+   },
+   {
+    "t": "A customer writes in another language and receives a reply that is less accurate",
+    "ok": false,
+    "why": "This is a quality problem that evaluation can find, and it does not let an outsider reach other customers' data."
+   },
+   {
+    "t": "A very long email thread fills the context window and the reply gets cut off",
+    "ok": false,
+    "why": "A truncated reply is a reliability issue with a simple guard, far less severe than leaking account data."
+   },
+   {
+    "t": "Two emails from one customer arrive together and receive two separate replies",
+    "ok": false,
+    "why": "Duplicate replies are annoying and fixable, but no untrusted party gains any new access from them."
+   }
+  ],
+  "takeaway": "Untrusted input plus private data plus an outbound action is where an agent fails first.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Immediate retries without jitter amplify overload",
+  "difficulty": "medium",
+  "stem": "A news app's design sends every reader question straight to Claude, and traffic triples within seconds during breaking news. The client code below runs on each web server. What happens first under that spike, and what should change?",
+  "options": [
+   {
+    "t": "Context grows too large, so trim articles before each request to the model",
+    "ok": false,
+    "why": "A traffic spike raises request volume, not the size of each request, so trimming does not address it."
+   },
+   {
+    "t": "Retries multiply the load, so back off with jitter and limit admission",
+    "ok": true,
+    "why": "Immediate retries synchronize and multiply rejected traffic. Backoff, jitter and queuing or shedding keep demand near what can be served."
+   },
+   {
+    "t": "Answers become wrong, so route breaking-news questions to a larger tier",
+    "ok": false,
+    "why": "The design fails on capacity before quality, and a larger tier does nothing for rejected or repeated calls."
+   },
+   {
+    "t": "Servers run out of keys, so issue each web server its own API key",
+    "ok": false,
+    "why": "Rate limits apply to the organization and workspace, so extra keys do not add capacity."
+   }
+  ],
+  "takeaway": "Under load, retries need backoff, jitter and a cap, or they make the overload worse.",
+  "source": "https://platform.claude.com/docs/en/api/errors",
+  "exhibit": {
+   "title": "Client wrapper",
+   "lang": "python",
+   "code": "for attempt in range(10):\n    resp = call_claude(question)\n    if resp.status not in (429, 529):\n        return resp\n    # try again right away"
+  }
+ },
+ {
+  "objective": "1.2",
+  "angle": "Unbounded history fails in long sessions",
+  "difficulty": "easy",
+  "stem": "A tutoring product sends the entire conversation, including every uploaded worksheet, with each new turn. Sessions lasted five turns in the pilot and worked well. The new school contract expects sessions that run all afternoon with hundreds of turns. What fails first?",
+  "options": [
+   {
+    "t": "Request count limits, because students send many short messages in a session",
+    "ok": false,
+    "why": "Turn frequency is set by human typing, while the size of each request grows with every exchange."
+   },
+   {
+    "t": "The login system, because sessions stay open for much longer than in the pilot",
+    "ok": false,
+    "why": "Session length in authentication is easy to configure and is not suggested by anything in the design."
+   },
+   {
+    "t": "Context size and cost grow each turn until requests exceed the window",
+    "ok": true,
+    "why": "The API is stateless, so the full history is resent. Without trimming, clearing or compaction, long sessions overflow."
+   },
+   {
+    "t": "Answer variety, because the model repeats phrases it has used before",
+    "ok": false,
+    "why": "Repetition is a possible quality annoyance but it does not stop sessions from working."
+   }
+  ],
+  "takeaway": "A design tested on short chats needs a context management plan before long sessions.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Unchecked stop reason passes truncated output downstream",
+  "difficulty": "medium",
+  "stem": "A contracts pipeline asks Claude for a list of all obligations in an agreement and writes the result to a tracking system. Large agreements sometimes arrive with the later obligations missing, and no error is raised. What is the architectural defect?",
+  "options": [
+   {
+    "t": "The pipeline stores each result without ever checking why the response stopped",
+    "ok": true,
+    "why": "A max_tokens stop means the list is incomplete. Processing must detect it and continue, split or raise the limit."
+   },
+   {
+    "t": "The pipeline uses one call where a separate agent should own each clause",
+    "ok": false,
+    "why": "A multi-agent design is far heavier and unnecessary, since the failure is an unhandled limit."
+   },
+   {
+    "t": "The model skims very long agreements under load, so a larger and more capable tier should be used instead",
+    "ok": false,
+    "why": "The missing items are at the end with a modest limit, which points to truncation rather than skimming."
+   },
+   {
+    "t": "The tracking system accepts free text, so it should require typed fields",
+    "ok": false,
+    "why": "Typed fields check each entry's format but cannot reveal that whole entries never arrived."
+   }
+  ],
+  "takeaway": "Treat stop_reason as part of the output contract and handle truncation explicitly.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+  "exhibit": {
+   "title": "One affected call",
+   "lang": "json",
+   "code": "{\n \"max_tokens\": 2048,\n \"stop_reason\": \"max_tokens\",\n \"usage\": {\"input_tokens\": 61000,\n           \"output_tokens\": 2048},\n \"saved_to_tracker\": true\n}"
+  }
+ },
+ {
+  "objective": "1.2",
+  "angle": "Model upgrades need pinned versions and evaluations",
+  "difficulty": "medium",
+  "stem": "A public agency's design calls Claude from nine workflows. The model ID is typed into each workflow's code, and upgrades are checked by a few people trying some prompts. Policy requires that a model change never silently alters decisions. What should the architect require?",
+  "options": [
+   {
+    "t": "Pick the most capable model once and do not upgrade it while the system runs",
+    "ok": false,
+    "why": "Models are eventually retired, so refusing to upgrade only delays an untested forced migration."
+   },
+   {
+    "t": "Set the model in one configuration and gate every change to it on an evaluation suite",
+    "ok": true,
+    "why": "One configured ID makes changes controlled and reversible, and evaluations show behavior differences before they reach decisions."
+   },
+   {
+    "t": "Ask each workflow owner to read the published release notes carefully before upgrading their code",
+    "ok": false,
+    "why": "Release notes cannot predict how behavior changes on the agency's own cases."
+   },
+   {
+    "t": "Always request the newest model so improvements arrive without code work",
+    "ok": false,
+    "why": "Automatic movement to new models is exactly the silent behavior change the policy forbids."
+   }
+  ],
+  "takeaway": "Configure the model version centrally and promote changes only through evaluations.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Large tool catalog strains context and selection",
+  "difficulty": "medium",
+  "stem": "An operations assistant connects to eight MCP servers, and every request loads all tool definitions. The roadmap adds ten more servers. Traces already show long prompts before the user says anything and occasional wrong tool picks among similar names. What should the architect change?",
+  "options": [
+   {
+    "t": "Raise max_tokens so the model has room to consider each of the tools",
+    "ok": false,
+    "why": "max_tokens limits output, not the space taken by tool definitions or the difficulty of choosing."
+   },
+   {
+    "t": "Defer tool definitions and discover them on demand with tool search",
+    "ok": true,
+    "why": "Loading only relevant definitions cuts context sharply and keeps selection workable as the catalog grows."
+   },
+   {
+    "t": "Add a system prompt paragraph listing which of the tools to prefer",
+    "ok": false,
+    "why": "This adds more text to an already heavy prompt and becomes harder to maintain with each server."
+   },
+   {
+    "t": "Fine-tune the descriptions so that every tool has an identical short form",
+    "ok": false,
+    "why": "Forcing every description into one uniform short form makes similar tools even harder to tell apart."
+   }
+  ],
+  "takeaway": "As tool catalogs grow, load definitions on demand rather than all at once.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Model outputs fed into knowledge base self-reinforce",
+  "difficulty": "hard",
+  "stem": "A support design adds every Claude answer that a customer did not rate negatively to the knowledge base used for retrieval. Most customers never rate. The goal is a knowledge base that stays accurate as it grows. Where does this design fail?",
+  "options": [
+   {
+    "t": "The knowledge base will grow too large for retrieval to run quickly",
+    "ok": false,
+    "why": "Index size is manageable with ordinary scaling and is not what threatens accuracy first."
+   },
+   {
+    "t": "Silence is treated as approval, so wrong answers become sources for later answers",
+    "ok": true,
+    "why": "Unrated answers are unverified. Feeding them back lets mistakes be retrieved, repeated and appear authoritative."
+   },
+   {
+    "t": "Customers may rate some answers negatively for reasons that have nothing to do with their accuracy",
+    "ok": false,
+    "why": "Excluding some good answers loses a little content but does not pollute the knowledge base."
+   },
+   {
+    "t": "Answers are longer than source articles, so retrieval returns fewer results",
+    "ok": false,
+    "why": "Length can be handled by chunking and does not decide whether stored content is true."
+   }
+  ],
+  "takeaway": "Only verified content should flow from the feedback loop into the sources of truth.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Index refresh schedule violates freshness requirement",
+  "difficulty": "easy",
+  "stem": "A retailer requires that a changed return policy appear in assistant answers within one hour. The design loads policy pages into a search index with a job that runs each Sunday night, and Claude answers only from retrieved passages. Which change meets the requirement?",
+  "options": [
+   {
+    "t": "Tell Claude in the system prompt to prefer the most recent version of any policy that it knows about",
+    "ok": false,
+    "why": "Claude answers from retrieved passages, so it cannot prefer text that is not in the index."
+   },
+   {
+    "t": "Retrieve many more passages per question so that newer content is included",
+    "ok": false,
+    "why": "New content is not in the index until Sunday, however many passages are requested."
+   },
+   {
+    "t": "Reindex each page as soon as it is published, and remove the old version",
+    "ok": true,
+    "why": "Event-driven updates bring the index current within the hour and prevent old passages from competing."
+   },
+   {
+    "t": "Run the full indexing job every night instead of once at the end of a week",
+    "ok": false,
+    "why": "A nightly job can still lag by almost a day, far beyond the one-hour requirement."
+   }
+  ],
+  "takeaway": "Set the data pipeline's update trigger from the freshness requirement.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Legacy database is the first bottleneck",
+  "difficulty": "hard",
+  "stem": "A logistics agent will serve 200 concurrent dispatchers. The pilot with five users worked well. Based on the trace of a typical request, which component is likely to fail first at full load?",
+  "exhibit": {
+   "title": "Typical request trace",
+   "lang": "text",
+   "code": "model turns:           3\ntool calls:            12 get_shipment() in parallel\nget_shipment backend:  legacy DB, 40 max connections\n                       avg query time 1.5 s\nmodel rate limits:     pilot used 2% of each\nweb tier:              autoscaling enabled"
+  },
+  "options": [
+   {
+    "t": "The model rate limits, since 200 users send forty times the pilot traffic",
+    "ok": false,
+    "why": "Forty times 2 percent is about 80 percent of the limits, which is tight but still within them."
+   },
+   {
+    "t": "The web tier, since concurrent sessions need many more application servers",
+    "ok": false,
+    "why": "The web tier autoscales and mostly waits on other services, so it is unlikely to break first."
+   },
+   {
+    "t": "The legacy database, since parallel calls quickly exceed its 40 connections",
+    "ok": true,
+    "why": "Each active request can open 12 queries, so a handful of simultaneous requests saturates 40 connections and queues the rest."
+   },
+   {
+    "t": "The context window, since 12 tool results are added to each conversation",
+    "ok": false,
+    "why": "Context per request does not grow with the number of users, and the pilot handled the same results."
+   }
+  ],
+  "takeaway": "Trace the fan-out: the weakest downstream system often fails before the model does.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "API key shipped to browser clients",
+  "difficulty": "easy",
+  "stem": "A startup's mockup has its single-page web app call the Claude API directly, with the API key in an environment variable that the build tool bundles into the JavaScript. The team says this is fine because the app is only for signed-in customers. What is the problem?",
+  "options": [
+   {
+    "t": "Browser calls add noticeable latency, because every request now bypasses the company's own servers",
+    "ok": false,
+    "why": "A direct call removes a hop, so latency is not the concern with this design."
+   },
+   {
+    "t": "Any visitor can extract the key and call the API outside all of the app's controls",
+    "ok": true,
+    "why": "Bundled values are visible to every visitor. Calls must go through a server that authenticates users and holds the key."
+   },
+   {
+    "t": "The key will expire during long browser sessions and requests will start to fail",
+    "ok": false,
+    "why": "Session length is not the issue, and an exposed key is harmful for as long as it works."
+   },
+   {
+    "t": "Signed-in users will share one rate limit, so some may be throttled at peak",
+    "ok": false,
+    "why": "Shared limits also apply to a server design; the critical flaw is that the secret is public."
+   }
+  ],
+  "takeaway": "Secrets stay on the server; clients call your backend, which calls Claude.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/authentication"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Debug logs expose sensitive prompts broadly",
+  "difficulty": "medium",
+  "stem": "A health app logs complete prompts and responses, including patient notes, to the company's general log platform, readable by all 300 engineers. Policy limits patient data to the care-support team. Engineers need to debug quality and latency. Which design satisfies both?",
+  "options": [
+   {
+    "t": "Stop logging prompts and responses entirely and keep only error counts",
+    "ok": false,
+    "why": "This meets the access rule but leaves engineers unable to debug quality problems."
+   },
+   {
+    "t": "Keep full logging as it is and have every engineer sign a yearly confidentiality agreement about it",
+    "ok": false,
+    "why": "A form does not limit access, and policy restricts who may see patient data."
+   },
+   {
+    "t": "Log metadata broadly, and keep content in a restricted store with access audit",
+    "ok": true,
+    "why": "Everyone can debug latency and volume, while patient content is visible only to the permitted team with a record of access."
+   },
+   {
+    "t": "Ask Claude to leave patient names out of its responses before they are logged",
+    "ok": false,
+    "why": "Prompts still carry the notes, and notes identify patients through more than names."
+   }
+  ],
+  "takeaway": "Separate operational metadata from sensitive content and apply access control to the content.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Human review queue becomes throughput bottleneck",
+  "difficulty": "medium",
+  "stem": "A translation firm's new pipeline has Claude translate 5,000 documents per day, and then a certified linguist signs off on each. The three linguists can sign off about 600 a day in total. The contract requires certification only for legal and medical documents, about 500 a day. What should the architect change?",
+  "options": [
+   {
+    "t": "Route only the legal and medical documents to the linguists' queue",
+    "ok": true,
+    "why": "About 500 certified documents fits the 600 capacity, and the other documents no longer wait on a stage they do not need."
+   },
+   {
+    "t": "Slow Claude's translation rate so that it matches what the linguists can sign",
+    "ok": false,
+    "why": "This throttles the whole pipeline to 600 a day and fails the volume of 5,000."
+   },
+   {
+    "t": "Add a second Claude pass that approves documents in place of the linguists",
+    "ok": false,
+    "why": "A model cannot provide the certification the contract requires for legal and medical work."
+   },
+   {
+    "t": "Let linguists sign off a sample of the legal and medical documents each day",
+    "ok": false,
+    "why": "The contract requires certification of these documents, so sampling would breach it."
+   }
+  ],
+  "takeaway": "Under load the slowest mandatory stage binds; send it only what truly needs it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Missing correlation IDs block diagnosing multi-stage failures",
+  "difficulty": "easy",
+  "stem": "A claims pipeline has five stages: intake, extraction, retrieval, drafting and posting. Each logs to its own system. When a customer disputes a wrong payout, engineers spend days matching timestamps and often cannot tell which stage erred. What should the design add?",
+  "options": [
+   {
+    "t": "A larger model for drafting, since the drafting stage has the most judgment",
+    "ok": false,
+    "why": "Without evidence of which stage failed, upgrading one is a guess that may change nothing."
+   },
+   {
+    "t": "One trace ID carried through every stage, recording each stage's inputs and outputs",
+    "ok": true,
+    "why": "A shared identifier links the records, so the failing stage can be found quickly and fixed."
+   },
+   {
+    "t": "A nightly report that counts the errors raised by each of the five stages",
+    "ok": false,
+    "why": "Counts show failing components, but a wrong payout often raises no error at all."
+   },
+   {
+    "t": "A retry on every stage so that temporary faults do not affect the payout",
+    "ok": false,
+    "why": "Retries help with transient errors but give no visibility into why a result was wrong."
+   }
+  ],
+  "takeaway": "End-to-end tracing is part of the architecture, not an afterthought.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Secrets plus web fetch enable exfiltration",
+  "difficulty": "hard",
+  "stem": "A research agent browses any website, runs code in a container, and has a cloud storage token in the container's environment for saving reports. Outbound network access is unrestricted. A security reviewer asks what a hostile web page could achieve. Which change most reduces the risk?",
+  "options": [
+   {
+    "t": "Add a system prompt rule that forbids sending credentials to any website",
+    "ok": false,
+    "why": "A page can present disguised instructions, and a rule in text does not stop the network request."
+   },
+   {
+    "t": "Scan each fetched page for known injection phrases before Claude reads it",
+    "ok": false,
+    "why": "Phrase scanning is easily bypassed by rewording and leaves the token and open network in place."
+   },
+   {
+    "t": "Keep the token outside the sandbox and restrict egress to approved hosts",
+    "ok": true,
+    "why": "If the agent never holds the credential and cannot reach arbitrary hosts, injected instructions have nothing to steal or send it to."
+   },
+   {
+    "t": "Rotate the storage token monthly and log each file the agent uploads",
+    "ok": false,
+    "why": "A stolen token can be used within minutes, so monthly rotation and later logs are too slow."
+   }
+  ],
+  "takeaway": "Enforce isolation so an injected agent cannot reach secrets or arbitrary destinations.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Model-supplied tenant ID breaks isolation",
+  "difficulty": "hard",
+  "stem": "A SaaS analytics product runs one MCP server for all customers. The excerpt shows a tool definition. The server runs the query for whatever tenant_id arrives. What is wrong with this design under an adversarial user?",
+  "exhibit": {
+   "title": "Tool definition",
+   "lang": "json",
+   "code": "{\n \"name\": \"run_report\",\n \"description\": \"Run a sales report\",\n \"input_schema\": {\n  \"type\": \"object\",\n  \"properties\": {\n   \"tenant_id\": {\"type\": \"string\"},\n   \"month\": {\"type\": \"string\"}\n  },\n  \"required\": [\"tenant_id\", \"month\"]\n }\n}"
+  },
+  "options": [
+   {
+    "t": "The model chooses the tenant value, so a user can steer it toward another's data",
+    "ok": true,
+    "why": "Tenant scope must come from the authenticated session on the server, never from an argument the conversation can influence."
+   },
+   {
+    "t": "The month is a free string, so a badly formed date could make the query fail",
+    "ok": false,
+    "why": "A format constraint would help reliability, but it does not let one customer read another's data."
+   },
+   {
+    "t": "The description is too short, so the model may call the tool at wrong times",
+    "ok": false,
+    "why": "A fuller description improves selection but has no effect on which tenant's data may be returned."
+   },
+   {
+    "t": "The schema lacks strict mode, so the model may leave out a required field",
+    "ok": false,
+    "why": "Strict validation guarantees the shape of arguments, not that the tenant value is authorized."
+   }
+  ],
+  "takeaway": "Derive identity and tenant from authentication, not from model-generated arguments.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Unsanitized model output rendered as HTML",
+  "difficulty": "medium",
+  "stem": "A community site lets users ask questions about forum posts. Claude's answer, which may quote posts written by anyone, is inserted into the page as raw HTML so that formatting displays. The review finds no problem with the model. What is the architectural weakness?",
+  "options": [
+   {
+    "t": "Answers that quote long posts will make the page slow to load on phones",
+    "ok": false,
+    "why": "Page weight is a performance detail that does not expose other users to harm."
+   },
+   {
+    "t": "Markup or script injected through posts can run in other users' browsers",
+    "ok": true,
+    "why": "Model output influenced by untrusted posts is itself untrusted and must be escaped or sanitized before rendering."
+   },
+   {
+    "t": "Claude may format answers inconsistently, so headings will vary between pages",
+    "ok": false,
+    "why": "Inconsistent styling between pages is cosmetic and can be fixed with clearer output guidance."
+   },
+   {
+    "t": "Quoting posts in answers may repeat rude language written by forum users",
+    "ok": false,
+    "why": "A content filter may help with tone, but the larger risk is code execution in browsers."
+   }
+  ],
+  "takeaway": "Treat model output as untrusted input to whatever renders or executes it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Sound design needs no extra components",
+  "difficulty": "medium",
+  "stem": "A library's catalog assistant has 300 daily questions. It retrieves from public records only, calls Claude once per question, validates links in code, logs ratings that a librarian reviews weekly, and meets its latency target. A consultant proposes adding a queue, a multi-agent layer and a vector cache. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Adopt the queue first, since asynchronous designs scale better than direct calls",
+    "ok": false,
+    "why": "At 300 questions a day with latency met, a queue solves no observed problem and complicates replies."
+   },
+   {
+    "t": "Adopt the cache first, since repeated questions make answers faster and cheaper",
+    "ok": false,
+    "why": "No cost or latency target is missed, and a cache brings staleness to manage."
+   },
+   {
+    "t": "Keep the design and revisit if load, data sensitivity or quality changes",
+    "ok": true,
+    "why": "The stated requirements are met, so added components would bring failure points and upkeep without benefit."
+   },
+   {
+    "t": "Adopt the multi-agent layer so each question gets several specialists",
+    "ok": false,
+    "why": "A single call already meets the need, and more agents add latency and cost."
+   }
+  ],
+  "takeaway": "Do not add architecture that no requirement or evidence calls for.",
+  "source": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Batch jobs starve interactive traffic sharing limits",
+  "difficulty": "hard",
+  "stem": "A bank runs its customer chat and a document reprocessing job in one workspace with the same model. Every night at 2 a.m. the job starts thousands of synchronous calls, and overseas customers then see chat failures with 429 errors. The job must finish by 7 a.m. What is the best change?",
+  "options": [
+   {
+    "t": "Move the job to Message Batches, keeping chat on synchronous requests",
+    "ok": true,
+    "why": "Batches have separate processing limits and most finish within an hour, so the job stops consuming the capacity chat depends on."
+   },
+   {
+    "t": "Give the chat service more retries so customers do not see any of the errors",
+    "ok": false,
+    "why": "More retries add traffic to an exhausted limit and lengthen waits for customers."
+   },
+   {
+    "t": "Run the job with the same calls but start it at midnight, two hours earlier",
+    "ok": false,
+    "why": "Overseas customers are active at other hours, so contention simply moves to a different group."
+   },
+   {
+    "t": "Switch the chat service to a smaller tier so that each reply costs less",
+    "ok": false,
+    "why": "Lower cost does not stop the job from competing, and it may reduce chat quality without cause."
+   }
+  ],
+  "takeaway": "Isolate bulk work from interactive traffic so it cannot consume the same capacity.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Agent loop lacks turn and spend bounds",
+  "difficulty": "easy",
+  "stem": "An agent that reconciles supplier statements is scheduled to run unattended overnight. Its design runs the tool loop until Claude stops requesting tools. In testing, one malformed statement caused hundreds of repeated lookups before someone noticed. What is the missing control?",
+  "options": [
+   {
+    "t": "A longer system prompt that asks the agent to work as efficiently as possible",
+    "ok": false,
+    "why": "A request for efficiency does not bound a loop that has gone wrong."
+   },
+   {
+    "t": "Limits on turns and spend, with a clear failure that alerts an owner",
+    "ok": true,
+    "why": "Hard bounds stop runaway loops deterministically, and the alert gets the bad input examined."
+   },
+   {
+    "t": "A larger context window so the agent can remember all of its earlier lookups",
+    "ok": false,
+    "why": "More room lets a stuck loop run even longer and at higher cost."
+   },
+   {
+    "t": "A faster model so that repeated lookups finish before the morning review",
+    "ok": false,
+    "why": "Finishing a runaway loop faster only increases the calls made against the supplier system."
+   }
+  ],
+  "takeaway": "Unattended agent loops need explicit limits and a visible failure path.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.2",
+  "angle": "No degraded mode violates availability requirement",
+  "difficulty": "medium",
+  "stem": "A hotel chain's check-in kiosk calls Claude to answer guest questions and to assign rooms. The requirement says guests can check in even during a model service outage. The design has retries with backoff but no other path. What should be added?",
+  "options": [
+   {
+    "t": "More retry attempts with longer delays until the service eventually returns",
+    "ok": false,
+    "why": "A guest at a kiosk cannot wait out an outage, which may last far longer than any retry window."
+   },
+   {
+    "t": "A deterministic check-in path that still works without the model when calls fail",
+    "ok": true,
+    "why": "The critical function no longer depends on the model, while questions can be deferred or routed to staff."
+   },
+   {
+    "t": "A second API key from the same organization for use when the first one fails",
+    "ok": false,
+    "why": "A service outage affects every key, so another key adds no resilience."
+   },
+   {
+    "t": "A cache of earlier answers that is replayed to guests during any outage",
+    "ok": false,
+    "why": "Replayed answers cannot assign rooms and may give a guest wrong information."
+   }
+  ],
+  "takeaway": "If a function must survive an outage, give it a path that does not need the model.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Business rules in code slow required changes",
+  "difficulty": "medium",
+  "stem": "A subscription company's retention offers change weekly and are owned by the marketing team. The design writes the offer rules into the system prompt inside application code, so each change waits for the biweekly release. Which revision best meets the need?",
+  "options": [
+   {
+    "t": "Release the whole application daily so marketing changes go out much sooner",
+    "ok": false,
+    "why": "This forces a large process change and still makes engineers edit code for every offer."
+   },
+   {
+    "t": "Let Claude decide suitable offers from its general knowledge of retention",
+    "ok": false,
+    "why": "Offers are company policy with financial effect and cannot be left to model invention."
+   },
+   {
+    "t": "Load offers from versioned configuration that marketing edits, with tests and review",
+    "ok": true,
+    "why": "Owners change offers on their schedule, while versioning, checks and review keep the changes safe and reversible."
+   },
+   {
+    "t": "Give marketing direct write access to edit the production prompt at any time",
+    "ok": false,
+    "why": "Fast but uncontrolled edits risk breaking behavior with no testing or rollback."
+   }
+  ],
+  "takeaway": "Separate fast-changing business content from code, with versioning and checks.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Index keeps stale permissions after access revoked",
+  "difficulty": "hard",
+  "stem": "A law firm's assistant stores each document's allowed users in the search index when the document is first ingested, and filters on that list at query time. Ethics rules require that a lawyer screened from a matter loses access immediately. Documents are rarely re-ingested. Where does the design fail?",
+  "options": [
+   {
+    "t": "Filtering at query time is too slow for a firm with a very large archive",
+    "ok": false,
+    "why": "Metadata filtering is a routine search operation, and nothing shows latency is a problem."
+   },
+   {
+    "t": "The index holds a permission snapshot that stays old after access is revoked",
+    "ok": true,
+    "why": "The filter uses a snapshot. It must check current permissions at query time or sync changes immediately."
+   },
+   {
+    "t": "Claude may mention a screened matter from its own training knowledge",
+    "ok": false,
+    "why": "Private firm matters are not training knowledge, so this is not the realistic failure."
+   },
+   {
+    "t": "Lawyers may ask questions that span several matters and get mixed answers",
+    "ok": false,
+    "why": "Mixed answers from permitted documents are a quality matter and breach no access rule."
+   }
+  ],
+  "takeaway": "A copied permission is stale by default; check current access or sync revocations at once.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.2",
+  "angle": "Pick two gaps in multi-tenant design review",
+  "difficulty": "hard",
+  "stem": "A vendor must give each tenant isolation of data and let operators find one tenant's cost and errors. The design uses one retrieval index without tenant filters, a shared system prompt, and logs that record only model and latency. Which two changes are essential? (Select TWO.)",
+  "options": [
+   {
+    "t": "Enforce a tenant filter on retrieval, set from the authenticated request",
+    "ok": true,
+    "why": "Without it, one tenant's query can retrieve another's documents, breaking the isolation requirement."
+   },
+   {
+    "t": "Tag every request log with tenant, token usage and outcome status",
+    "ok": true,
+    "why": "Operators cannot attribute cost or errors to a tenant unless logs carry that dimension."
+   },
+   {
+    "t": "Give every tenant its own system prompt, even where the wording is the same",
+    "ok": false,
+    "why": "Duplicated identical prompts add maintenance work and neither isolate tenant data nor attribute cost."
+   },
+   {
+    "t": "Run a separate model tier for the largest tenants to protect their quality",
+    "ok": false,
+    "why": "Quality tiers are not a stated need and do not address isolation or visibility."
+   },
+   {
+    "t": "Instruct Claude to use only documents that belong to the asking tenant",
+    "ok": false,
+    "why": "The model may not know ownership, and a prompt cannot enforce isolation."
+   }
+  ],
+  "takeaway": "Multi-tenant designs need enforced data scoping and tenant-level observability.",
+  "source": "Exam guide"
+ }
+]

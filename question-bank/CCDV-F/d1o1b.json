@@ -1,0 +1,812 @@
+[
+ {
+  "objective": "1.1",
+  "angle": "Parallel sectioning for independent checks on one document",
+  "difficulty": "easy",
+  "stem": "A publisher runs three checks on each manuscript chapter: factual claims, house style and legal risk. The checks do not use each other's results. Today one prompt does all three, it misses legal issues, and running the checks one after another is too slow. What design fits?",
+  "options": [
+   {
+    "t": "Run three focused prompts in parallel on the chapter and then merge their separate findings in code",
+    "ok": true,
+    "why": "The checks are independent, so parallel calls give each one full attention and finish in about the time of the slowest."
+   },
+   {
+    "t": "Chain three focused prompts so that each check receives the findings of the check before it",
+    "ok": false,
+    "why": "No check needs another's output, so chaining only adds waiting time, which the team already finds too slow."
+   },
+   {
+    "t": "Give one agent three tools, one per check, and let it decide which of them a chapter needs",
+    "ok": false,
+    "why": "Every chapter needs all three checks, so letting a model choose adds a way to skip legal review."
+   },
+   {
+    "t": "Keep the single prompt and raise the effort level so legal issues get more reasoning",
+    "ok": false,
+    "why": "More reasoning may help somewhat but increases latency, and the three concerns still compete inside one response."
+   }
+  ],
+  "takeaway": "Independent subtasks are good candidates for parallel, focused calls.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Voting across repeated reviews for high-recall flagging",
+  "difficulty": "medium",
+  "stem": "A platform screens contracts for one rare but serious clause type. A single review misses some cases, and different runs miss different ones. Missing a clause is far worse than a false alarm, and reviewers can check every flag. Which design best uses this evidence?",
+  "options": [
+   {
+    "t": "Lower the sampling temperature so each run returns the same result for a contract",
+    "ok": false,
+    "why": "Consistency would freeze whichever misses one run has, and sampling settings do not guarantee identical output anyway."
+   },
+   {
+    "t": "Run several independent reviews and flag the contract if any one of them finds the clause",
+    "ok": true,
+    "why": "Misses vary between runs, so combining them with an any-one rule raises recall, and reviewers can absorb extra flags."
+   },
+   {
+    "t": "Run several independent reviews and flag the contract only when all of them find the clause",
+    "ok": false,
+    "why": "Requiring unanimity cuts false alarms but increases misses, which is the opposite of the stated priority."
+   },
+   {
+    "t": "Add a second pass that reviews only the flagged contracts and removes flags it judges to be weak",
+    "ok": false,
+    "why": "Filtering flags can only reduce recall. It does nothing for contracts where the first pass found nothing."
+   }
+  ],
+  "takeaway": "When misses vary run to run and recall matters most, vote with a low threshold.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Evaluator-optimizer loop when criteria are clear and feedback helps",
+  "difficulty": "medium",
+  "stem": "A game studio translates dialogue. First drafts are often literal and miss each character's voice. Editors have written clear criteria, and when they comment on a draft, a second attempt by Claude is much better. Latency is not important. Which pattern fits?",
+  "options": [
+   {
+    "t": "A router that sends each line of dialogue to a separate translation prompt per character",
+    "ok": false,
+    "why": "Separate character prompts may help voice, but they do not use the evidence that targeted critique improves a draft."
+   },
+   {
+    "t": "A parallel vote that produces five translations and picks the one that appears most often",
+    "ok": false,
+    "why": "Majority voting suits discrete answers. Free translations rarely match, and frequency does not measure character voice."
+   },
+   {
+    "t": "A loop where one call translates and another critiques against the criteria, with a round limit",
+    "ok": true,
+    "why": "Clear criteria and proven gains from feedback are the conditions where generate-and-critique iteration pays off."
+   },
+   {
+    "t": "An orchestrator that splits each scene into lines and assigns a worker to every line",
+    "ok": false,
+    "why": "Splitting by line removes the dialogue context that voice depends on and adds no quality feedback."
+   }
+  ],
+  "takeaway": "Use a generate-and-critique loop when you can state the criteria and feedback demonstrably helps.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Programmatic gate between chained steps stops bad intermediate output",
+  "difficulty": "easy",
+  "stem": "A grant-writing service first asks Claude for an outline, then writes each section from it. Funders require six named sections. Occasionally the outline omits one, and the error is noticed only after the whole draft is written. What is the simplest effective change?",
+  "options": [
+   {
+    "t": "Check the outline in code for all six required sections and regenerate it before drafting if one is missing",
+    "ok": true,
+    "why": "A deterministic check between the steps catches the defect where it starts, before any drafting cost is spent."
+   },
+   {
+    "t": "Add a reviewer agent that reads the finished draft and writes whichever section was left out",
+    "ok": false,
+    "why": "This repairs the problem late, costs more, and may produce a section that fits poorly with the rest."
+   },
+   {
+    "t": "Merge the two steps into one prompt so the model sees the section list while writing",
+    "ok": false,
+    "why": "Merging removes the point where the structure can be checked, and omissions would be harder to detect."
+   },
+   {
+    "t": "Turn the pipeline into an agent that decides when the outline is good enough to start drafting from it",
+    "ok": false,
+    "why": "A required set of sections is a fixed rule. Leaving it to model judgment keeps the omission possible."
+   }
+  ],
+  "takeaway": "In a prompt chain, verify objective requirements in code before the next step runs.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Tight latency budget argues against multi-turn agent",
+  "difficulty": "medium",
+  "stem": "A checkout page must show a short personalized shipping note within 1.5 seconds. The three facts it needs are always the same: cart contents, destination and stock. A prototype agent fetches them through tools over four model turns and takes 6 seconds. What should the team do?",
+  "options": [
+   {
+    "t": "Fetch the three facts in code first, then make one model call that receives them as input",
+    "ok": true,
+    "why": "The data needs are known, so code can gather them quickly and remove the extra model round trips that dominate latency."
+   },
+   {
+    "t": "Keep the agent and switch it to the smallest model tier so each turn runs faster",
+    "ok": false,
+    "why": "Faster turns help, but four sequential round trips with tool calls remain an unnecessary cost for known data."
+   },
+   {
+    "t": "Keep the agent and stream its output so that customers see the first words sooner than they do now",
+    "ok": false,
+    "why": "The note appears only after the lookups finish, so streaming does not remove the tool turns that come first."
+   },
+   {
+    "t": "Split the three lookups across three subagents that run at the same time and report back",
+    "ok": false,
+    "why": "Subagents add model calls to work that ordinary code can do in parallel without any model at all."
+   }
+  ],
+  "takeaway": "If you know what data is needed, fetch it in code and spend one model call.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Model proposes, deterministic code authorizes irreversible payments",
+  "difficulty": "medium",
+  "stem": "An airline wants Claude to handle refund requests from customers. The team's requirements are shown below. Which division of work between the model and ordinary code is best?",
+  "exhibit": {
+   "title": "Product requirements",
+   "lang": "text",
+   "code": "Refunds: irreversible once sent\nEligibility: written fare rules (version controlled)\nAudit: record why each payment was made\nInput: free text, often ambiguous or incomplete"
+  },
+  "options": [
+   {
+    "t": "An agent holding the payment tool and the full fare rules in its system prompt decides and pays",
+    "ok": false,
+    "why": "Irreversible payments would rest on the model following prose rules, with no deterministic check before money moves."
+   },
+   {
+    "t": "A rules engine reads the raw message with keyword matching and then issues the refund",
+    "ok": false,
+    "why": "Keyword matching struggles with ambiguous free text, which is the part the language model handles well."
+   },
+   {
+    "t": "Claude extracts the facts and asks for missing ones, then code applies fare rules and pays",
+    "ok": true,
+    "why": "The model handles language, while eligibility and payment run through auditable code that records the rule applied."
+   },
+   {
+    "t": "Two agents decide each refund independently, and the payment is issued whenever both of them agree",
+    "ok": false,
+    "why": "Agreement between models is not a rule check and can be wrong in the same way, with weak audit evidence."
+   }
+  ],
+  "takeaway": "Let the model interpret, and let code enforce rules that guard irreversible actions.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Errors compound across steps so verify between them",
+  "difficulty": "hard",
+  "stem": "A data-migration agent's end-to-end success is far lower than leadership expected from its step tests, shown below. Leadership asks why and what to do. Which response is best?",
+  "exhibit": {
+   "title": "Step test results",
+   "lang": "text",
+   "code": "steps in job: 10 (each depends on the one before)\nper-step success in isolation: ~95%\nfailed step behavior: no error, wrong data passed on"
+  },
+  "options": [
+   {
+    "t": "Success should stay near 95% overall, so a context-window problem is the likely cause to fix",
+    "ok": false,
+    "why": "Dependent steps multiply their success rates. Nothing in the report points to context limits."
+   },
+   {
+    "t": "Success multiplies to roughly 60%, so verify each step's result and stop or retry on failure",
+    "ok": true,
+    "why": "0.95 to the tenth power is about 0.60. Checks between steps stop silent errors from spreading downstream."
+   },
+   {
+    "t": "Success multiplies to roughly 60%, so run the whole agent three times and keep the latest result",
+    "ok": false,
+    "why": "The arithmetic is right, but keeping the latest run does not identify which run, if any, is correct."
+   },
+   {
+    "t": "Success averages to roughly 50%, so give a larger model all ten steps in one response",
+    "ok": false,
+    "why": "The figure is wrong, and one response removes the chance to check results from real systems between steps."
+   }
+  ],
+  "takeaway": "Reliability multiplies along a chain, so add verification between dependent steps.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Breadth research across independent sources suits parallel subagents",
+  "difficulty": "medium",
+  "stem": "An investment team wants a briefing that examines eight competitors using public filings. Each company can be studied without the others, reading them all floods one context window, and analysts value the briefing highly enough to pay more for speed and depth. Which design fits?",
+  "options": [
+   {
+    "t": "One agent reads the eight companies in turn and compacts its context after each of them",
+    "ok": false,
+    "why": "It can work but runs sequentially and depends on summaries of its own history, giving up speed and clean contexts."
+   },
+   {
+    "t": "A lead agent gives each company to a subagent and then combines the eight concise reports",
+    "ok": true,
+    "why": "Independent, reading-heavy branches benefit from isolated contexts and parallel execution, and the value covers the extra tokens."
+   },
+   {
+    "t": "Eight subagents each cover one section of the briefing and read all eight companies' filings to do it",
+    "ok": false,
+    "why": "Every subagent would repeat the same heavy reading, so cost multiplies and no context stays small."
+   },
+   {
+    "t": "A fixed chain puts all filings into the first prompt and refines the text in later steps",
+    "ok": false,
+    "why": "The first step would face the same overload, and refining cannot restore details that did not fit."
+   }
+  ],
+  "takeaway": "Parallel subagents pay off for independent, reading-heavy branches of a valuable task.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Agent SDK when built-in tools and hooks run in-process",
+  "difficulty": "medium",
+  "stem": "A platform team is building an internal service that reads a repository, runs its tests and edits files. It must run inside the company's own containers, block certain shell commands in code, and ship in two weeks. Which starting point is best?",
+  "options": [
+   {
+    "t": "The client SDK with hand-written file, shell and search tools plus a custom permission layer",
+    "ok": false,
+    "why": "This rebuilds tools, the loop and permission checks that already exist, which is risky on a two-week schedule."
+   },
+   {
+    "t": "The Claude Agent SDK, using its built-in tools plus hooks and permission rules to block commands",
+    "ok": true,
+    "why": "It provides the coding tools, loop and programmatic controls in a library that runs inside the team's own containers."
+   },
+   {
+    "t": "Claude Managed Agents with an Anthropic-hosted sandbox and permission policies set on its tools",
+    "ok": false,
+    "why": "The hosted cloud sandbox would run the work outside the company's containers, against the stated requirement."
+   },
+   {
+    "t": "One Messages API call that returns a patch, applied and tested by the existing CI job",
+    "ok": false,
+    "why": "One call cannot explore the repository or react to test failures, both of which the service must do."
+   }
+  ],
+  "takeaway": "Choose the Agent SDK when you want Claude Code's tools and controls inside your own process.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Two simple tools need only client SDK loop",
+  "difficulty": "easy",
+  "stem": "A library's chat feature must answer questions using two read-only functions: search the catalog and check whether a copy is available. It needs no file access, shell or subagents, and it runs inside an existing web service. Which approach is most proportionate?",
+  "options": [
+   {
+    "t": "Use the client SDK with two tool definitions and a short loop, or its built-in tool runner",
+    "ok": true,
+    "why": "Two application functions need only the basic tool-use loop, which fits easily inside the existing service."
+   },
+   {
+    "t": "Use the Agent SDK and expose the two functions as custom tools on an in-process MCP server",
+    "ok": false,
+    "why": "It works, but starts a Claude Code subprocess with tooling that this small feature does not need."
+   },
+   {
+    "t": "Deploy a Managed Agents environment so each patron's question runs in its own sandbox",
+    "ok": false,
+    "why": "A sandbox is for running code and files. These lookups happen in the library's own systems."
+   },
+   {
+    "t": "Build a separate HTTP MCP server and connect it to a new multi-agent orchestration service for chat",
+    "ok": false,
+    "why": "A new server plus orchestration adds deployment and maintenance for a two-function, single-consumer need."
+   }
+  ],
+  "takeaway": "Small, private tool sets fit a plain tool loop on the client SDK.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Server-side web search removes need for custom harness",
+  "difficulty": "easy",
+  "stem": "A newsroom tool must answer an editor's question using current public web information, with sources. There are no internal systems to call and no files to change. A developer is about to write a scraping service and an agent loop. What is the simpler design?",
+  "options": [
+   {
+    "t": "Fine-tune a model each week on newly collected articles so answers stay reasonably current",
+    "ok": false,
+    "why": "Weekly retraining cannot keep up with breaking news and is far heavier than retrieving pages at request time."
+   },
+   {
+    "t": "Use the Agent SDK with Bash enabled so the agent can fetch pages with command-line utilities",
+    "ok": false,
+    "why": "This grants a shell to solve a lookup task and leaves the team to handle parsing, safety and hosting."
+   },
+   {
+    "t": "Enable the web search server tool on the request and let Anthropic run the search loop",
+    "ok": true,
+    "why": "Server tools execute on Anthropic's side and return results with citations, so no client loop or scraper is needed."
+   },
+   {
+    "t": "Define a custom search tool and serve each query from a self-built crawler and result ranker",
+    "ok": false,
+    "why": "A client tool means building the crawler and loop that the built-in server tool already provides."
+   }
+  ],
+  "takeaway": "When a server tool covers the need, do not build the execution layer yourself.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Programmatic tool calling for many filtered lookups",
+  "difficulty": "hard",
+  "stem": "An expense assistant must check 200 employees against their travel limits. Each lookup returns hundreds of line items, and only employees over the limit matter. The current tool loop takes hundreds of model turns and fills the context. Zero Data Retention is not required. What change addresses both problems?",
+  "options": [
+   {
+    "t": "Spawn one subagent per employee and have the main agent collect every subagent's report",
+    "ok": false,
+    "why": "Two hundred model-driven agents cost heavily and still report back on employees who do not matter."
+   },
+   {
+    "t": "Keep the loop and clear older tool results from context after every ten lookups",
+    "ok": false,
+    "why": "Clearing frees space but leaves the hundreds of round trips, and earlier findings could be lost."
+   },
+   {
+    "t": "Configure a SessionStore adapter so that transcripts are mirrored to shared external storage",
+    "ok": true,
+    "why": "Programmatic tool calling lets one script loop and filter, so only the exceptions reach the model."
+   },
+   {
+    "t": "Move the job to a model with a larger context window so that all the line items fit in one session",
+    "ok": false,
+    "why": "More room delays overflow but keeps the round trips and pays to reason over irrelevant line items."
+   }
+  ],
+  "takeaway": "For many lookups with heavy filtering, let code call the tools and return only what matters.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Ephemeral hosts lose local session transcripts",
+  "difficulty": "medium",
+  "stem": "A travel company runs its Agent SDK assistant on autoscaled containers that shut down when idle. Users return hours later to continue a trip plan, and the resume call fails. The log below is from one such request. What should the team change?",
+  "exhibit": {
+   "title": "Request log",
+   "lang": "text",
+   "code": "10:02 host=pod-a  session started id=7f3c\n10:09 host=pod-a  result: success\n10:40 pod-a       scaled down (idle)\n14:15 host=pod-d  resume=7f3c\n14:15 host=pod-d  error: no conversation found"
+  },
+  "options": [
+   {
+    "t": "Use continue instead of resume so the SDK picks up the most recent session on the new host",
+    "ok": false,
+    "why": "Continue also reads local disk. A new host has no transcript, and \"most recent\" could be another user's."
+   },
+   {
+    "t": "Raise max_turns so that the first session does not end before the user returns",
+    "ok": false,
+    "why": "The session ended normally. Turn limits do not keep transcripts or containers alive."
+   },
+   {
+    "t": "A new container for each job, which is destroyed once the converted output has been collected",
+    "ok": true,
+    "why": "Transcripts live on local disk by default. A shared store lets any new host load session 7f3c and resume it."
+   },
+   {
+    "t": "Fork the session at the end of each request so that a second copy of it exists to resume from later",
+    "ok": false,
+    "why": "A fork is written to the same local disk, so it disappears with the container too."
+   }
+  ],
+  "takeaway": "Self-hosted agent sessions are local state; persist them externally if hosts can disappear.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "objective": "1.1",
+  "angle": "One-off jobs fit a fresh container per task",
+  "difficulty": "easy",
+  "stem": "A service converts customer-uploaded legacy reports into a new format with an Agent SDK agent that writes and runs scripts. Each job is unrelated to the others, needs no follow-up, and handles confidential files from different customers. Which hosting pattern fits best?",
+  "options": [
+   {
+    "t": "One long-running container that processes all customers' jobs from a shared working folder",
+    "ok": false,
+    "why": "A shared filesystem and process risk one customer's files or scripts affecting another's job."
+   },
+   {
+    "t": "A new container for each job, destroyed once the converted output has been collected",
+    "ok": true,
+    "why": "Jobs are independent one-offs, so ephemeral containers give clean state and isolation between customers."
+   },
+   {
+    "t": "One persistent container per customer, kept running so earlier sessions stay available",
+    "ok": false,
+    "why": "No job needs history or follow-up, so idle per-customer containers add cost without benefit."
+   },
+   {
+    "t": "Run the agent inside the upload web server's own process to avoid starting extra containers",
+    "ok": false,
+    "why": "The agent runs shell commands, which should not share the application server's privileges or filesystem."
+   }
+  ],
+  "takeaway": "Independent one-off agent tasks map naturally to ephemeral, per-task containers.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Shared container leaks tenant settings and memory files",
+  "difficulty": "hard",
+  "stem": "A multi-tenant SaaS runs Agent SDK sessions for several clients in one container, all with the same working directory and default settings. A client reports that the assistant mentioned another client's project conventions. Containers per tenant are not yet available. What should be done now?",
+  "options": [
+   {
+    "t": "Add a system prompt rule telling the agent never to mention information from other clients",
+    "ok": false,
+    "why": "The other client's files would still be loaded into context, and an instruction cannot guarantee non-disclosure."
+   },
+   {
+    "t": "Give each tenant a separate session ID and resume it on every request from them",
+    "ok": false,
+    "why": "Session IDs separate transcripts, but shared CLAUDE.md, memory and working files would still load."
+   },
+   {
+    "t": "Give each tenant its own working directory, skip filesystem settings and disable auto memory",
+    "ok": true,
+    "why": "The leak comes from shared files on disk, so isolating directories, setting sources and memory removes that path."
+   },
+   {
+    "t": "Lower the effort level so that the agent is less likely to read unrelated files while handling each request",
+    "ok": false,
+    "why": "Effort changes reasoning depth, not which settings and memory files are automatically loaded."
+   }
+  ],
+  "takeaway": "In shared hosts, isolate cwd, setting sources and auto memory per tenant.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Model-written code from untrusted users needs isolation boundary",
+  "difficulty": "easy",
+  "stem": "An education site lets anonymous visitors ask an agent to write and run Python. The prototype executes the code with subprocess calls on the same machine as the web application and its database credentials. Which architecture change is most important before launch?",
+  "options": [
+   {
+    "t": "Run each session's code in an isolated sandbox with no credentials and restricted network",
+    "ok": true,
+    "why": "A real boundary limits what hostile or mistaken code can reach, regardless of what the model is persuaded to do."
+   },
+   {
+    "t": "Add instructions telling the model to refuse any request that looks dangerous or malicious",
+    "ok": false,
+    "why": "Prompt instructions reduce some misuse but can be bypassed, and the code still runs beside the credentials."
+   },
+   {
+    "t": "Scan the generated code against a list of banned imports and functions before running it",
+    "ok": false,
+    "why": "Blocklists are easy to work around in Python and leave the same machine exposed when they miss."
+   },
+   {
+    "t": "Log every executed script and have staff review the logs each morning to catch any abuse of the site",
+    "ok": false,
+    "why": "Review after the fact detects damage but does not prevent credential theft or database tampering."
+   }
+  ],
+  "takeaway": "Never run untrusted, model-written code next to secrets; put a sandbox boundary around it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Proxy injects credentials outside the agent environment",
+  "difficulty": "medium",
+  "stem": "A self-hosted agent processes emails from strangers and must call a shipping provider's API. Today the API key is an environment variable in the agent's container, where the agent can run shell commands. Security asks for a design where prompt injection cannot reveal the key. Which works?",
+  "options": [
+   {
+    "t": "Move the key into a config file in the container and deny the Read tool access to that file",
+    "ok": false,
+    "why": "A shell command could still read the file, so the secret remains inside the agent's environment."
+   },
+   {
+    "t": "Keep the variable and add a hook that blocks commands mentioning the variable's name",
+    "ok": false,
+    "why": "Commands can be written many ways, such as listing all variables, so string matching does not protect the key."
+   },
+   {
+    "t": "Route calls through a proxy outside the container that adds the key to approved requests",
+    "ok": true,
+    "why": "The agent never holds the secret, so injected instructions have nothing to read or send."
+   },
+   {
+    "t": "Rotate the key every week so that any copy stolen through an injected email stops working soon afterward",
+    "ok": false,
+    "why": "Rotation shortens the damage window but still lets an attacker read and use the current key."
+   }
+  ],
+  "takeaway": "Keep secrets outside the agent's boundary and attach them at a proxy.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Multi-agent token cost unjustified for small value task",
+  "difficulty": "medium",
+  "stem": "A team moved a meeting-notes summarizer from one call to an orchestrator with four subagents. The evaluation data is below, and each summary is worth little to the business. What should the team do?",
+  "exhibit": {
+   "title": "Evaluation on 200 transcripts",
+   "lang": "text",
+   "code": "design          rubric score   tokens/item   p95 latency\nsingle call     4.3 / 5        9k            8 s\n5-agent system  4.4 / 5        71k           34 s\n\nrubric target: 4.0"
+  },
+  "options": [
+   {
+    "t": "Keep the five-agent system, since it has the highest score of the two designs that were tested",
+    "ok": false,
+    "why": "A 0.1 gain above an already met target does not justify about eight times the tokens and four times the latency."
+   },
+   {
+    "t": "Return to the single call, which meets the target at a fraction of the cost and latency",
+    "ok": true,
+    "why": "The simpler design exceeds the 4.0 target, and the extra agents add large cost for a marginal gain."
+   },
+   {
+    "t": "Keep the five agents but move the four subagents to the smallest tier to cut spend",
+    "ok": false,
+    "why": "This optimizes a structure that is not needed and would require re-evaluating quality and latency again."
+   },
+   {
+    "t": "Add a sixth agent that judges the summaries so the rubric score rises further above target",
+    "ok": false,
+    "why": "More agents push cost and latency up further, while the target was already met by one call."
+   }
+  ],
+  "takeaway": "Adopt a multi-agent design only when its measured gain is worth its extra tokens and time.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Clear delegation briefs stop subagents duplicating work",
+  "difficulty": "medium",
+  "stem": "A lead agent asks two subagents to research a supplier for a purchasing decision. The trace is shown below. What is the best fix?",
+  "exhibit": {
+   "title": "Delegation trace",
+   "lang": "text",
+   "code": "lead -> agent_1: \"Research Acme Ltd.\"\nlead -> agent_2: \"Research Acme Ltd.\"\nagent_1: searched annual report, revenue, margins\nagent_2: searched annual report, revenue, debt\nlead: final report has no section on legal disputes"
+  },
+  "options": [
+   {
+    "t": "Have the lead give each subagent a distinct objective, scope, sources and report format",
+    "ok": true,
+    "why": "Subagents see only their brief, so explicit and non-overlapping scopes prevent duplicated work and gaps."
+   },
+   {
+    "t": "Add a third subagent with the same prompt so legal disputes are more likely to be covered",
+    "ok": false,
+    "why": "Another identical vague brief relies on chance and would probably repeat the financial search again."
+   },
+   {
+    "t": "Let the two subagents exchange messages so they can divide the topics up",
+    "ok": false,
+    "why": "This adds coordination traffic to solve what the lead can settle in two clear delegation prompts."
+   },
+   {
+    "t": "Raise each subagent's turn limit so that both of them have time to reach the legal disputes eventually",
+    "ok": false,
+    "why": "More turns do not assign responsibility. Both may keep digging into the same financial material."
+   }
+  ],
+  "takeaway": "A delegation prompt must say what to do, what not to cover and what to return.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Cheaper model tier for narrow search subagents",
+  "difficulty": "medium",
+  "stem": "A code-analysis system uses a top-tier model for its lead agent and for six subagents that only locate files and list matching functions. The team ran the evaluation below. What should change?",
+  "exhibit": {
+   "title": "Eval results by role",
+   "lang": "text",
+   "code": "role              large tier   small tier\nfile search       97%          97%\nfunction listing  95%          95%\nlead reasoning    88%          61%"
+  },
+  "options": [
+   {
+    "t": "Move every agent to the small tier and give the lead a longer system prompt to compensate",
+    "ok": false,
+    "why": "The stem says the lead's reasoning drops on smaller models, and a longer prompt is not shown to recover it."
+   },
+   {
+    "t": "Keep the lead on the top tier and set the search subagents to the small tier",
+    "ok": true,
+    "why": "It cuts cost where quality is unchanged and keeps capability where evaluations show it matters."
+   },
+   {
+    "t": "Move the lead to the small tier and keep six subagents on the top tier",
+    "ok": false,
+    "why": "This spends on the easy work and weakens the part that the evaluations say needs a stronger model."
+   },
+   {
+    "t": "Keep all agents on the top tier and limit the lead to three subagents for each request it handles",
+    "ok": false,
+    "why": "Halving subagents may reduce coverage, while the clear saving from a cheaper tier goes unused."
+   }
+  ],
+  "takeaway": "Choose a model per role, based on evaluations for that role's task.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Overnight independent single-step documents belong in batches",
+  "difficulty": "easy",
+  "stem": "An insurer must summarize 60,000 closed claim files by next week. Each summary needs only its own file, no tools or follow-up, and the finance lead wants the lowest cost. Results may arrive overnight. Which execution choice fits?",
+  "options": [
+   {
+    "t": "An agent that loops over the claim folder and summarizes each file within one long session",
+    "ok": false,
+    "why": "A single long session accumulates unrelated files in context and runs the work one item at a time."
+   },
+   {
+    "t": "A pool of parallel subagents, each handed one claim file by an orchestrating agent",
+    "ok": false,
+    "why": "An orchestrator adds model cost to simple fan-out that ordinary code or a batch already handles."
+   },
+   {
+    "t": "The Message Batches API, with one request per claim file and a custom_id for matching",
+    "ok": true,
+    "why": "Independent one-step requests with no deadline pressure suit batch processing at half the standard price."
+   },
+   {
+    "t": "Synchronous Messages API calls sent in parallel from workers as fast as limits allow",
+    "ok": false,
+    "why": "This works but pays full price for immediacy that nobody asked for."
+   }
+  ],
+  "takeaway": "Large volumes of independent, non-urgent single-turn work belong in the Batches API.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Workflow for common path, agent only for exceptions",
+  "difficulty": "hard",
+  "stem": "An order-change system follows a fixed workflow. Metrics show it resolves 92% of requests correctly and cheaply. The other 8% are unusual combinations that need varied lookups, and staff currently handle them by hand. The team wants to automate more without risking the common path. What design fits?",
+  "options": [
+   {
+    "t": "Replace the workflow with one agent so common and unusual requests share the same logic",
+    "ok": false,
+    "why": "This puts the well-performing 92% at risk and adds cost to requests the workflow already handles."
+   },
+   {
+    "t": "Keep adding branches to the workflow until each unusual combination has its own fixed path",
+    "ok": false,
+    "why": "The unusual cases are varied, so enumerating them produces brittle branching that keeps growing."
+   },
+   {
+    "t": "Keep the workflow and hand only detected exceptions to a bounded agent with human review",
+    "ok": true,
+    "why": "It preserves the proven path, applies flexibility only where needed, and limits the risk of the new part."
+   },
+   {
+    "t": "Run both the workflow and an agent on every request and have a judge model choose between their two results",
+    "ok": false,
+    "why": "Doubling every request and adding a judge is costly and lets the agent affect already correct cases."
+   }
+  ],
+  "takeaway": "Add agent autonomy where the fixed path fails, not everywhere.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Establish a simple baseline before multi-agent design",
+  "difficulty": "easy",
+  "stem": "A stakeholder says, \"Our competitor uses a multi-agent system, so our new contract-question feature should too.\" No prototype, test questions or quality target exist yet. What should the developer do first?",
+  "options": [
+   {
+    "t": "Design the orchestrator and subagent roles so the architecture is settled before testing",
+    "ok": false,
+    "why": "Fixing roles before knowing where a simple approach fails means designing for imagined problems."
+   },
+   {
+    "t": "Define success measures and test questions, then measure a simple single-call baseline",
+    "ok": true,
+    "why": "A measured baseline shows whether extra complexity is needed and which failure it would have to fix."
+   },
+   {
+    "t": "Build single-agent and multi-agent versions in parallel and ship whichever one demonstrates better",
+    "ok": false,
+    "why": "Demos without a test set or target give weak evidence and double the build effort."
+   },
+   {
+    "t": "Pick the most capable model tier so the architecture choice matters much less",
+    "ok": false,
+    "why": "Model choice does not replace knowing the quality target, and it may overspend without evidence."
+   }
+  ],
+  "takeaway": "Define success and try the simplest design before adding agents.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Scheduled recurring agent runs without own infrastructure",
+  "difficulty": "medium",
+  "stem": "A small agency wants an agent to run every Monday, research client mentions on the web, run analysis code and save a report. It has no always-on servers and does not want to operate a scheduler or sandbox. No residency rules apply. Which choice needs the least upkeep?",
+  "options": [
+   {
+    "t": "A cron job on an employee's laptop that starts an Agent SDK script every Monday morning",
+    "ok": false,
+    "why": "It depends on one laptop being on and leaves the code running unsandboxed on a staff machine."
+   },
+   {
+    "t": "A Managed Agents scheduled deployment that starts a session on a weekly cron schedule",
+    "ok": true,
+    "why": "Anthropic hosts the schedule, loop and sandbox, so the agency maintains only the agent definition."
+   },
+   {
+    "t": "A container service that stays up all week and sleeps in a loop until Monday arrives",
+    "ok": false,
+    "why": "The agency would operate the always-on service and sandbox it said it does not want."
+   },
+   {
+    "t": "A Message Batches request with the research instructions, submitted by hand each Monday",
+    "ok": false,
+    "why": "It needs a manual step and cannot drive an iterative code-running workflow on the client side."
+   }
+  ],
+  "takeaway": "Hosted scheduled sessions remove both the scheduler and the sandbox from your plate.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Sequential dependencies should not be parallelized",
+  "difficulty": "easy",
+  "stem": "A developer's plan assigns three parallel subagents to a release: one designs a new database schema, one writes migrations for that schema, and one updates queries to use the migrated tables. What is the main problem and fix?",
+  "options": [
+   {
+    "t": "The subagents will be slow, so each should move to a smaller tier while running in parallel",
+    "ok": false,
+    "why": "Speed is not the flaw. The later tasks cannot be correct without the earlier task's output."
+   },
+   {
+    "t": "The work is too large for three subagents, so it should be split across six of them",
+    "ok": false,
+    "why": "More workers leave the same dependency chain and increase conflicting guesses about the schema."
+   },
+   {
+    "t": "Each step depends on the previous one, so run them in order and pass results forward",
+    "ok": true,
+    "why": "Migrations need the schema and queries need the migrations, so parallel agents would have to guess."
+   },
+   {
+    "t": "The subagents cannot see each other, so give all three of them the same broad description of the release",
+    "ok": false,
+    "why": "A shared description does not contain the schema, which does not exist until the first task finishes."
+   }
+  ],
+  "takeaway": "Parallelize only subtasks that do not need each other's output.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Worktree isolation for parallel agents editing one repository",
+  "difficulty": "medium",
+  "stem": "Three subagents fix three unrelated bugs at the same time in one checkout of a repository. Test runs fail randomly because each agent sees the others' half-finished edits. The fixes touch different files. What change keeps the parallelism?",
+  "options": [
+   {
+    "t": "Instruct each subagent to hold its test run until the other two report that they are done",
+    "ok": false,
+    "why": "They cannot observe each other, and waiting on prompt instructions would remove most of the parallel benefit."
+   },
+   {
+    "t": "Give each subagent its own git worktree and merge the three branches after they pass",
+    "ok": true,
+    "why": "Separate working copies keep half-finished edits invisible to others while the agents still work concurrently."
+   },
+   {
+    "t": "Have one agent fix all three bugs in one long session with a shared test run",
+    "ok": false,
+    "why": "This avoids interference but gives up the parallelism the question asks to keep."
+   },
+   {
+    "t": "Restrict each subagent's edits with a prompt that lists exactly which files that subagent is allowed to change",
+    "ok": false,
+    "why": "Edits are already in different files. The interference comes from tests reading a shared working tree."
+   }
+  ],
+  "takeaway": "Give concurrent editing agents separate worktrees.",
+  "source": "https://code.claude.com/docs/en/worktrees"
+ }
+]
