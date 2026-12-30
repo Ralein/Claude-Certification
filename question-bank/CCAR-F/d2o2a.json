@@ -1,0 +1,104 @@
+[
+{"objective":"2.2","scenario":1,"angle":"business rule violation: non-retriable with customer-safe explanation","difficulty":"easy",
+"stem":"process_refund refuses any refund on a final-sale item. Today it returns the text \"Request failed\", and the agent calls it again two or three times before giving the customer a vague apology. What should the tool return for this case?",
+"options":[
+{"t":"A successful result with a zero refund amount, so the agent can move on without retrying","ok":false,"why":"This hides a refusal inside a success. The agent may tell the customer a refund went through when nothing was paid."},
+{"t":"An error marked as a transient failure with a short suggested delay before the next attempt","ok":false,"why":"The rule will not change after a delay. Calling it transient invites the same wasted retries the team is seeing."},
+{"t":"An error flagged as not retriable, naming the final-sale rule in wording the agent can relay","ok":true,"why":"The flag stops pointless retries, and the plain explanation lets the agent tell the customer why and suggest another path."},
+{"t":"An error carrying the backend status code and exception class for the agent to interpret","ok":false,"why":"Internal codes do not say that retrying is useless or give the agent anything it can sensibly tell a customer."}
+],
+"takeaway":"Business rule violations need a non-retriable flag and an explanation the agent can pass to the customer.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":1,"angle":"valid empty order search versus backend access failure","difficulty":"medium",
+"stem":"lookup_order returns an empty list both when the customer has no orders and when the order database cannot be reached. During a short database outage, the agent told several customers they had never ordered anything. Which change fixes the cause?",
+"options":[
+{"t":"Return an error for the outage, and keep a successful empty list for a customer with no orders","ok":true,"why":"An access failure and a valid empty result need different reactions. Only separate signals let the agent retry one and report the other."},
+{"t":"Return an error for every empty list, so that the agent checks again before telling the customer","ok":false,"why":"A real customer with no orders would now look like a system fault, causing needless retries and escalations."},
+{"t":"Add a system prompt rule that the agent double-checks with the customer when a list is empty","ok":false,"why":"The agent still cannot tell which case it is in. Asking the customer does not reveal whether the database answered."},
+{"t":"Have the agent call lookup_order a second time whenever the first call returns an empty list","ok":false,"why":"A second call during the outage returns the same empty list, and healthy empty results now cost two calls."}
+],
+"takeaway":"A successful query with no matches and a failed query must look different to the agent.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":2,"angle":"uniform failure text blocks choosing a recovery action","difficulty":"easy",
+"stem":"A custom MCP tool triggers builds for Claude Code. Every failure returns isError true with the text \"Operation failed\". Developers report that Claude sometimes edits code after a build server outage and sometimes just retries after a real compile error. What is the root cause?",
+"exhibit":{"title":"Two different failures, one result","lang":"json","code":"// build server unreachable\n{\"isError\": true, \"content\": [{\"type\": \"text\", \"text\": \"Operation failed\"}]}\n\n// compile error in src/cart.ts\n{\"isError\": true, \"content\": [{\"type\": \"text\", \"text\": \"Operation failed\"}]}"},
+"options":[
+{"t":"The isError flag stops Claude from reading the result, so it has to guess what happened","ok":false,"why":"Claude does receive the content of an error result. The problem is that this content says nothing about the failure."},
+{"t":"The two results are identical, so Claude has no information for choosing between retrying and fixing","ok":true,"why":"An outage calls for a retry and a compile error calls for an edit. A shared generic message removes the difference."},
+{"t":"The tool description does not say that builds can fail, so Claude treats errors as unexpected","ok":false,"why":"Mentioning failures in the description would not tell Claude which kind occurred on a given call."},
+{"t":"CLAUDE.md lacks a rule about build failures, so Claude improvises a different response each time","ok":false,"why":"No instruction can choose correctly when the two situations produce exactly the same input."}
+],
+"takeaway":"Generic error text prevents an agent from choosing the right recovery.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+
+{"objective":"2.2","scenario":3,"angle":"what a subagent propagates after local retries fail","difficulty":"medium",
+"stem":"The web search subagent has retried a timing-out query twice and still failed. It had already collected four good sources from earlier queries. The coordinator must decide what to do next. What should the subagent include in its report? (Select TWO.)",
+"options":[
+{"t":"The failure type and the exact query that could not be completed","ok":true,"why":"The coordinator needs both to decide whether to rephrase, retry later or send the question to another source."},
+{"t":"The four sources already collected, marked as partial coverage","ok":true,"why":"Partial results stay usable, and labeling them stops the coordinator from treating the search as complete."},
+{"t":"A normal success status listing the four sources and nothing more","ok":false,"why":"This suppresses the failure. The final report would have a silent gap that nobody downstream can detect."},
+{"t":"The full stack trace of every attempt, including the HTTP client internals","ok":false,"why":"Client internals fill the coordinator's context without helping it choose between retrying, rerouting or proceeding."},
+{"t":"An instruction to end the research run so no incomplete report is produced","ok":false,"why":"One failed query rarely justifies discarding everything. The coordinator can still recover or note the gap."}
+],
+"takeaway":"Propagate unresolved failures with what was attempted and whatever partial results exist.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":3,"angle":"tool execution error versus JSON-RPC protocol error","difficulty":"medium",
+"stem":"A literature search MCP tool receives a date range whose start is after its end. The team wants the calling model to notice the mistake and correct the arguments on its own. How should the server report this?",
+"options":[
+{"t":"As a JSON-RPC error response with the invalid parameters code and a short message","ok":false,"why":"Protocol errors suit malformed requests. Clients may not pass them to the model, so self-correction is less likely."},
+{"t":"As a successful result whose text warns that the date range looks suspicious","ok":false,"why":"The call did not do its job. Marking it successful invites the model to treat the warning as search output."},
+{"t":"As a successful result with an empty list, since no paper can fall in that range","ok":false,"why":"An empty list reads as a real finding that no literature exists, which is false and will not be corrected."},
+{"t":"As a tool result with isError true that says the start date must precede the end","ok":true,"why":"Input validation failures are tool execution errors. The model sees the reason and can call again with fixed dates."}
+],
+"takeaway":"Put errors the model can fix into the tool result with isError true.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+
+{"objective":"2.2","scenario":3,"angle":"permission failure on a source should not be retried","difficulty":"medium",
+"stem":"The document analysis subagent calls fetch_document on a paywalled journal. The tool returns isError true with \"Request failed, please try again\", and the subagent retries until it reaches its turn limit. The team's account has no subscription to that journal. What should the error say?",
+"options":[
+{"t":"That the failure is transient, with a longer wait suggested before the next attempt","ok":false,"why":"Waiting does not grant a subscription. The subagent would spend its turns more slowly and fail the same way."},
+{"t":"That this is a permission failure, not retriable, and another source is needed","ok":true,"why":"It stops the loop and points to a useful next step, and the subagent can report the inaccessible source upward."},
+{"t":"That the document is empty, so the subagent treats the journal as having no content","ok":false,"why":"This turns an access failure into a false finding, and the report could claim the article adds nothing."},
+{"t":"That the request was invalid, so the subagent should try rewriting the document URL","ok":false,"why":"The URL is fine. A validation label sends the subagent guessing at addresses that will all be refused."}
+],
+"takeaway":"Label permission failures as non-retriable and point to an alternative.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":4,"angle":"failure returned with isError false is read as data","difficulty":"easy",
+"stem":"An agent summarizing a legacy service calls an MCP tool that reads its wiki. The summary states that the service's owner is \"Error: upstream 503\". The logged result is below. What is the defect?",
+"exhibit":{"title":"Logged tool result","lang":"json","code":"{\n  \"resultType\": \"complete\",\n  \"content\": [\n    {\"type\": \"text\",\n     \"text\": \"Error: upstream 503\"}\n  ],\n  \"isError\": false\n}"},
+"options":[
+{"t":"The server reports a failure as a successful call, so the text is treated as wiki content","ok":true,"why":"With isError false, the client passes the string on as ordinary output. Setting it to true marks the call as failed."},
+{"t":"The server should have sent a JSON-RPC protocol error, since a 503 comes from the network","ok":false,"why":"A failing upstream API is a tool execution error. It belongs in the result with isError true."},
+{"t":"The server omitted an output schema, so the client could not validate the returned text","ok":false,"why":"A schema is optional and would not express failure. The result itself declares that the call succeeded."},
+{"t":"The agent's prompt never told it to ignore results that begin with the word Error","ok":false,"why":"Matching on wording is fragile and treats a symptom. The protocol already has a flag for failed calls."}
+],
+"takeaway":"Set isError true on failures so error text is never mistaken for data.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"},
+
+{"objective":"2.2","scenario":4,"angle":"validation message must state the expected format","difficulty":"easy",
+"stem":"An engineer's agent queries a deployment-history MCP tool. Traces show it sending since=\"last Tuesday\", getting isError true with \"Invalid input\", and sending \"Tuesday\", then \"recent\", before giving up. Which change helps most?",
+"options":[
+{"t":"Mark the error as transient so that the agent keeps trying for more attempts","ok":false,"why":"The same kind of bad value would be sent more times. The input is wrong, not the service."},
+{"t":"Silently default to the last 24 hours whenever the since value cannot be parsed","ok":false,"why":"The agent would get results for a different period and report them as if they matched the request."},
+{"t":"Say which field was rejected and that since needs an ISO 8601 date, with an example","ok":true,"why":"A validation error the model can act on names the field and the expected form, so the next call can be correct."},
+{"t":"Return the server's parser stack trace so the agent can see where parsing failed","ok":false,"why":"A stack trace describes the server's internals. It may never state what format the caller should send."}
+],
+"takeaway":"A validation error should name the bad field and show the accepted format.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+
+{"objective":"2.2","scenario":5,"angle":"turns wasted retrying a permission failure in CI","difficulty":"medium",
+"stem":"A pull request review job often ends at its turn limit. The logs show eight identical calls to an MCP tool that posts review comments. Each returns \"403: Resource not accessible\" as plain error text, because the job's token is read-only. Which tool-side change best prevents this waste?",
+"options":[
+{"t":"Raise the job's turn limit so that the review can finish after the failed calls","ok":false,"why":"The posting calls would still all fail. A higher limit just makes room for more wasted attempts."},
+{"t":"Add exponential backoff inside the tool so each attempt is spaced further apart","ok":false,"why":"Backoff suits temporary faults. A read-only token stays read-only however long the tool waits between attempts."},
+{"t":"Catch the 403 and return success, so the review step is not blocked by posting","ok":false,"why":"The job would report that comments were posted when none were, which hides a configuration fault."},
+{"t":"Return a permission category, isRetryable false, and the missing access","ok":true,"why":"The structured fields tell the agent to stop and report, and the description shows the pipeline owner what to fix."}
+],
+"takeaway":"Structured category and retryability fields stop wasted attempts on permanent failures.","source":"Exam guide"},
+
+{"objective":"2.2","scenario":6,"angle":"expired handle error should tell model to recreate","difficulty":"hard",
+"stem":"An extraction tool set opens a parsing session with open_document, which returns a handle that expires after 15 idle minutes. After slow human review, extract_table calls with the old handle return \"Internal error\", and the agent abandons the document. What should the expired-handle response do?",
+"options":[
+{"t":"Return an error result saying the handle expired and open_document can issue a new one","ok":true,"why":"The agent can recover by itself because the result names the condition and the exact step that fixes it."},
+{"t":"Return a JSON-RPC protocol error for an unknown tool so the client restarts the session","ok":false,"why":"The tool exists and the request is well formed. This misreports the problem and gives the model no fix."},
+{"t":"Return an empty table as a success so the agent moves on to the next document section","ok":false,"why":"The extraction would silently lose data, and downstream systems would treat the table as genuinely empty."},
+{"t":"Return a transient error with isRetryable true so the agent repeats the same call","ok":false,"why":"Repeating a call with a dead handle fails every time. The agent needs a new handle first."}
+],
+"takeaway":"When state has expired, say so and name the call that recreates it.","source":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools"}
+]

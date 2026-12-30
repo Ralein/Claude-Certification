@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "2.3",
+  "angle": "Shared team permissions go in committed project settings",
+  "difficulty": "easy",
+  "stem": "A team wants every developer who clones the repository to be allowed to run the project's test command without a prompt, once they trust the folder. Personal preferences should stay personal. Where should the allow rule go?",
+  "options": [
+   {
+    "t": "In .claude/settings.json, committed to the repository",
+    "ok": true,
+    "why": "Shared project settings travel with the repository and apply to everyone working in it, after folder trust for allow rules."
+   },
+   {
+    "t": "In .claude/settings.local.json in each clone",
+    "ok": false,
+    "why": "The local file is personal and kept out of version control, so teammates would not receive it."
+   },
+   {
+    "t": "In ~/.claude/settings.json on each machine",
+    "ok": false,
+    "why": "User settings apply to one person across all projects and are not shared by cloning."
+   },
+   {
+    "t": "In CLAUDE.md, as a note that tests are pre-approved",
+    "ok": false,
+    "why": "CLAUDE.md is context for the model and grants no permission."
+   }
+  ],
+  "takeaway": "Team configuration belongs in the committed project settings file.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Alias drift changes CI behavior without commits",
+  "difficulty": "medium",
+  "stem": "A nightly review job runs claude -p --model sonnet. After weeks of stable results, its findings changed sharply one night although no file in the repository had changed. The team wants model upgrades to happen only through a reviewed pull request. What should they do?",
+  "options": [
+   {
+    "t": "Commit a longer and more detailed review prompt so that results vary less between model versions",
+    "ok": false,
+    "why": "A longer prompt does not control which model runs, so the next alias change would still arrive unreviewed."
+   },
+   {
+    "t": "Disable Claude Code auto-updates on the runner and keep using the alias",
+    "ok": false,
+    "why": "This freezes what the installed version resolves to only by accident, and leaves no reviewable model choice in the repository."
+   },
+   {
+    "t": "Pass a full model ID in the job definition and change it by pull request",
+    "ok": true,
+    "why": "An alias can start resolving to a newer model. A full ID names one version, and the change becomes visible in review."
+   },
+   {
+    "t": "Run the job twice each night and keep the findings that both runs share",
+    "ok": false,
+    "why": "This smooths run-to-run noise but both runs use whatever model the alias currently points to."
+   }
+  ],
+  "takeaway": "Aliases move; pin full model IDs where change must be reviewed.",
+  "source": "https://code.claude.com/docs/en/model-config"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Dateless model IDs are already pinned snapshots",
+  "difficulty": "medium",
+  "stem": "During release review, an engineer blocks a config that sets model to claude-sonnet-5-6: 'There is no date in it, so it will silently move to newer weights.' The config targets the Claude API. What is the correct response?",
+  "options": [
+   {
+    "t": "Agree, and append today's date to the ID so that the weights are frozen",
+    "ok": false,
+    "why": "Dates are not something callers can add. An invented ID would fail as an unknown model."
+   },
+   {
+    "t": "Agree, and use an older dated model because only dated IDs can be pinned",
+    "ok": false,
+    "why": "This gives up the newer model on the strength of a wrong assumption about dateless IDs."
+   },
+   {
+    "t": "Disagree, because the same request will now return identical output every time",
+    "ok": false,
+    "why": "A fixed snapshot does not make sampling deterministic, so this overstates what pinning gives."
+   },
+   {
+    "t": "Disagree, because from the 4.6 generation on the dateless ID names a fixed snapshot",
+    "ok": true,
+    "why": "Such IDs are not evergreen aliases. A newer version ships under a new ID, so the config is pinned."
+   }
+  ],
+  "takeaway": "Current dateless model IDs are snapshots, though outputs can still vary.",
+  "source": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Version prompts and gate changes with evaluations",
+  "difficulty": "easy",
+  "stem": "A support team edits its production system prompt directly in an admin screen. Last week quality dropped, and nobody could say what had changed or restore the earlier text. Which two practices best prevent a repeat? (Select TWO.)",
+  "options": [
+   {
+    "t": "Keep the prompt in version control and deploy it from there",
+    "ok": true,
+    "why": "This records who changed what and when, and makes restoring the earlier text a normal rollback."
+   },
+   {
+    "t": "Run a fixed evaluation set on each prompt change before release",
+    "ok": true,
+    "why": "Measuring behavior on known cases catches a quality drop before customers see it."
+   },
+   {
+    "t": "Limit the admin screen to one senior engineer who approves edits",
+    "ok": false,
+    "why": "This narrows who can edit but keeps no history and tests nothing."
+   },
+   {
+    "t": "Ask Claude to proofread each new prompt before it is saved",
+    "ok": false,
+    "why": "Proofreading may spot wording issues but does not record versions or measure behavior on real cases."
+   },
+   {
+    "t": "Pin the model ID so that prompt edits cannot change answer quality",
+    "ok": false,
+    "why": "Pinning fixes the model, while a prompt edit can still degrade results."
+   }
+  ],
+  "takeaway": "Treat prompts like code: versioned, tested and reversible.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Bare mode isolates CI from local configuration",
+  "difficulty": "medium",
+  "stem": "A build script calls claude -p on self-hosted runners. Results differ between two runners. One runner's service account has old hooks and a personal CLAUDE.md under its home directory. The job needs none of these and authenticates with an API key. What is the best change?",
+  "options": [
+   {
+    "t": "Add --append-system-prompt telling Claude to disregard any instructions that come from local files",
+    "ok": false,
+    "why": "The files and hooks still load, and hooks run whatever the prompt says."
+   },
+   {
+    "t": "Add --bare and pass the few things the job needs through explicit flags",
+    "ok": true,
+    "why": "Bare mode skips discovery of hooks, CLAUDE.md, skills and MCP servers, so each runner starts from the same inputs."
+   },
+   {
+    "t": "Copy the second runner's home directory configuration onto the first runner",
+    "ok": false,
+    "why": "This aligns them today but the job still depends on machine state that will drift again."
+   },
+   {
+    "t": "Add --max-turns so both runners finish after the same number of steps",
+    "ok": false,
+    "why": "A turn cap does not change the instructions or hooks that make the runs differ."
+   }
+  ],
+  "takeaway": "Make CI runs explicit instead of inheriting machine configuration.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Unconstrained plugin dependency breaks on upstream rename",
+  "difficulty": "medium",
+  "stem": "A team's deploy plugin calls an MCP tool from another plugin. It stopped working for everyone who updated, after the other plugin's new major release renamed the tool. The manifest is shown. What change prevents this kind of break?",
+  "exhibit": {
+   "title": ".claude-plugin/plugin.json",
+   "lang": "json",
+   "code": "{\n  \"name\": \"deploy-kit\",\n  \"version\": \"3.1.0\",\n  \"dependencies\": [\n    \"secrets-vault\"\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Raise the deploy-kit version number whenever the dependency is released",
+    "ok": false,
+    "why": "A new version of the dependent plugin does not stop users receiving the newest dependency."
+   },
+   {
+    "t": "Copy the dependency's tool names into the deploy plugin's description",
+    "ok": false,
+    "why": "A description has no effect on which dependency version is installed."
+   },
+   {
+    "t": "Declare a version range for secrets-vault that covers the tested releases",
+    "ok": true,
+    "why": "A bare name accepts any release. A range keeps users on compatible versions until the author widens it."
+   },
+   {
+    "t": "Ask every user of the deploy plugin to turn off automatic updates for the whole marketplace",
+    "ok": false,
+    "why": "This relies on each user and also blocks fixes they should receive."
+   }
+  ],
+  "takeaway": "Constrain plugin dependencies to the versions you tested.",
+  "source": "https://code.claude.com/docs/en/plugins/dependencies"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Local settings override shared project values",
+  "difficulty": "medium",
+  "stem": "A developer pulls a teammate's commit that changes the project's model, but her sessions still start on the old one. She sets no environment variables or flags, and there are no managed settings. The files are shown. Why?",
+  "exhibit": {
+   "title": "Settings files",
+   "lang": "text",
+   "code": "~/.claude/settings.json      {\"model\": \"haiku\"}\n.claude/settings.json        {\"model\": \"opus\"}    <- just pulled\n.claude/settings.local.json  {\"model\": \"sonnet\"}"
+  },
+  "options": [
+   {
+    "t": "User settings take precedence over anything committed to a project",
+    "ok": false,
+    "why": "User settings are the lowest level here. They lose to both project files."
+   },
+   {
+    "t": "The pulled change applies only after she deletes her user settings",
+    "ok": false,
+    "why": "The user file is already overridden by the project file, so deleting it changes nothing."
+   },
+   {
+    "t": "Model keys from all files are merged and the smallest model is chosen",
+    "ok": false,
+    "why": "A single-value key is not merged. The highest level that sets it wins."
+   },
+   {
+    "t": "Her project local file sits above the shared project file and sets sonnet",
+    "ok": true,
+    "why": "For the same key, local project settings override shared project settings, so sonnet applies to her."
+   }
+  ],
+  "takeaway": "For one key, the highest-precedence file wins: local over project over user.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Project deny cannot be overridden by user allow",
+  "difficulty": "medium",
+  "stem": "A repository's .claude/settings.json denies Bash(terraform apply *). A platform engineer adds an allow rule for the same command to her ~/.claude/settings.json so she can apply from this repository. What happens when Claude tries to run it?",
+  "options": [
+   {
+    "t": "It runs, because user rules are personal and override the shared project file",
+    "ok": false,
+    "why": "User settings rank below project settings, and permission lists merge instead of replacing each other."
+   },
+   {
+    "t": "It is blocked, because rules from all files combine and deny beats allow",
+    "ok": true,
+    "why": "Permission lists merge across scopes, and a matching deny wins over any allow."
+   },
+   {
+    "t": "It prompts her, because a conflict between files is resolved by asking",
+    "ok": false,
+    "why": "Conflicts are not turned into prompts. The deny rule decides."
+   },
+   {
+    "t": "It runs once, then the project rule applies again in later sessions",
+    "ok": false,
+    "why": "Rules are evaluated the same way on each call, with no one-time exception."
+   }
+  ],
+  "takeaway": "A deny rule from any scope beats allow rules elsewhere.",
+  "source": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Pre-approve tools needed by a headless job",
+  "difficulty": "easy",
+  "stem": "A CI step asks Claude to run the test suite and fix failures. The step finishes without error, but the log shows that the test command was refused because it needed approval. Nobody is there to answer prompts. What is the right change?",
+  "exhibit": {
+   "title": "CI step",
+   "lang": "bash",
+   "code": "claude -p \"Run npm test and fix any failures\""
+  },
+  "options": [
+   {
+    "t": "Run the step on a runner with an interactive terminal attached",
+    "ok": false,
+    "why": "CI has no person watching, so a terminal would not supply approvals."
+   },
+   {
+    "t": "Add a line to the project CLAUDE.md file saying that all test commands are approved",
+    "ok": false,
+    "why": "Instructions in CLAUDE.md do not grant permission to run commands."
+   },
+   {
+    "t": "Pass --allowedTools listing the test command and the file tools it needs",
+    "ok": true,
+    "why": "In print mode, calls needing approval are denied unless pre-approved. Listing just what the job needs keeps it narrow."
+   },
+   {
+    "t": "Raise --max-turns so Claude can retry the command until it succeeds",
+    "ok": false,
+    "why": "A refused command stays refused however many turns are available."
+   }
+  ],
+  "takeaway": "Headless jobs must pre-approve the tools they need.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Model key edits do not reach running sessions",
+  "difficulty": "hard",
+  "stem": "A developer edits .claude/settings.local.json during a running session, adding a deny rule and changing the model key. Claude is refused by the new deny rule at once, yet the session keeps using the old model. What explains this?",
+  "options": [
+   {
+    "t": "The model value is read at session start, so switching now needs /model",
+    "ok": true,
+    "why": "Most edits reload live, including permissions, but a few keys such as model are read once when the session starts."
+   },
+   {
+    "t": "The settings file only partly parsed, so the permission rules loaded and the model key was skipped",
+    "ok": false,
+    "why": "The new rule and new model sit in the same file, and nothing indicates a parse error."
+   },
+   {
+    "t": "Project local settings can set permissions but are not allowed to set a model",
+    "ok": false,
+    "why": "The model key is valid in project local settings and applies to new sessions."
+   },
+   {
+    "t": "The model changes only after the conversation is compacted for the first time",
+    "ok": false,
+    "why": "Compaction summarizes history and does not reload the model setting."
+   }
+  ],
+  "takeaway": "Permissions reload live; some keys, including model, apply at session start.",
+  "source": "https://code.claude.com/docs/en/settings"
+ }
+]

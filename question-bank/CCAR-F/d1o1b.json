@@ -1,134 +1,518 @@
 [
-{"objective":"1.1","scenario":1,"angle":"text placed before tool_result blocks is rejected","difficulty":"medium","stem":"Your team added a feature that injects a short account note alongside tool output. Since then, every request that follows a tool call fails with an invalid request error. The message the loop builds is shown. What should change?",
-"exhibit":{"title":"User message built by the loop","lang":"json","code":"{\"role\": \"user\", \"content\": [\n  {\"type\": \"text\",\n   \"text\": \"Note: VIP customer.\"},\n  {\"type\": \"tool_result\",\n   \"tool_use_id\": \"toolu_31\",\n   \"content\": \"{\\\"status\\\":\\\"shipped\\\"}\"}\n]}"},
-"options":[
-{"t":"Put the tool_result block first in the content, with the note after it","ok":true,"why":"In a message that answers tool calls, tool_result blocks must come first. Any extra text has to follow them."},
-{"t":"Send the note as its own user message ahead of the tool_result message","ok":false,"why":"The result must immediately follow the tool_use turn, so a message in between is also rejected."},
-{"t":"Send the note as an assistant message ahead of the tool_result message","ok":false,"why":"This breaks the required adjacency between the tool_use turn and its result, and misattributes the note."},
-{"t":"Replace the tool_result block with a text block that holds the order JSON","ok":false,"why":"The tool_use call would then have no matching result, so the request would still be invalid."}
-],
-"takeaway":"Tool results lead the user message and directly follow the tool_use turn.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
-{"objective":"1.1","scenario":4,"angle":"every parallel call needs a result, even denied ones","difficulty":"medium","stem":"Your agent requested three tool calls in one response. Your loop denies any command that touches the production directory and sends results only for the calls it ran. The next request is rejected. What should the loop send?",
-"exhibit":{"title":"Loop log","lang":"text","code":"assistant: tool_use A  Grep \"retry\"\nassistant: tool_use B  Bash \"rm prod/cache\"\nassistant: tool_use C  Read config.yaml\nloop: B denied by path policy\nuser: tool_result A, tool_result C\nAPI: 400 invalid_request_error"},
-"options":[
-{"t":"Results for A and C, plus an is_error result for B saying why it was denied","ok":true,"why":"Each tool_use needs a result. An error result satisfies that and tells Claude to try a different approach."},
-{"t":"Results for A and C, after removing block B from the earlier assistant turn","ok":false,"why":"Rewriting history hides the denial from Claude, which may simply request the same command again."},
-{"t":"Results for A and C, plus a successful but empty result for the denied call B","ok":false,"why":"Claude would believe the deletion happened and might build later steps on that false belief."},
-{"t":"A text message explaining the policy, then the results of rerunning all three calls","ok":false,"why":"Text does not answer a tool call, and rerunning would repeat the call that policy forbids."}
-],
-"takeaway":"Answer every tool_use, using an error result for anything you refused to run.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
-{"objective":"1.1","scenario":3,"angle":"assistant tool_use turn omitted from history","difficulty":"easy","stem":"A developer's first version of the coordinator loop appends only the tool output to the history, as a tool_result in a user message. It never appends the assistant response that asked for the tool. The second API call fails. Why?",
-"options":[
-{"t":"The result refers to a tool_use id that appears nowhere in the history","ok":true,"why":"The API is stateless, so the assistant turn holding the tool_use must be resent before the result that answers it."},
-{"t":"The result was sent with the user role instead of the assistant role","ok":false,"why":"Tool results belong in a user message. Changing the role would not supply the missing tool_use turn."},
-{"t":"The tools list was declared again on the second call of the conversation","ok":false,"why":"Tools are declared on each request as needed. Sending them again causes no failure."},
-{"t":"The system prompt did not repeat the name of the tool before the result","ok":false,"why":"Results link to calls through tool_use_id. The system prompt plays no part in that pairing."}
-],
-"takeaway":"Keep Claude's tool_use turn in history, then answer it with the result.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
-{"objective":"1.1","scenario":3,"angle":"pause_turn from server-side search loop","difficulty":"hard","stem":"Your web-search subagent uses Anthropic's server-side web search tool in a custom loop. On hard topics it sometimes returns a report that stops in the middle of its research. The loop treats anything other than tool_use as final. The logged response is shown. What should the loop do here?",
-"exhibit":{"title":"Response summary","lang":"text","code":"stop_reason : pause_turn\ncontent     : text\n              server_tool_use (web_search)\n              web_search_tool_result\n              server_tool_use (web_search)\n              web_search_tool_result"},
-"options":[
-{"t":"Append the assistant content as it is and send the request again","ok":true,"why":"pause_turn means the server loop hit its iteration limit. Resending the content lets Claude carry on from there."},
-{"t":"Run the searches locally and return a tool_result for each call","ok":false,"why":"Server tools run on Anthropic's side and their results are already in the content. The application does not execute them."},
-{"t":"Discard the response and restart the research on a narrower topic","ok":false,"why":"This throws away completed searches and changes the task to avoid a signal that has a direct handling."},
-{"t":"Raise max_tokens so that all the research fits in one response","ok":false,"why":"The stop was caused by the server loop's iteration limit, not by the output token limit."}
-],
-"takeaway":"On pause_turn, send the assistant content back to let Claude continue.","source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
-{"objective":"1.1","scenario":1,"angle":"empty end_turn caused by text after every result","difficulty":"hard","stem":"Your loop appends the sentence \"Here is the tool output.\" after the tool_result block on every iteration. Increasingly, the call that follows a tool result returns stop_reason end_turn with almost no content, and the customer gets a blank reply. What is the best fix?",
-"options":[
-{"t":"Send only the tool_result blocks and drop the added sentence","ok":true,"why":"Text after every result teaches the pattern of a user speaking next, so Claude may simply end its turn."},
-{"t":"Resend the blank response unchanged until some text appears","ok":false,"why":"Claude already judged the turn complete, so sending that back gives it no reason to continue."},
-{"t":"Move the sentence ahead of the tool_result block in that message","ok":false,"why":"Results must come first, so this turns a quality problem into a rejected request."},
-{"t":"Force a tool call next by setting tool_choice to any","ok":false,"why":"The customer needs a text answer. Forcing another tool call produces unneeded actions instead."}
-],
-"takeaway":"Return tool results bare; extra chatter after them can end the turn early.","source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
-{"objective":"1.1","scenario":6,"angle":"refusal stop reason retried unchanged in loop","difficulty":"medium","stem":"Your extraction loop repeats a request until the response contains the record_extraction tool call. One document makes it run all night. Every response for that document is HTTP 200 with stop_reason refusal and no tool call. What should the loop do?",
-"options":[
-{"t":"Stop retrying, record stop_details, and route the document for review","ok":true,"why":"A refusal is a deliberate outcome, and resending the same request to the same model repeats it. It needs a different path."},
-{"t":"Retry with exponential backoff, as it would for an overloaded server","ok":false,"why":"This is not a transient server error. Waiting longer does not change the decision."},
-{"t":"Retry with tool_choice forcing the tool, so that a call comes back","ok":false,"why":"Forcing output around a refusal does not resolve its cause and may yield unusable or no data."},
-{"t":"Save it as a valid record with every field set to null and continue","ok":false,"why":"Downstream systems would treat a declined document as one that contains no data."}
-],
-"takeaway":"Handle refusal as its own outcome, not as a reason to repeat the request.","source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
-{"objective":"1.1","scenario":4,"angle":"tool call cut off by output limit","difficulty":"medium","stem":"Your agent generates boilerplate with a Write tool. For large files, the response ends with stop_reason max_tokens and the last block is a tool_use whose input has only part of the file. The loop currently executes it and writes a broken file. What should it do?",
-"options":[
-{"t":"Skip execution and repeat the request with a higher max_tokens value","ok":true,"why":"The call is incomplete. A larger output limit lets Claude produce the whole tool input before anything is written."},
-{"t":"Execute the partial call, then ask Claude to append the missing lines","ok":false,"why":"The partial input may be malformed or cut mid-line, so appending builds on an unreliable base."},
-{"t":"Return an is_error result and continue with the same output limit","ok":false,"why":"With an unchanged limit, the same large write is likely to be cut off in the same way."},
-{"t":"Treat it like pause_turn and send the content back so it can finish","ok":false,"why":"pause_turn applies to the server tool loop. This response stopped because of the output limit."}
-],
-"takeaway":"Never execute a truncated tool call; give it more room and retry.","source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
-{"objective":"1.1","scenario":2,"angle":"continue condition written as not end_turn","difficulty":"medium","stem":"A teammate asks Claude Code to review an in-house agent loop before release. The loop reads: keep calling the API while stop_reason is not end_turn. It executes any tool_use blocks it finds. What is the most important problem to report?",
-"options":[
-{"t":"Stops such as max_tokens or refusal keep looping with no handling","ok":true,"why":"Only tool_use should continue with results. Other stop reasons need their own handling or the loop can spin or break."},
-{"t":"The loop should also stop whenever a response contains a text block","ok":false,"why":"Text often accompanies tool calls, so this would end the loop while work is still pending."},
-{"t":"The loop should run at least a set number of turns before it can stop","ok":false,"why":"A minimum turn count forces needless calls and does not address unexpected stop reasons."},
-{"t":"The loop should test for end_turn before it appends assistant content","ok":false,"why":"The order of that check does not matter much here. Unhandled stop reasons still keep the loop running."}
-],
-"takeaway":"Continue on tool_use and handle each other stop reason explicitly.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
-{"objective":"1.1","scenario":5,"angle":"max turns result mistaken for a clean review","difficulty":"medium","stem":"Your CI step marks a pull request \"reviewed, no issues\" whenever the Agent SDK run ends without any findings. A very large pull request passed, although the logs show the run ended with a ResultMessage of subtype error_max_turns. What is the right change?",
-"options":[
-{"t":"Report clean only on a success result, and flag limit hits as incomplete","ok":true,"why":"A turn limit means the loop was cut off. Missing findings then says nothing about the code that was not reviewed."},
-{"t":"Remove the turn limit so that this subtype can no longer be produced","ok":false,"why":"This fixes this case but removes protection against runaway runs, and other errors could still pass."},
-{"t":"Ask the agent to print findings early so that cut-off runs still have some","ok":false,"why":"Partial findings help, but an unfinished review could still be reported as clean."},
-{"t":"Use the last assistant text before the cutoff as the final review summary","ok":false,"why":"That text was written mid-task and does not describe a completed review."}
-],
-"takeaway":"Check the result subtype; hitting a limit is not a completed task.","source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
-{"objective":"1.1","scenario":4,"angle":"turn limit must include the final answer turn","difficulty":"hard","stem":"An engineer sets max_turns to 3 for a task that needs a Glob, then a Read, then an Edit, then a short written answer. Each tool call happens in its own turn. Based on how the loop counts turns, what happens?",
-"options":[
-{"t":"The three tool calls run, then the run ends in error_max_turns with no answer","ok":true,"why":"Each tool turn counts, and so does the final text turn. Three turns are used up before Claude can write the answer."},
-{"t":"The run succeeds with an answer, because turns that call tools are not counted","ok":false,"why":"Turns with tool calls are exactly what count, along with the final text-only response."},
-{"t":"The run stops before the Edit, because the initial prompt counts as a turn","ok":false,"why":"A turn is a pass in which Claude produces output. The user's prompt is not one."},
-{"t":"The limit stretches by one turn so that Claude can deliver its closing answer","ok":false,"why":"There is no automatic grace turn. The cap applies as configured and yields an error subtype."}
-],
-"takeaway":"Budget one turn per tool round plus one for the closing answer.","source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
-{"objective":"1.1","scenario":5,"angle":"success subtype can still carry an API error","difficulty":"hard","stem":"Your pipeline publishes the result field of any Agent SDK run whose subtype is success. One morning several pull requests received a comment containing an API error message where the review should be. What should the pipeline check as well?",
-"options":[
-{"t":"Whether is_error is true on the result, and fail the step if so","ok":true,"why":"A failed API request can end the loop with subtype success and is_error true, with the error text in result."},
-{"t":"Whether num_turns is above one, which shows the review really ran","ok":false,"why":"A run can use several turns and then fail, so the turn count does not reveal the error."},
-{"t":"Whether the result text contains the word \"error\" before posting","ok":false,"why":"Real reviews often discuss errors, so text matching blocks good comments and misses other failures."},
-{"t":"Whether the subtype is error_during_execution before posting it","ok":false,"why":"The pipeline already requires success. This case arrives as success, so that test changes nothing."}
-],
-"takeaway":"Read is_error along with subtype before trusting a result.","source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
-{"objective":"1.1","scenario":3,"angle":"stateless API needs full history each call","difficulty":"easy","stem":"To save tokens, an engineer changes the coordinator's custom loop to send only the newest tool_result message on each API call, assuming the API remembers the earlier turns. What will happen?",
-"options":[
-{"t":"The call fails, because each request must carry the earlier history","ok":true,"why":"The Messages API is stateless. The lone result has no matching tool_use and no knowledge of the research task."},
-{"t":"The server rebuilds earlier turns from the tool_use_id and carries on","ok":false,"why":"An id is only a link within the request's messages. The API stores no conversation to look up."},
-{"t":"The call works but costs more, as the server reloads past turns","ok":false,"why":"Nothing is reloaded. The model sees only what the request contains."},
-{"t":"Claude asks the application to resend the turns it finds it needs","ok":false,"why":"Claude cannot know about turns it never received, and there is no protocol for requesting them."}
-],
-"takeaway":"Send the whole conversation each call; use context management to shrink it deliberately.","source":"https://platform.claude.com/docs/en/build-with-claude/context-windows"},
-{"objective":"1.1","scenario":2,"angle":"denied permission surfaces to model as result","difficulty":"easy","stem":"Your project settings deny Claude Code from running git push. While finishing a fix, Claude issues a Bash call that pushes the branch. What happens next in the loop?",
-"options":[
-{"t":"Claude receives a rejection as the tool result and can adjust its approach","ok":true,"why":"A denied call is reported back into the loop, so Claude can do something else or tell you it could not push."},
-{"t":"The session ends with an error and the completed edits are rolled back","ok":false,"why":"A denial affects that call only. It does not terminate the session or revert earlier work."},
-{"t":"The command is skipped silently and Claude assumes the push succeeded","ok":false,"why":"Claude is told about the denial, so it does not proceed on a false success."},
-{"t":"The loop pauses until you edit the settings file to permit that command","ok":false,"why":"Deny rules do not wait for changes. The rejection goes back to Claude immediately."}
-],
-"takeaway":"A denial is feedback inside the loop, not the end of it.","source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
-{"objective":"1.1","scenario":3,"angle":"bound retries of persistently failing tool","difficulty":"medium","stem":"Your document subagent's loop returns is_error results correctly. For a permanently unavailable archive, Claude keeps retrying the fetch with small variations for dozens of turns. The error text says only \"request failed\". Which TWO changes best address this? (Select TWO.)",
-"options":[
-{"t":"State in the error result that the archive is unavailable and retrying will not help","ok":true,"why":"Claude decides its next step from the result, so saying the failure is permanent lets it move on."},
-{"t":"Limit retries of the same failing operation in the loop, then report the gap","ok":true,"why":"A code limit bounds cost even if Claude keeps trying, and the reported gap preserves honesty."},
-{"t":"Return the failure as a successful empty result so that Claude stops retrying","ok":false,"why":"This disguises an outage as an absence of documents, which could end up in the report."},
-{"t":"End the entire research run on the first error from any fetch in the loop","ok":false,"why":"Many errors are recoverable, and other documents could still be analyzed."},
-{"t":"Raise the subagent's turn limit so that the retries have time to succeed","ok":false,"why":"The archive is permanently unavailable, so more turns only spend more on the same failure."}
-],
-"takeaway":"Make errors say whether to retry, and enforce a retry limit in code.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
-{"objective":"1.1","scenario":4,"angle":"results must be matched by tool_use_id","difficulty":"medium","stem":"Your loop runs parallel tool calls concurrently and assigns ids to results in the order the tools finish. The agent sometimes describes a test file using the contents of a config file. No request is rejected. What is the fix?",
-"options":[
-{"t":"Give each result the tool_use_id of the call that produced it","ok":true,"why":"The id is how Claude links output to request. Completion order can differ from request order, which swaps contents."},
-{"t":"Run all the tools one at a time so finishing order matches","ok":false,"why":"This hides the bug at the cost of latency. Correct id mapping works with concurrent execution."},
-{"t":"Add the file paths to the system prompt before each iteration","ok":false,"why":"The system prompt cannot repair results that are attached to the wrong calls."},
-{"t":"Merge all outputs into one tool_result for Claude to separate","ok":false,"why":"Each call needs its own result, so the other calls would be left unanswered."}
-],
-"takeaway":"Pair every result with its originating call id, never by arrival order.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
-{"objective":"1.1","scenario":1,"angle":"ambiguous tool output makes model call again","difficulty":"medium","stem":"The agent often calls process_refund twice for one request. The backend ignores the duplicate, but traces show the pattern: the first call succeeds and returns an empty string, then Claude calls again and only afterwards reports the refund. Loop and history handling are correct. What should you change?",
-"options":[
-{"t":"Return a result stating the refund succeeded, with amount and reference","ok":true,"why":"Claude reasons from the result. An empty string does not say whether the action happened, so it tries again."},
-{"t":"Limit the loop so that each tool can be used just once per conversation","ok":false,"why":"Customers may have two legitimate refunds, and the model would still not know the first one succeeded."},
-{"t":"State in the system prompt that process_refund must be called a single time","ok":false,"why":"Claude still cannot tell that the call worked, so the instruction competes with real uncertainty."},
-{"t":"End the loop right after process_refund and send a fixed confirmation","ok":false,"why":"This breaks cases with further steps and could confirm a refund that actually failed."}
-],
-"takeaway":"Tool results should say clearly what happened, especially for actions.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"}
+ {
+  "objective": "1.1",
+  "scenario": 1,
+  "angle": "text placed before tool_result blocks is rejected",
+  "difficulty": "medium",
+  "stem": "Your support team recently added a feature that injects a short account note alongside tool output. Since then, every request that follows a tool call fails with an invalid request error. The message the loop builds is shown. What should change?",
+  "exhibit": {
+   "title": "User message built by the loop",
+   "lang": "json",
+   "code": "{\"role\": \"user\", \"content\": [\n  {\"type\": \"text\",\n   \"text\": \"Note: VIP customer.\"},\n  {\"type\": \"tool_result\",\n   \"tool_use_id\": \"toolu_31\",\n   \"content\": \"{\\\"status\\\":\\\"shipped\\\"}\"}\n]}"
+  },
+  "options": [
+   {
+    "t": "Put the tool_result block first in the content, with the note after it",
+    "ok": true,
+    "why": "In a message that answers tool calls, tool_result blocks must come first. Any extra text has to follow them."
+   },
+   {
+    "t": "Send the note as its own user message ahead of the tool_result message",
+    "ok": false,
+    "why": "The result must immediately follow the tool_use turn, so a message in between is also rejected."
+   },
+   {
+    "t": "Send the note as an assistant message ahead of the tool_result message",
+    "ok": false,
+    "why": "This breaks the required adjacency between the tool_use turn and its result, and misattributes the note."
+   },
+   {
+    "t": "Replace the tool_result block with a text block that holds the order JSON",
+    "ok": false,
+    "why": "The tool_use call would then have no matching result, so the request would still be invalid."
+   }
+  ],
+  "takeaway": "Tool results lead the user message and directly follow the tool_use turn.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 4,
+  "angle": "every parallel call needs a result, even denied ones",
+  "difficulty": "medium",
+  "stem": "Your agent requested three tool calls in one response while cleaning up a service. Your loop denies any command that touches the production directory and sends results only for the calls it ran. The next request is rejected. What should the loop send?",
+  "exhibit": {
+   "title": "Loop log",
+   "lang": "text",
+   "code": "assistant: tool_use A  Grep \"retry\"\nassistant: tool_use B  Bash \"rm prod/cache\"\nassistant: tool_use C  Read config.yaml\nloop: B denied by path policy\nuser: tool_result A, tool_result C\nAPI: 400 invalid_request_error"
+  },
+  "options": [
+   {
+    "t": "Results for A and C, plus an is_error result for B saying why it was denied",
+    "ok": true,
+    "why": "Each tool_use needs a result. An error result satisfies that and tells Claude to try a different approach."
+   },
+   {
+    "t": "Results for A and C, after removing block B from the earlier assistant turn",
+    "ok": false,
+    "why": "Rewriting history hides the denial from Claude, which may simply request the same command again."
+   },
+   {
+    "t": "Results for A and C, plus a successful but empty result for the denied call B",
+    "ok": false,
+    "why": "Claude would believe the deletion happened and might build later steps on that false belief."
+   },
+   {
+    "t": "A text message explaining the policy, then the results of rerunning all three calls",
+    "ok": false,
+    "why": "Text does not answer a tool call, and rerunning would repeat the call that policy forbids."
+   }
+  ],
+  "takeaway": "Answer every tool_use, using an error result for anything you refused to run.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 3,
+  "angle": "assistant tool_use turn omitted from history",
+  "difficulty": "easy",
+  "stem": "A developer's first version of the coordinator loop appends only the tool output to the history, as a tool_result in a user message. It never appends the assistant response that asked for the tool. The second API call fails. Why?",
+  "options": [
+   {
+    "t": "The result refers to a tool_use id that appears nowhere in the history",
+    "ok": true,
+    "why": "The API is stateless, so the assistant turn holding the tool_use must be resent before the result that answers it."
+   },
+   {
+    "t": "The result was sent with the user role instead of the assistant role",
+    "ok": false,
+    "why": "Tool results belong in a user message. Changing the role would not supply the missing tool_use turn."
+   },
+   {
+    "t": "The tools list was declared again on the second call of the conversation",
+    "ok": false,
+    "why": "Tools are declared on each request as needed. Sending them again causes no failure."
+   },
+   {
+    "t": "The system prompt did not repeat the name of the tool before the result",
+    "ok": false,
+    "why": "Results link to calls through tool_use_id. The system prompt plays no part in that pairing."
+   }
+  ],
+  "takeaway": "Keep Claude's tool_use turn in history, then answer it with the result.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 3,
+  "angle": "pause_turn from server-side search loop",
+  "difficulty": "hard",
+  "stem": "Your web-search subagent uses Anthropic's server-side web search tool in a custom loop. On hard topics it sometimes returns a report that stops in the middle of its research. The loop treats anything other than tool_use as final. The logged response is shown. What should the loop do here?",
+  "exhibit": {
+   "title": "Response summary",
+   "lang": "text",
+   "code": "stop_reason : pause_turn\ncontent     : text\n              server_tool_use (web_search)\n              web_search_tool_result\n              server_tool_use (web_search)\n              web_search_tool_result"
+  },
+  "options": [
+   {
+    "t": "Append the assistant content as it is and send the request again",
+    "ok": true,
+    "why": "pause_turn means the server loop hit its iteration limit. Resending the content lets Claude carry on from there."
+   },
+   {
+    "t": "Run the searches locally and return a tool_result for each call",
+    "ok": false,
+    "why": "Server tools run on Anthropic's side and their results are already in the content. The application does not execute them."
+   },
+   {
+    "t": "Discard the response and restart the research on a narrower topic",
+    "ok": false,
+    "why": "This throws away completed searches and changes the task to avoid a signal that has a direct handling."
+   },
+   {
+    "t": "Raise max_tokens so that all the research fits in one response",
+    "ok": false,
+    "why": "The stop was caused by the server loop's iteration limit, not by the output token limit."
+   }
+  ],
+  "takeaway": "On pause_turn, send the assistant content back to let Claude continue.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 1,
+  "angle": "empty end_turn caused by text after every result",
+  "difficulty": "hard",
+  "stem": "Your loop appends the sentence \"Here is the tool output.\" after the tool_result block on every iteration. Increasingly, the call that follows a tool result returns stop_reason end_turn with almost no content, and the customer gets a blank reply. What is the best fix?",
+  "options": [
+   {
+    "t": "Send only the tool_result blocks and drop the added sentence",
+    "ok": true,
+    "why": "Text after every result teaches the pattern of a user speaking next, so Claude may simply end its turn."
+   },
+   {
+    "t": "Resend the blank response unchanged until some text appears",
+    "ok": false,
+    "why": "Claude already judged the turn complete, so sending that back gives it no reason to continue."
+   },
+   {
+    "t": "Move the sentence ahead of the tool_result block in that message",
+    "ok": false,
+    "why": "Results must come first, so this turns a quality problem into a rejected request."
+   },
+   {
+    "t": "Force a tool call next by setting tool_choice to any",
+    "ok": false,
+    "why": "The customer needs a text answer. Forcing another tool call produces unneeded actions instead."
+   }
+  ],
+  "takeaway": "Return tool results bare; extra chatter after them can end the turn early.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 6,
+  "angle": "refusal stop reason retried unchanged in loop",
+  "difficulty": "medium",
+  "stem": "Your extraction loop repeats a request until the response contains the record_extraction tool call. One document makes it run all night. Every response for that document is HTTP 200 with stop_reason refusal and no tool call. What should the loop do?",
+  "options": [
+   {
+    "t": "Stop retrying, record stop_details, and route the document for review",
+    "ok": true,
+    "why": "A refusal is a deliberate outcome, and resending the same request to the same model repeats it. It needs a different path."
+   },
+   {
+    "t": "Retry with exponential backoff, as it would for an overloaded server",
+    "ok": false,
+    "why": "This is not a transient server error. Waiting longer does not change the decision."
+   },
+   {
+    "t": "Retry with tool_choice forcing the tool, so that a call comes back",
+    "ok": false,
+    "why": "Forcing output around a refusal does not resolve its cause and may yield unusable or no data."
+   },
+   {
+    "t": "Save it as a valid record with every field set to null and continue",
+    "ok": false,
+    "why": "Downstream systems would treat a declined document as one that contains no data."
+   }
+  ],
+  "takeaway": "Handle refusal as its own outcome, not as a reason to repeat the request.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 4,
+  "angle": "tool call cut off by output limit",
+  "difficulty": "medium",
+  "stem": "Your agent generates boilerplate with a Write tool. For large files, the response ends with stop_reason max_tokens and the last block is a tool_use whose input has only part of the file. The loop currently executes it and writes a broken file. What should it do?",
+  "options": [
+   {
+    "t": "Skip execution and repeat the request with a higher max_tokens value",
+    "ok": true,
+    "why": "The call is incomplete. A larger output limit lets Claude produce the whole tool input before anything is written."
+   },
+   {
+    "t": "Execute the partial call, then ask Claude to append the missing lines",
+    "ok": false,
+    "why": "The partial input may be malformed or cut mid-line, so appending builds on an unreliable base."
+   },
+   {
+    "t": "Return an is_error result and continue with the same output limit",
+    "ok": false,
+    "why": "With an unchanged limit, the same large write is likely to be cut off in the same way."
+   },
+   {
+    "t": "Treat it like pause_turn and send the content back so it can finish",
+    "ok": false,
+    "why": "pause_turn applies to the server tool loop. This response stopped because of the output limit."
+   }
+  ],
+  "takeaway": "Never execute a truncated tool call; give it more room and retry.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 2,
+  "angle": "continue condition written as not end_turn",
+  "difficulty": "medium",
+  "stem": "A teammate asks Claude Code to review an in-house agent loop before release. The loop reads: keep calling the API while stop_reason is not end_turn. It executes any tool_use blocks it finds. What is the most important problem to report?",
+  "options": [
+   {
+    "t": "Stops such as max_tokens or refusal keep looping with no handling",
+    "ok": true,
+    "why": "Only tool_use should continue with results. Other stop reasons need their own handling or the loop can spin or break."
+   },
+   {
+    "t": "The loop should also stop whenever a response contains a text block",
+    "ok": false,
+    "why": "Text often accompanies tool calls, so this would end the loop while work is still pending."
+   },
+   {
+    "t": "The loop should run at least a set number of turns before it can stop",
+    "ok": false,
+    "why": "A minimum turn count forces needless calls and does not address unexpected stop reasons."
+   },
+   {
+    "t": "The loop should test for end_turn before it appends assistant content",
+    "ok": false,
+    "why": "The order of that check does not matter much here. Unhandled stop reasons still keep the loop running."
+   }
+  ],
+  "takeaway": "Continue on tool_use and handle each other stop reason explicitly.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 5,
+  "angle": "max turns result mistaken for a clean review",
+  "difficulty": "medium",
+  "stem": "Your CI step marks a pull request \"reviewed, no issues\" whenever the Agent SDK run ends without any findings. A very large pull request passed, although the logs show the run ended with a ResultMessage of subtype error_max_turns. What is the right change?",
+  "options": [
+   {
+    "t": "Report clean only on a success result, and flag limit hits as incomplete",
+    "ok": true,
+    "why": "A turn limit means the loop was cut off. Missing findings then says nothing about the code that was not reviewed."
+   },
+   {
+    "t": "Remove the turn limit so that this subtype can no longer be produced",
+    "ok": false,
+    "why": "This fixes this case but removes protection against runaway runs, and other errors could still pass."
+   },
+   {
+    "t": "Ask the agent to print findings early so that cut-off runs still have some",
+    "ok": false,
+    "why": "Partial findings help, but an unfinished review could still be reported as clean."
+   },
+   {
+    "t": "Use the last assistant text before the cutoff as the final review summary",
+    "ok": false,
+    "why": "That text was written mid-task and does not describe a completed review."
+   }
+  ],
+  "takeaway": "Check the result subtype; hitting a limit is not a completed task.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 4,
+  "angle": "turn limit must include the final answer turn",
+  "difficulty": "hard",
+  "stem": "An engineer sets max_turns to 3 for a task that needs a Glob, then a Read, then an Edit, then a short written answer. Each tool call happens in its own turn. Based on how the loop counts turns, what happens?",
+  "options": [
+   {
+    "t": "The three tool calls run, then the run ends in error_max_turns with no answer",
+    "ok": true,
+    "why": "Each tool turn counts, and so does the final text turn. Three turns are used up before Claude can write the answer."
+   },
+   {
+    "t": "The run succeeds with an answer, because turns that call tools are not counted",
+    "ok": false,
+    "why": "Turns with tool calls are exactly what count, along with the final text-only response."
+   },
+   {
+    "t": "The run stops before the Edit, because the initial prompt counts as a turn",
+    "ok": false,
+    "why": "A turn is a pass in which Claude produces output. The user's prompt is not one."
+   },
+   {
+    "t": "The limit stretches by one turn so that Claude can deliver its closing answer",
+    "ok": false,
+    "why": "There is no automatic grace turn. The cap applies as configured and yields an error subtype."
+   }
+  ],
+  "takeaway": "Budget one turn per tool round plus one for the closing answer.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 5,
+  "angle": "success subtype can still carry an API error",
+  "difficulty": "hard",
+  "stem": "Your pipeline publishes the result field of any Agent SDK run whose subtype is success. One morning several pull requests received a comment containing an API error message where the review should be. What should the pipeline check as well?",
+  "options": [
+   {
+    "t": "Whether is_error is true on the result, and fail the step if so",
+    "ok": true,
+    "why": "A failed API request can end the loop with subtype success and is_error true, with the error text in result."
+   },
+   {
+    "t": "Whether num_turns is above one, which shows the review really ran",
+    "ok": false,
+    "why": "A run can use several turns and then fail, so the turn count does not reveal the error."
+   },
+   {
+    "t": "Whether the result text contains the word \"error\" before posting",
+    "ok": false,
+    "why": "Real reviews often discuss errors, so text matching blocks good comments and misses other failures."
+   },
+   {
+    "t": "Whether the subtype is error_during_execution before posting it",
+    "ok": false,
+    "why": "The pipeline already requires success. This case arrives as success, so that test changes nothing."
+   }
+  ],
+  "takeaway": "Read is_error along with subtype before trusting a result.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 3,
+  "angle": "stateless API needs full history each call",
+  "difficulty": "easy",
+  "stem": "Your coordinator runs on the Messages API in a custom loop. To save tokens, an engineer changes that loop to send only the newest tool_result message on each API call, assuming the API remembers the earlier turns. What will happen?",
+  "options": [
+   {
+    "t": "The call fails, because each request must carry the earlier history",
+    "ok": true,
+    "why": "The Messages API is stateless. The lone result has no matching tool_use and no knowledge of the research task."
+   },
+   {
+    "t": "The server rebuilds earlier turns from the tool_use_id and carries on",
+    "ok": false,
+    "why": "An id is only a link within the request's messages. The API stores no conversation to look up."
+   },
+   {
+    "t": "The call works but costs more, as the server reloads past turns",
+    "ok": false,
+    "why": "Nothing is reloaded on the server. The model sees only what the request itself contains."
+   },
+   {
+    "t": "Claude asks the application to resend the turns it finds it needs",
+    "ok": false,
+    "why": "Claude cannot know about turns it never received, and there is no protocol for requesting them."
+   }
+  ],
+  "takeaway": "Send the whole conversation each call; use context management to shrink it deliberately.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 2,
+  "angle": "denied permission surfaces to model as result",
+  "difficulty": "easy",
+  "stem": "Your project settings deny Claude Code from running git push. You ask Claude Code to finish a bug fix in your repository. Partway through, Claude issues a Bash call that would push the branch to the remote. What happens next in the loop?",
+  "options": [
+   {
+    "t": "Claude receives a rejection as the tool result and can adjust its approach",
+    "ok": true,
+    "why": "A denied call is reported back into the loop, so Claude can do something else or tell you it could not push."
+   },
+   {
+    "t": "The session ends with an error and the completed edits are rolled back",
+    "ok": false,
+    "why": "A denial affects that call only. It does not terminate the session or revert earlier work."
+   },
+   {
+    "t": "The command is skipped silently and Claude assumes the push succeeded",
+    "ok": false,
+    "why": "Claude is told about the denial, so it does not proceed on a false success."
+   },
+   {
+    "t": "The loop pauses until you edit the settings file to permit that command",
+    "ok": false,
+    "why": "Deny rules do not wait for changes. The rejection goes back to Claude immediately."
+   }
+  ],
+  "takeaway": "A denial is feedback inside the loop, not the end of it.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 3,
+  "angle": "bound retries of persistently failing tool",
+  "difficulty": "medium",
+  "stem": "Your document subagent's loop returns is_error results correctly. For a permanently unavailable archive, Claude keeps retrying the fetch with small variations for dozens of turns. The error text says only \"request failed\". Which TWO changes best address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "State in the error result that the archive is unavailable and retrying will not help",
+    "ok": true,
+    "why": "Claude decides its next step from the result, so saying the failure is permanent lets it move on."
+   },
+   {
+    "t": "Limit retries of the same failing operation in the loop, then report the gap",
+    "ok": true,
+    "why": "A code limit bounds cost even if Claude keeps trying, and the reported gap preserves honesty."
+   },
+   {
+    "t": "Return the failure as a successful empty result so that Claude stops retrying",
+    "ok": false,
+    "why": "This disguises an outage as an absence of documents, which could end up in the report."
+   },
+   {
+    "t": "End the entire research run on the first error from any fetch in the loop",
+    "ok": false,
+    "why": "Many errors are recoverable, and the other documents could still be analyzed and reported."
+   },
+   {
+    "t": "Raise the subagent's turn limit so that the retries have time to succeed",
+    "ok": false,
+    "why": "The archive is permanently unavailable, so more turns only spend more on the same failure."
+   }
+  ],
+  "takeaway": "Make errors say whether to retry, and enforce a retry limit in code.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 4,
+  "angle": "results must be matched by tool_use_id",
+  "difficulty": "medium",
+  "stem": "Your loop runs parallel tool calls concurrently and assigns ids to results in the order the tools finish. The agent sometimes describes a test file using the contents of a config file. No request is rejected. What is the fix?",
+  "options": [
+   {
+    "t": "Give each result the tool_use_id of the call that produced it",
+    "ok": true,
+    "why": "The id is how Claude links output to request. Completion order can differ from request order, which swaps contents."
+   },
+   {
+    "t": "Run all the tools one at a time so finishing order matches",
+    "ok": false,
+    "why": "This hides the bug at the cost of latency. Correct id mapping works with concurrent execution."
+   },
+   {
+    "t": "Add the file paths to the system prompt before each iteration",
+    "ok": false,
+    "why": "The system prompt cannot repair results that are attached to the wrong calls."
+   },
+   {
+    "t": "Merge all outputs into one tool_result for Claude to separate",
+    "ok": false,
+    "why": "Each call needs its own result, so the other calls would be left unanswered."
+   }
+  ],
+  "takeaway": "Pair every result with its originating call id, never by arrival order.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "1.1",
+  "scenario": 1,
+  "angle": "ambiguous tool output makes model call again",
+  "difficulty": "medium",
+  "stem": "The agent often calls process_refund twice for one request. The backend ignores the duplicate, but traces show the pattern: the first call succeeds and returns an empty string, then Claude calls again and only afterwards reports the refund. Loop and history handling are correct. What should you change?",
+  "options": [
+   {
+    "t": "Return a result stating the refund succeeded, with amount and reference",
+    "ok": true,
+    "why": "Claude reasons from the result. An empty string does not say whether the action happened, so it tries again."
+   },
+   {
+    "t": "Limit the loop so that each tool can be used just once per conversation",
+    "ok": false,
+    "why": "Customers may have two legitimate refunds, and the model would still not know the first one succeeded."
+   },
+   {
+    "t": "State in the system prompt that process_refund must be called a single time",
+    "ok": false,
+    "why": "Claude still cannot tell that the call worked, so the instruction competes with real uncertainty."
+   },
+   {
+    "t": "End the loop right after process_refund and send a fixed confirmation",
+    "ok": false,
+    "why": "This breaks cases with further steps and could confirm a refund that actually failed."
+   }
+  ],
+  "takeaway": "Tool results should say clearly what happened, especially for actions.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ }
 ]

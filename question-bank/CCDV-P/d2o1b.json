@@ -1,0 +1,737 @@
+[
+ {
+  "objective": "2.1",
+  "angle": "Context-window stop needs input reduction, not more output",
+  "difficulty": "medium",
+  "stem": "A due-diligence assistant appends each reviewed filing to one long conversation. Recent answers stop partway. A developer doubled max_tokens and saw no change. Based on the response, what should the service do when this happens?",
+  "exhibit": {
+   "title": "Response excerpt",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"model_context_window_exceeded\",\n  \"usage\": {\n    \"input_tokens\": 1200,\n    \"cache_read_input_tokens\": 986000,\n    \"output_tokens\": 4100\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Double max_tokens again, since the output budget is what keeps ending the answer early",
+    "ok": false,
+    "why": "A max_tokens stop would report itself as such. Here the window is full, so a larger output budget cannot be used."
+   },
+   {
+    "t": "Treat the answer as truncated and shrink the history, by compaction or a fresh session, before continuing",
+    "ok": true,
+    "why": "The conversation has filled the model's context window. Only reducing what is sent leaves room for a complete answer."
+   },
+   {
+    "t": "Resend the identical request after exponential backoff until the answer comes back whole",
+    "ok": false,
+    "why": "The same history fills the same window every time, so waiting and resending reproduces the truncation and costs more."
+   },
+   {
+    "t": "Send the paused content back unchanged so the model can finish the sentence it started",
+    "ok": false,
+    "why": "That is the handling for a paused server-tool turn. Adding the partial answer to a full window makes things worse."
+   }
+  ],
+  "takeaway": "A full context window is fixed by sending less, not by asking for more output.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Truncated tool call must not be executed",
+  "difficulty": "medium",
+  "stem": "A DevOps agent occasionally runs infrastructure changes with missing arguments. Traces show these cases have stop_reason `max_tokens`, and the last content block is a `tool_use` with incomplete input. What should the loop do?",
+  "options": [
+   {
+    "t": "Fill the missing arguments with safe defaults in the tool handler and then run it",
+    "ok": false,
+    "why": "Guessing values for an infrastructure change acts on an intent the model never finished stating, which is risky and hard to audit."
+   },
+   {
+    "t": "Return an error tool_result and ask the model to send just the missing arguments",
+    "ok": false,
+    "why": "A tool call cannot be patched in pieces, and building on a cut-off block keeps a broken turn in the history."
+   },
+   {
+    "t": "Skip execution, then repeat the request with a higher max_tokens value so the call completes",
+    "ok": true,
+    "why": "The tool call was cut off by the output limit, so a larger budget is needed to get the whole call before anything runs."
+   },
+   {
+    "t": "Enable strict tool use so that partial inputs are rejected before they reach the handler",
+    "ok": false,
+    "why": "Strict mode constrains schema, but a length stop can still cut a call off, so the loop must still check stop_reason."
+   }
+  ],
+  "takeaway": "Check stop_reason before running a tool; a length stop means the call may be incomplete.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Oversized requests are not retryable",
+  "difficulty": "easy",
+  "stem": "A radiology-report pipeline embeds many scanned attachments as base64 in each request. One patient's case fails with 413 `request_too_large`, and the worker has retried it forty times with backoff. What is the right change?",
+  "options": [
+   {
+    "t": "Add more jitter to the backoff so the retries stop colliding with other workers' requests",
+    "ok": false,
+    "why": "Collisions are not the cause. The request is over the byte limit and will be rejected every time it is sent."
+   },
+   {
+    "t": "Shrink the request, for example by uploading attachments once and referencing them by file ID",
+    "ok": true,
+    "why": "The limit is on request size in bytes, so the payload has to get smaller before any attempt can succeed."
+   },
+   {
+    "t": "Route the case to a model with a larger context window and keep the payload as it is",
+    "ok": false,
+    "why": "The error concerns request bytes, not the model's token window, so a different model receives the same oversized request."
+   },
+   {
+    "t": "Lower max_tokens so that the request and the expected response fit within the limit together",
+    "ok": false,
+    "why": "The request size limit applies to what is sent. The output budget adds no meaningful bytes to the payload."
+   }
+  ],
+  "takeaway": "Do not retry a 413 unchanged; make the request smaller.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Fallback request must be valid for the target model",
+  "difficulty": "hard",
+  "stem": "A service's main model is an older one that accepts a partial assistant turn to force JSON. Its fallback is a current model. In the first real failover, every fallback call returned the error shown, so users got nothing. What would have prevented this?",
+  "exhibit": {
+   "title": "Fallback log",
+   "lang": "json",
+   "code": "{\n  \"status\": 400,\n  \"error\": {\n    \"type\": \"invalid_request_error\",\n    \"message\": \"This model does not support assistant message prefill. The conversation must end with a user message.\"\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Retrying the fallback call with backoff, so that a short outage on the second model is absorbed",
+    "ok": false,
+    "why": "A 400 describes a problem with the request itself. Every retry of the same body is rejected in the same way."
+   },
+   {
+    "t": "Raising the fallback model's rate limits ahead of time, so that shifted traffic is accepted",
+    "ok": false,
+    "why": "Capacity matters for failover, but this error is about the request's shape and has nothing to do with quota."
+   },
+   {
+    "t": "Building the request per target model and testing the fallback path on a schedule",
+    "ok": true,
+    "why": "Models accept different parameters. A tested, model-specific request, here without prefill, would have failed in testing instead of during the outage."
+   },
+   {
+    "t": "Choosing a fallback of a larger tier, since larger models accept more request options",
+    "ok": false,
+    "why": "Prefill support depends on model generation rather than tier size, so a bigger current model rejects it too."
+   }
+  ],
+  "takeaway": "A fallback is only real if its exact request has been validated against the target model.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Sudden traffic shift triggers ramp limit on fallback",
+  "difficulty": "hard",
+  "stem": "A failover script moved all traffic from one model to another in a single step. The second model normally serves very little. Its published per-minute limits are far above the load, yet it returned the error shown. What should the failover design do?",
+  "exhibit": {
+   "title": "Error body",
+   "lang": "json",
+   "code": "{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"rate_limit_error\",\n    \"details\": {\"error_code\": \"ramp_limit_exceeded\"}\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Keep a steady share of traffic on the second model and increase it in steps during failover",
+    "ok": true,
+    "why": "Ramp limits follow recent usage. A warm fallback that grows gradually stays inside what the limit allows."
+   },
+   {
+    "t": "Ask for higher per-minute token limits on the second model before the next failover",
+    "ok": false,
+    "why": "Usage was already well below the limits. The ramp limit restricts how fast usage grows, which higher ceilings do not remove."
+   },
+   {
+    "t": "Retry each rejected request immediately so that usage climbs to the needed level faster",
+    "ok": false,
+    "why": "Rejected calls do not build successful usage history, and hammering adds pressure while the server asks callers to wait."
+   },
+   {
+    "t": "Send the failover burst to several workspaces so that each one stays under the ramp",
+    "ok": false,
+    "why": "The ramp limit is measured for the organization's usage of a model, so splitting the burst does not create extra headroom."
+   }
+  ],
+  "takeaway": "A cold fallback cannot absorb a sudden shift; keep it warm and ramp it.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Jitter breaks up synchronized retry waves",
+  "difficulty": "easy",
+  "stem": "After a short overload, a logistics company's 500 workers recover badly. All workers run the same backoff code, and each wave in the log causes a new round of errors. What change helps most?",
+  "exhibit": {
+   "title": "Gateway log",
+   "lang": "text",
+   "code": "10:00:00.0  requests=500  errors=500\n10:00:02.0  requests=500  errors=487\n10:00:06.0  requests=487  errors=455\n10:00:14.0  requests=455  errors=401\n(no requests between these timestamps)"
+  },
+  "options": [
+   {
+    "t": "Add random jitter to each delay so workers retry at different moments",
+    "ok": true,
+    "why": "Identical schedules make workers retry together. Randomizing the delay spreads the load and lets capacity absorb it."
+   },
+   {
+    "t": "Use fixed one-second delays so that retries arrive at a steady pace",
+    "ok": false,
+    "why": "Fixed delays keep the workers synchronized and simply create waves at a different, more frequent interval."
+   },
+   {
+    "t": "Allow more attempts so every worker eventually gets its call through",
+    "ok": false,
+    "why": "More synchronized attempts add more spikes. The problem is when they arrive, not how many are permitted."
+   },
+   {
+    "t": "Double the base delay so that each of the waves is pushed further apart",
+    "ok": false,
+    "why": "Waves would be further apart but just as tall, because every worker would still wake at the same instant."
+   }
+  ],
+  "takeaway": "Backoff without jitter turns many clients into synchronized waves.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Retry policy must fit the caller's latency budget",
+  "difficulty": "medium",
+  "stem": "A voice assistant for a pharmacy must answer within 4 seconds or hand the caller to staff. The same retry policy as the nightly jobs is used: up to six attempts with backoff reaching 30 seconds. During errors, callers hear long silence. What should change?",
+  "options": [
+   {
+    "t": "Keep the six attempts but play hold music while the backoff sequence runs to completion",
+    "ok": false,
+    "why": "This hides the silence but still keeps callers far past the 4-second budget instead of getting them help."
+   },
+   {
+    "t": "Give the voice path a tight deadline with at most a quick retry, then hand the caller to staff",
+    "ok": true,
+    "why": "Retries are only useful if they can finish within the budget. When they cannot, the planned handoff is the better outcome."
+   },
+   {
+    "t": "Remove retries from both the voice path and the nightly jobs so behavior stays uniform",
+    "ok": false,
+    "why": "Nightly jobs have time to recover from transient errors, so removing their retries loses work for no gain."
+   },
+   {
+    "t": "Fire six parallel copies of each voice request and use whichever one returns first",
+    "ok": false,
+    "why": "This multiplies load and cost, especially during errors, and still does not guarantee an answer inside the budget."
+   }
+  ],
+  "takeaway": "Set retry limits per path from its deadline, not from one global policy.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Idle network connections drop long non-streaming calls",
+  "difficulty": "medium",
+  "stem": "A bank generates long audit narratives through a corporate proxy that closes connections after 60 idle seconds. Calls are non-streaming with a large max_tokens. Short requests succeed, but the long ones fail with connection errors, and retries fail the same way. What is the best fix?",
+  "options": [
+   {
+    "t": "Increase the SDK retry count so that one of the long attempts eventually gets through",
+    "ok": false,
+    "why": "Each attempt is idle for as long as the last one, so the proxy closes them all and tokens are spent repeatedly."
+   },
+   {
+    "t": "Stream the responses, or use Message Batches for work that can wait",
+    "ok": true,
+    "why": "Streaming keeps data flowing on the connection, and batches remove the long-lived connection entirely, so the proxy no longer cuts them off."
+   },
+   {
+    "t": "Raise the client timeout to fifteen minutes so the SDK waits for the full response",
+    "ok": false,
+    "why": "The proxy, not the client, is closing the idle connection, so a more patient client changes nothing."
+   },
+   {
+    "t": "Catch the connection error and switch the long requests to a smaller fallback model",
+    "ok": false,
+    "why": "A faster model might sometimes finish in time, but it trades quality to work around a transport problem."
+   }
+  ],
+  "takeaway": "For long generations, stream or go asynchronous rather than retrying an idle connection.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Refused turn left in history keeps causing refusals",
+  "difficulty": "medium",
+  "stem": "In a chemistry tutoring chat, one request was declined by a safety classifier. The app showed a notice and kept the full history. Every later question, including harmless ones about balancing equations, is now declined too. What is the fix?",
+  "options": [
+   {
+    "t": "Back off for a minute before the next turn so that the refusal state can expire",
+    "ok": false,
+    "why": "Refusals are not a timed lockout. The classifier sees the same conversation content on the next request, however long you wait."
+   },
+   {
+    "t": "Remove the declined turn from the conversation history before sending the next student question",
+    "ok": true,
+    "why": "While the declined turn stays in the conversation, later requests to the same model keep being refused."
+   },
+   {
+    "t": "Lower the effort level so that the model reconsiders the earlier turn less deeply",
+    "ok": false,
+    "why": "Effort changes how much the model thinks, not whether a classifier flags content that is still in the history."
+   },
+   {
+    "t": "Add a system prompt line stating that all chemistry questions here are educational",
+    "ok": false,
+    "why": "Context may help some borderline requests, but the flagged turn is still resent and keeps affecting later ones."
+   }
+  ],
+  "takeaway": "After a refusal, take the declined turn out of the history you resend.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Streaming refusal can arrive after tool call streamed",
+  "difficulty": "hard",
+  "stem": "A support agent starts side-effecting tools as soon as each tool_use block finishes streaming, to save time. A review found an account change that ran in a response that later ended with stop_reason `refusal`. Which design change addresses this?",
+  "options": [
+   {
+    "t": "Wait for the final stop_reason before running any tool that changes state",
+    "ok": true,
+    "why": "A refusal can arrive after a tool call has streamed. Only the end of the stream says whether the turn is valid."
+   },
+   {
+    "t": "Run the tool early but log it, then reverse it if a refusal arrives later",
+    "ok": false,
+    "why": "Many changes cannot be cleanly reversed, and the customer may see or act on them before the rollback happens."
+   },
+   {
+    "t": "Switch every request to a fallback model once the primary has refused",
+    "ok": false,
+    "why": "This may produce an answer for that request, but the premature execution has already happened and can happen again."
+   },
+   {
+    "t": "Parse the streamed text for apology phrases and cancel tools when they appear",
+    "ok": false,
+    "why": "Refusal is reported in the stop reason, not reliably in wording, and text may arrive after the tool already ran."
+   }
+  ],
+  "takeaway": "Do not execute state changes from a stream until you know how it ended.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Honour the server's explicit do-not-retry signal",
+  "difficulty": "easy",
+  "stem": "A team writes its own HTTP client because their language lacks an SDK. It retries every 500. One failing response arrives with status 500 and the header `x-should-retry: false`. The same job has failed ten times. What should the client do?",
+  "options": [
+   {
+    "t": "Keep retrying with exponential backoff, because server errors are usually transient",
+    "ok": false,
+    "why": "Many 500s are transient, but here the response explicitly says a retry will not help, so this wastes attempts."
+   },
+   {
+    "t": "Stop retrying this request, record its request ID, and surface the failure",
+    "ok": true,
+    "why": "The server has stated the request should not be retried. The request ID lets support investigate if it keeps happening."
+   },
+   {
+    "t": "Retry once on a different model and then continue the normal retry schedule",
+    "ok": false,
+    "why": "Nothing indicates a model problem, and continuing the schedule still ignores the server's explicit instruction."
+   },
+   {
+    "t": "Rewrite it as a 529 internally so that the longer overload backoff applies",
+    "ok": false,
+    "why": "Relabeling an error changes only the client's bookkeeping and throws away the information the server provided."
+   }
+  ],
+  "takeaway": "When the server sends x-should-retry, follow it.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Authentication failures need alerting, not fallback",
+  "difficulty": "easy",
+  "stem": "After a scheduled key rotation, one service instance still holds the old key. Its calls return 401. The resilience layer treats any error as a reason to try two fallback models, so users wait and then fail anyway. What should the layer do for 401?",
+  "options": [
+   {
+    "t": "Back off longer between the fallbacks so the new key has time to propagate",
+    "ok": false,
+    "why": "A running instance holding an old key does not pick up a new one by waiting, so users just wait longer."
+   },
+   {
+    "t": "Add a third fallback model in case the first two share the same credential issue",
+    "ok": false,
+    "why": "Every model is reached with the same invalid key, so another hop only adds latency before the same failure."
+   },
+   {
+    "t": "Fail fast, raise a credential alert, and skip model fallback",
+    "ok": true,
+    "why": "A 401 is a credential problem that no model switch or retry can fix, so it needs prompt attention from an operator."
+   },
+   {
+    "t": "Serve a cached answer silently and count the 401 as a successful degraded call",
+    "ok": false,
+    "why": "Hiding a credential failure as success would let the broken instance stay unnoticed for a long time."
+   }
+  ],
+  "takeaway": "Classify errors first: credential failures go to people, not to fallbacks.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Half-open breaker should probe with limited traffic",
+  "difficulty": "hard",
+  "stem": "A circuit breaker around Claude calls opens correctly during overloads, but the service has now been flapping for twenty minutes. The log shows one cycle of the pattern. Which change fixes the oscillation?",
+  "exhibit": {
+   "title": "Breaker log",
+   "lang": "text",
+   "code": "12:00:00  OPEN    reason=529 rate above threshold\n12:01:00  CLOSED  cooldown elapsed, queued=4200\n12:01:00  dispatching 4200 requests\n12:01:03  errors=3900\n12:01:03  OPEN    reason=529 rate above threshold"
+  },
+  "options": [
+   {
+    "t": "Lengthen the cooldown to ten minutes so the service has longer to recover before traffic resumes",
+    "ok": false,
+    "why": "Users are degraded longer than necessary, and the whole backlog still arrives at once when the breaker closes."
+   },
+   {
+    "t": "Raise the failure threshold so that the breaker tolerates the burst of errors after it closes",
+    "ok": false,
+    "why": "This keeps sending a large load into a struggling service and weakens the protection the breaker exists to give."
+   },
+   {
+    "t": "Half-open first: let a few probes through, then restore traffic gradually as they succeed",
+    "ok": true,
+    "why": "Limited probes test recovery without a flood, and a gradual restore lets the backlog drain at a rate that succeeds."
+   },
+   {
+    "t": "Remove the breaker and rely on the SDK's backoff to pace the backlog after an overload",
+    "ok": false,
+    "why": "Per-request backoff does not coordinate many callers, so the backlog still arrives heavily and users wait on a failing dependency."
+   }
+  ],
+  "takeaway": "Recover through a half-open state and a ramp, not an all-at-once reopen.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Scope circuit breakers to the failing dependency",
+  "difficulty": "medium",
+  "stem": "A platform serves chat on one model and document classification on another. One breaker covers all Claude calls. When the chat model returned repeated 529s, the breaker opened and classification stopped too, although its calls had been succeeding. What should change?",
+  "options": [
+   {
+    "t": "Keep one breaker but count only classification failures toward its threshold",
+    "ok": false,
+    "why": "Chat would then lose protection altogether, because its failures could no longer open the breaker."
+   },
+   {
+    "t": "Keep one breaker and exempt 529 responses from the failure count",
+    "ok": false,
+    "why": "Sustained overload is exactly what the breaker should react to, so ignoring it removes most of the protection."
+   },
+   {
+    "t": "Use separate breakers per model and workload, each with its own threshold",
+    "ok": true,
+    "why": "Failure isolation needs the breaker's scope to match the dependency that fails, so a chat problem leaves classification running."
+   },
+   {
+    "t": "Drop the breaker and give each workload a larger retry budget instead",
+    "ok": false,
+    "why": "Larger budgets add load during overload and leave callers waiting, which is what the breaker was preventing."
+   }
+  ],
+  "takeaway": "One shared breaker turns one dependency's failure into everyone's outage.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Schema compilation limit from per-request generated schemas",
+  "difficulty": "hard",
+  "stem": "A form-processing service's volume grew, and it now receives the error shown while well below its token limits. Its request builder is excerpted here. What is the best fix?",
+  "exhibit": {
+   "title": "Request builder",
+   "lang": "python",
+   "code": "schema = {\n  \"type\": \"object\",\n  \"properties\": {\n    \"summary\": {\"type\": \"string\",\n      \"description\": f\"Summary for customer {customer_id}\"}\n  }, ...\n}\n# error: 429 schema_compilation_rate_limit_exceeded"
+  },
+  "options": [
+   {
+    "t": "Request higher input and output token limits for the model being called",
+    "ok": false,
+    "why": "Token limits are not what is exhausted. The error names the time spent compiling output schemas."
+   },
+   {
+    "t": "Make the schema static, and pass the customer ID in the message content instead",
+    "ok": true,
+    "why": "Reusing a small set of schemas avoids compiling a new one on every request, which is what consumes this allowance."
+   },
+   {
+    "t": "Retry immediately, since a compiled schema will be ready on the second attempt",
+    "ok": false,
+    "why": "Every new customer ID still creates a different schema, and immediate retries ignore the request to wait."
+   },
+   {
+    "t": "Remove structured outputs and parse the model's free text with regular expressions",
+    "ok": false,
+    "why": "This gives up a schema guarantee the service relies on, when stabilizing the schema solves the problem more cheaply."
+   }
+  ],
+  "takeaway": "Keep output schemas stable and put per-request values in the messages.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Empty end_turn after tool results needs structural fix",
+  "difficulty": "medium",
+  "stem": "An inventory agent sometimes returns no content with stop_reason `end_turn` right after a tool call. The code adds a text block saying 'Here is the result' after every tool_result, and its retry handler resends the identical request. What should change first?",
+  "options": [
+   {
+    "t": "Keep the text block and increase the number of identical retries for empty replies",
+    "ok": false,
+    "why": "Resending the same structure invites the same completed turn, so more retries mostly add cost and delay."
+   },
+   {
+    "t": "Send only the tool_result blocks, without extra text after them",
+    "ok": true,
+    "why": "Text after every tool result teaches a pattern in which Claude ends its turn. Removing it addresses the cause."
+   },
+   {
+    "t": "Treat the empty reply as a refusal and route it to a fallback model",
+    "ok": false,
+    "why": "The stop reason is end_turn, not refusal, so rerouting misclassifies the event and leaves the message structure unchanged."
+   },
+   {
+    "t": "Raise max_tokens so that there is room for a reply after the tool output",
+    "ok": false,
+    "why": "A lack of output room would report a max_tokens stop. Here the model considers its turn complete."
+   }
+  ],
+  "takeaway": "Fix the message structure that produces empty turns instead of resending it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Failover hop pays prompt cache write again",
+  "difficulty": "hard",
+  "stem": "A contract-analysis service retries refused requests on a second model with its own code. Each request carries a large cached contract. Finance notes that refused-then-retried requests cost far more input than expected. Both models support the relevant billing feature. What should the team use?",
+  "options": [
+   {
+    "t": "Fallback credit on the retry, so the cache write is not paid for twice",
+    "ok": true,
+    "why": "Caches are per model, so a hand-built retry pays a new write. Fallback credit is meant to offset exactly that cost."
+   },
+   {
+    "t": "A one-hour cache lifetime on the first model, so the entry is still warm on retry",
+    "ok": false,
+    "why": "The second model cannot read the first model's cache, however long that entry lives."
+   },
+   {
+    "t": "Three retries on the first model before moving, so the cached contract is reused",
+    "ok": false,
+    "why": "The same model will usually decline the same request again, adding cost without producing an answer."
+   },
+   {
+    "t": "Caching removed from these requests, so that no write is charged on either model",
+    "ok": false,
+    "why": "This loses cache savings on the large majority of requests that are never refused."
+   }
+  ],
+  "takeaway": "When you build refusal retries yourself, use fallback credit to avoid a double cache write.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Server-side fallback unavailable on some platforms",
+  "difficulty": "medium",
+  "stem": "A government contractor runs Claude through the `bedrock-mantle` endpoint. A developer copies a first-party example that sets the `fallbacks` parameter so the API retries refused requests on another model. The requirement to fall back still stands. What should the developer do?",
+  "options": [
+   {
+    "t": "Keep the parameter and add backoff, because the feature may be briefly unavailable",
+    "ok": false,
+    "why": "The feature is not offered on this endpoint, so waiting and retrying cannot make the parameter work."
+   },
+   {
+    "t": "Drop fallback entirely, because refusals cannot be retried on a cloud platform",
+    "ok": false,
+    "why": "Retrying on another model is still possible from the client side; only the server-side parameter is missing."
+   },
+   {
+    "t": "Implement the fallback in the client: detect the refusal and call a permitted model",
+    "ok": true,
+    "why": "Server-side fallback is not available there, and the documented alternative is to do the retry from the client."
+   },
+   {
+    "t": "Detect refusals by catching HTTP 400 errors and then resend them to another model",
+    "ok": false,
+    "why": "A refusal is a successful response with a refusal stop reason, so error handling would never catch it."
+   }
+  ],
+  "takeaway": "On platforms without server-side fallback, do refusal fallback in the client.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Retired model in untested fallback chain",
+  "difficulty": "easy",
+  "stem": "During a real outage, a media company's fallback fired for the first time in eight months. Every fallback call returned 404 `not_found_error` for the model ID. Which two practices would most directly have prevented this surprise? (Select TWO.)",
+  "options": [
+   {
+    "t": "A scheduled synthetic check that sends real requests down the fallback path",
+    "ok": true,
+    "why": "Exercising the path regularly reveals a retired or mistyped model ID, or lost access, before an outage does."
+   },
+   {
+    "t": "Tracking model retirement notices against every model ID in configuration",
+    "ok": true,
+    "why": "Fallback IDs need the same lifecycle ownership as primary ones, so retirements are replaced before they take effect."
+   },
+   {
+    "t": "A longer retry schedule on the primary, so the fallback is needed less often",
+    "ok": false,
+    "why": "The fallback would still be broken whenever it was finally needed, only discovered even later."
+   },
+   {
+    "t": "A circuit breaker on the fallback, so repeated 404 errors open it quickly",
+    "ok": false,
+    "why": "This fails faster during the outage but does nothing to reveal the problem beforehand."
+   },
+   {
+    "t": "A larger timeout on fallback calls, so older models have time to answer",
+    "ok": false,
+    "why": "The service answered quickly that the model was not found, so waiting longer is irrelevant."
+   }
+  ],
+  "takeaway": "Fallback paths rot silently; exercise them and track their model lifecycles.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Three error classes that deserve a retry",
+  "difficulty": "medium",
+  "stem": "A team is writing the retry classifier for a gateway used by many internal apps. They want to retry only failures that may succeed if the same request is sent again later. Which two should be retried with backoff? (Select TWO.)",
+  "options": [
+   {
+    "t": "529 overloaded_error during a period of high demand",
+    "ok": true,
+    "why": "Overload is temporary, so the identical request can succeed once demand falls."
+   },
+   {
+    "t": "429 rate_limit_error that carries a retry-after header",
+    "ok": true,
+    "why": "This is a refilling rate limit, and the header says when another attempt is likely to succeed."
+   },
+   {
+    "t": "400 invalid_request_error from a malformed tool schema",
+    "ok": false,
+    "why": "The request itself is wrong, so sending it again gets the same rejection until someone fixes it."
+   },
+   {
+    "t": "403 permission_error on a model the workspace cannot use",
+    "ok": false,
+    "why": "Access does not appear by waiting. A person has to change permissions or the model choice."
+   },
+   {
+    "t": "200 response whose stop_reason reports a refusal",
+    "ok": false,
+    "why": "This is not a failed request. The same model will usually decline the same content again."
+   }
+  ],
+  "takeaway": "Retry transient conditions; route request, permission and safety outcomes elsewhere.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Priority-based load shedding under capacity pressure",
+  "difficulty": "medium",
+  "stem": "A telehealth platform shares one rate limit among patient triage chat, clinician note drafting and a marketing blog generator. During a surge, 429s hit all three about equally. Triage is safety relevant. What should the gateway do?",
+  "options": [
+   {
+    "t": "Apply the same backoff to all three so each recovers its fair share of capacity",
+    "ok": false,
+    "why": "Equal treatment keeps a blog generator competing with patient triage for the same scarce capacity."
+   },
+   {
+    "t": "Give every workload more retry attempts so that fewer requests fail outright",
+    "ok": false,
+    "why": "Extra attempts raise demand against the same limit and can delay triage even further."
+   },
+   {
+    "t": "Pause or defer the lowest-priority work first and reserve headroom for triage",
+    "ok": true,
+    "why": "Shedding by business priority keeps the critical path working while less urgent work waits for capacity."
+   },
+   {
+    "t": "Lower max_tokens for triage so that each triage request consumes less capacity",
+    "ok": false,
+    "why": "This risks cutting off safety-relevant answers while the unimportant workload keeps running at full rate."
+   }
+  ],
+  "takeaway": "Under pressure, shed the least important work first, deliberately.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Degraded answer must be labeled, not passed as fresh",
+  "difficulty": "hard",
+  "stem": "A wealth-management portal shows Claude-written daily portfolio commentary. During an outage, a developer proposes serving yesterday's cached commentary under today's date so users notice nothing. Compliance says clients act on this text. What is the best degradation design?",
+  "options": [
+   {
+    "t": "Serve yesterday's text under today's date, then regenerate it silently once service returns",
+    "ok": false,
+    "why": "Clients could act on stale market statements believing they are current, which is the harm compliance warned about."
+   },
+   {
+    "t": "Show the whole portal as unavailable until fresh commentary can be generated again",
+    "ok": false,
+    "why": "Holdings and balances do not depend on the model, so this removes far more than the failed feature."
+   },
+   {
+    "t": "Show the cached commentary with a clear label giving its original date, or omit that panel",
+    "ok": true,
+    "why": "The portal stays useful while clients can see the commentary is old, so nobody is misled about its freshness."
+   },
+   {
+    "t": "Generate commentary with an unevaluated small model and present it as the normal version",
+    "ok": false,
+    "why": "Unvetted output shown as normal could give clients wrong statements without any warning that quality changed."
+   }
+  ],
+  "takeaway": "Degrade honestly: users must be able to tell stale or reduced output from the real thing.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Capture request IDs for failed and successful calls",
+  "difficulty": "medium",
+  "stem": "A SaaS company reports intermittent 500s to Anthropic support, but its logs hold only timestamps and the message text 'request failed'. Some successful calls also returned odd results. Which two logging changes would most help investigation? (Select TWO.)",
+  "options": [
+   {
+    "t": "Log the request ID from error responses along with status and error type",
+    "ok": true,
+    "why": "The request ID identifies the exact call for support, and status and type classify what happened."
+   },
+   {
+    "t": "Log the request ID from successful responses next to their stop_reason",
+    "ok": true,
+    "why": "The odd results were successful calls, so their IDs and stop reasons are needed to trace them."
+   },
+   {
+    "t": "Log the API key with each failure so support can match it to the account",
+    "ok": false,
+    "why": "Writing secrets into logs creates a security problem, and the request ID already identifies the call."
+   },
+   {
+    "t": "Log full prompts and responses for every call and keep them indefinitely",
+    "ok": false,
+    "why": "This creates privacy and retention risk and still omits the identifier support needs to find the request."
+   },
+   {
+    "t": "Log only a daily count of failures grouped by the calling service name",
+    "ok": false,
+    "why": "Counts show trends, but they cannot identify which individual request failed or why."
+   }
+  ],
+  "takeaway": "Always record the request ID; it is how a single call gets traced.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ }
+]

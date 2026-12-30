@@ -1,0 +1,332 @@
+[
+ {
+  "objective": "1.7",
+  "scenario": 4,
+  "angle": "resume named session to continue investigation next day",
+  "difficulty": "easy",
+  "stem": "On Monday an engineer named a long code investigation \"ledger-bug\" and left it. On Tuesday she has since run several other sessions in the same directory and wants to pick the investigation up with everything the agent had read. Nothing in the code has changed. What should she run?",
+  "options": [
+   {
+    "t": "claude --resume ledger-bug, which reopens that specific named conversation",
+    "ok": true,
+    "why": "Resuming by name returns to that specific history, including its earlier tool results, regardless of newer sessions."
+   },
+   {
+    "t": "claude --continue, which reopens the last conversation in the directory",
+    "ok": false,
+    "why": "Continue picks the most recent session, which is now one of the unrelated ones she ran afterward."
+   },
+   {
+    "t": "claude -n ledger-bug, which starts a session that carries that same name",
+    "ok": false,
+    "why": "The name flag labels a new session. It does not load Monday's conversation history."
+   },
+   {
+    "t": "claude, then ask it to remember what it found about the ledger bug",
+    "ok": false,
+    "why": "A new session does not contain the earlier conversation, so the files would need to be explored again."
+   }
+  ],
+  "takeaway": "Name sessions you expect to return to, and resume them by name.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 4,
+  "angle": "tell resumed session exactly which files changed",
+  "difficulty": "medium",
+  "stem": "An engineer resumes a session in which the agent analyzed a 60-file module. She checks what has happened in the repository since then. The rest of the analysis is still accurate. What should she do?",
+  "options": [
+   {
+    "t": "Name the two changed files and ask it to reread them and revise the findings they affect",
+    "ok": true,
+    "why": "Most context is still valid, so a targeted refresh corrects the stale parts without repeating the whole exploration."
+   },
+   {
+    "t": "Continue without comment, since the agent will notice the files changed when it needs them",
+    "ok": false,
+    "why": "The history holds the old contents, and the agent may reason from them without ever reading the files again."
+   },
+   {
+    "t": "Discard the session and have the agent explore all 60 files again from the beginning",
+    "ok": false,
+    "why": "This is safe but wasteful when only two files changed and the other findings still hold."
+   },
+   {
+    "t": "Ask the agent to ignore everything it read earlier and to rely on its general knowledge",
+    "ok": false,
+    "why": "This throws away accurate, specific analysis and replaces it with guesses about this codebase."
+   }
+  ],
+  "takeaway": "After resuming, tell the agent what changed so it can re-analyze just that.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "git diff --stat since the last session",
+   "lang": "text",
+   "code": " billing/rates.py      | 48 ++++++++------\n billing/invoice.py    | 17 ++++---\n 2 files changed, 41 insertions(+), 24 deletions(-)"
+  }
+ },
+ {
+  "objective": "1.7",
+  "scenario": 1,
+  "angle": "stale tool results favor fresh session with summary",
+  "difficulty": "medium",
+  "stem": "A customer returns five days after a long chat about a delayed order. The old session is full of order, shipment and refund lookups, and all of those records may have moved since. The customer asks, \"Where do things stand?\" What is the most reliable way to continue?",
+  "options": [
+   {
+    "t": "Start a new session with a short case summary and look up the current records again",
+    "ok": true,
+    "why": "The summary keeps the history that matters while fresh tool calls replace results that are likely wrong now."
+   },
+   {
+    "t": "Resume the old session and answer from the order and shipment results already in context",
+    "ok": false,
+    "why": "Those results are five days old, so the reply could state a delivery status that is no longer true."
+   },
+   {
+    "t": "Resume the old session and add an instruction to treat earlier tool results with caution",
+    "ok": false,
+    "why": "The outdated values remain in context beside new ones, and a general warning does not remove them."
+   },
+   {
+    "t": "Start a new session with no summary and ask the customer to explain the problem again",
+    "ok": false,
+    "why": "This avoids stale data but loses what was agreed and makes the customer repeat everything."
+   }
+  ],
+  "takeaway": "When tool results are stale, carry over a summary and fetch live data again.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 1,
+  "angle": "resume by stored ID in multi-user application",
+  "difficulty": "medium",
+  "stem": "A support web app runs this code for every incoming message. In testing with one user it works. In production, customers sometimes receive replies that mention another customer's order. What is the fix?",
+  "exhibit": {
+   "title": "Message handler",
+   "lang": "python",
+   "code": "async def on_message(customer_id, text):\n    options = ClaudeAgentOptions(\n        continue_conversation=True,\n        allowed_tools=SUPPORT_TOOLS,\n    )\n    async for msg in query(prompt=text,\n                           options=options):\n        await forward(customer_id, msg)"
+  },
+  "options": [
+   {
+    "t": "Store each customer's session_id and pass it as resume when their next message arrives",
+    "ok": true,
+    "why": "Continue picks the most recent session in the directory, whoever it belongs to. An explicit ID ties each request to the right history."
+   },
+   {
+    "t": "Add the customer_id to the system prompt and tell the agent to ignore other orders",
+    "ok": false,
+    "why": "The other customer's history is still loaded, so this leaves a privacy leak that depends on the model obeying."
+   },
+   {
+    "t": "Set fork_session to true so every message branches from the continued conversation",
+    "ok": false,
+    "why": "A fork copies whichever session continue selected, so another customer's history still comes along."
+   },
+   {
+    "t": "Process messages one at a time with a lock so that two requests never overlap",
+    "ok": false,
+    "why": "Serialized requests still continue the last session, which may belong to the previous customer."
+   }
+  ],
+  "takeaway": "Continue is for one conversation at a time; multiple users need resume by ID.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 1,
+  "angle": "what a restart summary must carry forward",
+  "difficulty": "hard",
+  "stem": "The team decides that returning cases will start in a new session seeded with a summary. The first summary template reads \"Customer had a billing problem and we are helping.\" Agents then re-ask questions and once repeated a credit already given. What should the template contain?",
+  "options": [
+   {
+    "t": "Verified identity, actions taken with amounts, open items and facts to recheck",
+    "ok": true,
+    "why": "It records what must not be repeated and what remains, while marking changeable data for a fresh lookup."
+   },
+   {
+    "t": "The complete earlier transcript, including every raw tool result it contained",
+    "ok": false,
+    "why": "This brings back the stale results and bulk that starting fresh was meant to leave behind."
+   },
+   {
+    "t": "A longer narrative of how the customer felt and how the conversation unfolded",
+    "ok": false,
+    "why": "Tone history may help a little but does not say which actions were already performed."
+   },
+   {
+    "t": "The customer's latest message plus an instruction to avoid repeating any credit",
+    "ok": false,
+    "why": "The agent cannot avoid repeating an action it has no record of having taken."
+   }
+  ],
+  "takeaway": "A handoff summary should state decisions, completed actions, open items and what to re-verify.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 2,
+  "angle": "branch conversation before trying a risky direction",
+  "difficulty": "easy",
+  "stem": "In Claude Code, a developer and Claude have spent an hour agreeing on how a caching layer works. She now wants to try a very different design in conversation, and be able to return to this exact point with the current discussion intact. Which command fits?",
+  "options": [
+   {
+    "t": "/branch, to copy the conversation and continue in the copy",
+    "ok": true,
+    "why": "Branching leaves the original conversation unchanged and resumable while the experiment grows in a separate session."
+   },
+   {
+    "t": "/compact, to shrink the conversation before trying the design",
+    "ok": false,
+    "why": "Compaction replaces history with a summary in the same session, so no untouched original branch is created."
+   },
+   {
+    "t": "/clear, to empty the context before the new design is tried",
+    "ok": false,
+    "why": "The new attempt would start without the shared understanding that took an hour to build."
+   },
+   {
+    "t": "/memory, to store the discussion so that it can be reloaded",
+    "ok": false,
+    "why": "That command concerns instruction and memory files, not branching a conversation."
+   }
+  ],
+  "takeaway": "Branch when you want to explore without altering the line of work you have.",
+  "source": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 3,
+  "angle": "what the original session holds after forking",
+  "difficulty": "medium",
+  "stem": "A coordinator's session holds a finished literature survey. The application forks it and, in the fork, asks for a skeptical rewrite, which gathers three new sources. Later it resumes the original session ID. What will the original session contain?",
+  "options": [
+   {
+    "t": "The survey as it stood when forked, without the rewrite or any of the new sources",
+    "ok": true,
+    "why": "A fork gets its own ID and history. Work done there is not written back into the session it was copied from."
+   },
+   {
+    "t": "The survey plus the new sources, because the two sessions share tool results",
+    "ok": false,
+    "why": "Only history that existed at the moment of forking is copied. Later results stay in the branch that produced them."
+   },
+   {
+    "t": "The skeptical rewrite, because the most recent branch replaces its parent",
+    "ok": false,
+    "why": "Forking does not replace or merge. The parent remains a separate, unchanged session."
+   },
+   {
+    "t": "A short summary of the fork's work, appended automatically when it finished",
+    "ok": false,
+    "why": "No automatic report returns from a forked session. The application must pass results back itself."
+   }
+  ],
+  "takeaway": "A fork diverges; nothing flows back to the parent unless you carry it there.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 3,
+  "angle": "resume after turn limit instead of restarting",
+  "difficulty": "medium",
+  "stem": "A research run ends with the result shown after 40 minutes of searching and reading. The gathered material is good and nothing external has changed. How should the application finish the job?",
+  "exhibit": {
+   "title": "Result message",
+   "lang": "json",
+   "code": "{\n  \"type\": \"result\",\n  \"subtype\": \"error_max_turns\",\n  \"session_id\": \"9c1e7a52-4f0b-4d8e\",\n  \"num_turns\": 30\n}"
+  },
+  "options": [
+   {
+    "t": "Resume that session ID with a higher turn limit and ask it to finish",
+    "ok": true,
+    "why": "The history, including what was already read, is preserved, and only the limit stopped the work."
+   },
+   {
+    "t": "Start a new session with the original prompt and a higher turn limit",
+    "ok": false,
+    "why": "This repeats 40 minutes of searching and reading that the existing session already holds."
+   },
+   {
+    "t": "Treat the run as complete and publish the last message as the report",
+    "ok": false,
+    "why": "The subtype shows the loop was cut off, so the work cannot be assumed finished."
+   },
+   {
+    "t": "Use continue so that the newest session is picked up and turns reset",
+    "ok": false,
+    "why": "A coordinator may have other sessions in the directory. The ID in the result identifies the right one."
+   }
+  ],
+  "takeaway": "Capture the session ID from limit errors and resume with more headroom.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 5,
+  "angle": "session files are local to ephemeral CI runner",
+  "difficulty": "hard",
+  "stem": "A first CI job runs a review and prints a session ID. A second job, on a new ephemeral runner, resumes that ID and fails with \"No conversation found with session ID\". Which two approaches would solve this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Save the transcript file as a job artifact and restore it before resuming",
+    "ok": true,
+    "why": "Sessions are stored on the machine that created them, so the file has to travel to the new runner."
+   },
+   {
+    "t": "Pass the first job's findings as input to a fresh session in the second job",
+    "ok": true,
+    "why": "This removes the dependency on local transcripts and gives the second job exactly the state it needs."
+   },
+   {
+    "t": "Replace the resume flag with --continue so the latest session is found",
+    "ok": false,
+    "why": "Continue also reads local files, and the new runner has none from the first job."
+   },
+   {
+    "t": "Add --fork-session so that a new copy of the conversation is created",
+    "ok": false,
+    "why": "Forking copies an existing local transcript, which is precisely what is missing."
+   },
+   {
+    "t": "Give the first session a name and resume it by name in the second job",
+    "ok": false,
+    "why": "A name is another way to find a local transcript and does not move it between machines."
+   }
+  ],
+  "takeaway": "Resume needs the transcript; across machines, move it or pass the results as input.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "1.7",
+  "scenario": 6,
+  "angle": "fresh session per unrelated document",
+  "difficulty": "medium",
+  "stem": "An extraction service resumes one long-running session for every new document, so that Claude \"learns\" the task. Records now sometimes contain a vendor name from an earlier file, and cost per document keeps rising. What should change?",
+  "options": [
+   {
+    "t": "Start a new session per document and put the shared rules in the system prompt",
+    "ok": true,
+    "why": "Documents are independent, so isolation stops leakage and growth, while the instructions that should persist still do."
+   },
+   {
+    "t": "Keep the single session and tell Claude to disregard all of the earlier documents",
+    "ok": false,
+    "why": "The earlier text still occupies context and costs money, and the instruction does not reliably prevent leakage."
+   },
+   {
+    "t": "Keep the single session and fork it before processing each new document",
+    "ok": false,
+    "why": "A fork copies all the accumulated history, so earlier vendor names and growing cost come with it."
+   },
+   {
+    "t": "Keep the single session and compact it after every ten documents processed",
+    "ok": false,
+    "why": "A summary can still mix up details between documents, and there is no reason to carry them at all."
+   }
+  ],
+  "takeaway": "Carry instructions across independent tasks, not conversation history.",
+  "source": "Exam guide"
+ }
+]

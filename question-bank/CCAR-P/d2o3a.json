@@ -1,0 +1,322 @@
+[
+ {
+  "objective": "2.3",
+  "angle": "Zero-shot suffices when evals already meet target",
+  "difficulty": "easy",
+  "stem": "A newsroom tags articles with one of five sections using a short zero-shot prompt. A developer proposes adding 30 examples and step-by-step reasoning to every call. The evaluation and volume figures are shown. What should the architect advise?",
+  "options": [
+   {
+    "t": "Keep the zero-shot prompt, since it meets the target without extra tokens",
+    "ok": true,
+    "why": "There is no observed failure to fix. Examples and reasoning would add cost and latency on 40,000 calls a day."
+   },
+   {
+    "t": "Add the examples but not the reasoning, as examples are cheap once written",
+    "ok": false,
+    "why": "Writing them is a one-time cost, but their tokens are sent and billed on every one of the calls."
+   },
+   {
+    "t": "Add both, because a higher score is worth having even above the target",
+    "ok": false,
+    "why": "The gain is unmeasured and the target is met, so the spend buys nothing the business asked for."
+   },
+   {
+    "t": "Add reasoning only, so that reviewers can audit why each tag was chosen",
+    "ok": false,
+    "why": "No audit need is stated, and reasoning text multiplies output tokens for a one word answer."
+   }
+  ],
+  "takeaway": "Add prompting technique to fix a measured failure, not in case there is one.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "exhibit": {
+   "title": "Current tagger",
+   "lang": "text",
+   "code": "prompt:        zero-shot, 120 tokens\ntest set:      500 labeled articles\naccuracy:      98%   (target: 95%)\ndaily volume:  40,000 articles"
+  }
+ },
+ {
+  "objective": "2.3",
+  "angle": "Few-shot examples convey a format prose descriptions failed",
+  "difficulty": "easy",
+  "stem": "A lab wants results rewritten in its house shorthand. Two long paragraphs describing the shorthand still yield varied punctuation, unit order and abbreviations. Staff can easily show correct entries. Which technique addresses the failure?",
+  "options": [
+   {
+    "t": "Add a few varied input and output pairs that show the shorthand, inside tags",
+    "ok": true,
+    "why": "A format that is hard to describe is easy to show, and varied pairs demonstrate the pattern across cases."
+   },
+   {
+    "t": "Extend the written description with a third paragraph covering every exception",
+    "ok": false,
+    "why": "Prose has already failed twice, and more rules are harder to follow than seeing the result."
+   },
+   {
+    "t": "Raise the effort level so that Claude reasons longer about each description",
+    "ok": false,
+    "why": "The task is not hard to reason about; the description simply does not pin down the format."
+   },
+   {
+    "t": "Ask for output as free text, then normalize it with regular expressions",
+    "ok": false,
+    "why": "Variation in unit order and abbreviation is hard to repair reliably after the fact."
+   }
+  ],
+  "takeaway": "When a format is easier to show than to describe, give a few diverse examples.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Structured outputs fix preambles that break a parser",
+  "difficulty": "medium",
+  "stem": "An invoice service parses Claude's reply as JSON. About 3% of replies fail to parse because of an opening sentence or a code fence, despite a prompt saying \"return only JSON.\" The service must not crash on these. Which change addresses the failure most reliably?",
+  "options": [
+   {
+    "t": "Define the response shape with structured outputs using a JSON schema",
+    "ok": true,
+    "why": "The output is constrained to the schema, so preambles and fences cannot appear in a normally completed response."
+   },
+   {
+    "t": "Write \"RETURN ONLY JSON\" in capitals and repeat it at the end of the prompt",
+    "ok": false,
+    "why": "Emphasis may lower the rate but leaves it to the model, and any remaining failures still crash the parser."
+   },
+   {
+    "t": "Add five examples of bare JSON replies so that the model imitates them",
+    "ok": false,
+    "why": "Examples help but give no guarantee, and they add input tokens to every invoice."
+   },
+   {
+    "t": "Prefill the assistant turn with an opening brace to force a JSON start",
+    "ok": false,
+    "why": "Current models reject a prefilled final assistant turn with a 400 error."
+   }
+  ],
+  "takeaway": "For machine-read JSON, constrain the output with a schema instead of asking nicely.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Low effort causes multistep reasoning errors; raise it",
+  "difficulty": "medium",
+  "stem": "A pension calculator runs on a current model at low effort to save money. Latency has ample slack and accuracy matters most. Given the results shown, what should the architect try first?",
+  "options": [
+   {
+    "t": "Raise the effort level and measure accuracy on the multistep cases",
+    "ok": true,
+    "why": "The failures track reasoning depth, and effort is the direct control for how much the model thinks."
+   },
+   {
+    "t": "Write a detailed twelve-step reasoning script for every case type",
+    "ok": false,
+    "why": "Hand-written scripts are costly to maintain and often do worse than the model's own reasoning."
+   },
+   {
+    "t": "Add twenty solved cases to the prompt as examples of correct answers",
+    "ok": false,
+    "why": "Final answers alone do not supply reasoning depth, and the examples add tokens to every request."
+   },
+   {
+    "t": "Require structured output so that each figure lands in a named field",
+    "ok": false,
+    "why": "The shape of the answer is not the problem; a wrong figure in a named field is still wrong."
+   }
+  ],
+  "takeaway": "When errors come from shallow reasoning, give the model more effort before adding scaffolding.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+  "exhibit": {
+   "title": "Accuracy by case type (effort: low)",
+   "lang": "text",
+   "code": "case type                        cases   correct\nsingle rule lookup               200     99%\ntwo dependent calculations       100     91%\nfour or more dependent steps     100     68%"
+  }
+ },
+ {
+  "objective": "2.3",
+  "angle": "Prefill rejected on current models; migrate the technique",
+  "difficulty": "medium",
+  "stem": "A classifier that worked for a year fails after a model upgrade. The request and error are shown. The downstream system needs exactly one of four labels. What is the appropriate change?",
+  "exhibit": {
+   "title": "Request and response",
+   "lang": "json",
+   "code": "{\n  \"messages\": [\n    {\"role\": \"user\", \"content\": \"Classify: <ticket>...\"},\n    {\"role\": \"assistant\", \"content\": \"{\\\"label\\\": \\\"\"}\n  ]\n}\n\n400 invalid_request_error"
+  },
+  "options": [
+   {
+    "t": "Drop the last assistant message and use structured outputs with an enum",
+    "ok": true,
+    "why": "Prefilling the final turn is unsupported on this model. A schema enum gives the same constraint in a supported way."
+   },
+   {
+    "t": "Move the partial JSON into an earlier assistant turn and keep the rest",
+    "ok": false,
+    "why": "An earlier turn does not make the model continue from that text, so the output is not constrained."
+   },
+   {
+    "t": "Retry the request with exponential backoff until the service accepts it",
+    "ok": false,
+    "why": "A 400 error signals an invalid request. Sending it again unchanged will fail every time."
+   },
+   {
+    "t": "Shorten the ticket text so that the request fits within the model limit",
+    "ok": false,
+    "why": "Nothing points to size. An oversized request is not what the trailing assistant turn represents."
+   }
+  ],
+  "takeaway": "Replace last-turn prefill with structured outputs or clear instructions.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Targeted boundary examples for two confused labels",
+  "difficulty": "medium",
+  "stem": "A ticket router with ten labels is accurate except that it confuses \"billing dispute\" with \"refund request\" in 30% of such cases. Both are defined in one line each. Adding examples for all ten labels would push the prompt past its token budget. What should be done?",
+  "options": [
+   {
+    "t": "Sharpen the two definitions and add a few examples of cases near their boundary",
+    "ok": true,
+    "why": "The failure is local to one boundary, so tokens spent there address it without paying for eight healthy labels."
+   },
+   {
+    "t": "Add one typical example for each of the ten labels, keeping every one very short",
+    "ok": false,
+    "why": "This spreads the budget over labels that work, and typical cases do not show where the confusing line falls."
+   },
+   {
+    "t": "Merge the two labels into one and let a human sort the tickets apart afterwards",
+    "ok": false,
+    "why": "This changes the business routing to avoid a fixable prompt gap and adds manual work to each ticket."
+   },
+   {
+    "t": "Move the whole router to a larger tier so that it infers the difference itself",
+    "ok": false,
+    "why": "The line between the two is a company convention, and a larger model still has to be told it."
+   }
+  ],
+  "takeaway": "Spend examples where the errors are, especially on the boundary between confused classes.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Prescriptive reasoning script underperforms general thinking guidance",
+  "difficulty": "hard",
+  "stem": "A network team wrote a fixed 15-step diagnostic procedure into a prompt for a model with adaptive thinking. On unusual outages the model marches through irrelevant steps and misses the actual fault. On common outages it is fine. Which revision is most promising?",
+  "options": [
+   {
+    "t": "State the goal and key checks, then let Claude plan how to investigate each case",
+    "ok": true,
+    "why": "The rigid script binds reasoning to the common case. General guidance lets thinking adapt to what the evidence shows."
+   },
+   {
+    "t": "Expand the procedure to thirty steps so that rare outages are also written out",
+    "ok": false,
+    "why": "Unusual faults are hard to enumerate, and a longer script adds more irrelevant steps to every case."
+   },
+   {
+    "t": "Disable adaptive thinking so that the procedure is followed without any deviation",
+    "ok": false,
+    "why": "The problem is following the steps too closely, and less reasoning would make unusual cases worse."
+   },
+   {
+    "t": "Add three examples of common outages worked through all fifteen procedure steps",
+    "ok": false,
+    "why": "Common cases already succeed, and these examples would anchor the model more firmly to the script."
+   }
+  ],
+  "takeaway": "With capable reasoning, give goals and constraints rather than a rigid script.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Long documents first, question last",
+  "difficulty": "easy",
+  "stem": "A diligence tool sends a short instruction and question, followed by 80,000 tokens of contracts. Answers often address a different question from the one asked or ignore one contract. Which no-cost change should be tried first?",
+  "options": [
+   {
+    "t": "Put the tagged contracts at the top and the question after them",
+    "ok": true,
+    "why": "With long inputs, placing documents first and the query at the end improves response quality and adds no tokens."
+   },
+   {
+    "t": "Repeat the question before every contract inside the same request",
+    "ok": false,
+    "why": "This adds tokens and clutters the documents without using the placement that works better."
+   },
+   {
+    "t": "Summarize each contract first and send only the summaries afterward",
+    "ok": false,
+    "why": "It adds calls and can drop the clause the question depends on, so it is not a no-cost change."
+   },
+   {
+    "t": "Ask for a much longer answer so that no contract can be skipped",
+    "ok": false,
+    "why": "Length does not direct attention to the right question, and it raises output cost."
+   }
+  ],
+  "takeaway": "For long-context prompts, place the material first and the question last.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Quote relevant passages before answering to ground answers",
+  "difficulty": "medium",
+  "stem": "A legal assistant answers questions about a 200-page lease placed correctly ahead of the question. Reviewers find answers that blend in typical lease terms not present in this document. Which technique targets this failure?",
+  "options": [
+   {
+    "t": "Have Claude first quote the relevant passages, then answer from those quotes",
+    "ok": true,
+    "why": "Extracting quotes first anchors the answer to this document and exposes when no supporting passage exists."
+   },
+   {
+    "t": "Add an instruction stating that Claude is an expert in commercial lease law",
+    "ok": false,
+    "why": "Expert framing encourages drawing on general legal knowledge, which is the source of the blending."
+   },
+   {
+    "t": "Provide examples of well written answers about other leases in the prompt",
+    "ok": false,
+    "why": "Other leases introduce even more terms that could be mistaken for ones in this document."
+   },
+   {
+    "t": "Split the lease into pages and answer each page with a separate request",
+    "ok": false,
+    "why": "Clauses cross pages, and 200 calls raise cost and need a merge step that can also invent terms."
+   }
+  ],
+  "takeaway": "For long documents, ask for supporting quotes before the answer.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Schema validity does not ensure correct values",
+  "difficulty": "hard",
+  "stem": "After adopting structured outputs, a mortgage pipeline has had no parse errors. An audit still finds applications where the monthly income field holds the annual figure. The schema requires monthly_income as a number. Which TWO changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Describe the field as a monthly figure and say how to convert from annual pay",
+    "ok": true,
+    "why": "The model needs the meaning and conversion rule; the number type alone cannot express either."
+   },
+   {
+    "t": "Check in code that income is consistent with other figures and flag outliers",
+    "ok": true,
+    "why": "A semantic check catches values that are valid numbers but implausible, which the schema cannot."
+   },
+   {
+    "t": "Add a minimum and maximum to the field so the schema rejects annual sums",
+    "ok": false,
+    "why": "Numerical constraints are not supported, and no range separates all annual from monthly incomes."
+   },
+   {
+    "t": "Enable strict tool use in place of the JSON output format for this call",
+    "ok": false,
+    "why": "Strict mode also guarantees shape and types, so an annual figure would still pass as a number."
+   },
+   {
+    "t": "Retry any response that fails to validate against the schema, up to three times",
+    "ok": false,
+    "why": "These responses already validate, so this retry condition would never catch them."
+   }
+  ],
+  "takeaway": "A schema guarantees shape; correctness needs clear field meaning and semantic checks.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ }
+]

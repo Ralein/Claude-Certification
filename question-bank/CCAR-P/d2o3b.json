@@ -1,0 +1,442 @@
+[
+ {
+  "objective": "2.3",
+  "angle": "Prompt chaining when intermediate output must be inspected",
+  "difficulty": "medium",
+  "stem": "A grant writer drafts, checks against funder rules, then revises in one call. Compliance now requires that the rule-check findings be logged and able to block a draft before revision. Which approach fits?",
+  "options": [
+   {
+    "t": "Chain separate API calls for drafting, rule checking and revising",
+    "ok": true,
+    "why": "Separate calls expose the check result, so the application can log it and stop before revision."
+   },
+   {
+    "t": "Ask one call to list its findings at the end of the final draft",
+    "ok": false,
+    "why": "The findings arrive after revision has happened, so they cannot block the draft beforehand."
+   },
+   {
+    "t": "Raise the effort level so the single call checks itself better",
+    "ok": false,
+    "why": "Better self-checking still happens inside one response that the application cannot interrupt or log."
+   },
+   {
+    "t": "Add examples of compliant drafts so that no check is needed",
+    "ok": false,
+    "why": "Examples may improve drafts but produce no findings, and compliance requires a recorded check."
+   }
+  ],
+  "takeaway": "Chain calls when you need to log, evaluate or branch between steps.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Enum constraint stops invented classification labels",
+  "difficulty": "easy",
+  "stem": "A support classifier must return one of seven queue names that map to database keys. It sometimes returns near variants such as \"Billing Issues\" or a new queue of its own, which breaks routing. Which technique addresses this directly?",
+  "options": [
+   {
+    "t": "Use structured outputs with the seven names as an enum",
+    "ok": true,
+    "why": "The enum constrains the value to the listed strings, so variants and new queues cannot be returned."
+   },
+   {
+    "t": "Add a sentence asking Claude to use the queue names precisely",
+    "ok": false,
+    "why": "It lowers the rate at best, and nothing prevents the next variant from reaching the database."
+   },
+   {
+    "t": "Fuzzy match the reply to the closest queue name in code",
+    "ok": false,
+    "why": "A newly invented queue gets forced onto whatever looks similar, which silently misroutes tickets."
+   },
+   {
+    "t": "Give an example ticket for each of the seven queues",
+    "ok": false,
+    "why": "Examples help the model choose well but still do not restrict which strings it may return."
+   }
+  ],
+  "takeaway": "Constrain closed sets of labels with an enum.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Schema property order puts evidence before the verdict",
+  "difficulty": "hard",
+  "stem": "A screening service uses structured outputs, with thinking kept minimal for latency. Verdicts are often poorly supported, and the written evidence reads like a defense of them. Which change to the schema shown is most likely to help?",
+  "exhibit": {
+   "title": "Output schema",
+   "lang": "json",
+   "code": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"verdict\":  {\"type\": \"string\",\n                 \"enum\": [\"pass\", \"fail\"]},\n    \"evidence\": {\"type\": \"string\"}\n  },\n  \"required\": [\"verdict\", \"evidence\"],\n  \"additionalProperties\": false\n}"
+  },
+  "options": [
+   {
+    "t": "List evidence before verdict so that it is written first",
+    "ok": true,
+    "why": "Required properties are generated in schema order, so the verdict can then build on the stated evidence."
+   },
+   {
+    "t": "Mark evidence optional so that it is written only if useful",
+    "ok": false,
+    "why": "This removes support the service wants and does nothing to make the verdict depend on it."
+   },
+   {
+    "t": "Add a maximum length to evidence to keep it from rambling",
+    "ok": false,
+    "why": "String length limits are not enforced, and brevity would not change which field comes first."
+   },
+   {
+    "t": "Replace the verdict enum with a free string that allows nuance",
+    "ok": false,
+    "why": "Downstream code loses a reliable value, and the verdict would still precede its justification."
+   }
+  ],
+  "takeaway": "In structured output, put the reasoning fields before the conclusion fields.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Required field forces fabrication when data is absent",
+  "difficulty": "medium",
+  "stem": "A resume parser uses a schema in which graduation_year is a required integer. Reviewers find plausible but invented years for candidates whose resumes give none. Missing years are normal and acceptable. Which change is correct?",
+  "options": [
+   {
+    "t": "Allow null for the field and say to use it when no year appears",
+    "ok": true,
+    "why": "A required integer leaves no honest way to answer. Allowing null and explaining it removes the pressure to invent."
+   },
+   {
+    "t": "Keep the integer and tell Claude not to make up any information",
+    "ok": false,
+    "why": "The schema still demands a number, so the instruction asks for something the format cannot express."
+   },
+   {
+    "t": "Validate that each year falls in a sensible range after parsing",
+    "ok": false,
+    "why": "Invented years are plausible ones, so a range check would accept nearly all of them."
+   },
+   {
+    "t": "Add examples of resumes that all include a clear graduation year",
+    "ok": false,
+    "why": "These reinforce that a year is always present and show nothing about the missing case."
+   }
+  ],
+  "takeaway": "Give a schema an explicit way to say that the information is not there.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Prune few-shot set by measuring its contribution",
+  "difficulty": "medium",
+  "stem": "A contract tagger sends 25 examples totaling 18,000 tokens on each of 2 million monthly calls. No one has tested whether all are needed. Finance wants savings without losing accuracy. What should the architect do first?",
+  "options": [
+   {
+    "t": "Run the eval set with smaller, diverse subsets and compare accuracy",
+    "ok": true,
+    "why": "It shows how many examples earn their tokens before anything is removed from production."
+   },
+   {
+    "t": "Delete all examples, since current models follow instructions well",
+    "ok": false,
+    "why": "This may lose accuracy on hard tags, and the stem requires that accuracy be kept."
+   },
+   {
+    "t": "Shorten every example to its first paragraph so that all 25 remain",
+    "ok": false,
+    "why": "Truncated contracts no longer show the clauses being tagged, and the effect is untested."
+   },
+   {
+    "t": "Keep them all and rotate five at random into each request sent",
+    "ok": false,
+    "why": "Random rotation makes behavior vary between calls and breaks any reuse of a stable prefix."
+   }
+  ],
+  "takeaway": "Measure what each block of examples buys before paying for it millions of times.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Trivial lookups should not incur deep thinking",
+  "difficulty": "easy",
+  "stem": "A store kiosk answers aisle-location questions from a supplied list. Answers are correct, but users wait several seconds, and usage shows substantial thinking tokens at high effort. Which change best addresses the wait?",
+  "options": [
+   {
+    "t": "Lower the effort level and confirm that answers stay correct",
+    "ok": true,
+    "why": "Looking up an aisle needs little reasoning, so less effort cuts thinking time with little risk."
+   },
+   {
+    "t": "Add an instruction to think step by step about each question",
+    "ok": false,
+    "why": "This asks for more deliberation on a lookup, which lengthens the wait."
+   },
+   {
+    "t": "Lower max_tokens sharply so that thinking is cut short",
+    "ok": false,
+    "why": "A hard cap can stop the response before the answer appears rather than making thinking efficient."
+   },
+   {
+    "t": "Cache the aisle list so that the model need not think",
+    "ok": false,
+    "why": "Caching speeds input processing, while the delay here comes from generating thinking tokens."
+   }
+  ],
+  "takeaway": "Match effort to task difficulty; simple lookups need little.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Recursive schemas unsupported; return a flat parent-referenced list",
+  "difficulty": "hard",
+  "stem": "A tool converts a policy manual's outline into structured data of unlimited nesting depth. The request is rejected as shown. Which redesign keeps schema-guaranteed output for any depth?",
+  "exhibit": {
+   "title": "Schema and response",
+   "lang": "json",
+   "code": "\"$defs\": {\n  \"section\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"title\": {\"type\": \"string\"},\n      \"children\": {\"type\": \"array\",\n        \"items\": {\"$ref\": \"#/$defs/section\"}}\n    }\n  }\n}\n\n400 invalid_request_error"
+  },
+  "options": [
+   {
+    "t": "Return a flat array of sections in which each entry names its parent",
+    "ok": true,
+    "why": "Recursive definitions are unsupported. A flat list with parent references expresses any depth, and code rebuilds the tree."
+   },
+   {
+    "t": "Nest section definitions three levels deep, each one defined separately",
+    "ok": false,
+    "why": "This is accepted only up to a fixed depth, and the manual's nesting is unlimited."
+   },
+   {
+    "t": "Ask for the outline as free text and parse its indentation in code",
+    "ok": false,
+    "why": "This gives up the schema guarantee that the redesign is required to keep."
+   },
+   {
+    "t": "Replace the reference with an untyped object for the children field",
+    "ok": false,
+    "why": "Objects must be closed with declared properties, and an untyped node would guarantee nothing."
+   }
+  ],
+  "takeaway": "Flatten trees into parent-linked lists when using structured outputs.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Unsupported numeric constraints validated in application code",
+  "difficulty": "medium",
+  "stem": "A raw API request with a JSON schema returns a 400 error. The schema sets \"minimum\": 1 and \"maximum\": 5 on an integer severity field. Severity must stay in that range. What is the right fix?",
+  "options": [
+   {
+    "t": "Make the field an enum of 1 to 5 and keep structured outputs",
+    "ok": true,
+    "why": "Numeric range keywords are unsupported, while an enum of the allowed integers enforces the same range."
+   },
+   {
+    "t": "Keep the range keywords and retry the request until it is accepted",
+    "ok": false,
+    "why": "The schema itself is invalid for this feature, so every retry returns the same error."
+   },
+   {
+    "t": "Switch the field to a string type and keep the minimum and maximum",
+    "ok": false,
+    "why": "The unsupported keywords remain, and a string no longer expresses a number range."
+   },
+   {
+    "t": "Drop the schema entirely and describe the range in the prompt text",
+    "ok": false,
+    "why": "This discards all shape guarantees to work around a single field that has a supported alternative."
+   }
+  ],
+  "takeaway": "Express small numeric ranges as enums, since range keywords are not supported.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Truncation can break structured output; check stop_reason",
+  "difficulty": "medium",
+  "stem": "A batch extractor uses structured outputs. A few very long documents produce output that will not parse, while all others succeed. A failing response is shown. What should the architect change?",
+  "options": [
+   {
+    "t": "Raise max_tokens and check the stop reason before parsing",
+    "ok": true,
+    "why": "The output was cut off at the limit. More room fixes it, and checking the stop reason catches any recurrence."
+   },
+   {
+    "t": "Tighten the schema with more required fields and stricter types",
+    "ok": false,
+    "why": "The schema is being followed until the cutoff, and extra fields would make output longer."
+   },
+   {
+    "t": "Add a prompt line demanding complete and valid JSON every time",
+    "ok": false,
+    "why": "The model cannot exceed the token limit no matter what the instruction asks."
+   },
+   {
+    "t": "Repair the broken JSON in code by appending the missing brackets",
+    "ok": false,
+    "why": "This parses but silently loses the values that were never generated."
+   }
+  ],
+  "takeaway": "Structured output is only guaranteed when generation completes, so check stop_reason.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+  "exhibit": {
+   "title": "Failing response (abridged)",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": {\"output_tokens\": 4096},\n  \"content\": [{\"type\": \"text\",\n    \"text\": \"{\\\"parties\\\": [...], \\\"clauses\\\": [{\\\"title\\\": \\\"Indemni\"}]\n}"
+  }
+ },
+ {
+  "objective": "2.3",
+  "angle": "Citations conflict with JSON output format",
+  "difficulty": "hard",
+  "stem": "A research product enables citations on source documents and now adds output_config.format for a JSON summary. Every request returns a 400 error. The business needs both verifiable source locations and structured fields. Which design works?",
+  "options": [
+   {
+    "t": "Get the cited answer first, then structure it in a second call",
+    "ok": true,
+    "why": "The two features cannot share a request. Separating them keeps API citations and yields schema-valid fields afterward."
+   },
+   {
+    "t": "Keep both in one request and retry it with exponential backoff",
+    "ok": false,
+    "why": "The combination is rejected by design, so backoff only delays the same error."
+   },
+   {
+    "t": "Disable citations and ask Claude to type page numbers into JSON",
+    "ok": false,
+    "why": "Typed page numbers are generated text that can be wrong, so sources are no longer verifiable."
+   },
+   {
+    "t": "Force a tool call that has no schema and parse its input in code",
+    "ok": false,
+    "why": "Dropping the schema loses the structured guarantee and does not produce API citations."
+   }
+  ],
+  "takeaway": "Citations and JSON output format cannot be combined in one request.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Strict tool use guarantees valid tool arguments",
+  "difficulty": "medium",
+  "stem": "An ordering agent calls a create_order tool. Traces show about 1% of calls send quantity as \"two\" or omit the required sku, and the backend rejects them. Which change most directly prevents these malformed calls?",
+  "options": [
+   {
+    "t": "Set strict to true on the tool definition and keep its schema",
+    "ok": true,
+    "why": "Strict tool use guarantees that inputs match the schema, covering both the wrong type and the missing field."
+   },
+   {
+    "t": "Add a JSON output format to the request for the final reply",
+    "ok": false,
+    "why": "That shapes the text answer, not the arguments Claude sends to the tool."
+   },
+   {
+    "t": "Describe each parameter's type again inside the system prompt",
+    "ok": false,
+    "why": "It restates what the schema says and still leaves conformance to the model."
+   },
+   {
+    "t": "Have the backend coerce words to numbers and guess missing skus",
+    "ok": false,
+    "why": "Guessing a sku can ship the wrong product, which is worse than rejecting the call."
+   }
+  ],
+  "takeaway": "Use strict tool use when tool arguments must match the schema.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Free-form prose should not be forced into a schema",
+  "difficulty": "medium",
+  "stem": "A consultancy wants tailored advisory memos whose sections vary with each client problem. A developer proposes a JSON schema with a fixed field for every possible section. No software reads the memos; consultants edit them by hand. What should the architect recommend?",
+  "options": [
+   {
+    "t": "Ask for prose memos and describe the qualities and structure wanted",
+    "ok": true,
+    "why": "Nothing parses the output, and a fixed schema would constrain the variation the memos need."
+   },
+   {
+    "t": "Adopt the schema so that every memo has the same set of sections",
+    "ok": false,
+    "why": "Uniform sections conflict with memos that should vary by problem, and nobody needs JSON."
+   },
+   {
+    "t": "Adopt the schema with all fields optional and convert to prose in code",
+    "ok": false,
+    "why": "This adds a rendering layer and a field list to maintain without any consumer needing them."
+   },
+   {
+    "t": "Use a forced tool call whose one argument holds each memo section",
+    "ok": false,
+    "why": "Wrapping prose in tool arguments adds machinery with no benefit to a human editor."
+   }
+  ],
+  "takeaway": "Use structured output for machines and clear prose guidance for people.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Worked examples teach a proprietary method, not answers",
+  "difficulty": "medium",
+  "stem": "A reinsurer uses an in-house method for loss reserving that differs from the textbook approach. Claude reasons competently but keeps applying the textbook one, even with the in-house formula stated. Which TWO additions are most likely to help? (Select TWO.)",
+  "options": [
+   {
+    "t": "A few worked cases that show the method applied step by step",
+    "ok": true,
+    "why": "Seeing the method carried out shapes how Claude reasons about new cases, which a bare formula did not."
+   },
+   {
+    "t": "A note on why the textbook approach is wrong for this portfolio",
+    "ok": true,
+    "why": "The reason tells Claude when and why to depart from its default, so it generalizes correctly."
+   },
+   {
+    "t": "A long list of past final reserve figures for many claims",
+    "ok": false,
+    "why": "Answers without the method give nothing to follow and add many tokens."
+   },
+   {
+    "t": "A statement that Claude is the world's leading reserving actuary",
+    "ok": false,
+    "why": "Expert framing may even strengthen reliance on standard textbook practice."
+   },
+   {
+    "t": "A request to produce three answers and report their average",
+    "ok": false,
+    "why": "Averaging repeats of the wrong method still yields the textbook result."
+   }
+  ],
+  "takeaway": "To change how Claude solves a problem, show the method and explain why.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "2.3",
+  "angle": "Change one technique at a time against an eval",
+  "difficulty": "medium",
+  "stem": "A summarizer fails 20% of an evaluation set. A developer's branch adds few-shot examples, an XML layout, a new role and higher effort all at once, and now 14% fail at twice the cost. What should the architect do next?",
+  "options": [
+   {
+    "t": "Add the changes back one at a time and keep those that earn their cost",
+    "ok": true,
+    "why": "Isolating each change shows which one produced the gain and which only added tokens."
+   },
+   {
+    "t": "Ship the branch, because the failure rate has clearly fallen overall",
+    "ok": false,
+    "why": "Cost has doubled and part of the change may be doing nothing or even hurting."
+   },
+   {
+    "t": "Add further techniques on top until the failure rate reaches zero",
+    "ok": false,
+    "why": "Stacking more changes makes cost and attribution worse without knowing what works."
+   },
+   {
+    "t": "Revert everything and move the summarizer to the largest model tier",
+    "ok": false,
+    "why": "This abandons a measured improvement for another untested and likely costly change."
+   }
+  ],
+  "takeaway": "Test prompt changes separately so you know what each one buys.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ }
+]

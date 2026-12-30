@@ -1,0 +1,702 @@
+[
+ {
+  "objective": "2.1",
+  "angle": "Keep a refused conversation on the fallback model",
+  "difficulty": "medium",
+  "stem": "In a biotech research chat, turn 6 was refused by the primary model and answered by a permitted fallback model using the team's own retry. For turn 7, the code switches back to the primary with the full history, and it refuses again. What is the best design?",
+  "options": [
+   {
+    "t": "Keep this one conversation on the fallback model for all of its later turns",
+    "ok": true,
+    "why": "The history that triggered the refusal is still being sent, so returning to the primary is likely to repeat it."
+   },
+   {
+    "t": "Retry the primary with backoff on each later turn before falling back",
+    "ok": false,
+    "why": "Refusals do not clear with time, so this adds delay and cost to every later turn of the conversation."
+   },
+   {
+    "t": "Summarize the history with the primary model and then continue on it",
+    "ok": false,
+    "why": "This asks the model that declined to process the flagged content again, and may lose detail the researcher needs."
+   },
+   {
+    "t": "Move every user of the service to the fallback model from now on",
+    "ok": false,
+    "why": "One flagged conversation does not justify changing model quality and cost for all unrelated users."
+   }
+  ],
+  "takeaway": "Once a conversation has needed refusal fallback, keep it on the model that answers.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Defer non-urgent work instead of degrading it",
+  "difficulty": "easy",
+  "stem": "A university uses Claude to write feedback on essays that students receive two days after submission. The primary model returns sustained 529 errors for thirty minutes. A colleague proposes switching to an unevaluated smaller model right away. What is the better response?",
+  "options": [
+   {
+    "t": "Switch at once to the smaller model so the essay queue never stops moving",
+    "ok": false,
+    "why": "This accepts unknown quality on graded feedback to save time that the two-day window does not require."
+   },
+   {
+    "t": "Retry each essay continuously with no delay until the primary model accepts it",
+    "ok": false,
+    "why": "Hot retries add load during an overload and are unlikely to get essays through any sooner."
+   },
+   {
+    "t": "Keep the essays in a durable queue and process them after the errors subside",
+    "ok": true,
+    "why": "The deadline is days away, so waiting keeps quality intact and costs users nothing."
+   },
+   {
+    "t": "Return a generic comment to each student so that the queue can be cleared",
+    "ok": false,
+    "why": "Students would lose the feedback they are owed even though it could easily be produced in time."
+   }
+  ],
+  "takeaway": "When the deadline allows, waiting is a better degradation than lower quality.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "High-stakes task fails closed to human review",
+  "difficulty": "medium",
+  "stem": "A lender uses Claude to check loan files for missing disclosures before approval. Only the primary model has passed validation, and regulators require the check. During an outage, approvals are stacking up and sales asks for any workaround. What should the system do?",
+  "options": [
+   {
+    "t": "Approve files without the check and run it afterwards on a sample",
+    "ok": false,
+    "why": "Regulators require the check before approval, and sampling later leaves unchecked loans already issued."
+   },
+   {
+    "t": "Use a fallback model that has not been validated and mark results as provisional",
+    "ok": false,
+    "why": "A label does not make an unvalidated check reliable, and approvals would still rest on it."
+   },
+   {
+    "t": "Reuse the check result from the most similar earlier file for each new application",
+    "ok": false,
+    "why": "Disclosure gaps are specific to each file, so a borrowed result could approve a loan that is missing documents."
+   },
+   {
+    "t": "Hold the files in a queue and route the urgent ones to trained human reviewers",
+    "ok": true,
+    "why": "The required control is preserved, and people cover urgent cases until a validated check is available again."
+   }
+  ],
+  "takeaway": "For required controls, degrade to a queue or a person, not to an unvalidated path.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Success metric must count bad 200 responses",
+  "difficulty": "hard",
+  "stem": "A service reports 99.95% availability, but users say many answers are missing or cut off. The availability indicator counts every HTTP 200 as success. A day's outcomes are shown. Which two outcomes should be removed from 'success' to make the indicator honest? (Select TWO.)",
+  "exhibit": {
+   "title": "Outcomes, HTTP 200 only",
+   "lang": "text",
+   "code": "stop_reason                      count\nend_turn                         91,200\ntool_use (loop continued ok)      6,900\nmax_tokens (cut off mid-answer)   1,100\nrefusal (no answer shown)           700\nstop_sequence (expected marker)     100"
+  },
+  "options": [
+   {
+    "t": "Responses ending with max_tokens in this product",
+    "ok": true,
+    "why": "These answers were cut off mid-way, so the user did not get what was asked despite the 200 status."
+   },
+   {
+    "t": "Responses ending with refusal where nothing was shown",
+    "ok": true,
+    "why": "The user received no answer. Error-rate metrics miss this, so it must be counted deliberately."
+   },
+   {
+    "t": "Responses ending with tool_use that the loop completed",
+    "ok": false,
+    "why": "This is a normal step of an agent loop, and these loops continued successfully to a result."
+   },
+   {
+    "t": "Responses ending with stop_sequence at the expected marker",
+    "ok": false,
+    "why": "The application set that marker, so stopping there is the intended way for these responses to finish."
+   },
+   {
+    "t": "Responses ending with end_turn after a long generation",
+    "ok": false,
+    "why": "The model finished naturally. Length alone does not make a completed answer a failure."
+   }
+  ],
+  "takeaway": "Define success by what the user got, not by the status code.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Standby platform needs provisioned capacity and testing",
+  "difficulty": "hard",
+  "stem": "A call-center vendor keeps a cloud-platform deployment as standby for the first-party API. It was set up with default quotas, has never taken production traffic, and peak load is far above those defaults. Which two actions matter most before relying on it? (Select TWO.)",
+  "options": [
+   {
+    "t": "Arrange standby quota sized for the peak traffic it must absorb",
+    "ok": true,
+    "why": "Platforms set their own limits, so a standby with default quota would reject most of the shifted load."
+   },
+   {
+    "t": "Exercise the standby regularly with real request shapes and features",
+    "ok": true,
+    "why": "Differences in features, model access and configuration only surface when actual requests are sent there."
+   },
+   {
+    "t": "Point the SDK timeout at a shorter value so failover triggers sooner",
+    "ok": false,
+    "why": "A faster trigger moves traffic earlier, but it does nothing if the destination cannot accept or serve it."
+   },
+   {
+    "t": "Copy the first-party API key into the standby's secret store",
+    "ok": false,
+    "why": "Cloud-platform deployments authenticate with that platform's credentials, so a first-party key does not prepare it."
+   },
+   {
+    "t": "Assume first-party rate limits carry over to the cloud platform account",
+    "ok": false,
+    "why": "Quotas are managed separately on cloud platforms, and assuming otherwise is how the standby fails at peak."
+   }
+  ],
+  "takeaway": "A standby needs its own quota, credentials and regular tests before it counts.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Batch dependency blocks platform failover plan",
+  "difficulty": "medium",
+  "stem": "A nightly claims-summarization job uses the Message Batches API. The disaster plan says: if the first-party API is down, run the same job on Claude in Amazon Bedrock (`bedrock-mantle`) by changing only the client. A tabletop exercise is reviewing the plan. What should be raised?",
+  "options": [
+   {
+    "t": "Batch results there are returned in submission order, so the matching code must be removed",
+    "ok": false,
+    "why": "The endpoint offers no Message Batches API at all, and relying on result order is unsafe in any case."
+   },
+   {
+    "t": "Batches there expire after one hour, so the job must be cut into much smaller files",
+    "ok": false,
+    "why": "The problem is not expiry. The batch endpoint is not offered on that platform surface."
+   },
+   {
+    "t": "That endpoint has no Message Batches API, so the job needs its own queue there",
+    "ok": true,
+    "why": "The plan depends on a feature that is missing, so a paced synchronous path must be built and tested beforehand."
+   },
+   {
+    "t": "Prompt caching is missing there, so the nightly job would exceed its cost budget",
+    "ok": false,
+    "why": "Prompt caching is supported there. The missing piece this job depends on is the batch API."
+   }
+  ],
+  "takeaway": "A failover plan must account for every API the job depends on, not just the model.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Every request path needs its own refusal handling",
+  "difficulty": "medium",
+  "stem": "The main chat handler falls back correctly on refusals. Users still occasionally see reports with blank sections. Those sections are written by subagents and by a tool that itself calls a model. None of them appear in the fallback metrics. What is the most likely fix?",
+  "options": [
+   {
+    "t": "Raise max_tokens in the main handler so that subagent sections are not cut off",
+    "ok": false,
+    "why": "The subagents and tool make their own calls, so the main handler's output budget does not govern them."
+   },
+   {
+    "t": "Add refusal detection and fallback to each of those internal model calls as well",
+    "ok": true,
+    "why": "Fallback set on one path does not cover others. Background and nested calls each need to check for refusal."
+   },
+   {
+    "t": "Ask the orchestrator to rewrite any blank section from its own general knowledge",
+    "ok": false,
+    "why": "This fills gaps with unsupported text and hides the refusals, which still are neither handled nor counted."
+   },
+   {
+    "t": "Retry the whole report on the primary model whenever any section comes back blank",
+    "ok": false,
+    "why": "This repeats all the successful work and sends the declined content to the same model that refused."
+   }
+  ],
+  "takeaway": "Cover subagents, workers and in-tool model calls, not just the front door.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Reasoning-extraction refusal needs a prompt change",
+  "difficulty": "hard",
+  "stem": "An audit tool's system prompt asks Claude to write out its complete internal reasoning before every answer. After a model upgrade, many requests return refusals with category `reasoning_extraction`, and fallback costs have jumped. What is the right fix?",
+  "options": [
+   {
+    "t": "Drop the demand for internal reasoning and ask for a short justification of the answer",
+    "ok": true,
+    "why": "This category is addressed by changing the prompt. Reasoning belongs in thinking blocks, while a short rationale can still serve auditors."
+   },
+   {
+    "t": "Keep the prompt and send all of these requests straight to the fallback model",
+    "ok": false,
+    "why": "This pays for a different model to avoid a prompt problem, and the documented remedy here is to change the prompt."
+   },
+   {
+    "t": "Keep the prompt and retry each refusal several times with exponential backoff",
+    "ok": false,
+    "why": "The same instruction is evaluated again each time, so waiting adds cost without changing the decision."
+   },
+   {
+    "t": "Lower the effort level so that less reasoning is produced for the tool to show",
+    "ok": false,
+    "why": "Effort controls depth of thinking, but the prompt would still ask for the reasoning to be written out."
+   }
+  ],
+  "takeaway": "A reasoning_extraction refusal is a prompt problem, not a capacity or model problem.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Check stop_reason before parsing structured output",
+  "difficulty": "easy",
+  "stem": "A shipping system uses structured outputs and feeds the JSON straight into `json.loads`. A few times a day the parser crashes. The team assumed the schema guarantee made parsing safe in all cases. What should the code do first?",
+  "options": [
+   {
+    "t": "Wrap the parser in a retry loop that resends the same request until it parses",
+    "ok": false,
+    "why": "A length-limited response will be cut off again, and a declined one will likely be declined again."
+   },
+   {
+    "t": "Add a sentence to the prompt telling Claude to return valid JSON every time",
+    "ok": false,
+    "why": "The schema already constrains output. The failures come from responses that ended before completing it."
+   },
+   {
+    "t": "Inspect stop_reason and handle truncation or refusal on their own paths first",
+    "ok": true,
+    "why": "Truncation and refusal can both break the expected shape, so each needs its own path before the parser runs."
+   },
+   {
+    "t": "Repair broken JSON by closing any open braces and quotes before loading it",
+    "ok": false,
+    "why": "A patched document may parse while silently missing fields or holding partial values."
+   }
+  ],
+  "takeaway": "A schema does not guarantee a complete response; check how it stopped.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Resume an interrupted text stream without prefill",
+  "difficulty": "hard",
+  "stem": "A current-generation model streams long policy documents. A network drop lost the connection late in a generation. The resume code below fails. Which change makes resumption work?",
+  "exhibit": {
+   "title": "Resume code and result",
+   "lang": "python",
+   "code": "messages = [\n  {\"role\": \"user\", \"content\": request},\n  {\"role\": \"assistant\", \"content\": partial_text},\n]\nclient.messages.stream(messages=messages, ...)\n# 400 invalid_request_error:\n# \"This model does not support assistant message prefill.\""
+  },
+  "options": [
+   {
+    "t": "Send the same code again after backoff, since the 400 came from the dropped network",
+    "ok": false,
+    "why": "The error describes the request shape, which the model rejects every time regardless of network health."
+   },
+   {
+    "t": "Put the partial text in the system prompt and also keep the assistant turn unchanged",
+    "ok": false,
+    "why": "The request would still end with an assistant message, which is the thing being rejected."
+   },
+   {
+    "t": "Raise max_tokens so that the resumed assistant turn has room to complete the document",
+    "ok": false,
+    "why": "Output budget has no bearing on whether a trailing assistant message is accepted."
+   },
+   {
+    "t": "End with a user message that quotes the partial text and asks to continue from it",
+    "ok": true,
+    "why": "Current models reject prefill, so the partial output goes in a user turn with an instruction to continue."
+   }
+  ],
+  "takeaway": "On current models, resume with a user turn, not a prefilled assistant turn.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Interrupted structured stream is discarded, not continued",
+  "difficulty": "medium",
+  "stem": "An accounting integration streams a structured-output response holding several hundred ledger entries. The connection drops two thirds through. A developer wants to save cost by asking the model to continue from the partial JSON. What should the integration do?",
+  "options": [
+   {
+    "t": "Ask the model to continue the partial JSON and then join the two strings",
+    "ok": false,
+    "why": "A continuation is not held to the original document structure, so joined pieces may be invalid or duplicate entries."
+   },
+   {
+    "t": "Discard the partial output and send the original request again from the start",
+    "ok": true,
+    "why": "With structured outputs, an interrupted stream should not be continued. A fresh request restores the schema guarantee."
+   },
+   {
+    "t": "Close the open brackets locally and post the entries that arrived",
+    "ok": false,
+    "why": "Posting a partial ledger as complete would leave the books silently missing about a third of entries."
+   },
+   {
+    "t": "Switch off the schema and ask for the remaining entries as free text",
+    "ok": false,
+    "why": "This drops the guarantee the integration depends on and still requires fragile stitching."
+   }
+  ],
+  "takeaway": "Do not continue an interrupted structured response; regenerate it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Silently ended stream detected by missing message_stop",
+  "difficulty": "medium",
+  "stem": "A custom streaming client marks a response complete when the connection closes without an exception. Some saved answers end mid-sentence. The events captured for one of them are shown. What should the client check?",
+  "exhibit": {
+   "title": "Captured events",
+   "lang": "text",
+   "code": "event: message_start\nevent: content_block_start\nevent: content_block_delta\nevent: content_block_delta\nevent: content_block_delta\n(connection closed by server)"
+  },
+  "options": [
+   {
+    "t": "That at least one content_block_delta arrived before the connection closed",
+    "ok": false,
+    "why": "This capture has several deltas and is still truncated, so the check would accept it."
+   },
+   {
+    "t": "That the HTTP status of the streaming response was 200 when it first opened",
+    "ok": false,
+    "why": "The status is sent before generation, so it was 200 for this truncated answer too."
+   },
+   {
+    "t": "That a message_stop event arrived, treating its absence as incomplete",
+    "ok": true,
+    "why": "message_stop is the terminal event. A stream that ends without it did not finish, even if no error was raised."
+   },
+   {
+    "t": "That the accumulated text ends with a period or other final punctuation",
+    "ok": false,
+    "why": "Text can be cut after a sentence, and valid answers such as lists or code need no punctuation."
+   }
+  ],
+  "takeaway": "A stream is complete only when its terminal event arrives.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Disable hedged requests during overload",
+  "difficulty": "hard",
+  "stem": "To cut tail latency, a search product sends a second identical request if the first has no response after 3 seconds. It works well normally. During an overload, request volume doubled, 529s increased and recovery was slow. What is the best change?",
+  "options": [
+   {
+    "t": "Suppress the second request while error rates or latency indicate an overload",
+    "ok": true,
+    "why": "Hedging helps isolated slow calls. When everything is slow it just doubles demand, so it should switch off."
+   },
+   {
+    "t": "Send the second request after 1 second so that users wait less when it is slow",
+    "ok": false,
+    "why": "An earlier hedge fires on even more requests and adds still more load during an overload."
+   },
+   {
+    "t": "Add a third hedged request so there is a better chance one of them succeeds",
+    "ok": false,
+    "why": "This triples demand on a service that is already rejecting work and delays recovery."
+   },
+   {
+    "t": "Keep hedging and retry each of the two copies up to three times on any error",
+    "ok": false,
+    "why": "Retries on top of hedges multiply the calls per search many times over."
+   }
+  ],
+  "takeaway": "Hedging is for rare stragglers; turn it off when the whole service is slow.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Return tool failures to the model as errors",
+  "difficulty": "easy",
+  "stem": "A travel agent loop aborts the whole request whenever the seat-map tool times out. Users lose their flight options, although booking does not need a seat map. What is the best change?",
+  "options": [
+   {
+    "t": "Return a tool_result with is_error set that describes the seat-map timeout",
+    "ok": true,
+    "why": "Claude can then continue with what it has, tell the user the seat map is unavailable, or try another approach."
+   },
+   {
+    "t": "Return an empty successful result so that Claude proceeds as if nothing failed",
+    "ok": false,
+    "why": "Claude may conclude there are no seats at all and give the user a false statement."
+   },
+   {
+    "t": "Omit the tool_result and send the conversation on to the next model turn",
+    "ok": false,
+    "why": "Every tool_use block needs a matching result, so the next API call would be rejected."
+   },
+   {
+    "t": "Restart the agent loop from the first turn until the seat-map tool responds",
+    "ok": false,
+    "why": "This redoes all the search work and can loop for as long as the optional tool is down."
+   }
+  ],
+  "takeaway": "Report tool failures as error results so the model can adapt.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Bound an agent loop stuck on a failing tool",
+  "difficulty": "medium",
+  "stem": "A data agent ran for six hours overnight and used a large share of the month's budget. The trace excerpt is representative of the whole run. The system prompt already says to give up if a tool keeps failing. What should be added?",
+  "exhibit": {
+   "title": "Trace excerpt",
+   "lang": "text",
+   "code": "turn 214  tool_use query_warehouse\nturn 214  tool_result is_error: warehouse offline\nturn 215  \"Let me try a simpler query.\"\nturn 215  tool_use query_warehouse\nturn 215  tool_result is_error: warehouse offline\nturn 216  \"I will retry with a date filter.\""
+  },
+  "options": [
+   {
+    "t": "A stronger instruction that lists warehouse errors as a reason to stop the task",
+    "ok": false,
+    "why": "A prompt already asks for this. Another sentence is still guidance and gives no firm upper bound."
+   },
+   {
+    "t": "Enforce limits in the harness on turns, spend and repeated identical tool failures",
+    "ok": true,
+    "why": "Limits enforced in code end the run regardless of what the model decides, and they cap the damage."
+   },
+   {
+    "t": "A longer timeout on the warehouse tool so queries have more time to finish",
+    "ok": false,
+    "why": "The warehouse is offline, so a longer wait only makes each failed turn slower."
+   },
+   {
+    "t": "A higher rate limit so the agent can complete its retries more quickly overnight",
+    "ok": false,
+    "why": "This lets the loop spend money faster and does nothing to end it."
+   }
+  ],
+  "takeaway": "Put hard stop limits in the harness; do not rely on the model to give up.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Retry the API call without re-running finished tools",
+  "difficulty": "medium",
+  "stem": "An agent turn ran three tools, including one that creates a shipping label. The following Messages API call, which carried their results, failed with 529. The current recovery restarts the turn from the user message. What should recovery do?",
+  "options": [
+   {
+    "t": "Restart from the user message, since the API kept no record of the failed call",
+    "ok": false,
+    "why": "The model would request the tools again, and the label could be created twice."
+   },
+   {
+    "t": "Drop the tool results and ask the model to answer from the conversation so far",
+    "ok": false,
+    "why": "The model would lack what the tools returned, and unanswered tool calls make the history invalid."
+   },
+   {
+    "t": "Resend the saved assistant turn and tool results after backoff",
+    "ok": true,
+    "why": "The API is stateless, so the stored history with results can be sent again without executing anything twice."
+   },
+   {
+    "t": "Re-run only the label tool and send its new result with the two older ones",
+    "ok": false,
+    "why": "That is the one tool whose repeat has a real-world side effect, and it already succeeded."
+   }
+  ],
+  "takeaway": "Persist tool results before the next call, then retry the call, not the tools.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Client errors should not trip the shared breaker",
+  "difficulty": "hard",
+  "stem": "A multi-tenant gateway's circuit breaker opened and blocked all tenants for ten minutes. The window that tripped it is summarized here. The service itself was healthy. Which two changes address the cause? (Select TWO.)",
+  "exhibit": {
+   "title": "Breaker window, 60 seconds",
+   "lang": "text",
+   "code": "tenant   requests  400  529  200\nalpha          12    0    0   12\nbravo         900  900    0    0\ncharlie        30    0    0   30\nrule: open if non-2xx > 50% of requests"
+  },
+  "options": [
+   {
+    "t": "Count only failures that signal service health, such as 5xx and timeouts",
+    "ok": true,
+    "why": "A malformed request says nothing about the service, so it should not open a breaker that guards availability."
+   },
+   {
+    "t": "Alert the tenant sending invalid requests and reject them at the gateway",
+    "ok": true,
+    "why": "One tenant's bug caused every failure here, so it needs to be surfaced and stopped at its source."
+   },
+   {
+    "t": "Retry the 400 responses with backoff so they do not count as failures",
+    "ok": false,
+    "why": "An invalid request fails the same way on each attempt, which adds load and more failures."
+   },
+   {
+    "t": "Route all tenants to a fallback model whenever the breaker is open",
+    "ok": false,
+    "why": "This spreads one tenant's bug into a quality change for everyone while the primary was healthy."
+   },
+   {
+    "t": "Raise the opening threshold to 99 percent for every kind of failure",
+    "ok": false,
+    "why": "A real outage would then need to be nearly total before the breaker protected anyone."
+   }
+  ],
+  "takeaway": "Breakers should react to the dependency's health, not to callers' mistakes.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Retry budget caps retries as share of traffic",
+  "difficulty": "medium",
+  "stem": "A high-volume classification service allows each request up to four retries. In normal times retries are rare. In a broad failure, nearly every request uses all four, so load grows about fivefold exactly when capacity is lowest. Which control fits best?",
+  "options": [
+   {
+    "t": "A retry budget that permits retries only up to a small share of recent requests",
+    "ok": true,
+    "why": "Isolated failures still get retried, while a broad failure cannot multiply traffic beyond the budget."
+   },
+   {
+    "t": "Removal of all retries, so that a broad failure adds no extra load to the service",
+    "ok": false,
+    "why": "This also gives up easy recovery from the isolated transient errors that happen in normal operation."
+   },
+   {
+    "t": "A longer first backoff delay, so that each of the four retries happens somewhat later",
+    "ok": false,
+    "why": "The same number of extra calls is still made, only later, so total amplification is unchanged."
+   },
+   {
+    "t": "A larger worker pool, so that retries do not slow down the requests that are new",
+    "ok": false,
+    "why": "More workers send more traffic at once into a service that is already short of capacity."
+   }
+  ],
+  "takeaway": "Per-request limits do not bound fleet-wide amplification; a retry budget does.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Fallback model requires data retention the workspace lacks",
+  "difficulty": "hard",
+  "stem": "A health insurer operates under a zero data retention arrangement. Its new fallback chain adds a larger-tier model that requires 30-day data retention. The primary works, but every call in a failover drill returns 400 saying data retention must be enabled. What is the best action?",
+  "options": [
+   {
+    "t": "Enable retention for the whole organization so that the drill passes today",
+    "ok": false,
+    "why": "This changes the privacy posture for all data to satisfy a fallback, which compliance has not agreed to."
+   },
+   {
+    "t": "Add backoff to the fallback call because access may be granted shortly",
+    "ok": false,
+    "why": "The requirement is a policy setting rather than a temporary condition, so retrying cannot satisfy it."
+   },
+   {
+    "t": "Use a fallback model that is permitted under the current retention terms",
+    "ok": true,
+    "why": "The fallback must satisfy the same compliance constraints as the primary, so the chain needs an eligible model."
+   },
+   {
+    "t": "Strip patient identifiers and keep calling the same model without changes",
+    "ok": false,
+    "why": "The API rejects the request because of the retention setting, whatever the content contains."
+   }
+  ],
+  "takeaway": "Check each fallback model against your compliance constraints, not only its capability.",
+  "source": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Managed Agents refusal appears as idle session",
+  "difficulty": "medium",
+  "stem": "A team runs contract review on Claude Managed Agents. Their orchestrator marks a job done whenever the session goes idle. Some jobs are marked done with no review produced. Events show the turn was refused. What should the orchestrator do?",
+  "options": [
+   {
+    "t": "Catch HTTP errors from the event stream and mark those jobs as failed",
+    "ok": false,
+    "why": "A refusal is not an HTTP error. The session simply ends the turn and goes idle."
+   },
+   {
+    "t": "Wait longer after the session goes idle before it reads the job's output",
+    "ok": false,
+    "why": "The turn has already ended by refusal, so no further output will appear however long it waits."
+   },
+   {
+    "t": "Send the same message to the session again until a review comes back",
+    "ok": false,
+    "why": "The same content is likely to be declined again, and nothing records that the job was refused."
+   },
+   {
+    "t": "Check the idle event's stop details for a refusal before marking success",
+    "ok": true,
+    "why": "Idle only means the turn ended. The stop reason or details say whether it ended by refusal."
+   }
+  ],
+  "takeaway": "Idle is not success; read why the agent's turn ended.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Idempotent result writes for redelivered queue jobs",
+  "difficulty": "medium",
+  "stem": "Workers take summarization jobs from an at-least-once queue, call Claude, write the summary and email the customer. A worker crashed after emailing but before acknowledging the job, and the customer got two different summaries. What is the best fix?",
+  "options": [
+   {
+    "t": "Set a fixed temperature so that both runs of a job produce identical summaries",
+    "ok": false,
+    "why": "Sampling settings do not guarantee identical output, and the customer would still receive two emails."
+   },
+   {
+    "t": "Acknowledge each job before calling Claude, so that it can never be delivered twice",
+    "ok": false,
+    "why": "A crash after acknowledging would then lose the job entirely, and the customer would get nothing."
+   },
+   {
+    "t": "Increase the queue's visibility timeout so that slow jobs are not handed out again",
+    "ok": false,
+    "why": "This helps with slow workers, but a crashed worker's job is still redelivered later."
+   },
+   {
+    "t": "Check the idle event's stop details for a refusal before marking the job successful",
+    "ok": true,
+    "why": "Redelivery then becomes harmless, because the stored result is reused and the email is not sent again."
+   }
+  ],
+  "takeaway": "With at-least-once delivery, make each side effect idempotent by job ID.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Do not add failover when SLO is already met",
+  "difficulty": "medium",
+  "stem": "An internal tool summarizes meeting notes for 40 staff. Its SLO is 99% success. Measured success over a quarter is 99.8%, with transient errors absorbed by SDK retries. An engineer proposes multi-platform failover, estimated at three weeks plus ongoing upkeep. What should the lead decide?",
+  "options": [
+   {
+    "t": "Build the failover, because every production system needs a second platform",
+    "ok": false,
+    "why": "Resilience should match the business need. This adds upkeep for a target that is already being exceeded."
+   },
+   {
+    "t": "Keep the current design and revisit if the SLO or usage changes",
+    "ok": true,
+    "why": "The measured result beats the target comfortably, so the added cost and complexity buy little."
+   },
+   {
+    "t": "Build only a cross-model fallback now, since it is cheaper than a second platform",
+    "ok": false,
+    "why": "It is smaller, but still adds a path to evaluate and maintain without a shortfall to fix."
+   },
+   {
+    "t": "Raise the SDK retry count to ten so that the success rate approaches 100%",
+    "ok": false,
+    "why": "The target is already met, and very long retry chains make real failures slow to surface."
+   }
+  ],
+  "takeaway": "Let the SLO decide how much resilience to build.",
+  "source": "Exam guide"
+ }
+]

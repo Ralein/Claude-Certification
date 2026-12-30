@@ -228,30 +228,35 @@
   "objective": "1.2",
   "angle": "dontAsk mode denies without calling canUseTool",
   "difficulty": "medium",
-  "stem": "A developer sets permission_mode to dontAsk and also provides a canUseTool callback that posts approval requests to a chat channel. No request ever appears, and unlisted tool calls are refused. What should change to get approvals?",
+  "stem": "A developer wants a person to approve every send_refund call in a chat channel. The options use permission_mode dontAsk, list send_refund in allowed_tools, and provide a canUseTool callback that posts the request. Refunds run and no request ever appears. Which two changes are needed? (Select TWO.)",
   "options": [
    {
-    "t": "Switch to default mode, so that calls which no rule resolves reach the callback",
+    "t": "Change the permission mode from dontAsk to default",
     "ok": true,
-    "why": "dontAsk turns prompts into denials and skips the callback. Default mode passes unresolved calls to it."
+    "why": "dontAsk never calls the callback; default mode passes unresolved calls to it."
    },
    {
-    "t": "Add every tool that needs approval to allowed_tools so the callback sees it",
-    "ok": false,
-    "why": "Allowed tools are approved before the callback, so no approval request would be made."
+    "t": "Remove send_refund from the allowed_tools list",
+    "ok": true,
+    "why": "An allow entry approves the call before the callback is ever consulted."
    },
    {
-    "t": "Use acceptEdits mode, which sends each file edit on to the callback for a person to review",
+    "t": "Change the permission mode from dontAsk to bypassPermissions",
     "ok": false,
-    "why": "That mode approves file edits automatically, so they would not reach the callback."
+    "why": "Bypass approves calls before the callback, so refunds would still run unreviewed."
    },
    {
-    "t": "Return the approval request from a PostToolUse hook after each refused call",
+    "t": "Add a PostToolUse hook that posts each refund for review",
     "ok": false,
-    "why": "A denied call does not succeed, so that hook does not fire, and it is too late to approve."
+    "why": "It runs after the refund has been sent, which is not approval."
+   },
+   {
+    "t": "Add a system prompt line telling the agent to ask first",
+    "ok": false,
+    "why": "The model may skip the question, and a chat reply does not gate the call."
    }
   ],
-  "takeaway": "canUseTool and dontAsk do not combine.",
+  "takeaway": "For the callback to decide, neither a rule nor the mode may resolve the call first.",
   "source": "https://code.claude.com/docs/en/agent-sdk/permissions"
  },
  {
@@ -383,25 +388,30 @@
   "objective": "1.2",
   "angle": "Truncated tool call at max_tokens needs handling",
   "difficulty": "medium",
-  "stem": "A custom loop writes long files through a tool. Sometimes a response ends with stop_reason max_tokens while its last block is a tool_use with incomplete input, and the harness executes it, saving a cut-off file. What should the loop do?",
+  "stem": "A custom loop writes long files through a tool. Sometimes a response ends with stop_reason max_tokens while its last block is a tool_use with incomplete input, and the harness executes it, saving a cut-off file. Which two changes should the loop make? (Select TWO.)",
   "options": [
    {
-    "t": "Treat it as truncated: do not execute it, and retry with a higher max_tokens",
+    "t": "Check stop_reason and skip execution of a truncated tool call",
     "ok": true,
-    "why": "The call is incomplete, so running it corrupts data. More output room lets the model finish it."
+    "why": "The call is incomplete, so running it would save corrupted data."
    },
    {
-    "t": "Execute it, then ask the model in the next turn to append the missing text",
+    "t": "Retry the request with a higher max_tokens value",
+    "ok": true,
+    "why": "More output room lets the model produce the complete tool input."
+   },
+   {
+    "t": "Execute it, then ask the model to append the missing text",
     "ok": false,
     "why": "The partial write has already happened and the model cannot reliably know where it was cut."
    },
    {
-    "t": "Close the broken JSON in code and execute the call with whatever text arrived",
+    "t": "Close the broken JSON in code and run the call with what arrived",
     "ok": false,
     "why": "Repairing syntax does not restore the missing content of the file."
    },
    {
-    "t": "Treat max_tokens like end_turn and return the response to the user as final",
+    "t": "Treat max_tokens like end_turn and return the answer as final",
     "ok": false,
     "why": "The task is unfinished, and presenting it as complete hides the truncation."
    }

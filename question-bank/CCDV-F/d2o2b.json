@@ -1,0 +1,722 @@
+[
+ {
+  "objective": "2.2",
+  "angle": "Continue picks wrong session in multi-user service",
+  "difficulty": "easy",
+  "stem": "A tutoring web service runs the Agent SDK with all students sharing one project directory. A student reports that the tutor suddenly discussed another student's essay. The session option is shown. What is the correct fix?",
+  "exhibit": {
+   "title": "Handler",
+   "lang": "typescript",
+   "code": "for await (const m of query({\n  prompt: body.message,\n  options: { continue: true }\n})) { send(res, m); }"
+  },
+  "options": [
+   {
+    "t": "Store each student's session ID and pass it as resume on that student's requests",
+    "ok": true,
+    "why": "Continue takes the most recent session in the directory, whoever made it. Resume by stored ID selects the right conversation."
+   },
+   {
+    "t": "Add a system prompt rule telling the tutor to discuss only the current student's work",
+    "ok": false,
+    "why": "The other student's essay would still be loaded into context. The wrong history is being chosen."
+   },
+   {
+    "t": "Fork the most recent session on each new request so that the original history is never modified",
+    "ok": false,
+    "why": "A fork of the latest session still copies whichever student spoke last."
+   },
+   {
+    "t": "Compact the conversation after every reply so earlier essays are summarized away",
+    "ok": false,
+    "why": "A summary can keep the essay content, and students would still share one history."
+   }
+  ],
+  "takeaway": "Multi-user apps resume by ID; continue suits one conversation at a time.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Resuming across hosts needs shared transcript storage",
+  "difficulty": "medium",
+  "stem": "An Agent SDK service stores session IDs in its database and resumes by ID. After the team added a second container behind a load balancer, about half of follow-up messages fail to find their session. Single-container tests pass. What should the team add?",
+  "options": [
+   {
+    "t": "A longer retention time for the session IDs kept in the application database",
+    "ok": false,
+    "why": "The IDs are present. What is missing on the other container is the transcript itself."
+   },
+   {
+    "t": "A switch from resume to continue so that no session ID is needed",
+    "ok": false,
+    "why": "Continue also reads local disk, and it would pick whatever session ran most recently on that container."
+   },
+   {
+    "t": "A session store that persists transcripts where every container can read them",
+    "ok": true,
+    "why": "Transcripts are written to local disk by default. A shared store lets any container hydrate the session it is asked to resume."
+   },
+   {
+    "t": "A higher max_turns value so that each session is not closed off between two requests",
+    "ok": false,
+    "why": "A turn limit does not affect where history is stored or which container can see it."
+   }
+  ],
+  "takeaway": "Session IDs are useless on a host that lacks the transcript.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Session storage does not persist generated files",
+  "difficulty": "hard",
+  "stem": "A report agent runs in ephemeral containers and uses a SessionStore. Users resume a day later and ask it to revise the spreadsheet it built. It remembers building it but cannot find the file. What is missing from the design?",
+  "options": [
+   {
+    "t": "A fork of the session before shutdown, so the file is copied into the new history",
+    "ok": false,
+    "why": "A fork copies conversation history. It does not copy working-directory files."
+   },
+   {
+    "t": "Separate storage for working-directory files that is restored before the session resumes",
+    "ok": true,
+    "why": "A session holds the conversation, not the filesystem. Artifacts need their own persistence such as a volume or object storage."
+   },
+   {
+    "t": "A CLAUDE.md note that lists the path of every file the agent has created",
+    "ok": false,
+    "why": "A remembered path points to nothing once the container and its disk are gone."
+   },
+   {
+    "t": "File checkpointing, so the spreadsheet can be rewound to its earlier state",
+    "ok": false,
+    "why": "Checkpointing reverts changes during work. It does not carry files into a new container."
+   }
+  ],
+  "takeaway": "Persist artifacts separately from conversation history.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Enforce business limits in code, not prompt",
+  "difficulty": "medium",
+  "stem": "A sales chatbot may offer discounts up to 10 percent and applies them with an apply_discount tool. The system prompt states the limit. A customer's long, persuasive message led the bot to apply 40 percent. The business says this must be impossible. What should change?",
+  "options": [
+   {
+    "t": "Repeat the 10 percent limit at the end of the system prompt in capital letters",
+    "ok": false,
+    "why": "Stronger wording may lower the rate of failures but cannot make them impossible."
+   },
+   {
+    "t": "Screen each customer message with a small model for manipulation before the bot replies",
+    "ok": false,
+    "why": "A screen is probabilistic and persuasive text can pass it. The tool would still accept 40 percent."
+   },
+   {
+    "t": "Move the discount rule into the tool description where the model reads it at call time",
+    "ok": false,
+    "why": "A clearer place helps behavior, but it is still an instruction the model can fail to follow."
+   },
+   {
+    "t": "Have the tool's server code reject any discount above the limit",
+    "ok": true,
+    "why": "The application executes the tool, so a check there holds regardless of what the conversation persuades the model to request."
+   }
+  ],
+  "takeaway": "Hard limits belong in the code that performs the action.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Take user identity from session, not model arguments",
+  "difficulty": "medium",
+  "stem": "A banking assistant exposes get_statements with an account_id parameter that Claude fills in from the conversation. A tester typed a neighbor's account number and received that statement. The user is already logged in to the app. What is the best design?",
+  "options": [
+   {
+    "t": "Remove the ID from the tool's parameters and let the server use the logged-in user's accounts",
+    "ok": true,
+    "why": "Authorization must come from authenticated state. A value the model copies from chat text is controlled by the user."
+   },
+   {
+    "t": "Add to the tool description that only the customer's own account number may be used",
+    "ok": false,
+    "why": "The model cannot verify who owns a number, so a description cannot enforce ownership."
+   },
+   {
+    "t": "Enable strict tool use so the account number must match the required format",
+    "ok": false,
+    "why": "A neighbor's number has the correct format. Schema validity says nothing about permission."
+   },
+   {
+    "t": "Ask the customer to confirm the account number before the tool runs",
+    "ok": false,
+    "why": "The person misusing it would simply confirm. Confirmation does not check entitlement."
+   }
+  ],
+  "takeaway": "Identity and authorization come from your session, never from the model.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "2.2",
+  "angle": "System prompt is not a safe place for secrets",
+  "difficulty": "easy",
+  "stem": "A travel site's system prompt includes its supplier margin table and an internal admin password, with the instruction to keep both confidential. A blogger posted parts of the table after asking the bot indirect questions. What is the right remedy?",
+  "options": [
+   {
+    "t": "Add detailed refusal examples to the prompt covering each indirect question the blogger is known to have used",
+    "ok": false,
+    "why": "This blocks known phrasings. Secrets in context can still be drawn out another way."
+   },
+   {
+    "t": "Filter every reply for the exact password string before it is shown",
+    "ok": false,
+    "why": "A filter misses paraphrased or partial values, and the margin figures are not covered at all."
+   },
+   {
+    "t": "Remove the secrets from the prompt and have server code apply margins where prices are computed",
+    "ok": true,
+    "why": "Instructions cannot guarantee secrecy. Data the model never receives cannot be leaked through conversation."
+   },
+   {
+    "t": "Encode the table in the prompt so that casual readers cannot interpret leaked text",
+    "ok": false,
+    "why": "The model can decode what it is able to use, so a user can ask for the decoded values."
+   }
+  ],
+  "takeaway": "Anything in the prompt should be treated as potentially visible.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-prompt-leak"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Escape model output before rendering as HTML",
+  "difficulty": "medium",
+  "stem": "An intranet tool summarizes uploaded vendor documents and inserts the summary into the page with innerHTML so that formatting shows. A security scan found that a crafted document can make a script appear in the summary and run. What is the best fix?",
+  "options": [
+   {
+    "t": "Tell Claude in the system prompt never to include HTML or script tags in summaries",
+    "ok": false,
+    "why": "Injected document text can override or slip past this, and the page would still execute whatever arrives."
+   },
+   {
+    "t": "Treat the summary as untrusted and render it with a sanitizer that strips active content",
+    "ok": true,
+    "why": "Model output can carry attacker text. Sanitizing at render time protects the page no matter what was generated."
+   },
+   {
+    "t": "Scan uploaded documents for script tags and reject any file that contains one",
+    "ok": false,
+    "why": "A document can ask for a script in plain words, so no tag needs to appear in the file."
+   },
+   {
+    "t": "Return the summary with structured output so that it is a validated JSON string",
+    "ok": false,
+    "why": "A string inside valid JSON can still hold a script, which innerHTML would run."
+   }
+  ],
+  "takeaway": "Model output is untrusted input to whatever consumes it.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Narrow database access for model-written queries",
+  "difficulty": "hard",
+  "stem": "An analytics assistant executes SQL that Claude writes, using the application's main database role, which can modify tables and read payroll. Analysts need flexible read-only questions over sales tables. Which design meets the need with the least risk?",
+  "options": [
+   {
+    "t": "Reject any query string containing DELETE, UPDATE or DROP before running it",
+    "ok": false,
+    "why": "Keyword filters miss other write forms and do nothing to stop payroll from being read."
+   },
+   {
+    "t": "Replace free SQL with one fixed tool per report that analysts have asked for so far",
+    "ok": false,
+    "why": "This is safe but removes the flexible questioning the analysts require."
+   },
+   {
+    "t": "Have a second Claude call review each query and block those that look dangerous",
+    "ok": false,
+    "why": "A model reviewer can miss cases, while the powerful role stays in place behind it."
+   },
+   {
+    "t": "Run the queries under a role that can only read the approved sales views",
+    "ok": true,
+    "why": "The database enforces the boundary for any query text, while analysts keep open-ended reading of sales data."
+   }
+  ],
+  "takeaway": "Bound what generated code can do at the resource that runs it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Schema-valid output still needs business checks",
+  "difficulty": "medium",
+  "stem": "An accounts system extracts invoices with structured output and posts them to the ledger. Every response parses and matches the schema, yet finance keeps finding posted records like this one, although the source invoices are consistent. What should the developer add?",
+  "options": [
+   {
+    "t": "A stricter schema that marks every field required and forbids extra properties",
+    "ok": false,
+    "why": "The shape is already correct. A schema does not check arithmetic across fields."
+   },
+   {
+    "t": "A retry that fires whenever the response does not parse as JSON",
+    "ok": false,
+    "why": "These responses parse fine, so this retry would never run for the bad entries."
+   },
+   {
+    "t": "Code that sums the line items and holds mismatches for review before posting",
+    "ok": true,
+    "why": "Schema conformance guarantees structure, not correctness. A deterministic check catches the inconsistency before it reaches the ledger."
+   },
+   {
+    "t": "A system prompt line asking Claude to make sure the figures add up correctly",
+    "ok": false,
+    "why": "It may help, but an instruction cannot guarantee the figures, and ledger posting needs a real check."
+   }
+  ],
+  "takeaway": "Validate meaning in code; the schema only validates shape.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+  "exhibit": {
+   "title": "Extracted invoice",
+   "lang": "json",
+   "code": "{\n  \"invoice_no\": \"A-2291\",\n  \"lines\": [\n    {\"item\": \"Toner\", \"amount\": 180.00},\n    {\"item\": \"Paper\", \"amount\": 95.00}\n  ],\n  \"total\": 375.00\n}"
+  }
+ },
+ {
+  "objective": "2.2",
+  "angle": "Separate amount and currency into typed fields",
+  "difficulty": "easy",
+  "stem": "An expense tool extracts receipts from many countries. The schema has one string field, amount, and it receives values such as 'EUR 1.200,50', '$45' and 'about 30 pounds'. The accounting system needs a number and an ISO currency code. What change fits best?",
+  "options": [
+   {
+    "t": "A numeric amount field and a separate currency field limited to the supported codes",
+    "ok": true,
+    "why": "The schema then matches what the consumer needs, and the model does the normalization that regex parsing would struggle with."
+   },
+   {
+    "t": "A regular expression in the backend that pulls out the digits and currency symbols from each string",
+    "ok": false,
+    "why": "Locale separators and words make this fragile, and some symbols are shared between currencies."
+   },
+   {
+    "t": "A longer field description that asks for every amount to be written in one consistent currency style",
+    "ok": false,
+    "why": "The value stays a string that code must still split, and consistency is not guaranteed."
+   },
+   {
+    "t": "A second model call that rewrites each amount string into the accounting format",
+    "ok": false,
+    "why": "This adds cost and latency to repair an output that the first schema could shape correctly."
+   }
+  ],
+  "takeaway": "Design schema fields around what the consuming system needs.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Carry verifiable source quotes in the schema",
+  "difficulty": "hard",
+  "stem": "An insurer extracts exclusions from policy PDFs into JSON with structured output. Auditors require that each extracted exclusion can be traced to wording in the policy. The team found that enabling citations together with the JSON output format returns a 400. What design meets both needs?",
+  "options": [
+   {
+    "t": "Drop the schema, enable citations and parse the cited prose into records with code",
+    "ok": false,
+    "why": "Traceability returns, but parsing free prose loses the reliable structure the pipeline depends on."
+   },
+   {
+    "t": "Add a confidence score to each record so auditors can focus on the doubtful ones",
+    "ok": false,
+    "why": "A self-reported score points at nothing in the document, so it does not provide traceability."
+   },
+   {
+    "t": "Attach the whole policy PDF to every extracted record as its supporting source",
+    "ok": false,
+    "why": "Auditors would still have to search the full policy for the wording behind each item."
+   },
+   {
+    "t": "Add a verbatim quote field to each record and check in code that the quote occurs in the policy text",
+    "ok": true,
+    "why": "The schema keeps structure, and the string check confirms each record points to wording that really exists."
+   }
+  ],
+  "takeaway": "When you need structure and evidence, request quotes and verify them.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Unattended run cannot ask clarifying questions",
+  "difficulty": "medium",
+  "stem": "A nightly claude -p job upgrades dependencies using the same CLAUDE.md developers use interactively, which says to ask before making breaking changes. In the job, Claude sometimes ends with a question and no useful result. What instruction change suits this surface?",
+  "options": [
+   {
+    "t": "Remove the rule about breaking changes so that the job always finishes its upgrades",
+    "ok": false,
+    "why": "The run would then apply breaking changes without review, which the team evidently does not want."
+   },
+   {
+    "t": "Tell the job to skip breaking upgrades, apply the rest, and list the skipped ones in its report",
+    "ok": true,
+    "why": "No one can answer at night. A stated fallback keeps the safeguard and still yields useful work."
+   },
+   {
+    "t": "Raise the turn limit and effort level so that Claude has more room to work out the right answer on its own",
+    "ok": false,
+    "why": "The question is whether the team approves a change, which more turns cannot decide."
+   },
+   {
+    "t": "Switch the job to the highest model tier so it asks fewer questions",
+    "ok": false,
+    "why": "The rule asks it to check with a person. Capability does not supply that approval."
+   }
+  ],
+  "takeaway": "Unattended surfaces need a written fallback for every ask-first rule.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Supply current date and locale in requests",
+  "difficulty": "easy",
+  "stem": "A booking assistant calls the Messages API directly. When a user writes 'next Friday', it sometimes books a date from the wrong year. The system prompt describes the hotel and the booking tool. What is the most reliable fix?",
+  "options": [
+   {
+    "t": "Ask users to type full dates in numeric form in every booking request",
+    "ok": false,
+    "why": "This shifts work to users and numeric formats are ambiguous across countries."
+   },
+   {
+    "t": "Use a newer model so its training data includes the current year",
+    "ok": false,
+    "why": "Training data ends before use, and no model knows the day of a given request from training."
+   },
+   {
+    "t": "Include today's date and the user's time zone in the context of each request",
+    "ok": true,
+    "why": "The API does not tell the model the current date. Supplying it lets relative phrases resolve correctly."
+   },
+   {
+    "t": "Add a tool description note saying that bookings must be in the future",
+    "ok": false,
+    "why": "Claude still cannot tell what the future is without knowing today's date."
+   }
+  ],
+  "takeaway": "The model knows the date only if your application tells it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Label speakers in a shared channel bot",
+  "difficulty": "medium",
+  "stem": "A team-chat bot sends each channel thread to the API, with every person's message as plain user text joined together. It treated the last line, typed by an intern, as the release manager's approval. Releases run through a tool. Which two changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Prefix each message with the sender's name and role taken from the chat platform",
+    "ok": true,
+    "why": "All people share the user role, so attribution must be supplied by the application for Claude to tell them apart."
+   },
+   {
+    "t": "Have the release tool verify from platform identity that an authorized person approved",
+    "ok": true,
+    "why": "Approval is an authorization decision, which code must check regardless of how the model reads the thread."
+   },
+   {
+    "t": "Send the intern's messages with the assistant role so they carry less weight",
+    "ok": false,
+    "why": "This falsely presents them as Claude's own words and distorts the whole conversation."
+   },
+   {
+    "t": "Tell Claude to accept approvals only from people who sound senior and confident",
+    "ok": false,
+    "why": "Tone is no proof of authority and is easy to imitate."
+   },
+   {
+    "t": "Process only the newest message so earlier approvals cannot confuse the bot",
+    "ok": false,
+    "why": "The newest message can still come from anyone, and the bot loses the thread context."
+   }
+  ],
+  "takeaway": "Attribute speakers for understanding and check authority in code.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "User message sent to the API",
+   "lang": "text",
+   "code": "Can we get the hotfix out today?\nTests are still running.\nship it"
+  }
+ },
+ {
+  "objective": "2.2",
+  "angle": "User input interpolated into system prompt gains authority",
+  "difficulty": "medium",
+  "stem": "A writing app lets users set a 'preferred style', which the backend inserts into the system prompt. One user entered text that disabled the app's content rules. Style preferences should still influence replies. What is the best change?",
+  "exhibit": {
+   "title": "Prompt assembly",
+   "lang": "python",
+   "code": "system = (\n  \"Follow the content rules below.\\n\" + RULES +\n  \"\\nStyle instructions: \" + user.style_text\n)"
+  },
+  "options": [
+   {
+    "t": "Move the style text above the content rules inside the system prompt, so that the rules are the last thing the model reads",
+    "ok": false,
+    "why": "The user's words remain part of the operator's instructions, so ordering gives weak protection."
+   },
+   {
+    "t": "Remove the style feature, since free text from users is unsafe in any request",
+    "ok": false,
+    "why": "User text is normal in requests. The problem is giving it operator authority, not accepting it."
+   },
+   {
+    "t": "Strip the word ignore and similar terms from the style text before inserting it",
+    "ok": false,
+    "why": "Countless phrasings avoid a word list, and the text still sits in the system prompt."
+   },
+   {
+    "t": "Pass the preference as marked user content and say in the system prompt it covers style only",
+    "ok": true,
+    "why": "The preference keeps its effect on tone while no longer speaking with the operator's authority."
+   }
+  ],
+  "takeaway": "Do not splice user text into the operator's instructions.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "objective": "2.2",
+  "angle": "ZDR requirement rules out stateful hosted sessions",
+  "difficulty": "hard",
+  "stem": "A health company has a zero data retention arrangement and requires that the new assistant stay within it. The assistant needs multi-turn conversations. One engineer proposes Managed Agents with an Anthropic cloud environment so that history is kept for them. What should the architect choose?",
+  "options": [
+   {
+    "t": "Managed Agents, deleting each session through the API as soon as it ends",
+    "ok": false,
+    "why": "Managed Agents is stateful and not eligible for zero data retention, and later deletion does not change that."
+   },
+   {
+    "t": "Managed Agents with a shorter system prompt that contains no patient details",
+    "ok": false,
+    "why": "Patient details still arrive in conversation events, which the service stores."
+   },
+   {
+    "t": "The Messages API, keeping conversation history in the company's own storage",
+    "ok": true,
+    "why": "The API is stateless, so the company can hold history itself and send it each turn within the arrangement."
+   },
+   {
+    "t": "The Message Batches API, since asynchronous requests are processed separately",
+    "ok": false,
+    "why": "Batches keep results for retrieval and do not fit an interactive multi-turn assistant."
+   }
+  ],
+  "takeaway": "A retention requirement can decide where session state must live.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "2.2",
+  "angle": "MCP connector falls outside zero data retention",
+  "difficulty": "hard",
+  "stem": "A legal firm's app runs under zero data retention. A developer proposes this request so that the API's MCP connector reaches the firm's document system and no tool loop must be written. Matter files returned by the tools must stay within the retention arrangement. What is the right approach?",
+  "options": [
+   {
+    "t": "Run the tools client-side in the firm's own loop and return results as tool_result blocks",
+    "ok": true,
+    "why": "Data exchanged through the MCP connector is retained under standard policy. Client-run tools avoid that path."
+   },
+   {
+    "t": "Keep the connector but enable only its read tools through the toolset configuration in each request",
+    "ok": false,
+    "why": "Limiting tools reduces what can be called, but returned matter files still pass through the connector."
+   },
+   {
+    "t": "Use the connector and send an authorization token scoped to a single matter",
+    "ok": false,
+    "why": "A narrow token limits access. It does not change how exchanged data is retained."
+   },
+   {
+    "t": "Use the connector for search only and ask Claude not to repeat file contents",
+    "ok": false,
+    "why": "Search results are still exchanged data, and output instructions do not affect retention."
+   }
+  ],
+  "takeaway": "Check retention eligibility per feature, not only per account.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector",
+  "exhibit": {
+   "title": "Request parameters",
+   "lang": "json",
+   "code": "{\n  \"mcp_servers\": [\n    {\"type\": \"url\", \"name\": \"matters\",\n     \"url\": \"https://docs.firm.example/mcp\"}\n  ],\n  \"tools\": [\n    {\"type\": \"mcp_toolset\",\n     \"mcp_server_name\": \"matters\"}\n  ]\n}"
+  }
+ },
+ {
+  "objective": "2.2",
+  "angle": "Uploaded files persist until deleted",
+  "difficulty": "easy",
+  "stem": "A hiring platform uploads each candidate's resume with the Files API, gets one assessment and never uses the file again. Its privacy policy says resumes are not kept by processors longer than needed. What should the code do?",
+  "options": [
+   {
+    "t": "Nothing further, because uploaded files expire once the message request completes",
+    "ok": false,
+    "why": "Files persist until deleted or given an expiry, so they would accumulate."
+   },
+   {
+    "t": "Delete the file by its file_id after the assessment has been received and saved",
+    "ok": true,
+    "why": "The application controls the file's lifetime. Deleting after use meets the stated need."
+   },
+   {
+    "t": "Discard the file_id in the database so that the file can no longer be referenced",
+    "ok": false,
+    "why": "Losing the reference leaves the file stored and makes it harder to remove."
+   },
+   {
+    "t": "Tell Claude in the request to forget the resume after producing the assessment",
+    "ok": false,
+    "why": "Instructions to the model have no effect on stored files."
+   }
+  ],
+  "takeaway": "What you upload, you must delete or expire.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/files"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Workspace-scoped files need per-tenant ownership checks",
+  "difficulty": "hard",
+  "stem": "A multi-tenant contract tool uses one API key in one workspace. The browser receives a file_id after upload and sends it back with each question. A penetration tester supplied another tenant's file_id and got answers about that contract. What is the fix?",
+  "options": [
+   {
+    "t": "Add a system prompt rule that Claude must refuse to answer questions about any document belonging to a different company",
+    "ok": false,
+    "why": "Claude cannot reliably know who owns a document, so this is no access control."
+   },
+   {
+    "t": "Rotate the API key every week so that older file identifiers stop resolving",
+    "ok": false,
+    "why": "Files belong to the workspace rather than a key, and current files would remain exposed."
+   },
+   {
+    "t": "Record which tenant owns each file_id and reject requests where the caller does not match",
+    "ok": true,
+    "why": "Every file in the workspace is reachable with the key, so the application must enforce tenant ownership."
+   },
+   {
+    "t": "Encrypt the file_id in the browser so that users cannot read its raw value",
+    "ok": false,
+    "why": "A captured encrypted value can be replayed, and no ownership is being checked."
+   }
+  ],
+  "takeaway": "The API scopes to the workspace; your app must scope to the user.",
+  "source": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Keep personal data out of observability logs",
+  "difficulty": "medium",
+  "stem": "A pharmacy assistant logs every full request and response to a third-party monitoring service for debugging. Compliance says prescription details must not leave approved systems. Engineers still need latency, token use and failure diagnosis. What should they do?",
+  "options": [
+   {
+    "t": "Turn off all logging for the assistant until the monitoring vendor is approved",
+    "ok": false,
+    "why": "This removes the latency and failure data that engineers still legitimately need."
+   },
+   {
+    "t": "Ask Claude to leave medication names out of its replies to keep logs clean",
+    "ok": false,
+    "why": "Requests still contain the details, and patients need the names in answers."
+   },
+   {
+    "t": "Keep sending full logs but restrict which engineers can open the dashboard",
+    "ok": false,
+    "why": "The data has already left approved systems, whoever can view it."
+   },
+   {
+    "t": "Send metadata such as timings, tokens, stop reasons and request IDs, and keep content in an approved store",
+    "ok": true,
+    "why": "Operational signals support debugging while sensitive text stays inside the approved boundary."
+   }
+  ],
+  "takeaway": "Log what diagnosis needs, and keep content inside approved systems.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Tool results leave the network with requests",
+  "difficulty": "medium",
+  "stem": "A hospital's agent uses a client-side tool that queries patient records on the hospital network. A manager says, 'The records never leave, because the tool runs on our servers.' Policy forbids raw records from leaving. The agent needs only admission counts by ward. What is the correct response?",
+  "options": [
+   {
+    "t": "The manager is right, since client-side tools keep their results on the local machine",
+    "ok": false,
+    "why": "The tool runs locally, but the application sends its result back to the API so Claude can use it."
+   },
+   {
+    "t": "Have the tool aggregate locally and return only the ward counts to the model",
+    "ok": true,
+    "why": "Whatever goes into a tool_result is sent with the request. Aggregating first keeps raw records inside."
+   },
+   {
+    "t": "Return the raw rows but instruct Claude to use them for counting and nothing else",
+    "ok": false,
+    "why": "The rows have already left the network by the time Claude reads the instruction."
+   },
+   {
+    "t": "Define the tool with strict schema so that only approved query fields are sent",
+    "ok": false,
+    "why": "Strict mode constrains the inputs Claude produces, not the data the tool returns."
+   }
+  ],
+  "takeaway": "Client execution is local; the result you return is not.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Server tool queries can carry identifiers outward",
+  "difficulty": "hard",
+  "stem": "A wealth manager's assistant has the web search server tool and receives client names and holdings in the conversation. Policy says client names must not be sent to search engines. Advisers still need market news about the holdings. What design holds most reliably?",
+  "options": [
+   {
+    "t": "Tell Claude in the system prompt to leave client names out of every search query",
+    "ok": false,
+    "why": "This helps, but the model writes the queries, so an instruction cannot guarantee it."
+   },
+   {
+    "t": "Restrict the web search tool to an approved list of financial news domains using its domain filter",
+    "ok": false,
+    "why": "Domain limits control which results come back, not what words are placed in a query."
+   },
+   {
+    "t": "Replace client names with placeholders in backend code before the conversation is sent",
+    "ok": true,
+    "why": "A model that never sees the names cannot put them in a query, while holdings remain searchable."
+   },
+   {
+    "t": "Review search queries in the response each day and report any that contain names",
+    "ok": false,
+    "why": "A server tool has already run the search by the time it appears, so this only detects."
+   }
+  ],
+  "takeaway": "Remove what must not leave before the model can use it.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Cross-day preferences need persisted state",
+  "difficulty": "medium",
+  "stem": "A language-learning app starts a new API conversation each day. Learners complain it forgets their level, goals and recurring mistakes. Daily transcripts are long, and only those facts matter the next day. What design is best?",
+  "options": [
+   {
+    "t": "Save a small learner profile after each session and include it at the start of the next",
+    "ok": true,
+    "why": "The API keeps nothing between calls. A compact record carries what matters without the bulk of old transcripts."
+   },
+   {
+    "t": "Prepend every previous day's full transcript to each new conversation",
+    "ok": false,
+    "why": "Context and cost grow without bound, and the few useful facts get buried."
+   },
+   {
+    "t": "Keep a single conversation open indefinitely for each learner so that the model can remember earlier days",
+    "ok": false,
+    "why": "The model holds no memory between requests, and the history would outgrow the context window."
+   },
+   {
+    "t": "Extend the prompt cache lifetime to one hour so lessons stay in memory",
+    "ok": false,
+    "why": "Caching reduces cost for repeated prefixes and expires long before the next day."
+   }
+  ],
+  "takeaway": "Persist the facts you need and inject them into new sessions.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ }
+]

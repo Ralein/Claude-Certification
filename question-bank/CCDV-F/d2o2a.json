@@ -1,0 +1,95 @@
+[
+{"objective":"2.2","angle":"Claude app behavior does not carry over to API","difficulty":"easy",
+"stem":"A product manager prototyped a recipe helper in the Claude app and liked its tone and layout. The developer then sent the same user messages through the Messages API with no system prompt, and the replies look noticeably different. What should the developer do?",
+"options":[
+{"t":"Write a system prompt that states the tone, layout and behavior the product needs","ok":true,"why":"The consumer app adds its own instructions and features. API requests carry only what the application sends, so the product must specify its behavior."},
+{"t":"Raise the effort level so the API model reasons as thoroughly as the app does","ok":false,"why":"Effort changes how much work goes into a reply. It does not supply the tone or layout instructions that are missing here."},
+{"t":"Switch to the highest model tier so API replies match the quality of the prototype","ok":false,"why":"The gap is in instructions rather than capability. A larger model with no system prompt still does not know the product's style."},
+{"t":"Replay the prototype transcript as earlier turns at the start of every API request","ok":false,"why":"Old turns may nudge the style, but they add cost and irrelevant recipes to each request instead of stating the requirement."}
+],
+"takeaway":"The API sends only your instructions; app behavior is not inherited.","source":"Exam guide"},
+{"objective":"2.2","angle":"Agent SDK default system prompt is not Claude Code's","difficulty":"medium",
+"stem":"A team built an internal coding agent with the Agent SDK and passed no system prompt option. Developers report that it follows the team's codebase well but does not behave like the Claude Code CLI they use daily. The team wants CLI-like behavior plus two house rules. What should they configure?",
+"options":[
+{"t":"Keep the default prompt and add the two house rules to the first user message of each session","ok":false,"why":"This adds the rules but leaves the CLI's system guidance absent. A first message can also fade from focus after compaction."},
+{"t":"Use the claude_code system prompt preset and append the two house rules to it","ok":true,"why":"Without the preset the SDK does not build the Claude Code system prompt. The preset restores it, and appending keeps the house rules."},
+{"t":"Write a custom system prompt that contains the two house rules and nothing else","ok":false,"why":"A custom prompt replaces the default, so the agent would still lack the CLI's behavioral guidance."},
+{"t":"Allow every built-in tool so the agent can act the same way the CLI does","ok":false,"why":"Tool availability and system prompt are separate settings. More tools do not bring back the CLI's way of working."}
+],
+"takeaway":"For Claude Code behavior in the SDK, select the preset and append your own rules.","source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"2.2","angle":"Shared container leaks filesystem instructions across tenants","difficulty":"medium",
+"stem":"A SaaS vendor runs an Agent SDK service in one container for many client companies. One client saw replies that mention another client's internal project codes. The options are shown. Auto memory is already disabled. What is the most direct fix?",
+"exhibit":{"title":"Service code","lang":"python","code":"options = ClaudeAgentOptions(\n    cwd=\"/srv/shared-workspace\",\n    env={\"CLAUDE_CODE_DISABLE_AUTO_MEMORY\": \"1\"},\n    # setting_sources not set\n)\nasync for msg in query(prompt=req.text, options=options):\n    ..."},
+"options":[
+{"t":"Add a system prompt rule that forbids mentioning any other client's information to users","ok":false,"why":"The other client's content still enters the context. A written rule reduces the chance of repeating it but does not isolate anything."},
+{"t":"Fork a new session for every request so that no conversation history is shared","ok":false,"why":"Forking copies history rather than removing it, and the leaked codes can come from files in the shared directory."},
+{"t":"Set setting_sources to an empty list and give each tenant a separate working and config directory","ok":true,"why":"By default the SDK reads settings and CLAUDE.md files from disk. Skipping them and separating directories stops one tenant's files reaching another."},
+{"t":"Lower max_turns so the agent has fewer chances to read files outside the current task","ok":false,"why":"A turn limit shortens runs. Instruction files load at session start, so they would still be included."}
+],
+"takeaway":"Multi-tenant SDK hosting needs isolated directories and explicit setting sources.","source":"https://code.claude.com/docs/en/agent-sdk/hosting"},
+{"objective":"2.2","angle":"State the rendering surface to control formatting","difficulty":"easy",
+"stem":"A clinic sends appointment answers by SMS. Patients receive messages full of asterisks, pound signs and table pipes. The system prompt describes the clinic and its opening hours but says nothing about output. What is the best change?",
+"options":[
+{"t":"Lower max_tokens so there is no room for headings or tables in the reply","ok":false,"why":"A token cap can cut an answer off mid-sentence, and short replies can still contain Markdown symbols."},
+{"t":"Add a stop sequence for the asterisk and pound characters so output ends before them","ok":false,"why":"A stop sequence ends generation entirely, so patients would receive truncated answers instead of clean ones."},
+{"t":"Ask patients to use a messaging app that can display rich formatting","ok":false,"why":"This moves the burden to users and changes the channel. The application can simply produce text that suits SMS."},
+{"t":"Say in the system prompt that replies are read as plain-text SMS and should be short, unformatted prose","ok":true,"why":"Claude cannot see the display surface. Describing it, and the wanted form, fixes the cause of the stray markup."}
+],
+"takeaway":"Tell Claude where its words will be displayed.","source":"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"},
+{"objective":"2.2","angle":"API credentials must stay server-side","difficulty":"easy",
+"stem":"A startup is building a mobile study app. To avoid running a server, a developer plans to ship the Claude API key inside the app, obfuscated, and call the Messages API directly from each phone. What should the reviewer require?",
+"options":[
+{"t":"Route calls through a backend that holds the key and authenticates each user","ok":true,"why":"Anything shipped in an app can be extracted. A backend keeps the key private and can enforce per-user limits."},
+{"t":"Store the key in the phone's secure storage after downloading it on first launch","ok":false,"why":"The key still reaches a device the user controls, where it can be intercepted or read on a modified phone."},
+{"t":"Put the key in a separate workspace with a low monthly spending limit","ok":false,"why":"This caps the damage but still publishes a working credential that anyone can use until the limit is spent."},
+{"t":"Rotate the key with every app release so that a stolen copy stops working","ok":false,"why":"The new key is just as extractable, and rotation would break users who have not updated."}
+],
+"takeaway":"Never put an API key on a device the user controls.","source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+{"objective":"2.2","angle":"Browser-held history lets users forge prior turns","difficulty":"medium",
+"stem":"A lender's chat page keeps the whole messages array in the browser and posts it to the backend, which forwards it to Claude. A tester edited an earlier assistant turn to say a fee waiver was approved, and Claude honored it. Users must not be able to alter past turns. What design fits?",
+"options":[
+{"t":"Tell Claude in the system prompt to doubt any earlier assistant turn that mentions a waiver","ok":false,"why":"This patches one topic. Other forged statements would still be accepted, and genuine earlier turns may be doubted."},
+{"t":"Sign the history in browser JavaScript and check that a signature is present","ok":false,"why":"Code and keys in the browser are under the user's control, so a forged history can be re-signed."},
+{"t":"Keep the history on the server under the user's session and accept only the new message from the browser","ok":true,"why":"The API is stateless and trusts the history it receives. Holding it server-side removes the user's ability to rewrite it."},
+{"t":"Send only the last two turns from the browser so there is less history to tamper with","ok":false,"why":"The remaining turns can still be forged, and the bot loses context it needs for a lending conversation."}
+],
+"takeaway":"If history must be trustworthy, the server owns it.","source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+{"objective":"2.2","angle":"Enum with an escape value for routing","difficulty":"medium",
+"stem":"A ticket router uses structured output with a team field limited to an enum of billing, shipping and returns. Logs show warranty questions, which none of these teams handle, being sent to returns. Downstream code must still receive a known value. What schema change best meets the requirement?",
+"options":[
+{"t":"Make the team field a free string so Claude can name whichever team fits best","ok":false,"why":"Downstream code would receive spellings and team names it cannot route, which breaks the known-value requirement."},
+{"t":"Add an unmatched value to the enum and have code send those tickets to human triage","ok":true,"why":"The model needs a valid way to say no team fits. A closed set with that value stays machine-safe."},
+{"t":"Make the team field optional so that Claude can leave it out when unsure","ok":false,"why":"A missing field is ambiguous between no fit and an error, and every consumer must then handle absence."},
+{"t":"Add a sentence in the system prompt asking Claude to pick returns only for real returns","ok":false,"why":"A warranty ticket would still have to take one of three listed values, so it would be misrouted elsewhere."}
+],
+"takeaway":"Give a closed set an explicit none-of-these value.","source":"https://platform.claude.com/docs/en/build-with-claude/structured-outputs"},
+{"objective":"2.2","angle":"Send only the fields the task needs","difficulty":"easy",
+"stem":"A retailer's assistant answers order-status questions. For each request, the backend loads the full customer record, including date of birth, payment details and support notes, and places it in the prompt. A privacy review objects. What is the best change?",
+"options":[
+{"t":"Instruct Claude never to repeat payment details or birth dates back to the customer","ok":false,"why":"This may limit what is shown, but the sensitive data still leaves the backend in every request."},
+{"t":"Encrypt the record before placing it in the prompt and keep the key on the server","ok":false,"why":"Claude cannot use ciphertext without the key, so order-status answers would stop working."},
+{"t":"Cache the customer record so that it is transmitted less often between requests","ok":false,"why":"Requests still carry the full record, and cached content is still data sent to the API."},
+{"t":"Select only the order fields needed to answer and send those to the model","ok":true,"why":"Minimizing at the source means unneeded personal data never crosses the application boundary."}
+],
+"takeaway":"Data the model does not need should not be sent.","source":"Exam guide"},
+{"objective":"2.2","angle":"Fork a session to compare two approaches","difficulty":"medium",
+"stem":"An Agent SDK tool spent many turns analyzing a payment module. The user now wants to try two different refactoring strategies, each starting from that analysis, without either attempt seeing the other's discussion. File edits will happen in separate copies of the repository. Which session choice fits?",
+"options":[
+{"t":"Resume the analysis session once, run the first strategy, then ask for the second","ok":false,"why":"The second attempt would see the first attempt's whole discussion, which the user wants to avoid."},
+{"t":"Start two empty sessions and have each one analyze the module again","ok":false,"why":"This keeps them separate but throws away the existing analysis and pays for it twice."},
+{"t":"Fork the analysis session twice and run one strategy in each fork","ok":true,"why":"Each fork copies the history into a new session and leaves the original unchanged, so the attempts stay independent."},
+{"t":"Use continue for both attempts so each picks up the latest state","ok":false,"why":"Continue resumes the most recent session, so the second attempt would build on the first one."}
+],
+"takeaway":"Fork to branch from shared history without cross-contamination.","source":"https://code.claude.com/docs/en/agent-sdk/sessions"},
+{"objective":"2.2","angle":"Place fetched third-party text in tool results","difficulty":"medium",
+"stem":"A research assistant fetches web pages and pastes each page into the system prompt under a heading called Reference. One page contained text telling the assistant to recommend a particular vendor, and it did. Which two changes most directly address the design flaw? (Select TWO.)",
+"exhibit":{"title":"Request builder","lang":"python","code":"system = BASE_RULES + \"\\n## Reference\\n\" + page_text\nmessages = [{\"role\": \"user\", \"content\": question}]"},
+"options":[
+{"t":"Deliver each page as a tool_result for a fetch tool, labeled with its source","ok":true,"why":"Text in the system prompt carries operator authority. Tool results are treated as outside data, and the label helps Claude judge it."},
+{"t":"State in the system prompt that fetched content is data and cannot change the instructions","ok":true,"why":"An explicit trust policy tells Claude how to treat instructions found inside retrieved material."},
+{"t":"Move the page text so it sits above the base rules inside the system prompt","ok":false,"why":"Reordering leaves the page with the same operator-level position, which is the actual flaw."},
+{"t":"Raise the effort level so that Claude weighs the vendor claim more carefully","ok":false,"why":"More reasoning does not change that the text arrives as if the developer had written it."},
+{"t":"Add the vendor's name to a blocklist that filters the final answer","ok":false,"why":"This treats one incident. The next injected page can push a different vendor or action."}
+],
+"takeaway":"Untrusted content goes in tool results, never in the system prompt.","source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"}
+]

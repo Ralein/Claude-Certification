@@ -1,0 +1,103 @@
+[
+{"objective":"1.6","scenario":1,"angle":"billing dispute of unknown cause needs adaptive investigation","difficulty":"medium",
+"stem":"Customers write things like \"my bill is wrong this month.\" The cause may be a plan change, a duplicate charge, a late credit or a tax rule. Each lookup the agent makes changes which check is worth doing next. How should the investigation be structured?",
+"options":[
+{"t":"Let the agent choose each next check from what the last result showed, within a stated goal","ok":true,"why":"The right next step depends on findings that are unknown at the start, so the subtasks should be generated as evidence arrives."},
+{"t":"Run a fixed chain that checks plan history, charges, credits and tax in that order every time","ok":false,"why":"A fixed chain suits predictable work. Here it spends calls on irrelevant checks and cannot follow a lead that falls outside its four stages."},
+{"t":"Ask the agent to write the full list of checks up front and then execute that list unchanged","ok":false,"why":"A plan frozen before any lookup cannot react when the first result points somewhere the list did not anticipate."},
+{"t":"Start four parallel subagents, one for each possible cause, and merge whatever they report","ok":false,"why":"This pays for every branch on every ticket, and the causes can interact, for example a plan change that produces a duplicate charge."}
+],
+"takeaway":"Use adaptive decomposition when the next subtask depends on what the previous one found.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":1,"angle":"route distinct request types to specialized prompts","difficulty":"easy",
+"stem":"The agent handles returns, billing disputes and login problems with one long prompt. Each type has its own procedure and tools, and requests are easy to tell apart. Every edit that improves billing handling seems to make return handling worse. What design change fits best?",
+"options":[
+{"t":"Classify each request first, then route it to a focused prompt and tool set for that type","ok":true,"why":"Routing separates concerns, so each procedure can be tuned alone. It works well because the categories are distinct and easy to classify."},
+{"t":"Add more headings to the single prompt and repeat each procedure's key rules at the end","ok":false,"why":"Better layout may help a little, but the three procedures still share one context where each edit can disturb the others."},
+{"t":"Chain the three procedures so that every request passes through returns, billing and then login","ok":false,"why":"Chaining fits sequential stages of one task. These are alternative request types, so most stages would be irrelevant to each ticket."},
+{"t":"Send every request to all three specialists at once and keep the most confident reply","ok":false,"why":"This triples the work and relies on self-reported confidence, although the request type is already easy to determine up front."}
+],
+"takeaway":"When categories are distinct and separately optimizable, route instead of growing one prompt.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":2,"angle":"split many-file review into per-file and cross-file passes","difficulty":"medium",
+"stem":"A developer asks Claude Code to review a branch that changes 16 files in one request. The review is detailed for the first few files, shallow for later ones, and flags a pattern in one file that it accepts in another. How should the review be restructured?",
+"options":[
+{"t":"Review each file on its own, then run a separate pass focused on how the changes interact","ok":true,"why":"Each file gets full attention in its own pass, and the integration pass covers data flow and consistency across files."},
+{"t":"Repeat the single review three times and keep only the findings that appear in two runs","ok":false,"why":"Every run has the same diluted attention, and majority voting can discard real bugs that are caught only occasionally."},
+{"t":"Add an instruction to give every file equal depth and to apply standards consistently","ok":false,"why":"The instruction does not reduce how much one pass has to hold, so uneven depth is likely to continue."},
+{"t":"Switch to a model with a larger context window so that all 16 files fit more comfortably","ok":false,"why":"The files already fit. The problem is attention spread across too much at once, which extra window space does not fix."}
+],
+"takeaway":"Large reviews work better as focused local passes followed by one integration pass.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":3,"angle":"open-ended research needs subtasks generated from findings","difficulty":"medium",
+"stem":"A client asks, \"Why did adoption of a certain home battery stall in two countries?\" Nobody knows yet whether the cause is price, regulation, installers or safety news. The coordinator currently dispatches a fixed list of the same four searches for every topic. What should change?",
+"options":[
+{"t":"Run a broad first round, then have the coordinator define follow-up tasks from what it shows","ok":true,"why":"The causes are unknown, so later subtasks should come from early evidence. This lets depth go where the findings lead."},
+{"t":"Extend the fixed list to twelve searches so that more possible causes are covered in one round","ok":false,"why":"More predefined searches still guess the causes in advance and spend effort equally on leads that turn out to be empty."},
+{"t":"Give the whole question to one search subagent and ask it to be exhaustive and careful","ok":false,"why":"This removes the coordinator's view of intermediate findings and relies on one context to hold an open-ended investigation."},
+{"t":"Keep the fixed list and have the synthesis agent reason more deeply about the results","ok":false,"why":"Synthesis cannot analyze evidence that was never gathered. The gap is in how the investigation chooses what to look for."}
+],
+"takeaway":"For open-ended questions, let early findings generate the next subtasks.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":3,"angle":"fixed recurring report suits a static pipeline","difficulty":"medium",
+"stem":"Every week the system produces the same competitor brief: five named companies, the same three sections, the same sources. A planner agent invents the steps each time. Runs vary in structure, some skip a section, and cost swings widely. What is the best change?",
+"options":[
+{"t":"Replace the planner with a fixed pipeline of defined stages for each company and section","ok":true,"why":"The work is fully known in advance, so a fixed pipeline gives consistent structure, complete coverage and predictable cost."},
+{"t":"Tell the planner to think longer before acting so that it produces better plans each week","ok":false,"why":"Deeper planning still produces a new plan each run for a task whose steps never change, and it adds cost."},
+{"t":"Add an evaluator agent that rejects any brief whose structure differs from the last one","ok":false,"why":"This catches variation after the money is spent and adds a loop, while the steps could simply be specified."},
+{"t":"Let each subagent decide which sections matter most for its company during that week","ok":false,"why":"More freedom increases variation and skipped sections, which is the opposite of what a standing brief requires."}
+],
+"takeaway":"If the steps are the same every run, encode them instead of replanning them.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":3,"angle":"revise plan when a finding breaks its premise","difficulty":"hard",
+"stem":"The coordinator has a five-task plan to explain why a city's bus ridership fell. The first task returns the result shown. Four tasks that analyze causes of the fall are still queued. What should the coordinator do next?",
+"exhibit":{"title":"Subagent result, task 1 of 5","lang":"json","code":"{\n  \"task\": \"Confirm ridership trend\",\n  \"finding\": \"Boardings rose 6% over the period\",\n  \"note\": \"The reported drop comes from a change in\\n           counting method midway through\",\n  \"sources\": [\"transit agency annual report\",\n              \"agency methodology notice\"]\n}"},
+"options":[
+{"t":"Pause the queued tasks and replan around the counting change and what the data shows","ok":true,"why":"The premise behind four tasks is now doubtful. Adaptive plans should change when an intermediate result invalidates their assumptions."},
+{"t":"Run the four queued tasks as planned and mention the counting change in the final report","ok":false,"why":"This spends effort explaining a decline that may not exist and risks a report that contradicts itself."},
+{"t":"Discard the finding and rerun task 1 until it agrees with the premise in the client's question","ok":false,"why":"The result is backed by agency sources. Retrying until it matches the premise would manufacture agreement."},
+{"t":"Cancel the research and return an error because the question rests on a false assumption","ok":false,"why":"The discovery is itself a useful answer, and the client can still be told what happened and why the figures appear to fall."}
+],
+"takeaway":"A plan is a hypothesis: replan when early evidence breaks its premise.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":4,"angle":"map legacy codebase before planning test work","difficulty":"easy",
+"stem":"An engineer asks the agent to \"add comprehensive tests\" to a 900-file legacy service that no one on the team wrote. There is no documentation and coverage is near zero. What should the agent do first?",
+"options":[
+{"t":"Map the structure and dependencies, find high-impact areas, then draft a prioritized plan","ok":true,"why":"An open-ended task needs a picture of the system before it can be broken into useful, ordered pieces."},
+{"t":"Write tests file by file in directory order until every file has at least one test","ok":false,"why":"Directory order ignores risk and dependencies, so early effort may go to trivial files while critical logic stays untested."},
+{"t":"Read all 900 files in full into context and then generate the whole test suite in one pass","ok":false,"why":"This fills the context with detail and leaves little room to reason, and one huge pass gives no chance to adjust."},
+{"t":"Spawn one subagent per file and have each write tests without knowledge of the others","ok":false,"why":"Isolated per-file work misses how components depend on each other and can produce duplicated or contradictory fixtures."}
+],
+"takeaway":"For broad vague goals: map, prioritize, then decompose.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":4,"angle":"update test plan after discovering hidden dependency","difficulty":"medium",
+"stem":"Following an agreed plan, the agent starts testing the billing module first. It then finds the situation in the trace. The plan lists seven more modules after billing. What is the best next step?",
+"exhibit":{"title":"Agent notes during step 1","lang":"text","code":"Step 1: unit tests for billing/\nGrep 'load_config(' -> 7 of 8 planned modules\nRead core/config.py:\n  reads env vars and opens a DB connection\n  at import time\nResult: billing tests fail to import without a live DB"},
+"options":[
+{"t":"Add a step to make configuration testable first, then revise the order of remaining work","ok":true,"why":"The discovered dependency blocks most planned modules, so the plan should be adjusted to resolve it before continuing."},
+{"t":"Continue the plan and mock the database separately inside each module's test files","ok":false,"why":"This repeats the same workaround across seven modules and leaves the shared cause of the import failure in place."},
+{"t":"Skip billing and the other modules that import configuration, and test only the remaining one","ok":false,"why":"It keeps the agent busy but abandons nearly all of the high-value work the plan was built around."},
+{"t":"Stop and tell the engineer that the codebase cannot be tested in its current state","ok":false,"why":"The obstacle is specific and fixable. Reporting total failure ignores an obvious next subtask."}
+],
+"takeaway":"Good plans absorb newly found dependencies instead of working around them repeatedly.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":5,"angle":"integration pass needs cross-file context as input","difficulty":"hard",
+"stem":"The pipeline reviews each changed file separately, then runs an \"integration\" step. That step receives only the list of per-file findings. A pull request renamed a field in one service while a consumer in another file still reads the old name, and it merged. What should change?",
+"options":[
+{"t":"Give the integration pass the changed interfaces and their call sites, not just the findings","ok":true,"why":"Neither file looked wrong alone. A cross-file check needs the relevant code from both sides to see the mismatch."},
+{"t":"Ask each per-file pass to report every possible downstream effect as an additional finding","ok":false,"why":"A file-local pass cannot see the consumer, so it can only speculate, which adds noise without confirming the break."},
+{"t":"Drop the per-file passes and send the whole repository to a single large review request","ok":false,"why":"This brings back diluted attention and adds much irrelevant code when only the affected relationships need checking."},
+{"t":"Rank the per-file findings by severity before the integration step reads through them","ok":false,"why":"Ordering existing findings cannot surface a defect that none of them mention."}
+],
+"takeaway":"An integration pass must see the cross-file code, not merely summaries of local findings.","source":"Exam guide"},
+
+{"objective":"1.6","scenario":6,"angle":"check intermediate output between chain stages","difficulty":"medium",
+"stem":"Extraction runs as three chained prompts: pull line items, convert currencies, then produce a summary record. When the first step misses half a table, the later steps still produce a tidy, confident record. Downstream users find the errors days later. What should be added?",
+"options":[
+{"t":"A programmatic check after step one that compares item sums to the stated total","ok":true,"why":"A gate between stages stops bad intermediate output before it is polished by later steps, using a signal the document provides."},
+{"t":"A final prompt that rereads the summary record and rates how reliable it looks","ok":false,"why":"The last record looks tidy and the rating sees no source comparison, so missing rows are unlikely to be noticed."},
+{"t":"One combined prompt that performs all three steps so that nothing is lost between them","ok":false,"why":"The rows are lost during extraction itself, and merging the stages removes the point where that could be checked."},
+{"t":"An instruction in step three to express doubt whenever the input seems incomplete","ok":false,"why":"Step three only receives the shortened list and has no way to know which rows the document contained."}
+],
+"takeaway":"Put programmatic gates between chain stages so errors stop where they start.","source":"Exam guide"}
+]

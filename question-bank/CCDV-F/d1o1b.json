@@ -153,7 +153,7 @@
   "objective": "1.1",
   "angle": "Model proposes, deterministic code authorizes irreversible payments",
   "difficulty": "medium",
-  "stem": "An airline wants Claude to handle refund requests from customers. The team's requirements are shown below. Which division of work between the model and ordinary code is best?",
+  "stem": "An airline wants Claude to handle refund requests from customers. The team's requirements are shown below. Which two responsibilities should the design assign as described? (Select TWO.)",
   "exhibit": {
    "title": "Product requirements",
    "lang": "text",
@@ -161,24 +161,29 @@
   },
   "options": [
    {
-    "t": "An agent holding the payment tool and the full fare rules in its system prompt decides and pays",
-    "ok": false,
-    "why": "Irreversible payments would rest on the model following prose rules, with no deterministic check before money moves."
-   },
-   {
-    "t": "A rules engine reads the raw message with keyword matching and then issues the refund",
-    "ok": false,
-    "why": "Keyword matching struggles with ambiguous free text, which is the part the language model handles well."
-   },
-   {
-    "t": "Claude extracts the facts and asks for missing ones, then code applies fare rules and pays",
+    "t": "Claude extracts the facts from the message and asks for any that are missing",
     "ok": true,
-    "why": "The model handles language, while eligibility and payment run through auditable code that records the rule applied."
+    "why": "Interpreting ambiguous free text and requesting missing details is language work suited to the model."
    },
    {
-    "t": "Two agents decide each refund independently, and the payment is issued whenever both of them agree",
+    "t": "Code applies the fare rules, records the rule used, and issues the payment",
+    "ok": true,
+    "why": "Irreversible payments need deterministic eligibility checks with an auditable reason."
+   },
+   {
+    "t": "Claude holds the payment tool and applies fare rules from its system prompt",
     "ok": false,
-    "why": "Agreement between models is not a rule check and can be wrong in the same way, with weak audit evidence."
+    "why": "Money would move on the model following prose rules, with no deterministic check beforehand."
+   },
+   {
+    "t": "Code interprets the raw message by keyword matching against fare categories",
+    "ok": false,
+    "why": "Keyword matching handles ambiguous and incomplete free text poorly, which is where the model helps."
+   },
+   {
+    "t": "A second Claude instance approves each payment the first one proposes",
+    "ok": false,
+    "why": "Model agreement is not a rule check and gives weak evidence about why a payment was made."
    }
   ],
   "takeaway": "Let the model interpret, and let code enforce rules that guard irreversible actions.",
@@ -438,27 +443,32 @@
   "objective": "1.1",
   "angle": "Shared container leaks tenant settings and memory files",
   "difficulty": "hard",
-  "stem": "A multi-tenant SaaS runs Agent SDK sessions for several clients in one container, all with the same working directory and default settings. A client reports that the assistant mentioned another client's project conventions. Containers per tenant are not yet available. What should be done now?",
+  "stem": "A multi-tenant SaaS runs Agent SDK sessions for several clients in one container, all with the same working directory and default settings. A client reports that the assistant mentioned another client's project conventions. Containers per tenant are not yet available. Which two changes should be made now? (Select TWO.)",
   "options": [
    {
-    "t": "Add a system prompt rule telling the agent never to mention information from other clients",
+    "t": "Give each tenant its own working directory for its sessions",
+    "ok": true,
+    "why": "A shared directory lets one client's project files and CLAUDE.md be found by another's session."
+   },
+   {
+    "t": "Skip filesystem setting sources and disable auto memory",
+    "ok": true,
+    "why": "Settings, CLAUDE.md and auto memory on disk are loaded automatically and can carry one client's context to another."
+   },
+   {
+    "t": "Add a system prompt rule against mentioning other clients",
     "ok": false,
     "why": "The other client's files would still be loaded into context, and an instruction cannot guarantee non-disclosure."
    },
    {
-    "t": "Give each tenant a separate session ID and resume it on every request from them",
+    "t": "Give each tenant a separate session ID and resume it each time",
     "ok": false,
     "why": "Session IDs separate transcripts, but shared CLAUDE.md, memory and working files would still load."
    },
    {
-    "t": "Give each tenant its own working directory, skip filesystem settings and disable auto memory",
-    "ok": true,
-    "why": "The leak comes from shared files on disk, so isolating directories, setting sources and memory removes that path."
-   },
-   {
-    "t": "Lower the effort level so that the agent is less likely to read unrelated files while handling each request",
+    "t": "Lower the effort level so the agent reads fewer unrelated files",
     "ok": false,
-    "why": "Effort changes reasoning depth, not which settings and memory files are automatically loaded."
+    "why": "Effort changes reasoning depth, not which settings and memory files are loaded automatically."
    }
   ],
   "takeaway": "In shared hosts, isolate cwd, setting sources and auto memory per tenant.",
@@ -468,25 +478,30 @@
   "objective": "1.1",
   "angle": "Model-written code from untrusted users needs isolation boundary",
   "difficulty": "easy",
-  "stem": "An education site lets anonymous visitors ask an agent to write and run Python. The prototype executes the code with subprocess calls on the same machine as the web application and its database credentials. Which architecture change is most important before launch?",
+  "stem": "An education site lets anonymous visitors ask an agent to write and run Python. The prototype executes the code with subprocess calls on the same machine as the web application and its database credentials. Which two changes are most important before launch? (Select TWO.)",
   "options": [
    {
-    "t": "Run each session's code in an isolated sandbox with no credentials and restricted network",
+    "t": "Run each session's code in an isolated sandbox with restricted network",
     "ok": true,
-    "why": "A real boundary limits what hostile or mistaken code can reach, regardless of what the model is persuaded to do."
+    "why": "A real boundary limits what hostile or mistaken code can reach, whatever the model is persuaded to do."
    },
    {
-    "t": "Add instructions telling the model to refuse any request that looks dangerous or malicious",
+    "t": "Keep database credentials and app secrets out of the execution environment",
+    "ok": true,
+    "why": "Code cannot leak or misuse a secret that is not present where it runs."
+   },
+   {
+    "t": "Instruct the model to refuse any request that looks dangerous or malicious",
     "ok": false,
     "why": "Prompt instructions reduce some misuse but can be bypassed, and the code still runs beside the credentials."
    },
    {
-    "t": "Scan the generated code against a list of banned imports and functions before running it",
+    "t": "Scan the generated code against a list of banned imports before running it",
     "ok": false,
     "why": "Blocklists are easy to work around in Python and leave the same machine exposed when they miss."
    },
    {
-    "t": "Log every executed script and have staff review the logs each morning to catch any abuse of the site",
+    "t": "Log every executed script and have staff review the logs each morning",
     "ok": false,
     "why": "Review after the fact detects damage but does not prevent credential theft or database tampering."
    }

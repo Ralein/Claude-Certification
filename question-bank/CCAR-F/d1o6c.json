@@ -1,0 +1,528 @@
+[
+ {
+  "objective": "1.6",
+  "scenario": 1,
+  "angle": "check traces before splitting a working prompt",
+  "difficulty": "medium",
+  "stem": "A teammate proposes turning the single agent prompt for account questions into a five-stage chain, saying chains are more accurate. The team's dashboard shows the figures below. What should happen first?",
+  "options": [
+   {
+    "t": "Review a sample of failed cases to find where and why they go wrong first",
+    "ok": true,
+    "why": "Added stages bring latency and handoff risk. The failure causes show whether decomposition would help and where to split."
+   },
+   {
+    "t": "Build the five-stage chain and switch to it, since smaller steps are easier to debug",
+    "ok": false,
+    "why": "This accepts real cost and risk without evidence that the failures come from the prompt doing too much."
+   },
+   {
+    "t": "Split the prompt into two stages as a compromise and expand later if results improve",
+    "ok": false,
+    "why": "A smaller split is still chosen blindly, and the failures may be caused by missing data or tools instead."
+   },
+   {
+    "t": "Move to a more capable model tier and leave the prompt exactly as it is today",
+    "ok": false,
+    "why": "This may or may not touch the cause, and it raises cost before anyone knows what is failing."
+   }
+  ],
+  "takeaway": "Add decomposition when failures show a need for it, not by default.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Account questions, last 30 days",
+   "lang": "text",
+   "code": "Cases                        4,200\nResolved on first contact      86%\nEscalated, correct reason       8%\nFailed                          6%\nFailed cases reviewed            0"
+  }
+ },
+ {
+  "objective": "1.6",
+  "scenario": 1,
+  "angle": "merge trivial chain steps to meet latency target",
+  "difficulty": "medium",
+  "stem": "Live chat replies go through four calls: detect language, detect sentiment, pick a tone, then write. Customers abandon chats while waiting. Based on the measurements, what is the best change?",
+  "options": [
+   {
+    "t": "Fold the three light judgments into the writing prompt and make one call",
+    "ok": true,
+    "why": "Testing shows no quality gain from separating them, so the chain mostly adds round trips that customers feel."
+   },
+   {
+    "t": "Keep four calls and show a typing indicator while each stage is being processed",
+    "ok": false,
+    "why": "This softens the wait a little but leaves the avoidable delay that is driving customers away."
+   },
+   {
+    "t": "Run all four calls in parallel so that the total time matches the slowest one",
+    "ok": false,
+    "why": "Writing depends on the chosen tone, and tone depends on the earlier judgments, so they cannot all run at once."
+   },
+   {
+    "t": "Keep the chain and move every stage, including writing, to the smallest model tier",
+    "ok": false,
+    "why": "This keeps four round trips and risks the quality of the one step that customers actually read."
+   }
+  ],
+  "takeaway": "A chain earns its latency only if the separate steps improve results.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Eval on 500 recorded chats",
+   "lang": "text",
+   "code": "                     quality score   median seconds\nFour-call chain            4.31            7.9\nOne combined prompt        4.30            3.1\n\nStage accuracy: language 99%, sentiment 98%, tone 97%"
+  }
+ },
+ {
+  "objective": "1.6",
+  "scenario": 2,
+  "angle": "command running sequential single-focus review passes",
+  "difficulty": "easy",
+  "stem": "The team's review command asks for security, performance and naming problems in one request. Output is dominated by naming comments, and security issues that a focused question would catch are missed. The three checks are needed on every review. How should the command be changed?",
+  "options": [
+   {
+    "t": "Have it run a separate focused pass for each concern, then combine the results",
+    "ok": true,
+    "why": "The aspects are known and fixed, and giving each its own pass stops the easy category from crowding out the others."
+   },
+   {
+    "t": "Put security first in the request and describe it as the most important of the three",
+    "ok": false,
+    "why": "Ordering may shift emphasis, but one pass still splits attention across three different ways of reading code."
+   },
+   {
+    "t": "Have it decide at run time which single concern matters most for this change",
+    "ok": false,
+    "why": "All three are required each time, so choosing one would skip mandatory checks."
+   },
+   {
+    "t": "Remove the naming check from the command and leave that concern to a linter",
+    "ok": false,
+    "why": "A linter helps with naming, but security and performance would still compete, and naming judgment may be lost."
+   }
+  ],
+  "takeaway": "For predictable multi-aspect reviews, chain or separate one focused pass per aspect.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 2,
+  "angle": "settle shared interface before parallel implementation",
+  "difficulty": "medium",
+  "stem": "A developer plans to have two Claude Code sessions in separate worktrees build a new export feature, one the server endpoint and one the client. The response format has not been decided. What should happen before the parallel work starts?",
+  "options": [
+   {
+    "t": "Agree on the request and response contract and write it where both sessions read it",
+    "ok": true,
+    "why": "The two halves depend on each other only through the contract, so fixing it first makes the rest independent."
+   },
+   {
+    "t": "Let both sessions start and reconcile the two formats when the branches are merged",
+    "ok": false,
+    "why": "Each session would invent its own assumptions, so the merge step would require reworking one side."
+   },
+   {
+    "t": "Give each session the other's file paths so it can check on progress as it goes",
+    "ok": false,
+    "why": "Separate worktrees do not share uncommitted work, and watching a moving target does not settle the format."
+   },
+   {
+    "t": "Run the sessions in one worktree so that each sees the other's edits immediately",
+    "ok": false,
+    "why": "This invites conflicting edits and still leaves the format undecided while both sides write code."
+   }
+  ],
+  "takeaway": "Parallelize after the dependency between the parts has been pinned down.",
+  "source": "https://code.claude.com/docs/en/worktrees"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 3,
+  "angle": "breadth-first survey before choosing where to go deep",
+  "difficulty": "medium",
+  "stem": "For a broad question on water recycling, the first search subagent followed one promising desalination thread in great depth and used most of the budget. Reuse regulation and public acceptance were barely touched. How should the next run be organized?",
+  "options": [
+   {
+    "t": "Survey all the subtopics briefly first, then assign depth according to relevance",
+    "ok": true,
+    "why": "A shallow pass shows the whole landscape before budget is committed, so depth goes where it matters to the question."
+   },
+   {
+    "t": "Double the overall budget so that the other subtopics also get enough attention",
+    "ok": false,
+    "why": "More budget does not stop the first interesting thread from absorbing most of it again."
+   },
+   {
+    "t": "Forbid following any source that leads to a topic more specific than the question",
+    "ok": false,
+    "why": "This prevents necessary depth, which is often where the strongest evidence is found."
+   },
+   {
+    "t": "Search the subtopics in alphabetical order with an equal fixed budget for each one",
+    "ok": false,
+    "why": "Equal shares ignore that some areas matter much more, and they cannot adapt to what is found."
+   }
+  ],
+  "takeaway": "Scout broadly, then invest depth deliberately.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 3,
+  "angle": "clarify ambiguous scope before creating subtasks",
+  "difficulty": "easy",
+  "stem": "A user types \"Research the impact of the new rules on small firms.\" The conversation mentions no country, industry or rule. A full run costs a lot and takes a while. What should the coordinator do?",
+  "options": [
+   {
+    "t": "Ask which rules, region and kind of firm the user means before sending out any work",
+    "ok": true,
+    "why": "A decomposition built on a guess would likely be wasted, and one short question resolves the ambiguity cheaply."
+   },
+   {
+    "t": "Spawn a subagent for each major economy and cover every recent rule change in each",
+    "ok": false,
+    "why": "This spends heavily on coverage the user probably does not want and buries the relevant part."
+   },
+   {
+    "t": "Pick the most widely reported recent rule and research it without mentioning the choice",
+    "ok": false,
+    "why": "A silent assumption can produce a polished report about the wrong subject."
+   },
+   {
+    "t": "Return a general essay on regulation and small firms and wait for the user's complaints",
+    "ok": false,
+    "why": "A vague report uses budget without answering the question and delays the clarification."
+   }
+  ],
+  "takeaway": "Resolve a fundamentally ambiguous goal before decomposing it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 3,
+  "angle": "outline, draft sections, then coherence pass",
+  "difficulty": "medium",
+  "stem": "A single call turns verified findings into a 40-page report. Sections repeat each other, the later ones are thin, and two chapters define the same term differently. The findings themselves are sound. Which generation design is best?",
+  "options": [
+   {
+    "t": "Agree on an outline and key terms, draft each section, then check the whole report",
+    "ok": true,
+    "why": "The outline prevents overlap, section drafting gives each part full attention, and the final pass catches inconsistencies."
+   },
+   {
+    "t": "Draft every section in an isolated call and join the outputs in the order produced",
+    "ok": false,
+    "why": "Without a shared outline or terms, isolated drafting would repeat content and define terms differently."
+   },
+   {
+    "t": "Keep the single call and ask for equal length and consistent terms in every section",
+    "ok": false,
+    "why": "The instruction does not reduce how much one call must produce and hold together at once."
+   },
+   {
+    "t": "Generate three full reports and have an evaluator keep the one that reads the best",
+    "ok": false,
+    "why": "Each candidate suffers the same structural problems, so choosing among them does not remove them."
+   }
+  ],
+  "takeaway": "For long outputs: shared plan, focused drafting, then a consistency pass.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 3,
+  "angle": "prioritize research subtasks under a fixed budget",
+  "difficulty": "hard",
+  "stem": "The coordinator has budget left for two of the four candidate subtasks. The client asked whether a supplier can deliver 10,000 units by spring. Which two should it run? (Select TWO.)",
+  "exhibit": {
+   "title": "Candidate subtasks",
+   "lang": "text",
+   "code": "A  Supplier's current factory capacity and backlog\nB  History of the supplier's founding and early years\nC  Recent delivery delays reported by its customers\nD  Supplier's brand perception on social media\n\nAlready known: unit price, contract terms"
+  },
+  "options": [
+   {
+    "t": "Subtask A on capacity and backlog",
+    "ok": true,
+    "why": "Whether 10,000 units can be produced by spring depends directly on capacity and the orders already queued."
+   },
+   {
+    "t": "Subtask C on recent delivery delays",
+    "ok": true,
+    "why": "Recent performance is direct evidence about whether promised dates are likely to be met."
+   },
+   {
+    "t": "Subtask B on founding and early years",
+    "ok": false,
+    "why": "Company history is background that has little bearing on output in the coming months."
+   },
+   {
+    "t": "Subtask D on brand perception online",
+    "ok": false,
+    "why": "Public sentiment may be interesting but says little about production or shipping ability."
+   },
+   {
+    "t": "Repeat work on price and contract terms",
+    "ok": false,
+    "why": "Those points are already known and do not address whether delivery is achievable."
+   }
+  ],
+  "takeaway": "Choose subtasks by how directly they could change the answer.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "vertical slices keep a large migration verifiable",
+  "difficulty": "hard",
+  "stem": "A service is moving to a new data access library across 30 features. The first plan changes all models, then all queries, then all handlers. Nothing would compile or be testable until the last stage. Both libraries can run side by side. What is a better decomposition?",
+  "options": [
+   {
+    "t": "Migrate one feature end to end with tests passing, then repeat for each feature",
+    "ok": true,
+    "why": "Coexistence allows each slice to be finished and verified, so problems surface early and stay small."
+   },
+   {
+    "t": "Keep the layer order but have a separate subagent handle each of the three layers",
+    "ok": false,
+    "why": "Parallel authors do not change that nothing is testable until every layer is done."
+   },
+   {
+    "t": "Keep the layer order and review each layer's diff with great care before moving on",
+    "ok": false,
+    "why": "Reading diffs cannot replace running the code, so integration faults still appear at the end."
+   },
+   {
+    "t": "Change all 30 features in one run and rely on the test suite to list what is broken",
+    "ok": false,
+    "why": "A big-bang change yields many failures with tangled causes, when incremental steps are possible here."
+   }
+  ],
+  "takeaway": "Slice migrations so each piece can be run and tested on its own.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "enumerate work list so completion is checkable",
+  "difficulty": "medium",
+  "stem": "The agent is asked to replace a deprecated logging call everywhere. On two tries it edited the files it happened to open, reported success, and left dozens of calls behind. What should be the first subtask?",
+  "options": [
+   {
+    "t": "Grep for every use of the call to build a checklist that is rechecked at the end",
+    "ok": true,
+    "why": "A complete inventory defines the work and gives an objective test for being done."
+   },
+   {
+    "t": "Read the logging module in full so that the new call's behavior is well understood",
+    "ok": false,
+    "why": "Useful background, but it does not tell the agent where the old call is used."
+   },
+   {
+    "t": "Tell the agent to keep exploring until it is confident that no old calls remain",
+    "ok": false,
+    "why": "Confidence from partial exploration is exactly what led to the false success reports."
+   },
+   {
+    "t": "Split the repository's top-level folders among subagents that edit what they find",
+    "ok": false,
+    "why": "Without a shared inventory or final check, files can still be missed and nobody would know."
+   }
+  ],
+  "takeaway": "Enumerate the work first so done can be verified.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "reproduce flaky failure before branching into fixes",
+  "difficulty": "medium",
+  "stem": "An engineer asks the agent to fix a failing integration test. There are several plausible causes, including ordering, timeouts and shared data. Given the CI history, how should the agent decompose the task?",
+  "options": [
+   {
+    "t": "Reproduce it repeatedly and gather evidence, then test the likeliest causes in turn",
+    "ok": true,
+    "why": "The cause is unknown, so evidence should decide which subtask comes next, and reproduction shows whether a fix works."
+   },
+   {
+    "t": "Apply a fix for ordering, timeouts and shared data together and run the test once",
+    "ok": false,
+    "why": "A single pass will probably succeed anyway, and nobody would learn which change mattered."
+   },
+   {
+    "t": "Add a retry around the test so that the rare failure no longer blocks the pipeline",
+    "ok": false,
+    "why": "This hides the symptom and can conceal a real race in the product code."
+   },
+   {
+    "t": "Write a detailed step-by-step fix plan for the ordering theory before running anything",
+    "ok": false,
+    "why": "Committing to one theory without evidence risks building a thorough fix for the wrong cause."
+   }
+  ],
+  "takeaway": "In debugging, let observed evidence drive the next subtask.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "CI history for test_order_sync",
+   "lang": "text",
+   "code": "Runs: 200   Passed: 190   Failed: 10\nFailure messages:\n  6x  expected 3 rows, found 4\n  4x  timeout after 30s"
+  }
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "capture current behavior in tests before refactoring",
+  "difficulty": "easy",
+  "stem": "An engineer asks the agent to simplify a tangled tax calculation that has no tests. Finance depends on its exact current results, including some odd rounding. What should the agent do first?",
+  "options": [
+   {
+    "t": "Write tests that record what the code returns today, then refactor against them",
+    "ok": true,
+    "why": "Characterization tests pin down existing behavior, so any change in results during refactoring is caught."
+   },
+   {
+    "t": "Rewrite the function cleanly from the tax rules and compare a few values by hand",
+    "ok": false,
+    "why": "The rules may not explain the odd rounding, and a few manual checks would miss differences."
+   },
+   {
+    "t": "Refactor in small commits and write tests once the new structure has settled down",
+    "ok": false,
+    "why": "Tests written afterward would record the new behavior and could bless a change finance never wanted."
+   },
+   {
+    "t": "Fix the odd rounding first so that the simplified code can be written correctly",
+    "ok": false,
+    "why": "Finance depends on the current results, so changing them is outside this task."
+   }
+  ],
+  "takeaway": "Lock down behavior before you restructure the code that produces it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 5,
+  "angle": "choose review depth from pull request size",
+  "difficulty": "hard",
+  "stem": "The pipeline splits every pull request into per-file passes plus an integration pass. Most pull requests change one or two files by a few lines, and feedback on them is slow and repetitive. Rare large ones benefit clearly. What is the best design?",
+  "options": [
+   {
+    "t": "Use a size check to send small changes to one pass and large ones to the split",
+    "ok": true,
+    "why": "A simple measurable rule keeps the thoroughness where it helps and removes the overhead where it does not."
+   },
+   {
+    "t": "Use one pass for every pull request and tell the reviewer to be extra careful",
+    "ok": false,
+    "why": "This gives up the clear benefit on large changes, where a single pass gets diluted."
+   },
+   {
+    "t": "Keep the split for all of them and run the per-file passes on a smaller model",
+    "ok": false,
+    "why": "Smaller changes would still be reviewed twice over, so repetition remains and quality may drop."
+   },
+   {
+    "t": "Keep the split for all of them and remove duplicate comments before posting",
+    "ok": false,
+    "why": "Deduplication hides the repetition but not the delay of running unnecessary stages."
+   }
+  ],
+  "takeaway": "Match the amount of decomposition to the size of the input.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 5,
+  "angle": "orchestrator decides affected files at run time",
+  "difficulty": "hard",
+  "stem": "A new pipeline job must update documentation after each merge. Which documents need edits, and how many, depends on what the change did: sometimes none, sometimes a tutorial, two reference pages and a diagram. Which design fits best?",
+  "options": [
+   {
+    "t": "An orchestrator that reads the diff, decides which edits are needed and delegates them",
+    "ok": true,
+    "why": "The number and kind of subtasks cannot be known in advance, which is the case orchestrator-workers is built for."
+   },
+   {
+    "t": "A fixed chain that edits the tutorial, then the reference pages, then the diagrams",
+    "ok": false,
+    "why": "It assumes a set of subtasks that often does not apply and misses documents outside those three."
+   },
+   {
+    "t": "A router that classifies each merge as one of three types with a set list of files",
+    "ok": false,
+    "why": "Routing suits distinct known categories. Affected files vary too much to fit three preset lists."
+   },
+   {
+    "t": "Parallel workers that each check one documentation file in the repository every time",
+    "ok": false,
+    "why": "It finds targets but pays for every file on every merge, including merges that need no edits."
+   }
+  ],
+  "takeaway": "Use orchestrator-workers when subtasks depend on the particular input.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 6,
+  "angle": "locate relevant passages before extracting from them",
+  "difficulty": "hard",
+  "stem": "Extraction pulls six obligations from 100-page contracts filled mostly with boilerplate. A single call sometimes returns terms that resemble typical contracts rather than this one. Reviewers need to trace each value to its source. What is the best decomposition?",
+  "options": [
+   {
+    "t": "First quote the passages bearing on each obligation, then extract only from those quotes",
+    "ok": true,
+    "why": "Narrowing to quoted text grounds each value in this document and leaves a trail reviewers can follow."
+   },
+   {
+    "t": "Extract the six values first, then ask a second call to write a justification for each",
+    "ok": false,
+    "why": "A justification written after the fact can rationalize an invented value without pointing to real text."
+   },
+   {
+    "t": "Extract six times, once per obligation, sending the whole contract with no quoting step",
+    "ok": false,
+    "why": "This narrows the question, but values remain untraceable and the boilerplate still surrounds every call."
+   },
+   {
+    "t": "Summarize the contract to ten pages and then extract the obligations from that summary",
+    "ok": false,
+    "why": "A summary can drop or reword terms, which weakens accuracy and breaks tracing to the source."
+   }
+  ],
+  "takeaway": "Gather the exact evidence first, then derive values from it.",
+  "source": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 6,
+  "angle": "split very large schema into grouped passes",
+  "difficulty": "medium",
+  "stem": "One call fills a 90-field schema from a clinical trial report. Fields from the methods section are accurate, but many adverse-event and dosing fields come back empty although the data is in the report. Which two changes are most likely to help? (Select TWO.)",
+  "options": [
+   {
+    "t": "Extract related field groups in separate passes, each with its own guidance",
+    "ok": true,
+    "why": "A focused pass gives dosing and safety fields full attention instead of competing with 80 others."
+   },
+   {
+    "t": "Merge the group results in code and flag any required field still empty",
+    "ok": true,
+    "why": "Combining deterministically preserves each pass's output and exposes remaining gaps for follow-up."
+   },
+   {
+    "t": "Make every one of the 90 fields required so that none may be left empty",
+    "ok": false,
+    "why": "Forcing values invites invented data wherever the model misses or the report is silent."
+   },
+   {
+    "t": "Retry the same 90-field call until fewer fields come back without values",
+    "ok": false,
+    "why": "Repeating the overloaded call costs more and gives no reason to expect the same sections to be covered."
+   },
+   {
+    "t": "Reorder the schema so that the empty fields appear before all the others",
+    "ok": false,
+    "why": "Reordering may move the omissions to other fields without reducing what one pass must track."
+   }
+  ],
+  "takeaway": "When one schema is too broad, extract in focused groups and combine in code.",
+  "source": "Exam guide"
+ }
+]

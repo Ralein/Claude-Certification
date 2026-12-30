@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "2.2",
+  "angle": "Read headers to identify which rate limit binds",
+  "difficulty": "easy",
+  "stem": "A legal research service starts receiving 429s as attorneys upload longer briefs. The team proposes combining several questions into each request to make fewer calls. These headers come from a rejected call. What do they show the team should reduce?",
+  "exhibit": {
+   "title": "429 response headers",
+   "lang": "text",
+   "code": "anthropic-ratelimit-requests-remaining: 3640\nanthropic-ratelimit-input-tokens-remaining: 0\nanthropic-ratelimit-output-tokens-remaining: 312000\nretry-after: 14"
+  },
+  "options": [
+   {
+    "t": "The number of requests per minute, by packing more questions into each call",
+    "ok": false,
+    "why": "Thousands of requests remain, so request count is not the constraint, and packing does not shrink the input."
+   },
+   {
+    "t": "The uncached input tokens sent per minute, through caching or smaller context",
+    "ok": true,
+    "why": "Input tokens are exhausted while requests and output have ample room, so only less uncached input relieves it."
+   },
+   {
+    "t": "The output tokens generated per minute, by asking for shorter written answers",
+    "ok": false,
+    "why": "Most output capacity is unused, so shorter answers would reduce quality without freeing the exhausted limit."
+   },
+   {
+    "t": "The number of retries, by removing the retry-after wait from the client code",
+    "ok": false,
+    "why": "Ignoring the wait sends calls before input capacity has refilled, which produces more rejections."
+   }
+  ],
+  "takeaway": "Find the exhausted limit in the headers before choosing what to cut.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Output-token limit counts generated tokens, not max_tokens",
+  "difficulty": "medium",
+  "stem": "A service that drafts long grant reports hits its output tokens per minute limit. An engineer lowered max_tokens from 16,000 to 8,000, and reports are still complete. The before and after figures are shown. What explains the unchanged 429 rate?",
+  "exhibit": {
+   "title": "Per-request averages",
+   "lang": "text",
+   "code": "             max_tokens  output_tokens  stop_reason  429 rate\nlast week         16000           5020  end_turn         7.9%\nthis week          8000           4990  end_turn         8.1%"
+  },
+  "options": [
+   {
+    "t": "The change takes effect only after the current calendar month's limits are reset",
+    "ok": false,
+    "why": "Per-minute limits refill continuously and settings apply per request. Nothing about max_tokens waits for a monthly reset."
+   },
+   {
+    "t": "The limit counts input tokens as output whenever a response is longer than a page",
+    "ok": false,
+    "why": "Input and output are limited separately. Response length does not move input tokens into the output count."
+   },
+   {
+    "t": "The API reserves output capacity by the model's maximum, whatever max_tokens says",
+    "ok": false,
+    "why": "Output limits are applied to tokens actually generated, not to any reserved maximum."
+   },
+   {
+    "t": "The limit counts tokens actually generated, and report length did not change",
+    "ok": true,
+    "why": "Output limits are measured on generated tokens in real time, so an unused cap consumes nothing."
+   }
+  ],
+  "takeaway": "To relieve an output limit, generate less or get more capacity; max_tokens headroom is free.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Prompt caching raises effective input throughput",
+  "difficulty": "medium",
+  "stem": "A benefits helpdesk sends a 60,000-token policy manual with every question, followed by a short user message. It is at its input tokens per minute limit and must handle three times the questions next month. The manual changes monthly. What should be done first?",
+  "options": [
+   {
+    "t": "Split the manual across three API keys so that each key carries one third",
+    "ok": false,
+    "why": "Limits are set for the organization, so more keys share the same input capacity."
+   },
+   {
+    "t": "Cache the manual as a stable prefix so repeat reads mostly skip the limit",
+    "ok": true,
+    "why": "Cache reads do not count toward input limits for current models by default, so a stable manual frees most of the budget."
+   },
+   {
+    "t": "Lower max_tokens so that each question reserves less of the per-minute budget",
+    "ok": false,
+    "why": "The exhausted limit is input. The output cap does not change how much of the manual is sent."
+   },
+   {
+    "t": "Queue questions in front of the API so that requests arrive at a steady pace",
+    "ok": false,
+    "why": "Smoothing helps bursts, but three times the sustained demand still exceeds the same input capacity."
+   }
+  ],
+  "takeaway": "Caching large repeated input buys throughput as well as savings.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Workspace limit isolates a noisy bulk job",
+  "difficulty": "medium",
+  "stem": "A data-science team's ad hoc re-tagging scripts periodically consume the whole organization's token limit, and the customer chat in production gets 429s. Both use the same model and the same workspace. What is the most direct control?",
+  "options": [
+   {
+    "t": "Ask the data scientists to run their scripts when customer traffic looks low",
+    "ok": false,
+    "why": "A convention depends on everyone remembering and judging traffic correctly, so one mistake still takes down chat."
+   },
+   {
+    "t": "Move the scripts to their own workspace with a rate limit below the organization's",
+    "ok": true,
+    "why": "A workspace cap bounds what the scripts can consume and leaves the rest of the organization's capacity for production."
+   },
+   {
+    "t": "Add more retries to the chat service so that it wins back capacity after a 429",
+    "ok": false,
+    "why": "Retrying competes with the scripts after the fact, slows customers and guarantees no capacity."
+   },
+   {
+    "t": "Request a higher usage tier so both workloads fit inside a larger shared limit",
+    "ok": false,
+    "why": "More capacity delays the collision, but an unbounded script can still consume all of the larger limit."
+   }
+  ],
+  "takeaway": "Cap the noisy workload in its own workspace to protect the critical one.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Move latency-tolerant work to Message Batches",
+  "difficulty": "easy",
+  "stem": "A retailer generates 80,000 product descriptions each night through synchronous calls, which collide with the early-morning customer assistant's rate limits. Descriptions are needed by the next afternoon. What is the best design?",
+  "options": [
+   {
+    "t": "Submit the descriptions through the Message Batches API",
+    "ok": true,
+    "why": "Batches have their own limits and suit work due hours later, at half the price of synchronous calls."
+   },
+   {
+    "t": "Run the same synchronous calls with many more parallel workers",
+    "ok": false,
+    "why": "More concurrency draws the shared Messages limits down faster and worsens the collision with the assistant."
+   },
+   {
+    "t": "Stream each description so that every call finishes using less quota",
+    "ok": false,
+    "why": "Streaming changes delivery, not the tokens consumed, so the same limits are used."
+   },
+   {
+    "t": "Move the assistant to batches so the descriptions can run live",
+    "ok": false,
+    "why": "Customers chatting with the assistant cannot wait for asynchronous results."
+   }
+  ],
+  "takeaway": "Work that can wait belongs in batches, away from interactive limits.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Token bucket rejects short bursts under the average",
+  "difficulty": "medium",
+  "stem": "A polling job fires 900 requests at the first second of every minute, then idles. The organization's limit is 4,000 requests per minute and token use is small. Many of the 900 receive 429s. What is the best explanation and fix?",
+  "options": [
+   {
+    "t": "Limits reset at each minute mark, so start the job ten seconds later than it does now",
+    "ok": false,
+    "why": "Capacity replenishes continuously rather than resetting at fixed marks, so shifting the start keeps the same burst."
+   },
+   {
+    "t": "The limit refills continuously and can apply over short windows, so spread the calls",
+    "ok": true,
+    "why": "A per-minute figure can be enforced on shorter intervals, so a one-second burst fails even though the minute total fits."
+   },
+   {
+    "t": "The job has exceeded its monthly spend cap, so request a higher cap from support",
+    "ok": false,
+    "why": "A spend cap would block calls continuously until access resumes, not only at the start of each minute."
+   },
+   {
+    "t": "Rejected calls count twice against the limit, so disable the SDK retries entirely",
+    "ok": false,
+    "why": "The burst itself causes the rejections. Removing retries only turns recoverable rejections into failures."
+   }
+  ],
+  "takeaway": "Pace requests evenly; an average under the limit does not protect a burst.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Bounded queue and backpressure when demand exceeds capacity",
+  "difficulty": "medium",
+  "stem": "A transcription-analysis service accepts uploads faster than its rate limit allows it to process for hours at a time. It queues everything in memory. Workers crash, and some users wait six hours with no notice. What should change?",
+  "options": [
+   {
+    "t": "Use a bounded durable queue and tell uploaders to wait or retry when it is full",
+    "ok": true,
+    "why": "A bound keeps the system stable and honest: accepted work survives restarts, and excess demand is pushed back visibly."
+   },
+   {
+    "t": "Give the workers more memory so that the in-memory queue can hold many more jobs",
+    "ok": false,
+    "why": "Capacity is still the rate limit, so a bigger queue only grows longer and loses more work on a crash."
+   },
+   {
+    "t": "Add workers so that queued jobs are sent to the API at a much higher combined rate",
+    "ok": false,
+    "why": "The rate limit is the constraint, so extra workers mostly produce more 429 responses."
+   },
+   {
+    "t": "Retry rejected calls immediately so that no refilled capacity is ever left unused",
+    "ok": false,
+    "why": "Tight retry loops waste requests and do nothing about the growing backlog or the silent wait."
+   }
+  ],
+  "takeaway": "When demand outruns capacity, bound the queue and push back.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Plan limit increases from measured headroom before launch",
+  "difficulty": "easy",
+  "stem": "A fintech will open its assistant to ten times more users in six weeks. Today it uses about 40% of its input token limit at peak. The product manager wants to wait for 429s before acting. What should the engineer do now?",
+  "options": [
+   {
+    "t": "Wait until the first 429s after launch and then open a support request",
+    "ok": false,
+    "why": "A tenfold rise from 40% would exceed the limit immediately, and customers would feel it while the request is handled."
+   },
+   {
+    "t": "Forecast peak token demand from current data and request higher limits now",
+    "ok": true,
+    "why": "Ten times 40% is four times the limit, so the shortfall is predictable and can be arranged before launch."
+   },
+   {
+    "t": "Create several new workspaces so that each cohort of users has its own limit",
+    "ok": false,
+    "why": "Workspace limits sit within the organization's limit, so splitting users adds no capacity."
+   },
+   {
+    "t": "Raise max_tokens on current requests to establish a higher usage history",
+    "ok": false,
+    "why": "A larger cap does not change tokens generated, and manufacturing usage does not address a known shortfall."
+   }
+  ],
+  "takeaway": "Forecast from measured usage and arrange capacity before the launch needs it.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Compute which limit caps request throughput",
+  "difficulty": "hard",
+  "stem": "A model's limits are 4,000 requests, 2,000,000 input tokens and 400,000 output tokens per minute. Each request has 8,000 uncached input tokens and 500 output tokens. The team needs 600 requests per minute. Which statement is correct?",
+  "options": [
+   {
+    "t": "Output binds at 800 requests per minute, so the 600 target is comfortably met",
+    "ok": false,
+    "why": "800 is the output ceiling, but input allows fewer, and the lowest ceiling is the one that applies."
+   },
+   {
+    "t": "Requests bind at 4,000 per minute, so the 600 target uses a small share of capacity",
+    "ok": false,
+    "why": "Request count is only one limit. Token limits are reached far earlier with requests this large."
+   },
+   {
+    "t": "Input binds at 250 requests per minute, so input must shrink or that limit must rise",
+    "ok": true,
+    "why": "2,000,000 divided by 8,000 is 250, the lowest of the three ceilings and well below 600."
+   },
+   {
+    "t": "Input and output combine to 2,400,000 tokens, which allows about 282 per minute",
+    "ok": false,
+    "why": "The input and output limits are enforced separately, so they cannot be pooled."
+   }
+  ],
+  "takeaway": "Compute each limit's ceiling separately; the smallest one is your throughput.",
+  "source": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "objective": "2.2",
+  "angle": "Per-tenant fairness inside a shared organization limit",
+  "difficulty": "hard",
+  "stem": "A SaaS platform serves 300 tenants through one workspace and one model. A few large tenants' imports regularly exhaust the token limit, and small tenants' chats fail. Creating a workspace per tenant is judged too costly to operate. Which two measures should the team adopt? (Select TWO.)",
+  "options": [
+   {
+    "t": "Enforce a token budget for each tenant at the gateway",
+    "ok": true,
+    "why": "The application knows the tenant, so it can stop any one of them from consuming the shared allowance."
+   },
+   {
+    "t": "Schedule queued work fairly across tenants by weight",
+    "ok": true,
+    "why": "Weighted fair scheduling keeps small tenants moving even while a large import is waiting in line."
+   },
+   {
+    "t": "Issue each tenant a separate API key in the same workspace",
+    "ok": false,
+    "why": "Keys do not carry their own rate limits here, so every tenant still draws on the same capacity."
+   },
+   {
+    "t": "Give every tenant's client unlimited retries after a 429",
+    "ok": false,
+    "why": "Large tenants would retry the most, adding load and crowding out the small ones further."
+   },
+   {
+    "t": "Lower max_tokens for all tenants by the same proportion",
+    "ok": false,
+    "why": "This truncates everyone's answers and does not stop a heavy tenant from taking most of the capacity."
+   }
+  ],
+  "takeaway": "The provider limits your organization; fairness among your tenants is your job.",
+  "source": "Exam guide"
+ }
+]

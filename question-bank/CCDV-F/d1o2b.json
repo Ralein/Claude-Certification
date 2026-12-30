@@ -318,7 +318,7 @@
   "objective": "1.2",
   "angle": "Omitted tools field lets subagent inherit everything",
   "difficulty": "medium",
-  "stem": "A doc-reviewer AgentDefinition has a description and a prompt that says \"only report problems.\" The parent has Write, Edit and Bash. During a run, the reviewer rewrote several documents. What change prevents this most reliably?",
+  "stem": "A doc-reviewer AgentDefinition sets only a description and a prompt, which says \"only report problems.\" The parent has Write, Edit and Bash. During a run, the reviewer rewrote several documents. What change prevents this most reliably?",
   "options": [
    {
     "t": "Set the definition's tools to Read, Grep and Glob so that editing tools are absent",
@@ -503,27 +503,32 @@
   "objective": "1.2",
   "angle": "Empty tools list removes all built-in tools",
   "difficulty": "easy",
-  "stem": "A customer-facing agent should use only the three custom order tools in its MCP server. It must not even see file or shell tools. Which configuration expresses this most directly?",
+  "stem": "A customer-facing agent should use only the three custom order tools in its MCP server. It must not even see file or shell tools, and the order tools must run without prompts. Which two settings achieve this? (Select TWO.)",
   "options": [
    {
-    "t": "Set tools to an empty list and allow the three mcp__orders__ tools",
+    "t": "Set tools to an empty list in the options",
     "ok": true,
-    "why": "An empty tools list removes every built-in from context while MCP tools remain, and allow entries approve them."
+    "why": "This removes every built-in tool from context while MCP tools remain available."
    },
    {
-    "t": "Set allowed_tools to the three order tools and leave every other option at its default",
+    "t": "List the three mcp__orders__ tools in allowed_tools",
+    "ok": true,
+    "why": "Allow entries pre-approve exactly these calls so that no prompt is needed."
+   },
+   {
+    "t": "Add mcp__* to disallowed_tools in the options",
     "ok": false,
-    "why": "This approves those three but built-in tools stay visible and some run without approval."
+    "why": "That would block every MCP tool, including the three order tools the agent needs."
    },
    {
-    "t": "Write a system prompt telling the agent that file and shell tools do not exist",
+    "t": "Tell the agent that file and shell tools do not exist",
     "ok": false,
     "why": "The definitions would still be in context and callable."
    },
    {
-    "t": "Add a PostToolUse hook that discards results from any built-in file or shell tool",
+    "t": "Discard built-in tool results in a PostToolUse hook",
     "ok": false,
-    "why": "The tools would already have executed by the time results are discarded."
+    "why": "The tools would already have executed by the time their results are discarded."
    }
   ],
   "takeaway": "Control availability with tools and approval with allowed_tools.",
@@ -591,32 +596,37 @@
  },
  {
   "objective": "1.2",
-  "angle": "Forked conversation does not undo file changes",
+  "angle": "Retrying needs both session fork and file rewind",
   "difficulty": "medium",
-  "stem": "An agent edited twelve files while trying one approach. The developer forked the session from before the attempt and asked for another approach, but the new run found the first approach's edits still on disk. What explains this?",
+  "stem": "An agent edited twelve files while trying one approach. The developer wants to try another approach starting from the state before the attempt, with both the conversation and the files as they were then, and keep the first attempt's history. File checkpointing was enabled and only Edit changed files. Which two actions are needed? (Select TWO.)",
   "options": [
    {
-    "t": "Sessions store the conversation, not the filesystem, so file state needs checkpointing",
+    "t": "Fork the session at the point before the first attempt began",
     "ok": true,
-    "why": "Forking copies history only. Restoring files requires file checkpointing or version control."
+    "why": "Forking from that point copies the earlier history into a new session and keeps the original intact."
    },
    {
-    "t": "Forking copies the files to a new folder, and the agent was pointed at the old one",
-    "ok": false,
-    "why": "A fork does not create a copy of the working directory."
+    "t": "Rewind the files to the checkpoint taken before the first attempt",
+    "ok": true,
+    "why": "Sessions store conversation, not files. Checkpoints restore changes made with the Edit tool."
    },
    {
-    "t": "The fork was made with resume, which replays all earlier edits onto the disk again",
+    "t": "Delete the original session's transcript before starting again",
     "ok": false,
-    "why": "Resuming loads history into context; it does not re-execute past tool calls."
+    "why": "Deleting history does not change files and loses the record the developer wants to keep."
    },
    {
-    "t": "Edits are rolled back only when the original session is deleted after the fork",
+    "t": "Tell the resumed agent to disregard the edits it made earlier",
     "ok": false,
-    "why": "Deleting a transcript does not change any file the agent edited."
+    "why": "The files stay changed on disk, and the earlier attempt remains in context to influence it."
+   },
+   {
+    "t": "Start with continue so the latest session is picked up again",
+    "ok": false,
+    "why": "Continue resumes the latest state, including the first attempt, and restores no files."
    }
   ],
-  "takeaway": "Conversation branching and file rollback are separate mechanisms.",
+  "takeaway": "Conversation branching and file rollback are separate steps.",
   "source": "https://code.claude.com/docs/en/agent-sdk/sessions"
  },
  {
@@ -653,25 +663,30 @@
   "objective": "1.2",
   "angle": "Handling a run that hits the turn limit",
   "difficulty": "easy",
-  "stem": "A nightly Agent SDK job sets max_turns=15. Some nights it ends with a result of subtype error_max_turns and no final report, after making real progress. What is the most sensible handling in code?",
+  "stem": "A nightly Agent SDK job sets max_turns=15. Some nights it ends with subtype error_max_turns and no final report, after making real progress. Downstream users must never mistake a partial run for a finished one, and completed work should not be redone. Which two behaviors should the code have? (Select TWO.)",
   "options": [
    {
-    "t": "Keep the session ID and resume it with more turns, or report the run as incomplete",
+    "t": "Mark the run as incomplete and do not publish it as the report",
     "ok": true,
-    "why": "The history is preserved, so work can continue, and the job should not be treated as finished."
+    "why": "A limit result is not a finished answer, and downstream users must be able to tell."
    },
    {
-    "t": "Treat the run as successful and publish the last assistant text as the report",
+    "t": "Keep the session ID and resume it with room for more turns",
+    "ok": true,
+    "why": "The history is preserved, so the work continues from where it stopped."
+   },
+   {
+    "t": "Publish the last assistant text as the night's finished report",
     "ok": false,
-    "why": "The text before a limit may be a partial thought, not a completed report."
+    "why": "The text before a limit may be a partial thought, which users would mistake as complete."
    },
    {
-    "t": "Restart the same prompt in a new session with the same limit until it succeeds",
+    "t": "Start a new session with the same prompt and limit until it succeeds",
     "ok": false,
-    "why": "A fresh session loses progress and is likely to hit the same limit again."
+    "why": "A fresh session redoes completed work and is likely to hit the same limit."
    },
    {
-    "t": "Remove the turn limit so that no future nightly run can end with this error",
+    "t": "Remove the turn limit so that no later run can end with this error",
     "ok": false,
     "why": "That removes the protection against runaway loops instead of handling the case."
    }

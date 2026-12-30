@@ -1,0 +1,146 @@
+[
+{
+ "objective":"3.1",
+ "angle":"omitted tools field makes a subagent inherit everything",
+ "difficulty":"easy",
+ "stem":"A team defines a subagent that should only search a repository and summarize findings. During review, a trace shows it editing a file and calling a deployment MCP tool. The definition is shown. Which change best fixes the configuration?",
+ "exhibit":{"title":".claude/agents/researcher.md","lang":"yaml","code":"---\nname: researcher\ndescription: Searches the codebase and summarizes findings.\n  Read-only research tasks.\n---\nYou are a research assistant. Never modify files\nor deploy anything. Report what you find."},
+ "options":[
+  {"t":"Add a tools field that lists Read, Grep, and Glob for this subagent","ok":true,"why":"With no tools field the subagent inherits the parent's tools, including edits and MCP. An explicit allowlist removes everything it does not need."},
+  {"t":"Rewrite the system prompt to forbid edits and deployments more firmly","ok":false,"why":"The prompt already forbids both and the trace shows it happened. Instructions guide behavior but do not take any tool away."},
+  {"t":"Add a disallowedTools field that names the Edit and deployment tools","ok":false,"why":"This blocks the two tools seen so far but still inherits Write, Bash, and any MCP tool added later."},
+  {"t":"Narrow the description so it is chosen only for read-only requests","ok":false,"why":"The description controls when the subagent is delegated to. It does not change what the subagent can do once it runs."}
+ ],
+ "takeaway":"A subagent with no tools field inherits the parent's tools, so declare an allowlist.",
+ "source":"https://code.claude.com/docs/en/sub-agents"
+},
+{
+ "objective":"3.1",
+ "angle":"Bash in an allowlist defeats a read-only claim",
+ "difficulty":"medium",
+ "stem":"A security reviewer checks a \"read-only\" audit subagent configured with tools: Read, Grep, Glob, Bash. It uses Bash only to run git log and git diff, whose output the orchestrator can fetch and pass in its prompt. Files must not change under any circumstances. Which revision best meets that requirement?",
+ "options":[
+  {"t":"Keep Bash and add a system prompt line that limits it to git log and git diff commands","ok":false,"why":"A prompt line is guidance, not a control. Bash can still redirect output into files or run any other command."},
+  {"t":"Remove Bash and have the orchestrator put the git output into the subagent's prompt","ok":true,"why":"Bash is the one listed tool that can write. The stem says its only use can be served upstream, so removing it loses nothing."},
+  {"t":"Keep Bash and add a disallowedTools entry for Write and Edit on the same subagent","ok":false,"why":"Write and Edit are already absent from the allowlist. The remaining write path is the shell itself, which this leaves in place."},
+  {"t":"Keep Bash and add a PostToolUse hook that records each command for later review","ok":false,"why":"Logging after execution detects a change once it has happened. The requirement is that files cannot change at all."}
+ ],
+ "takeaway":"An allowlist that includes a general shell is not read-only.",
+ "source":"https://code.claude.com/docs/en/sub-agents"
+},
+{
+ "objective":"3.1",
+ "angle":"MCP toolset allowlist via default enabled false",
+ "difficulty":"easy",
+ "stem":"A support bot connects to a ticketing vendor's remote MCP server through the Messages API. The server exposes 30 tools, including delete and bulk-update actions. The bot's workflow needs only searching tickets and adding a comment. The team wants the smallest footprint. How should the MCP toolset be configured?",
+ "options":[
+  {"t":"Set default_config to enabled false, then enable just the search and comment tools","ok":true,"why":"This is an allowlist. Only the two needed tools reach the model, and destructive or newly added tools stay off."},
+  {"t":"Leave all tools enabled and disable the delete and bulk-update tools by name","ok":false,"why":"This leaves more than twenty unneeded tools available, and any new tool the vendor adds is enabled by default."},
+  {"t":"Keep all tools enabled and set defer_loading so definitions load on demand","ok":false,"why":"Deferred loading saves context but every tool remains discoverable and callable, so the permitted surface does not shrink."},
+  {"t":"List the two permitted tools in the system prompt and prohibit all others","ok":false,"why":"The model still receives every definition and can call them. A written instruction is not an access restriction."}
+ ],
+ "takeaway":"For least privilege, disable a toolset by default and enable the named tools you need.",
+ "source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+},
+{
+ "objective":"3.1",
+ "angle":"denylist fails open when the server adds tools",
+ "difficulty":"medium",
+ "stem":"A finance assistant's MCP toolset disables three named write tools and leaves the rest enabled. It passed review in March. In June the server's owner released a new tool that transfers funds, and the assistant could call it immediately. Which design change prevents this class of problem?",
+ "exhibit":{"title":"Current toolset","lang":"json","code":"{\n  \"type\": \"mcp_toolset\",\n  \"mcp_server_name\": \"ledger\",\n  \"configs\": {\n    \"create_entry\": {\"enabled\": false},\n    \"delete_entry\": {\"enabled\": false},\n    \"approve_entry\": {\"enabled\": false}\n  }\n}"},
+ "options":[
+  {"t":"Add the transfer tool to the disabled entries and review the list each quarter","ok":false,"why":"This closes today's gap, but the next new tool is still exposed until someone notices and edits the list."},
+  {"t":"Disable tools by default and enable only the read tools the assistant uses","ok":true,"why":"An allowlist fails closed: tools the server adds later stay unavailable until someone deliberately enables them."},
+  {"t":"Add a system prompt rule that the assistant must confirm before using new tools","ok":false,"why":"The model has no dependable notion of which tools are new, and a prompt rule cannot stop a call."},
+  {"t":"Set every tool in the toolset to defer_loading so new ones are not preloaded","ok":false,"why":"Deferred tools can still be found and called. This changes context use, not what the assistant is permitted to do."}
+ ],
+ "takeaway":"Denylists fail open as servers change; allowlists fail closed.",
+ "source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+},
+{
+ "objective":"3.1",
+ "angle":"allowed_tools does not constrain bypassPermissions",
+ "difficulty":"hard",
+ "stem":"An Agent SDK job should only read log files. It runs unattended, and audit logs show it executed a Bash command. The engineer says the allowlist should have prevented that. Based on the options shown, which change gives the intended lockdown?",
+ "exhibit":{"title":"Agent options","lang":"python","code":"ClaudeAgentOptions(\n    allowed_tools=[\"Read\", \"Grep\", \"Glob\"],\n    permission_mode=\"bypassPermissions\",\n    cwd=\"/var/log/app\",\n)"},
+ "options":[
+  {"t":"Keep bypassPermissions and add a canUseTool callback that rejects Bash","ok":false,"why":"In bypass mode calls are generally approved before the callback is consulted, so the callback would not see ordinary Bash calls."},
+  {"t":"Keep bypassPermissions and shorten allowed_tools to contain Read alone","ok":false,"why":"allowed_tools only pre-approves. In bypass mode unlisted tools are approved too, however short the list is."},
+  {"t":"Switch to dontAsk mode and put Bash in disallowed_tools as well","ok":true,"why":"dontAsk denies calls that would otherwise need approval, and the deny entry removes Bash from the request, including commands that need no prompt."},
+  {"t":"Switch to acceptEdits mode so that only file operations are approved","ok":false,"why":"acceptEdits auto-approves file changes, which a read-only job must not make, and it does not remove Bash."}
+ ],
+ "takeaway":"allowed_tools pre-approves; use deny rules and dontAsk to actually restrict an unattended agent.",
+ "source":"https://code.claude.com/docs/en/agent-sdk/permissions"
+},
+{
+ "objective":"3.1",
+ "angle":"defer rarely used but legitimate tools with tool search",
+ "difficulty":"medium",
+ "stem":"An operations agent has 60 tools from several MCP servers. Each is needed for some legitimate ticket type, but a typical ticket uses four. Definitions consume a large share of context, and the agent sometimes picks a similar, wrong tool. A one-step discovery delay is acceptable. Which change fits best?",
+ "options":[
+  {"t":"Remove the tools used in fewer than one ticket in ten from the agent","ok":false,"why":"Those tools are needed for legitimate ticket types, so removing them breaks work the agent is supposed to do."},
+  {"t":"Cache the tool definitions so that they are cheaper on repeated requests","ok":false,"why":"Caching lowers the price of the definitions, but they still occupy context and still compete during tool selection."},
+  {"t":"Shorten every tool description to one line so that all sixty take less room","ok":false,"why":"This saves some context but makes similar tools harder to tell apart, which worsens the wrong choices already seen."},
+  {"t":"Keep common tools loaded and defer the rest behind the tool search tool","ok":true,"why":"Deferred definitions stay out of context until searched for, keeping capability while cutting both bloat and selection confusion."}
+ ],
+ "takeaway":"When many tools are legitimate but rarely used, defer them instead of deleting them.",
+ "source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+},
+{
+ "objective":"3.1",
+ "angle":"disconnect a server that usage logs show is unused",
+ "difficulty":"easy",
+ "stem":"A sales assistant is connected to CRM, calendar, and HR-system MCP servers. Ninety days of traces show no HR tool calls, and the product owner confirms no planned feature needs HR data. The HR connection uses a credential that can read salary records. What should the architect do?",
+ "options":[
+  {"t":"Keep the server connected, but defer its tool definitions until searched","ok":false,"why":"This saves context but leaves the salary-reading tools and credential reachable by the assistant."},
+  {"t":"Keep the server connected, but require human approval for each HR call","ok":false,"why":"An approval gate keeps an unneeded capability and credential in place, and adds reviewer work for calls that should not happen."},
+  {"t":"Remove the HR server from the assistant's configuration and revoke its credential","ok":true,"why":"There is no use and no planned need, so the connection only adds exposure. Removing both eliminates the risk."},
+  {"t":"Keep the server connected, but add alerts whenever an HR tool is called","ok":false,"why":"Alerting detects misuse after salary data may already have been read. Nothing justifies the access at all."}
+ ],
+ "takeaway":"Unused connections with no planned need should be removed, not merely guarded.",
+ "source":"Exam guide"
+},
+{
+ "objective":"3.1",
+ "angle":"replace a generic SQL tool with a narrow operation",
+ "difficulty":"medium",
+ "stem":"A customer chat agent answers one data question: the status of the signed-in customer's order. It currently has a run_sql tool connected with read access to the whole sales database. Red-team testing extracted other customers' rows. The team controls the tool layer. Which change is best?",
+ "options":[
+  {"t":"Keep run_sql and filter its results to remove other customers' rows","ok":false,"why":"Arbitrary SQL can reshape or aggregate data in ways a result filter misses. The tool remains far broader than the job."},
+  {"t":"Keep run_sql and add few-shot examples that show only safe queries","ok":false,"why":"Examples steer typical behavior but an adversarial user can still get different SQL written and executed."},
+  {"t":"Keep run_sql and have a second model approve each query before it runs","ok":false,"why":"A model reviewer adds latency and can be persuaded too, when the needed operation can simply be fixed in code."},
+  {"t":"Replace it with a get_order_status tool that scopes to the session's customer","ok":true,"why":"A narrow operation with identity applied by the server makes other customers' rows unreachable, whatever the model is told."}
+ ],
+ "takeaway":"Give an agent the specific operation it needs, with scoping enforced by the server.",
+ "source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+},
+{
+ "objective":"3.1",
+ "angle":"scope an MCP server inline to one subagent",
+ "difficulty":"hard",
+ "stem":"In a Claude Code project, only the browser-testing subagent needs a browser automation MCP server. The server is configured at project scope, so the main conversation and every other subagent inherit its tools and carry their definitions. Which arrangement gives the best least-privilege result?",
+ "options":[
+  {"t":"Define the server inline in that subagent's mcpServers field and remove it from .mcp.json","ok":true,"why":"An inline server connects only for that subagent, so the main conversation and other subagents neither see nor carry its tools."},
+  {"t":"Leave the server in .mcp.json and tell the other subagents in their prompts to avoid browser tools","ok":false,"why":"The others still hold the capability and load the definitions. A prompt request restricts nothing."},
+  {"t":"Leave the server in .mcp.json and name it in the testing subagent's mcpServers field as well","ok":false,"why":"Referencing an already configured server does not take it away from the main conversation or other subagents."},
+  {"t":"Move the server to each developer's user scope so the shared project file no longer lists it","ok":false,"why":"User scope loads it in every project for that developer, which widens exposure and breaks team sharing."}
+ ],
+ "takeaway":"Define a single-consumer MCP server inside that subagent so nothing else inherits it.",
+ "source":"https://code.claude.com/docs/en/sub-agents"
+},
+{
+ "objective":"3.1",
+ "angle":"give each agent role its own tool set",
+ "difficulty":"medium",
+ "stem":"In a proposed design, an orchestrator and three workers (research, billing, notification) all receive every tool \"so any agent can recover if another fails.\" Billing tools can issue refunds, and the research worker reads untrusted web pages. Which changes should the architect require? (Select TWO.)",
+ "options":[
+  {"t":"Limit the research worker to search and read tools, with no refund or send tools","ok":true,"why":"It processes untrusted content, so injected instructions must find no consequential tool to call."},
+  {"t":"Give each worker only the tools for its role, and return failures to the orchestrator","ok":true,"why":"Recovery comes from reassigning work, not from every agent holding every capability, which spreads refund authority widely."},
+  {"t":"Keep shared access, but log every tool call with the name of the agent that made it","ok":false,"why":"Attribution helps investigation after the fact but the research worker could still issue a refund."},
+  {"t":"Keep shared access, but state each agent's role clearly at the top of its prompt","ok":false,"why":"Role text reduces accidental misuse but cannot stop injected content from persuading an agent to use a tool it holds."},
+  {"t":"Keep shared access, but run all of the workers on the most capable model tier","ok":false,"why":"A stronger model may resist injection better, but it raises cost and leaves every excess permission in place."}
+ ],
+ "takeaway":"Assign tools by role, and keep consequential tools away from agents that read untrusted content.",
+ "source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+}
+]

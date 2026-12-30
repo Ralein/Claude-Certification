@@ -1,0 +1,528 @@
+[
+ {
+  "objective": "1.6",
+  "scenario": 1,
+  "angle": "evaluator loop where reply criteria are explicit",
+  "difficulty": "medium",
+  "stem": "Replies that explain a denied refund must cite the correct policy clause, state the next step, and avoid promising exceptions. Drafts often miss one of the three, and when a reviewer names the miss, a second draft fixes it. These replies are not time critical. Which pattern fits?",
+  "options": [
+   {
+    "t": "Draft, have a separate call grade it against the three criteria, then revise on that",
+    "ok": true,
+    "why": "The criteria are clear and feedback measurably improves the draft, which is exactly when an evaluate-and-revise loop pays off."
+   },
+   {
+    "t": "Generate three drafts in parallel and send the customer whichever one is shortest",
+    "ok": false,
+    "why": "Length has no link to the three requirements, so this can easily pick a draft that omits the policy clause."
+   },
+   {
+    "t": "Split drafting into three prompts that each write one sentence of the final reply",
+    "ok": false,
+    "why": "Fragmenting a short reply hurts coherence, and no step checks the finished text against the requirements."
+   },
+   {
+    "t": "Let an orchestrator invent new subtasks for each reply depending on the customer's tone",
+    "ok": false,
+    "why": "The requirements are fixed and known, so dynamic planning adds cost and variation without checking the draft."
+   }
+  ],
+  "takeaway": "Evaluator loops fit when criteria are explicit and feedback demonstrably improves output.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 1,
+  "angle": "separate policy screening from reply drafting in parallel",
+  "difficulty": "medium",
+  "stem": "One prompt both writes the customer reply and watches for messages that try to talk the agent into unauthorized credits. Tuning it to be warmer made it miss more manipulation attempts. Latency must stay about the same. Which restructuring is most suitable?",
+  "options": [
+   {
+    "t": "Run a separate screening call alongside the drafting call and act on its verdict first",
+    "ok": true,
+    "why": "Each call focuses on one concern and can be tuned alone, and running them side by side keeps response time about the same."
+   },
+   {
+    "t": "Chain a screening call in front, and begin drafting once it has fully finished",
+    "ok": false,
+    "why": "This separates the concerns but adds the two durations together, while the stem requires latency to stay about the same."
+   },
+   {
+    "t": "Keep one prompt and place the manipulation warnings in capital letters at the very top",
+    "ok": false,
+    "why": "Both goals still compete inside one call, and emphatic wording tends to trade one behavior for the other."
+   },
+   {
+    "t": "Draft the reply three times in parallel and use the draft that offers the smallest credit",
+    "ok": false,
+    "why": "This does not detect manipulation, and it could short a customer who is owed the larger amount."
+   }
+  ],
+  "takeaway": "Independent concerns can run as parallel calls, each with its own focused prompt.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 1,
+  "angle": "explicit fields handed between stages of account audit",
+  "difficulty": "hard",
+  "stem": "An account audit runs as three chained stages: list the account's charges, match them to orders, then decide refunds. A customer was refunded for a charge that was still under dispute with their bank. The handoffs for that case are shown. What is the best fix?",
+  "options": [
+   {
+    "t": "Define a structured handoff with a status field per charge that each stage must fill",
+    "ok": true,
+    "why": "The status was lost in prose. An explicit field keeps each charge's state intact and lets code check that nothing is missing."
+   },
+   {
+    "t": "Tell the refund stage to read the incoming paragraph twice before deciding anything",
+    "ok": false,
+    "why": "Rereading cannot recover a status that the paragraph states vaguely or has dropped altogether."
+   },
+   {
+    "t": "Merge the last two stages so that matching and refund decisions share one prompt",
+    "ok": false,
+    "why": "The first handoff would still be free text, and merging removes a point where matches could be verified."
+   },
+   {
+    "t": "Give the refund stage the full raw transcripts of both earlier stages as added context",
+    "ok": false,
+    "why": "The information may survive, but it is buried in much noise and each status still has to be inferred."
+   }
+  ],
+  "takeaway": "Pass state between stages as explicit fields, not as prose.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Stage outputs for one case",
+   "lang": "text",
+   "code": "Stage 1 -> 2:\n\"Three charges found. The $64 one on the 3rd is\n disputed with the bank; the other two look normal.\"\nStage 2 -> 3:\n\"All three charges match orders. The $64 charge\n matches a duplicate-looking order.\"\nStage 3:\n\"Duplicate confirmed. Refund $64.\""
+  }
+ },
+ {
+  "objective": "1.6",
+  "scenario": 1,
+  "angle": "carry original customer constraint through every stage",
+  "difficulty": "medium",
+  "stem": "A customer wrote that she wants store credit, not a card refund. Stage one extracts the order and the complaint. Stage two checks eligibility. Stage three proposes a resolution and receives only stage two's output. It proposed a card refund. What should change?",
+  "options": [
+   {
+    "t": "Pass the customer's stated goals and constraints to each stage that acts on the case",
+    "ok": true,
+    "why": "Stage three never saw the preference. Constraints from the original request must travel with the work through the chain."
+   },
+   {
+    "t": "Make store credit the default resolution in the system prompt used by stage three",
+    "ok": false,
+    "why": "This serves this customer but overrides others who want card refunds, and other stated constraints would still be lost."
+   },
+   {
+    "t": "Have stage two recheck eligibility a second time before handing its result onward",
+    "ok": false,
+    "why": "Eligibility was not the error. A second check still produces output that says nothing about the preference."
+   },
+   {
+    "t": "Add few-shot examples to stage three that show customers who asked for store credit",
+    "ok": false,
+    "why": "Examples cannot help a stage that has no information about what this particular customer asked for."
+   }
+  ],
+  "takeaway": "Each stage only knows what it is given, so forward the original constraints.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 2,
+  "angle": "phase a large feature with verification per phase",
+  "difficulty": "easy",
+  "stem": "A developer wants Claude Code to add team accounts, which touches the schema, the API, the permission checks and the UI. An earlier attempt as one giant request ended with many interlocking failures that were hard to trace. How should the work be broken up?",
+  "options": [
+   {
+    "t": "Plan ordered phases, and run that phase's tests before starting the next one",
+    "ok": true,
+    "why": "Small verified increments localize failures, and each phase builds on a foundation already known to work."
+   },
+   {
+    "t": "Issue one larger request that describes every layer and its failures in more detail",
+    "ok": false,
+    "why": "More detail helps intent, but verification still happens only at the end, where failures remain tangled."
+   },
+   {
+    "t": "Start all four layers at once in parallel sessions and merge them after they finish",
+    "ok": false,
+    "why": "The layers depend on one another, so parallel sessions would guess at interfaces that are not settled."
+   },
+   {
+    "t": "Ask for the UI first and let the lower layers be inferred from what the screens need",
+    "ok": false,
+    "why": "This builds on unsettled data and permission rules, and nothing can be verified end to end until late."
+   }
+  ],
+  "takeaway": "Break large changes into dependency-ordered phases that can each be verified.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 3,
+  "angle": "fix comparison criteria before dividing work by entity",
+  "difficulty": "medium",
+  "stem": "A request asks for a comparison of four grid-storage technologies. The coordinator gives one subagent to each technology with the instruction to research it. The reports return with different measures: one has cost, another lifetime, a third safety. What should change in the decomposition?",
+  "options": [
+   {
+    "t": "Fix the comparison dimensions first and give every subagent the same list to fill",
+    "ok": true,
+    "why": "Splitting by technology works when each part answers the same questions, so the results can be lined up side by side."
+   },
+   {
+    "t": "Use a single subagent to research all four technologies one after another in turn",
+    "ok": false,
+    "why": "This may improve consistency by accident but loses parallelism and still leaves the criteria undefined."
+   },
+   {
+    "t": "Ask the synthesis agent to estimate any measure that is missing from a given report",
+    "ok": false,
+    "why": "Estimating missing values puts unsupported figures into a cited report and hides that no research was done."
+   },
+   {
+    "t": "Re-run each subagent with an instruction to write a much longer and fuller report",
+    "ok": false,
+    "why": "Longer reports may still emphasize different things, because nothing tells them which measures must appear."
+   }
+  ],
+  "takeaway": "Define shared criteria before splitting a comparison across workers.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 3,
+  "angle": "check claims one by one, not whole report",
+  "difficulty": "medium",
+  "stem": "Before delivery, one call reviews a whole report to confirm that each citation supports its sentence. There is time budget for more calls. Based on the spot-check results, what is the best restructuring?",
+  "options": [
+   {
+    "t": "Extract claim and source pairs and verify each pair, or a small group, separately",
+    "ok": true,
+    "why": "Each check becomes a narrow task with only the relevant passage in view, so late pages get the same scrutiny as early ones."
+   },
+   {
+    "t": "Run the same whole-report review a second time and compare the two lists of problems",
+    "ok": false,
+    "why": "Both passes share the same overload, so claims that are easy to skim past will likely be skimmed again."
+   },
+   {
+    "t": "Reverse the page order so that the later material is read while attention is fresh",
+    "ok": false,
+    "why": "This moves the weak spot to other pages without reducing how much one call has to verify."
+   },
+   {
+    "t": "Ask the review call to report a confidence level for every page that it approves",
+    "ok": false,
+    "why": "Self-reported confidence is poorly calibrated, and a skimmed page can be approved with high confidence."
+   }
+  ],
+  "takeaway": "Break verification into narrow checks that each hold only the claim and its evidence.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Manual spot check of approved reports",
+   "lang": "text",
+   "code": "Report pages   Claims checked   Unsupported\n 1-10               60               1\n11-20               60               5\n21-30               60              14\nReview call verdict for every page: APPROVED"
+  }
+ },
+ {
+  "objective": "1.6",
+  "scenario": 3,
+  "angle": "parallel independent judgments for high-stakes contested finding",
+  "difficulty": "hard",
+  "stem": "Reports include a risk rating for each drug interaction found in the literature. Errors in the \"severe\" rating are costly. In testing, one assessment call misses a real severe case in some runs but not others. Extra cost is acceptable for this step. What is the best design?",
+  "options": [
+   {
+    "t": "Run several independent assessments and escalate the case if any one rates it severe",
+    "ok": true,
+    "why": "The misses vary between runs, so independent attempts catch more of them, and an any-vote rule favors the costly-to-miss class."
+   },
+   {
+    "t": "Run several independent assessments and accept the rating that most of them agree on",
+    "ok": false,
+    "why": "Majority rule would discard a severe rating that only some runs detect, which is the error being fought."
+   },
+   {
+    "t": "Run one assessment, then ask the same conversation whether it is sure of the rating",
+    "ok": false,
+    "why": "A self-check in the same context tends to defend the first answer and is not an independent attempt."
+   },
+   {
+    "t": "Split the assessment into a chain that first summarizes the study and then rates it",
+    "ok": false,
+    "why": "A summary can drop the detail that signals severity, and there is still only one judgment."
+   }
+  ],
+  "takeaway": "Use independent parallel runs, with a threshold that matches which error is costly.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "prioritize test targets using change and incident evidence",
+  "difficulty": "medium",
+  "stem": "After mapping a legacy service, the agent has 40 candidate modules and time to cover about eight. The engineer's goal is fewer production incidents. Git history and an incident log are available. How should the agent choose the order?",
+  "options": [
+   {
+    "t": "Rank them by past incidents, how often they change and how much code depends on each",
+    "ok": true,
+    "why": "These signals point to where defects are most likely and most damaging, which matches the goal of fewer incidents."
+   },
+   {
+    "t": "Start with the smallest modules so that the coverage percentage rises as fast as possible",
+    "ok": false,
+    "why": "This optimizes a coverage number, not incident risk, and small modules may be stable and unimportant."
+   },
+   {
+    "t": "Start with the oldest files, since legacy code that was written first is the riskiest",
+    "ok": false,
+    "why": "Age alone says little. Old code that never changes and never fails may need tests far less."
+   },
+   {
+    "t": "Ask one subagent per module to argue its importance and pick the strongest arguments",
+    "ok": false,
+    "why": "This costs 40 runs and rewards persuasive writing, while direct evidence about risk is already available."
+   }
+  ],
+  "takeaway": "Prioritize subtasks with evidence tied to the user's actual goal.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "prove one exemplar before generating similar boilerplate",
+  "difficulty": "easy",
+  "stem": "The agent must generate handlers for 40 endpoints that follow one pattern. A first run generated all 40 at once, and every file had the same wrong error-handling style, so all 40 needed rework. How should the next run be decomposed?",
+  "options": [
+   {
+    "t": "Build one handler, have it tested and approved, then apply that pattern to the rest",
+    "ok": true,
+    "why": "A verified exemplar catches shared mistakes while they are cheap to fix and gives the remaining work a concrete model."
+   },
+   {
+    "t": "Generate all 40 again, then run a cleanup pass that repairs the error handling",
+    "ok": false,
+    "why": "This fixes the known problem after the fact and would repeat the rework for any other shared mistake."
+   },
+   {
+    "t": "Give each endpoint its own subagent so that one mistake cannot spread across files",
+    "ok": false,
+    "why": "Every subagent would receive the same unclear convention, so the error could recur with added variation."
+   },
+   {
+    "t": "Generate the handlers in four batches of ten and review them after the last batch",
+    "ok": false,
+    "why": "Without review between batches, the flaw still spreads through all 40 before anyone sees it."
+   }
+  ],
+  "takeaway": "Validate the pattern once before multiplying it.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "understand legacy system by tracing one request path",
+  "difficulty": "medium",
+  "stem": "An engineer must understand how an unfamiliar payment system settles a transaction. There are 300 files across many layers. An earlier attempt summarized folders one by one and ran short of context before explaining the flow. What is a better decomposition?",
+  "options": [
+   {
+    "t": "Find the entry point with Grep and follow one transaction through the calls it makes",
+    "ok": true,
+    "why": "Tracing one real path reads only relevant files and yields a working model that later questions can extend."
+   },
+   {
+    "t": "Summarize the folders again but ask for shorter summaries so that all of them fit",
+    "ok": false,
+    "why": "Shorter folder summaries lose the call relationships, which are exactly what explains how settlement works."
+   },
+   {
+    "t": "List every class and method with Glob and Grep, then infer the flow from the names",
+    "ok": false,
+    "why": "Names suggest intent but do not show what calls what, so the inferred flow could easily be wrong."
+   },
+   {
+    "t": "Read the files in order of size, on the view that the largest hold the main logic",
+    "ok": false,
+    "why": "Size is a weak guide, and large generated or utility files could use up the context first."
+   }
+  ],
+  "takeaway": "To explain behavior, follow the execution path instead of the folder tree.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 4,
+  "angle": "subtasks cut too fine add overhead and lose context",
+  "difficulty": "hard",
+  "stem": "To refactor one 400-line class, the agent spawned a subagent for each of its 18 methods. The run was slow and costly, and the edits broke shared state that several methods use. Using the metrics, what is the most appropriate change?",
+  "exhibit": {
+   "title": "Run summary",
+   "lang": "text",
+   "code": "Subagents spawned:        18\nFiles involved:           1\nAvg setup reads per agent: whole class + 3 imports\nShared fields touched:    cache_, lock_, state_\nTests failing after merge: 7 (race, stale cache)"
+  },
+  "options": [
+   {
+    "t": "Refactor the class as one unit in a single context, checking with its tests",
+    "ok": true,
+    "why": "The methods share state and each agent reread the same code, so the unit of work should be the whole class."
+   },
+   {
+    "t": "Keep 18 subagents but run them in sequence so that no two edit at the same moment",
+    "ok": false,
+    "why": "This avoids collisions but each agent still lacks the others' reasoning, and the repeated setup cost remains."
+   },
+   {
+    "t": "Keep 18 subagents and give each one a written list of the three shared fields",
+    "ok": false,
+    "why": "Naming the fields does not coordinate how 18 separate authors will change their locking and caching."
+   },
+   {
+    "t": "Add a merge subagent that resolves conflicting edits after the 18 have finished",
+    "ok": false,
+    "why": "It adds another stage to repair problems that the split itself created, on a file one context can handle."
+   }
+  ],
+  "takeaway": "Decompose along real independence, not along syntax.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 5,
+  "angle": "identify untested behaviors before generating tests",
+  "difficulty": "medium",
+  "stem": "A pipeline step asks Claude to \"write tests for this pull request.\" Existing test files are in the repository. Reviewers commented on the output as shown. How should the step be decomposed?",
+  "options": [
+   {
+    "t": "First list new behaviors lacking tests by comparing the diff and tests, then write those",
+    "ok": true,
+    "why": "The gap analysis gives generation a concrete target, which stops duplicates and surfaces the missed error branch."
+   },
+   {
+    "t": "Generate twice as many tests so that the new error branch is more likely to be included",
+    "ok": false,
+    "why": "Volume raises review burden and duplicates, and still does not direct effort at what is untested."
+   },
+   {
+    "t": "Generate the tests and then delete any whose names match the names of existing tests",
+    "ok": false,
+    "why": "Duplicate coverage often has different names, and filtering cannot add the missing error-branch test."
+   },
+   {
+    "t": "Run one generation call per changed file without showing it any of the existing tests",
+    "ok": false,
+    "why": "Without the existing tests each call is even more likely to recreate cases that are already covered."
+   }
+  ],
+  "takeaway": "Analyze the gap before generating the content that fills it.",
+  "source": "Exam guide",
+  "exhibit": {
+   "title": "Reviewer comments on generated tests",
+   "lang": "text",
+   "code": "test_login_valid        -> duplicates test_auth_ok\ntest_login_bad_password -> duplicates test_auth_fail\ntest_token_refresh      -> already covered\nnew branch in diff: account_locked -> no test"
+  }
+ },
+ {
+  "objective": "1.6",
+  "scenario": 5,
+  "angle": "verify candidate findings in a separate filtering pass",
+  "difficulty": "medium",
+  "stem": "The review step finds real bugs but also posts many claims that are wrong once someone opens the surrounding code. The team wants to keep the detection rate. Which two changes to the pipeline best achieve this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Add a second pass that checks each candidate finding against the related code",
+    "ok": true,
+    "why": "Verification is a different task from discovery, and checking one claim with its context removes unsupported findings before posting."
+   },
+   {
+    "t": "Require each finding to name the code path or input that would trigger the problem",
+    "ok": true,
+    "why": "A concrete trigger gives the verifying step something testable and exposes claims that rest on assumption."
+   },
+   {
+    "t": "Tell the reviewer to report a problem solely when it is highly confident about it",
+    "ok": false,
+    "why": "Vague confidence instructions tend to suppress real bugs too, which conflicts with keeping the detection rate."
+   },
+   {
+    "t": "Limit every review to the three findings that appear to be the most severe ones",
+    "ok": false,
+    "why": "A cap drops real bugs on larger changes and does not remove wrong claims that look severe."
+   },
+   {
+    "t": "Review only the changed lines so the reviewer has less code to be mistaken about",
+    "ok": false,
+    "why": "Removing surrounding code makes false claims more likely, since the errors come from unseen context."
+   }
+  ],
+  "takeaway": "Separate finding from verifying, and ask for evidence that can be checked.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 6,
+  "angle": "chunk long document along its own structure",
+  "difficulty": "hard",
+  "stem": "Lease agreements of 150 pages are split into fixed 8,000-character chunks for extraction. Rent escalation terms are often wrong when the clause crosses a chunk edge or refers to a definition elsewhere. Which two changes address this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Split at clause and section boundaries so that each provision stays whole",
+    "ok": true,
+    "why": "Structure-aware splitting keeps a clause's conditions together instead of cutting them at an arbitrary character."
+   },
+   {
+    "t": "Supply the definitions section alongside every chunk that uses defined terms",
+    "ok": true,
+    "why": "Cross-references are resolved because the meaning travels with the clause that depends on it."
+   },
+   {
+    "t": "Cut the chunk size in half so that each call can concentrate on less text",
+    "ok": false,
+    "why": "Smaller fixed chunks create more boundaries and separate clauses from their definitions even more often."
+   },
+   {
+    "t": "Extract from each chunk twice and keep the value that the two runs agree on",
+    "ok": false,
+    "why": "Both runs see the same truncated clause, so they can agree on the same wrong value."
+   },
+   {
+    "t": "Ask each call to infer the missing part of any clause that appears to be cut off",
+    "ok": false,
+    "why": "Guessing lease terms invents data, when the missing text exists and can simply be included."
+   }
+  ],
+  "takeaway": "Split documents where their meaning divides, and carry shared definitions along.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.6",
+  "scenario": 6,
+  "angle": "segment mixed document bundle before extraction",
+  "difficulty": "medium",
+  "stem": "Each uploaded PDF may hold several documents stapled together, such as two invoices and a delivery note. One extraction call per PDF returns records that mix fields from different documents. The first step of a better pipeline is which?",
+  "options": [
+   {
+    "t": "Identify each document's boundaries and type, then extract from each separately",
+    "ok": true,
+    "why": "Separating the documents first means each extraction sees one document and can use the matching schema."
+   },
+   {
+    "t": "Add fields to the schema so that one record can hold values from up to five documents",
+    "ok": false,
+    "why": "A larger schema still asks one call to keep documents apart and breaks when a bundle holds more."
+   },
+   {
+    "t": "Extract each page on its own and then merge the page records that share a supplier",
+    "ok": false,
+    "why": "Documents can span pages, and two invoices from one supplier would be merged back together."
+   },
+   {
+    "t": "Instruct the single extraction call to take values from the first document it sees",
+    "ok": false,
+    "why": "This silently discards the other documents in the bundle, which downstream systems still need."
+   }
+  ],
+  "takeaway": "Decide what the units are before extracting from them.",
+  "source": "Exam guide"
+ }
+]
