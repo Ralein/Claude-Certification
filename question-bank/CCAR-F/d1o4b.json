@@ -1,0 +1,167 @@
+[
+{"objective":"1.4","scenario":1,"angle":"Gate scope too broad hurts general questions","difficulty":"medium",
+"stem":"You added a gate that blocks every tool until the customer's identity is verified. First-contact resolution then fell. Logs show visitors asking about return policy or store hours cannot get answers from search_policy, and many give up. No account data is involved in these questions. What should you change?",
+"options":[
+{"t":"Keep the gate on every tool and add a friendlier message explaining why verification is needed","ok":false,"why":"A nicer message does not change that general questions are still blocked without any security benefit."},
+{"t":"Remove the gate and rely on the system prompt to request verification before account actions","ok":false,"why":"This reopens account actions to model error. The problem is the gate's scope, not enforcement itself."},
+{"t":"Gate only tools that expose or change account data, and leave policy lookup open","ok":true,"why":"Enforcement stays exactly where a mistake causes harm, while harmless public questions are answered at once."},
+{"t":"Let the model decide per call whether verification is needed","ok":false,"why":"This turns a firm security rule into a judgment call, so a misread request could expose account data."}
+],
+"takeaway":"Scope prerequisite gates to the actions that carry risk, not to every tool.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":1,"angle":"Verification must be bound to the order owner","difficulty":"hard",
+"stem":"The agent's gate allows process_refund once get_customer has returned a verified customer. An audit finds a refund issued on another person's order after the user pasted a different order number mid-chat. The trace is shown. What should the gate check?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"get_customer   -> verified, customer_id=C-201\nuser: \"Also refund order 8841\"\nlookup_order   -> order=8841, customer_id=C-977\nprocess_refund order=8841  -> ALLOWED (verified=true)"},
+"options":[
+{"t":"That the order's customer_id matches the verified customer_id before any refund","ok":true,"why":"A session-wide verified flag says nothing about ownership. Comparing the two IDs in code blocks refunds on other accounts."},
+{"t":"That get_customer is called again immediately before each process_refund call","ok":false,"why":"Repeating verification would return C-201 again and still say nothing about who owns order 8841."},
+{"t":"That the user has confirmed in chat that the pasted order number really does belong to them","ok":false,"why":"The person's own statement is exactly what cannot be trusted here. The order record already shows another owner."},
+{"t":"That only one refund is processed per session","ok":false,"why":"A single refund on the wrong order is still a failure, and legitimate customers may need more than one."}
+],
+"takeaway":"Gates should compare the specific records involved, not just check that a step happened.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":1,"angle":"Mid-process handoff must report actions already taken","difficulty":"medium",
+"stem":"The agent issued a partial refund for one damaged item, then had to escalate a request for compensation beyond policy. Twice, human agents refunded the same item again because the ticket described only the open request. Which TWO items must the handoff add? (Select TWO.)",
+"options":[
+{"t":"Actions already completed, with amounts and the refund reference","ok":true,"why":"The human must know money already moved, which directly prevents refunding the same item a second time."},
+{"t":"What is still unresolved and what decision the human must make","ok":true,"why":"Separating the open item from the finished ones tells the human exactly where to act and where not to."},
+{"t":"The model's full reasoning at every turn that led up to the escalation","ok":false,"why":"Long reasoning buries the two facts that matter and does not clearly mark which actions were executed."},
+{"t":"The names and parameter schemas of the tools the agent had available","ok":false,"why":"Tool definitions describe capability, not what happened for this customer, so they do not prevent a repeat refund."},
+{"t":"A sentiment rating showing how frustrated the customer seemed to be","ok":false,"why":"Tone may help with wording a reply, but it says nothing about which money has already been returned."}
+],
+"takeaway":"A mid-process handoff separates what is already done from what still needs a decision.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":2,"angle":"Plan mode enforces approval before any edit","difficulty":"easy",
+"stem":"A tech lead wants to approve Claude Code's approach to a payment module change before any source file is modified. Developers have been typing \"propose a plan and wait\", but Claude occasionally starts editing anyway. What is the best change?",
+"options":[
+{"t":"Add to CLAUDE.md that Claude must always present a plan and wait for approval","ok":false,"why":"CLAUDE.md is context that shapes behavior. It does not stop an edit tool from running."},
+{"t":"Start these tasks in plan mode and leave it only once the plan is approved","ok":true,"why":"Plan mode holds back source edits until the plan is accepted, so the approval step no longer depends on phrasing."},
+{"t":"Let Claude edit on a separate branch and have the lead review the diff afterward","ok":false,"why":"Review after editing is useful, but the lead asked to approve the approach before files change."},
+{"t":"Ask developers to watch and interrupt once edits begin","ok":false,"why":"This relies on constant human attention and acts only after Claude has already started changing files."}
+],
+"takeaway":"Use plan mode when approval must come before changes.","source":"https://code.claude.com/docs/en/permission-modes"},
+
+{"objective":"1.4","scenario":2,"angle":"Spec file hands off planning to fresh session","difficulty":"medium",
+"stem":"A developer spent a long session interviewing and exploring to design an export feature. The context is now crowded with rejected ideas, and implementation is about to begin in a new session. What is the best way to hand the work over?",
+"options":[
+{"t":"Write a spec with decisions, files and checks, then start fresh from it","ok":true,"why":"The new session gets a clean, complete brief containing what was decided, without the noise of abandoned options."},
+{"t":"Resume the same session for implementation so that no detail of the earlier discussion is lost","ok":false,"why":"All the rejected ideas come along and crowd the context, which is the problem the developer wants to avoid."},
+{"t":"Start a new session and give it a one-line description of the export feature to build","ok":false,"why":"The fresh session cannot see the earlier conversation, so it would guess at decisions that were already made."},
+{"t":"Fork the session before implementing, so the planning history stays intact","ok":false,"why":"A fork copies the whole history, so the new branch starts just as crowded as the original."}
+],
+"takeaway":"Hand off between phases with a self-contained written spec, not a crowded history.","source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"1.4","scenario":3,"angle":"Dependent steps cannot be spawned in parallel","difficulty":"medium",
+"stem":"To save time, you told the coordinator to issue all Task calls together. Reports became shallow. The log below shows one coordinator response. What should change?",
+"exhibit":{"title":"Coordinator turn 1","lang":"text","code":"Task(web_search, \"find sources on topic\")\nTask(doc_analysis, \"analyze the uploaded PDFs\")\nTask(synthesis, \"combine search and analysis results\")\n-> synthesis returns: \"No findings were provided.\""},
+"options":[
+{"t":"Give the synthesis subagent web search tools so it can gather what it is missing","ok":false,"why":"Synthesis would redo the search itself, duplicating work and ignoring the analysis it was meant to combine."},
+{"t":"Run search and analysis together, then invoke synthesis with their results","ok":true,"why":"Search and analysis are independent, but synthesis depends on both, so it must be spawned afterward with their findings."},
+{"t":"Run all three subagents one after another in separate turns","ok":false,"why":"This works but gives up the safe parallelism between search and analysis, which do not depend on each other."},
+{"t":"Tell the synthesis subagent in its prompt to wait until the other two have finished","ok":false,"why":"A subagent cannot observe its siblings. It only has the prompt it received when it was spawned."}
+],
+"takeaway":"Parallelize independent subagents and sequence the ones that need their output.","source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"1.4","scenario":3,"angle":"Human decision handoff for conflicting research claims","difficulty":"medium",
+"stem":"Policy requires an analyst to decide when two credible sources disagree on a material figure. The system pauses and messages the analyst: \"Conflict found in market-size data. Please advise.\" Analysts report spending an hour reconstructing the issue. What should the message contain?",
+"options":[
+{"t":"Both figures with sources and dates, the likely reason, and a suggested handling","ok":true,"why":"The analyst gets the evidence and a proposed resolution in one place and can decide without rebuilding the research."},
+{"t":"Every document and search result that the subagents gathered, attached for the analyst to read","ok":false,"why":"This supplies all evidence but makes the analyst find the conflict again, which is the hour they are losing."},
+{"t":"The one figure the system judges more reliable, for approval or rejection","ok":false,"why":"Hiding the competing figure removes the analyst's ability to judge the conflict, which policy assigns to them."},
+{"t":"A link to the coordinator's session log with the time of the conflict","ok":false,"why":"Logs require the same reconstruction work and are not written to support a quick decision."}
+],
+"takeaway":"Ask humans for decisions with the competing evidence and a recommendation attached.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":3,"angle":"Restrict tools so report agent cannot research","difficulty":"easy",
+"stem":"The report subagent is supposed to write only from the synthesized findings. Its prompt says not to search, yet it sometimes runs web searches and adds unreviewed facts that bypass the synthesis stage. It currently inherits all tools. What is the best fix?",
+"options":[
+{"t":"Repeat the no-search instruction at both the start and the end of its system prompt","ok":false,"why":"The instruction already exists and fails sometimes. Repetition may help but does not remove the ability."},
+{"t":"Define the subagent with a tool list that leaves out the search tools","ok":true,"why":"Without the tools, the report agent cannot search, so all facts must pass through synthesis."},
+{"t":"Have the coordinator compare each report with the findings and strip out any new facts","ok":false,"why":"This detects additions after they happen and depends on another model judgment that may miss some."},
+{"t":"Tell it to request searches through synthesis","ok":false,"why":"It still holds the search tools and can use them directly, so the new instruction is equally optional."}
+],
+"takeaway":"Remove a capability through tool configuration instead of asking a subagent not to use it.","source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"1.4","scenario":3,"angle":"Soft source preference belongs in criteria, not gate","difficulty":"medium",
+"stem":"A stakeholder wants reports to favor peer-reviewed sources and proposes a gate that rejects every other source. Past reports on new technologies relied properly on vendor release notes and standards drafts because no journal work existed yet. What should you recommend?",
+"options":[
+{"t":"Build the gate, but let the coordinator switch it off whenever a topic seems too new","ok":false,"why":"The switch is itself a model judgment, so you gain gate complexity without any real guarantee."},
+{"t":"State the preference and its exceptions, and label source types in reports","ok":true,"why":"The requirement is a preference with valid exceptions. Criteria guide judgment, and labels let readers weigh each source."},
+{"t":"Build the gate, since a code check is more reliable than any instruction placed in a prompt","ok":false,"why":"It would reliably enforce the wrong rule, rejecting sources that were correct to use for new topics."},
+{"t":"Keep prompts as they are and let readers judge sources","ok":false,"why":"This ignores the stakeholder's legitimate goal and gives readers no information about source type."}
+],
+"takeaway":"Do not turn a preference with legitimate exceptions into a hard gate.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":4,"angle":"Close bypass by enforcing inside the deploy service","difficulty":"hard",
+"stem":"Your agent has a custom deploy_service tool that refuses to deploy without an approved change ticket. Audit logs show one unapproved deployment: the agent ran the deploy script directly with Bash. Security requires that no path allow unapproved deploys. What is the best fix?",
+"options":[
+{"t":"Add a system prompt rule telling the agent to deploy only through the deploy_service tool","ok":false,"why":"The rule lowers the chance of a bypass but leaves the script fully runnable."},
+{"t":"Block Bash commands whose text contains the deploy script's file name","ok":false,"why":"Text matching misses wrappers, renames and equivalent commands, so it does not cover every path."},
+{"t":"Make the deployment system itself require a valid approved change ticket for every deploy that reaches it","ok":true,"why":"Enforcing at the service that performs the action covers every caller, including scripts, Bash and other tools."},
+{"t":"Require the ticket number in the agent's final message after deploys","ok":false,"why":"Reporting happens after deployment and accepts whatever number the model writes."}
+],
+"takeaway":"Enforce critical rules where the action happens, so no alternate path can skip them.","source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"1.4","scenario":4,"angle":"Enforce precondition inside shared MCP tool","difficulty":"medium",
+"stem":"Four internal agents, maintained by different teams, call your MCP server's rotate_secret tool. Rotation must never run unless a current owner approval exists in your approval system. Each team has written its own prompt instructions. Where should the check live?",
+"options":[
+{"t":"In the tool's server code, which queries the approval system for a current approval before it rotates anything","ok":true,"why":"Every agent passes through the server, so one check covers all four and cannot be forgotten by a new client."},
+{"t":"In a shared system prompt paragraph that every team copies into its own agent","ok":false,"why":"Copies drift, and a prompt instruction can still be skipped by the model in any of the four agents."},
+{"t":"In the tool description, stating that rotation needs owner approval","ok":false,"why":"Descriptions guide selection and use, but they do not verify that an approval actually exists."},
+{"t":"In a check that each team adds to its own agent code before the tool is called","ok":false,"why":"This is deterministic where implemented, but four copies can diverge and a fifth client may omit it."}
+],
+"takeaway":"Put shared business preconditions in the tool itself, where all callers pass through.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":4,"angle":"Gate denial message must say what to do","difficulty":"medium",
+"stem":"A new gate requires a passing test run before the agent may call open_pull_request. The gate works, but sessions now burn turns and end without a pull request. What should you change?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"open_pull_request -> error: \"denied\"\nopen_pull_request -> error: \"denied\"\nGrep \"denied\"\nopen_pull_request -> error: \"denied\"\nresult: error_max_turns"},
+"options":[
+{"t":"Raise the turn limit so the agent has more attempts to find a way past the gate","ok":false,"why":"More turns repeat the same blind retries, since the agent still does not know what is missing."},
+{"t":"Return a reason saying tests must pass first, and to run them","ok":true,"why":"An actionable denial lets the agent satisfy the prerequisite on its next step instead of guessing."},
+{"t":"Let the gate pass after three denials so a session cannot get stuck","ok":false,"why":"This defeats the guarantee, since untested code would reach a pull request by retrying."},
+{"t":"Remove the gate and ask the agent in its prompt to run tests before opening one","ok":false,"why":"The gate is doing its job. The trace shows a feedback problem, not a need for weaker enforcement."}
+],
+"takeaway":"When a gate blocks a call, tell the model why and what step unblocks it.","source":"https://code.claude.com/docs/en/agent-sdk/hooks"},
+
+{"objective":"1.4","scenario":4,"angle":"End-of-task handoff states what was not verified","difficulty":"medium",
+"stem":"Engineers review changes the agent makes overnight. It reports \"Task complete\" with a list of edited files. A reviewer merged one change assuming it was tested, but the agent could not run the integration tests in its sandbox. What should the handoff require?",
+"options":[
+{"t":"The complete session transcript so that reviewers can read each command and its output","ok":false,"why":"The information may be buried in there, but reviewers are unlikely to notice a missing test run."},
+{"t":"A confidence score from 1 to 10 for how sure the agent is","ok":false,"why":"A self-rated score does not say which checks ran, and it is often poorly calibrated."},
+{"t":"What was verified, what was not and why, and open risks","ok":true,"why":"The reviewer sees at once that integration tests did not run and can run them before merging."},
+{"t":"A longer description of each edited file and the reasoning behind its changes","ok":false,"why":"Explaining edits helps review, but it still leaves the testing status unstated."}
+],
+"takeaway":"A handoff to a reviewer should separate verified results from unverified claims.","source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"1.4","scenario":5,"angle":"Structured verdict lets pipeline decide the merge","difficulty":"hard",
+"stem":"Your merge step searches Claude's review text for the word \"blocking\". A pull request with a serious bug merged because the review said \"this must be fixed before release\", and another was held for saying \"nothing blocking here\". Which TWO changes fix the handoff? (Select TWO.)",
+"exhibit":{"title":"Current step","lang":"bash","code":"claude -p \"Review this diff\" > review.txt\nif grep -qi \"blocking\" review.txt; then\n  exit 1\nfi"},
+"options":[
+{"t":"Request JSON output against a schema that has a severity field per finding","ok":true,"why":"With --output-format json and --json-schema, the pipeline receives defined fields instead of free prose to guess about."},
+{"t":"Make the merge step fail on a defined severity value, and on missing or invalid output","ok":true,"why":"Code decides from the field, and failing closed stops a broken or empty review from silently merging."},
+{"t":"Add more phrases such as \"must be fixed\" to the pattern that the merge step searches","ok":false,"why":"Prose has endless wordings and negations, so a longer list will keep misclassifying reviews."},
+{"t":"Ask Claude to write the word \"blocking\" only when a finding should stop the merge","ok":false,"why":"This depends on the model keeping a word out of normal sentences, which text matching cannot verify."},
+{"t":"Ask Claude to merge or reject the pull request itself once its review is finished","ok":false,"why":"This removes the deterministic step and gives the model an action the pipeline should control."}
+],
+"takeaway":"Hand model judgments to automation as structured fields, and fail closed when they are absent.","source":"https://code.claude.com/docs/en/headless"},
+
+{"objective":"1.4","scenario":5,"angle":"Only executed and passing tests get posted","difficulty":"easy",
+"stem":"Claude generates unit tests for each pull request and posts them as suggestions. Developers complain that many do not compile or fail on the unchanged code. The pipeline can run the test suite. What should you add?",
+"options":[
+{"t":"A step that runs the new tests, posts passing ones, and returns failures","ok":true,"why":"Execution is an objective check between generation and posting, so broken tests never reach developers."},
+{"t":"A prompt line asking Claude to confirm that each test compiles before it includes that test","ok":false,"why":"Claude cannot confirm compilation by reading alone, so broken tests would still be declared fine."},
+{"t":"A second Claude review of the generated tests that looks for likely compile errors","ok":false,"why":"A model can miss errors that the compiler finds for certain, and the tool to check is available."},
+{"t":"A label warning that each suggested test has not been run","ok":false,"why":"A warning shifts the work to developers and does not reduce the number of broken suggestions."}
+],
+"takeaway":"Verify generated artifacts by running them before handing them to people.","source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"1.4","scenario":6,"angle":"Review-queue record carries evidence and failure reason","difficulty":"medium",
+"stem":"Documents that fail validation go to a human review queue. Each queue entry holds only a document ID and \"validation failed\". Reviewers reread entire 40-page contracts to find the problem, and the backlog is growing. What should the entry include?",
+"options":[
+{"t":"The failed field, its value, the broken rule and the source passage","ok":true,"why":"Reviewers can jump straight to the evidence and fix the specific field without rereading the whole contract."},
+{"t":"The complete set of extracted fields, including every one that passed its checks","ok":false,"why":"A full record without flags still leaves the reviewer to work out which value is wrong and why."},
+{"t":"The raw model response and the full JSON schema used for the extraction request","ok":false,"why":"These are debugging material for engineers. They do not point reviewers to the place in the contract."},
+{"t":"A priority number based on contract value for ordering","ok":false,"why":"Ordering the queue may help, but each review would still take as long as before."}
+],
+"takeaway":"Send reviewers the specific failure and its evidence, not just a document ID.","source":"Exam guide"}
+]

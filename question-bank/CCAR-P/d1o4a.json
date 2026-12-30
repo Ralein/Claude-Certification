@@ -1,0 +1,105 @@
+[
+{"objective":"1.4","angle":"Subagent brief omits constraints the orchestrator already knows","difficulty":"easy",
+"stem":"A law firm's orchestrator learns from the user that only German contract law applies. It then delegates clause review to a subagent, which returns analysis citing English case law. The delegation is shown. What is the correct fix?",
+"exhibit":{"title":"Delegation from the orchestrator","lang":"text","code":"user -> orchestrator:\n  \"Review this supply contract. German law only.\"\norchestrator -> clause-reviewer (prompt):\n  \"Review clauses 8-14 for risk. File: supply.pdf\"\nclause-reviewer -> orchestrator:\n  \"Clause 9 is risky under English case law...\""},
+"options":[
+{"t":"Have the orchestrator put the governing law and other constraints into each delegation prompt","ok":true,"why":"The subagent starts fresh and sees only its own prompts, so a constraint the orchestrator holds must be passed on explicitly."},
+{"t":"Move the clause reviewer to a more capable model so that it can infer which jurisdiction applies","ok":false,"why":"No model can infer a fact it was never given. The user's limit to German law is absent from the subagent's context."},
+{"t":"Add a second subagent that checks each finding and removes any citation from outside Germany","ok":false,"why":"This filters the symptom after the fact and adds cost, while the reviewer keeps reasoning under the wrong law."},
+{"t":"Raise the reviewer's effort level so that it reads the contract more carefully before answering","ok":false,"why":"More careful reading of clauses 8 to 14 does not reveal a restriction that the user stated only to the orchestrator."}
+],
+"takeaway":"A subagent knows only what its definition and delegation prompt tell it, so pass every binding constraint down.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Return contract must distinguish failed search from empty result","difficulty":"medium",
+"stem":"A compliance orchestrator sends subagents to search four sanctions lists. One list's API was down, and its subagent replied \"No matches found.\" The report cleared the customer. The team requires that a failed check is never read as a pass. Which design change meets this?",
+"options":[
+{"t":"Require each subagent to return a status field that separates completed, failed and partial checks","ok":true,"why":"An explicit status lets the orchestrator treat an unreachable list as unchecked and block clearance, which free text could not convey."},
+{"t":"Tell the orchestrator to delegate the same search twice and compare the two answers before clearing","ok":false,"why":"Both subagents would hit the same outage and could agree on \"No matches found\", which only makes the false pass look stronger."},
+{"t":"Add retry with exponential backoff inside each subagent's search tool so that short outages recover","ok":false,"why":"Retries reduce how often calls fail, but after the last attempt the failure can still be reported as an empty result."},
+{"t":"Log every subagent's tool calls to a central store so that auditors can review failures each week","ok":false,"why":"A weekly audit finds the outage after the customer has already been cleared. The orchestrator itself still cannot tell."}
+],
+"takeaway":"Make subagent results say whether the work ran, not only what it found.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Overlapping scopes cause duplicated research and missed areas","difficulty":"easy",
+"stem":"A market research orchestrator starts three subagents with the prompts \"research the competitor,\" \"investigate the competitor\" and \"analyze the competitor.\" Traces show all three read the same press releases, and none covers pricing or hiring. What should the architect change first?",
+"options":[
+{"t":"Give each subagent a distinct scope with named sources and state what is out of bounds","ok":true,"why":"The prompts are near synonyms, so the agents converge. Explicit, non-overlapping ownership removes duplication and assigns the missing areas."},
+{"t":"Increase the number of subagents to six so that more of the available material gets read","ok":false,"why":"Six vague prompts would mostly repeat the same popular sources at higher cost, with no one made responsible for pricing."},
+{"t":"Have the synthesis step remove duplicate findings before it writes the final research report","ok":false,"why":"Deduplication tidies the output but the tokens are already spent, and it cannot create the pricing analysis nobody did."},
+{"t":"Run the three subagents one after another so that each can avoid what the previous one read","ok":false,"why":"This adds latency and requires passing reading lists along. The cause is that the orchestrator never divided the work."}
+],
+"takeaway":"The orchestrator must define boundaries between subagents, or they will draw the same ones.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Dependent steps wrongly run as parallel subagents","difficulty":"medium",
+"stem":"An insurer's proposed design runs the steps below as four parallel subagents to cut claim handling time. The architect must say where this decomposition fails. Which assessment is correct?",
+"exhibit":{"title":"Proposed parallel fan-out","lang":"yaml","code":"subagents:\n  - extract:  read claim form -> policy number, loss date\n  - coverage: look up policy -> is loss date covered?\n  - estimate: price the loss under the covered sections\n  - letter:   draft decision with coverage and amount\nrun: all four in parallel\nmerge: orchestrator joins the outputs"},
+"options":[
+{"t":"Each step needs the previous step's output, so the task boundaries cannot run concurrently","ok":true,"why":"Coverage needs the extracted date, pricing needs the covered sections, and the letter needs both. Parallel agents would have to guess."},
+{"t":"The merge step will fail because four outputs are too large for one orchestrator context","ok":false,"why":"Nothing suggests these short claim outputs are large. The structural problem is that later agents lack their inputs."},
+{"t":"Parallel subagents cannot call lookup tools, so the coverage step would have no policy data","ok":false,"why":"Subagents can use tools while running concurrently. The coverage agent's problem is that it lacks the policy number."},
+{"t":"The design is sound if each subagent is told to wait until the other agents have finished","ok":false,"why":"Concurrent subagents have isolated contexts and do not receive each other's results, so an instruction to wait supplies nothing."}
+],
+"takeaway":"Parallelize only branches whose inputs exist before the fan-out.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Synthesis loses source provenance needed for review","difficulty":"medium",
+"stem":"A pharma team's orchestrator merges summaries from five literature subagents. Reviewers reject the report because they cannot trace a dosage claim to any paper, and two subagents read papers with different patient groups. Which change to the decomposition fixes this?",
+"options":[
+{"t":"Require subagents to return each claim with its source and study context, and keep both in synthesis","ok":true,"why":"Traceability has to be captured where the reading happens. Carrying source and patient group forward lets reviewers verify and compare claims."},
+{"t":"Ask the orchestrator to add a citation to each claim after it has written the combined summary","ok":false,"why":"The orchestrator saw only summaries, so it cannot know which paper supported a claim and may attach a wrong one."},
+{"t":"Pass every full paper back to the orchestrator so that it can read the original text itself","ok":false,"why":"This defeats context isolation and may not fit, when the subagents could simply return the reference with each claim."},
+{"t":"Store each subagent's transcript so that reviewers can search it when a claim looks doubtful","ok":false,"why":"Transcripts help debugging, but reviewers need each claim in the report linked to its paper, not hours of searching."}
+],
+"takeaway":"Provenance lost at the subagent boundary cannot be rebuilt at synthesis.",
+"source":"Exam guide"},
+{"objective":"1.4","angle":"Checkpoint intermediate outputs so recovery skips finished stages","difficulty":"medium",
+"stem":"A nightly pipeline has an orchestrator that runs ingestion, a 40-minute enrichment fan-out, and publishing. When publishing fails, the job restarts from the beginning and misses its morning deadline. The requirement is to recover within 15 minutes. What should change?",
+"options":[
+{"t":"Persist each stage's validated output and let a restart resume from the last completed stage","ok":true,"why":"Publishing then reruns against saved enrichment results, so recovery takes minutes instead of repeating the 40-minute fan-out."},
+{"t":"Add more enrichment subagents in parallel so that a full rerun finishes much sooner than now","ok":false,"why":"A faster fan-out still repeats work that had succeeded, and there is no evidence it can fall under 15 minutes."},
+{"t":"Tell the orchestrator in its system prompt to skip any stage that it remembers having completed","ok":false,"why":"A restarted process has no memory of the earlier run. Completion state has to be stored outside the model's context."},
+{"t":"Wrap the publishing call in more retries so that the job hardly ever needs to restart again","ok":false,"why":"Retries help with brief errors, but any longer publishing failure still sends the job back to the start."}
+],
+"takeaway":"Put durable checkpoints at stage boundaries so failures cost only the failed stage.",
+"source":"https://code.claude.com/docs/en/agent-sdk/hosting"},
+{"objective":"1.4","angle":"Trace parent and subagent links to attribute wrong figures","difficulty":"hard",
+"stem":"A finance assistant's report contained a wrong revenue figure. Six subagents had run, but the application logs only the user request and the final answer. The team must be able to name which step introduced any bad value. Which instrumentation meets this with least waste?",
+"options":[
+{"t":"Record each delegation, tool call and return with agent identifiers linked to the parent call","ok":true,"why":"Linked records show what each subagent received, fetched and returned, so a bad value can be followed to the step that introduced it."},
+{"t":"Ask the orchestrator to end each report with a note on which subagent supplied which number","ok":false,"why":"A model-written note can be wrong and says nothing about the tool result or inputs behind the figure."},
+{"t":"Save the final answer together with the full system prompts of all six subagent definitions","ok":false,"why":"Definitions show how agents were configured, not what happened in this run or where the number came from."},
+{"t":"Track token counts and latency per subagent and alert when either one leaves its normal range","ok":false,"why":"These are useful health signals, but a wrong figure can come from a run with normal size and duration."}
+],
+"takeaway":"Observability in multi-agent systems means linked traces of every handoff, not only inputs and final outputs.",
+"source":"https://code.claude.com/docs/en/agent-sdk/observability"},
+{"objective":"1.4","angle":"Split by context boundary, not by job-title roles","difficulty":"hard",
+"stem":"A software team splits each small feature across planner, coder and tester subagents. Each handoff passes a short summary. Bugs often arise because the coder misses why the planner rejected an approach, and the tester checks the wrong behavior. What should the architect recommend?",
+"options":[
+{"t":"Let one agent carry the feature through, delegating only self-contained side tasks to others","ok":true,"why":"The three roles share the same context, so handoffs lose what matters. Side work such as a broad code search isolates cleanly."},
+{"t":"Make the summaries at each handoff much longer and include the planner's full reasoning","ok":false,"why":"Longer summaries reduce loss but spend tokens rebuilding one shared context three times, and omissions can still occur."},
+{"t":"Add an architect subagent above the three to reconcile misunderstandings between the roles","ok":false,"why":"Another layer adds one more handoff and cannot see context that the summaries already dropped."},
+{"t":"Run the three roles in parallel so that each forms an independent view of the feature","ok":false,"why":"Independent views widen the mismatch, since coding and testing depend directly on the planning decisions."}
+],
+"takeaway":"Decompose where context separates cleanly, not where an org chart would draw roles.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Fixed known sequence belongs in code, not LLM orchestration","difficulty":"easy",
+"stem":"A logistics firm processes every shipment document with the same steps: classify, extract, validate against rules, post to the system. An LLM orchestrator chooses which subagent to call next, and audits found it sometimes skipped validation. What is the best change?",
+"options":[
+{"t":"Drive the fixed sequence from application code and call the model only inside each step","ok":true,"why":"The path never varies, so code can guarantee that validation runs. Model judgment is still used where the content needs it."},
+{"t":"State in the orchestrator prompt, with strong emphasis, that validation must never be skipped","ok":false,"why":"Emphasis lowers the rate of skipping but cannot guarantee a step that audits require on every document."},
+{"t":"Add an auditing subagent that reviews each run and reruns validation whenever it was missed","ok":false,"why":"This adds a second model-driven step that can also miss cases, to patch a choice that need not exist."},
+{"t":"Upgrade the orchestrator to a more capable tier so that it follows the step order reliably","ok":false,"why":"A stronger model is more consistent but still not guaranteed, and it costs more to decide something already known."}
+],
+"takeaway":"If the control flow is known in advance, encode it rather than asking a model to rediscover it.",
+"source":"Exam guide"},
+{"objective":"1.4","angle":"Parallel writing subagents need isolation and merge handling","difficulty":"hard",
+"stem":"A platform team runs three coding subagents at once on one repository checkout. Test runs fail in confusing ways, and one agent's edits to a shared config file disappear. The tasks are mostly independent. Which two changes address the failure? (Select TWO.)",
+"options":[
+{"t":"Run each writing subagent in its own git worktree so that edits and tests stay separate","ok":true,"why":"Separate working copies stop one agent's half-finished edits from breaking another's test run or overwriting its files."},
+{"t":"Add an integration step that merges the branches, resolves conflicts and reruns the tests","ok":true,"why":"Isolation moves the collision to merge time, so the design needs an explicit step that combines the work and verifies it."},
+{"t":"Give each subagent a larger context window so that it can track what the others changed","ok":false,"why":"A subagent does not see another's actions however large its window is, so it cannot track their edits."},
+{"t":"Prompt every subagent to re-read a file before editing it and to avoid breaking the tests","ok":false,"why":"A file can still change between the read and the write, and tests run against a shared half-edited tree."},
+{"t":"Have each subagent return the whole text of every changed file for the orchestrator to write","ok":false,"why":"This floods the orchestrator and whole-file writes of the shared config would still overwrite each other."}
+],
+"takeaway":"Concurrent writers need isolated workspaces plus a deliberate integration step.",
+"source":"https://code.claude.com/docs/en/sub-agents"}
+]

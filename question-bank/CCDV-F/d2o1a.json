@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "2.1",
+  "angle": "API is stateless so prior turns must be resent",
+  "difficulty": "easy",
+  "stem": "A travel company's chat backend sends each new user message to the Messages API as a one-item messages array, with the same system prompt. Users complain that when they ask \"Can you make that one cheaper?\", Claude does not know which hotel they mean. What should the developer change?",
+  "options": [
+   {
+    "t": "Send the earlier user and assistant turns in the messages array along with each new message",
+    "ok": true,
+    "why": "The API keeps no conversation state, so Claude only knows the hotel if the earlier turns are included in this request."
+   },
+   {
+    "t": "Add a system prompt line asking Claude to remember every hotel it has recommended to the user",
+    "ok": false,
+    "why": "An instruction cannot recover text that was never sent. The next request still contains none of the earlier recommendation."
+   },
+   {
+    "t": "Send the message ID of the previous response so that the API can reload the stored conversation",
+    "ok": false,
+    "why": "A Messages API request does not reload history from an earlier message ID. The application must supply the turns itself."
+   },
+   {
+    "t": "Enable prompt caching on the system prompt so that earlier turns stay available between requests",
+    "ok": false,
+    "why": "Caching reuses the processing of a prefix that is sent again. It does not add earlier turns to a request that omits them."
+   }
+  ],
+  "takeaway": "The Messages API is stateless: your application sends the history on every call.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/overview"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Every tool_use block needs a matching tool_result",
+  "difficulty": "medium",
+  "stem": "An agent for a logistics firm works when Claude requests one tool, but the next API call fails with a 400 error whenever Claude requests two tools in one turn. The loop code is shown. What is the correct fix?",
+  "exhibit": {
+   "title": "Tool loop excerpt",
+   "lang": "python",
+   "code": "messages.append({\"role\": \"assistant\",\n                 \"content\": response.content})\nblock = next(b for b in response.content\n             if b.type == \"tool_use\")\noutput = run_tool(block.name, block.input)\nmessages.append({\"role\": \"user\", \"content\": [{\n    \"type\": \"tool_result\",\n    \"tool_use_id\": block.id,\n    \"content\": output}]})"
+  },
+  "options": [
+   {
+    "t": "Collect a tool_result for every tool_use block, then append them all in one user message",
+    "ok": true,
+    "why": "The code handles only the first call. Every tool_use block needs its own result in the message that follows the assistant turn."
+   },
+   {
+    "t": "Send this user message first, then the results for any other calls in later user messages",
+    "ok": false,
+    "why": "Results for a turn belong together in the message right after it. Deferring some leaves calls unanswered when the next request is made."
+   },
+   {
+    "t": "Set disable_parallel_tool_use so that Claude requests at most one tool in each of its turns",
+    "ok": false,
+    "why": "This avoids the failing path at the cost of extra round trips. The loop still cannot handle a turn with several calls."
+   },
+   {
+    "t": "Join the outputs into one tool_result block that carries the first tool_use ID of the turn",
+    "ok": false,
+    "why": "Each tool_use block needs its own result with its own ID, so the second call would be left unanswered."
+   }
+  ],
+  "takeaway": "Return a tool_result for every tool_use block of a turn, together in one user message.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Truncated tool_use block at max_tokens needs a retry",
+  "difficulty": "medium",
+  "stem": "A reporting service gives Claude a non-strict tool that saves a full report as one large string argument. For long reports, the response has stop_reason \"max_tokens\" and its last content block is an incomplete tool_use. The service currently tries to execute it and fails. What should the service do?",
+  "options": [
+   {
+    "t": "Discard the incomplete call and retry the request with a higher max_tokens value",
+    "ok": true,
+    "why": "The output limit cut off the tool input. Only a request with more output room can produce the complete call."
+   },
+   {
+    "t": "Send back a tool_result with is_error true that asks Claude to finish the arguments",
+    "ok": false,
+    "why": "The cut-off call is not a usable tool call to answer, and Claude cannot append text to arguments it already emitted."
+   },
+   {
+    "t": "Repair the partial JSON by closing its open quotes and braces, then execute the call",
+    "ok": false,
+    "why": "The repaired input would parse but hold a truncated report, silently saving incomplete data."
+   },
+   {
+    "t": "Send the assistant content back unchanged so that Claude resumes the same tool call",
+    "ok": false,
+    "why": "Continuing by resending content is the handling for pause_turn. It does not complete a client tool call cut off by max_tokens."
+   }
+  ],
+  "takeaway": "If max_tokens cuts off a tool_use block, retry with a higher limit instead of running or patching it.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "pause_turn from server tool loop requires continuation",
+  "difficulty": "medium",
+  "stem": "A market research app uses the web search server tool. On broad questions, some responses end with stop_reason \"pause_turn\" and only a partial answer, which the app shows to the user as final. What should the app do when it receives this stop reason?",
+  "options": [
+   {
+    "t": "Append the assistant content to the messages and send the request again so Claude continues",
+    "ok": true,
+    "why": "pause_turn means the server-side tool loop hit its iteration limit. Returning the assistant content lets Claude carry on."
+   },
+   {
+    "t": "Run the pending search in the application and return the results in a tool_result block",
+    "ok": false,
+    "why": "Web search is executed by Anthropic's servers, so the application has no search of its own to run here."
+   },
+   {
+    "t": "Raise max_tokens and resend the original question so the answer fits within one response",
+    "ok": false,
+    "why": "The stop came from the tool loop limit, not from the output limit, and resending the question throws away the work."
+   },
+   {
+    "t": "Retry the original request with exponential backoff, treating the pause as a server fault",
+    "ok": false,
+    "why": "pause_turn arrives in a successful response. It is not an error, and a fresh retry would restart the research."
+   }
+  ],
+  "takeaway": "On pause_turn, send the assistant content back to let the server tool loop continue.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Accumulate streamed tool input before parsing the JSON",
+  "difficulty": "medium",
+  "stem": "A developer adds streaming to an assistant that books meeting rooms. Non-streaming calls worked, but after the change the handler below raises a JSON parse error as soon as Claude starts a tool call, before any room is booked. What is the defect?",
+  "exhibit": {
+   "title": "Stream handler",
+   "lang": "python",
+   "code": "for event in stream:\n    if event.type == \"content_block_start\":\n        block = event.content_block\n    elif event.type == \"content_block_delta\":\n        if event.delta.type == \"input_json_delta\":\n            args = json.loads(event.delta.partial_json)\n            book_room(**args)"
+  },
+  "options": [
+   {
+    "t": "Each delta holds only a fragment, so join the fragments and parse at content_block_stop",
+    "ok": true,
+    "why": "input_json_delta carries partial JSON strings. The input is complete only once that content block has stopped."
+   },
+   {
+    "t": "The tool input arrives complete in content_block_start, so parse it from that event",
+    "ok": false,
+    "why": "At content_block_start the input is not yet filled in. It is streamed through the deltas that follow."
+   },
+   {
+    "t": "Tool input is sent in message_delta, so read and parse the arguments from that event",
+    "ok": false,
+    "why": "message_delta reports message-level changes such as the stop reason and usage, not the tool arguments."
+   },
+   {
+    "t": "Streaming cannot carry tool calls, so send requests that define tools without streaming",
+    "ok": false,
+    "why": "Tool calls do stream, as tool_use blocks with JSON deltas. The handler simply parses them too early."
+   }
+  ],
+  "takeaway": "Buffer input_json_delta fragments and parse the tool input when its content block stops.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Choosing which workloads belong on the Batches API",
+  "difficulty": "easy",
+  "stem": "An insurer wants to lower API spend using the Message Batches API, but the product owner insists that no user-facing response may get slower. The developer is reviewing current workloads. Which two workloads should the developer move to batches? (Select TWO.)",
+  "options": [
+   {
+    "t": "Nightly tagging of the day's claim notes, which analysts read the next afternoon",
+    "ok": true,
+    "why": "No one is waiting and results are needed many hours later, which fits asynchronous processing at a discount."
+   },
+   {
+    "t": "A weekly regression evaluation that runs several thousand prompts before a release review",
+    "ok": true,
+    "why": "The requests are independent and not interactive, so they can wait for batch completion and cost half as much."
+   },
+   {
+    "t": "The chat assistant that answers policyholders while they are waiting on the website",
+    "ok": false,
+    "why": "Batches carry no latency guarantee and do not stream, so a waiting policyholder would see a slower response."
+   },
+   {
+    "t": "A phone agent helper that suggests replies to staff during a live customer call",
+    "ok": false,
+    "why": "Suggestions are useful only during the call, while a batch may take far longer than that to finish."
+   },
+   {
+    "t": "A fraud check that must approve or hold each payment within a few seconds",
+    "ok": false,
+    "why": "A decision deadline of seconds cannot be met by a service that may take up to 24 hours."
+   }
+  ],
+  "takeaway": "Batch independent work that can wait; keep anything with a person or deadline waiting on realtime calls.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Match batch results by custom_id, not by order",
+  "difficulty": "easy",
+  "stem": "A support team summarizes 5,000 tickets with one message batch. Every request succeeds, but many summaries are saved against the wrong ticket. The code writes the nth line of the results file to the nth ticket it submitted. What should the developer change?",
+  "options": [
+   {
+    "t": "Set each request's custom_id to its ticket ID and match every result by that field",
+    "ok": true,
+    "why": "Batch results may come back in any order, so custom_id is the reliable link between a result and its request."
+   },
+   {
+    "t": "Split the work into many small batches so that each one returns results in the order sent",
+    "ok": false,
+    "why": "Small batches do not come with an ordering guarantee either, so the mismatch can still happen inside each one."
+   },
+   {
+    "t": "Sort the results by their message IDs before writing them back to the ticket list",
+    "ok": false,
+    "why": "Message IDs identify responses and do not encode the position of the request in the submitted list."
+   },
+   {
+    "t": "Ask Claude in every prompt to begin its summary with the position of the ticket",
+    "ok": false,
+    "why": "This relies on model output for bookkeeping that the API already provides exactly through a request field."
+   }
+  ],
+  "takeaway": "Batch results are unordered; always join them to requests by custom_id.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Citations cannot be combined with JSON output format",
+  "difficulty": "hard",
+  "stem": "A legal tech app already gets cited answers from uploaded contracts. A developer adds output_config.format with a JSON schema to the same request so the UI can read fields reliably, and every call now returns a 400 error. The schema passes validation on its own. What is the cause and fix?",
+  "options": [
+   {
+    "t": "Citations conflict with JSON output format, so split citing and structuring into separate steps",
+    "ok": true,
+    "why": "Citation blocks interleave with text, which a strict JSON constraint cannot allow. The API rejects enabling both in one request."
+   },
+   {
+    "t": "Documents cannot accompany JSON output, so paste each contract into the system prompt as text",
+    "ok": false,
+    "why": "The conflict is with citations, not with documents. Pasting text would also lose the citation behavior the app relies on."
+   },
+   {
+    "t": "JSON output requires forced tool use, so add tool_choice of type any to the failing request",
+    "ok": false,
+    "why": "output_config.format returns JSON in a text block and needs no tool. Forcing a tool does not remove the citation conflict."
+   },
+   {
+    "t": "The schema needs a citations array property so that cited passages have somewhere to go",
+    "ok": false,
+    "why": "Adding a schema field does not change how citation blocks are produced, so the two features still conflict."
+   }
+  ],
+  "takeaway": "Citations and output_config.format cannot be used in the same request.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Stricter image dimension limit beyond twenty images",
+  "difficulty": "hard",
+  "stem": "A property inspection app sends photos of 4000 by 3000 pixels in one Messages request. Requests with 12 photos succeed. Requests with 25 photos fail with invalid_request_error mentioning \"many-image requests\", although the total request size is well within limits. What is the most direct fix?",
+  "options": [
+   {
+    "t": "Resize each photo so neither side exceeds 3,000 pixels before adding it to the request",
+    "ok": true,
+    "why": "Above 20 images a stricter per-image dimension limit applies to every image, and resizing to this bound stays under it."
+   },
+   {
+    "t": "Compress each photo as a lower quality JPEG so that the encoded files become smaller",
+    "ok": false,
+    "why": "The error is about pixel dimensions in a many-image request. Compression shrinks bytes but leaves width and height unchanged."
+   },
+   {
+    "t": "Upload each photo with the Files API and reference the returned file_id in the request",
+    "ok": false,
+    "why": "A file reference reduces payload size, but the referenced image keeps its dimensions and still counts toward the threshold."
+   },
+   {
+    "t": "Raise max_tokens so that the response has room to describe all of the submitted photos",
+    "ok": false,
+    "why": "max_tokens limits output length. The request is rejected on input validation before any output is generated."
+   }
+  ],
+  "takeaway": "More than 20 images in a request triggers a stricter per-image pixel limit, so resize before sending.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "objective": "2.1",
+  "angle": "Thinking blocks must be returned unchanged in tool loops",
+  "difficulty": "hard",
+  "stem": "An agent uses adaptive thinking with a database tool. To save tokens, a developer now keeps only the tool_use blocks when storing each assistant turn before sending tool results. Requests containing tool results have started failing. What should the developer do?",
+  "options": [
+   {
+    "t": "Store and resend the whole assistant content, including thinking blocks, without edits",
+    "ok": true,
+    "why": "Thinking blocks are required when returning tool results, and they must go back exactly as Claude produced them."
+   },
+   {
+    "t": "Replace each thinking block with a short text block that summarizes Claude's reasoning",
+    "ok": false,
+    "why": "A rewritten summary is not the original block. The turn would still be altered and the required thinking would be missing."
+   },
+   {
+    "t": "Move the thinking blocks into the next user message, ahead of the tool_result blocks",
+    "ok": false,
+    "why": "Thinking blocks belong to the assistant turn that produced them. Moving them leaves that turn altered and misplaces model output."
+   },
+   {
+    "t": "Move the reasoning into the system prompt so that Claude can still read it next turn",
+    "ok": false,
+    "why": "This does not restore the blocks to their assistant turn, and changing the system prompt also breaks the cached prefix."
+   }
+  ],
+  "takeaway": "In a tool loop, pass the assistant's thinking blocks back complete and unmodified.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ }
+]

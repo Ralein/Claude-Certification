@@ -1,0 +1,327 @@
+[
+{
+"objective": "1.3",
+"scenario": 1,
+"angle": "delegation prompt must carry facts the subagent lacks",
+"difficulty": "easy",
+"stem": "After verifying the customer and looking up the order, your agent delegates a disputed charge to a custom billing-analysis subagent. The Task prompt reads: \"Investigate the billing problem we just discussed and recommend a fix.\" The subagent replies by asking which customer and which charge. What is the best fix?",
+"options": [
+{
+"t": "Write the customer ID, order details, disputed charge and customer's claim into the Task prompt",
+"ok": true,
+"why": "A non-fork subagent does not see the coordinator's conversation, so the facts it needs must travel in the prompt."
+},
+{
+"t": "Add a line to the subagent's system prompt telling it to read the parent conversation before it starts",
+"ok": false,
+"why": "An instruction cannot grant access. The parent's history is simply not in this subagent's context window."
+},
+{
+"t": "Give the subagent the get_customer and lookup_order tools so that it can find the disputed charge itself",
+"ok": false,
+"why": "It still does not know which customer or charge to search for, and it would repeat verification already done."
+},
+{
+"t": "Raise the subagent's maximum turns so it has more room to work out which charge was meant",
+"ok": false,
+"why": "More turns do not supply missing information. The subagent would only spend longer guessing or asking."
+}
+],
+"takeaway": "A subagent knows what you put in its prompt, not what the coordinator has seen.",
+"source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective": "1.3",
+"scenario": 1,
+"angle": "spawning tool removed from coordinator's available built-ins",
+"difficulty": "medium",
+"stem": "You defined a refund-policy subagent with a clear description, but the coordinator never delegates. It answers policy questions itself, even when the user asks for that subagent by name. The session's startup message lists its available tools. What should you change?",
+"exhibit": {
+"title": "Coordinator setup and startup message",
+"lang": "text",
+"code": "options:\n  tools         = [\"Read\"]\n  allowed_tools = [\"Read\",\n    \"mcp__support__get_customer\",\n    \"mcp__support__lookup_order\"]\n  agents        = {\"refund-policy\": ...}\n\ninit tools: Read,\n  mcp__support__get_customer,\n  mcp__support__lookup_order"
+},
+"options": [
+{
+"t": "Add \"Task\" to the coordinator's tools and allowed_tools lists",
+"ok": true,
+"why": "The tools option removed the spawning tool, so the coordinator cannot call it. Current releases name it Agent, with Task as an alias."
+},
+{
+"t": "Add \"Task\" to the refund-policy subagent's own list of tools",
+"ok": false,
+"why": "A subagent's list controls what it may use once running. It does not give the coordinator a way to start it."
+},
+{
+"t": "Rewrite the subagent's description to list the policy questions",
+"ok": false,
+"why": "Even a request by name fails, and the startup list has no spawning tool, so selection wording is not the cause."
+},
+{
+"t": "Tell the coordinator in its system prompt to delegate policy questions",
+"ok": false,
+"why": "An instruction cannot create a tool that is missing from the coordinator's context, so delegation stays impossible."
+}
+],
+"takeaway": "A coordinator can delegate only if the spawning tool (Task, now Agent) is available and allowed.",
+"source": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
+},
+{
+"objective": "1.3",
+"scenario": 2,
+"angle": "fork from shared analysis to compare two designs",
+"difficulty": "medium",
+"stem": "Claude Code has spent a long session analyzing your payment module. You now want to develop two competing refactoring designs, one event-driven and one layered. Each should build on that full analysis, and neither should be influenced by the other. What is the best approach?",
+"options": [
+{
+"t": "Fork the analysis session twice and develop one design in each forked branch",
+"ok": true,
+"why": "Each fork starts with a copy of the analysis, and the two branches then grow independently while the original stays unchanged."
+},
+{
+"t": "Ask for both designs one after the other in the current session, then compare the two",
+"ok": false,
+"why": "The second design is written with the first one in context, so it is likely to be anchored by it."
+},
+{
+"t": "Start two new sessions and ask each one to design its refactor from the module's source",
+"ok": false,
+"why": "The designs stay independent, but both sessions must redo the long analysis and may understand the module differently."
+},
+{
+"t": "Define two fresh custom subagents and send each a one-line task naming its design style",
+"ok": false,
+"why": "A custom subagent does not inherit the analysis, and a one-line prompt passes almost none of it along."
+}
+],
+"takeaway": "Use forked sessions to explore different directions from one shared baseline.",
+"source": "https://code.claude.com/docs/en/agent-sdk/sessions"
+},
+{
+"objective": "1.3",
+"scenario": 3,
+"angle": "structured claim-source records preserve attribution downstream",
+"difficulty": "medium",
+"stem": "Reports from your system contain accurate statements, but many have no citation or cite the wrong page. The search and document subagents each return a flowing prose summary with a source list at the end. The coordinator pastes these summaries into the synthesis subagent's prompt. What change addresses the cause?",
+"options": [
+{
+"t": "Have subagents return records pairing each claim with its URL or document and page, and pass those on intact",
+"ok": true,
+"why": "Attribution is lost when claims and sources are separated. Structured records keep the link through every handoff."
+},
+{
+"t": "Instruct the synthesis subagent to cite a source for every statement and to take care matching them",
+"ok": false,
+"why": "With one source list per summary, the synthesis subagent cannot know which source supports which claim, so it would guess."
+},
+{
+"t": "Give the report subagent web search so it can find a supporting page for each statement afterward",
+"ok": false,
+"why": "A page found later may not be where the claim came from, and this repeats research the system already did."
+},
+{
+"t": "Pass the synthesis subagent the full raw pages and documents instead of the summaries of them",
+"ok": false,
+"why": "This floods its context and still leaves it to reconstruct which passage produced each finding."
+}
+],
+"takeaway": "Keep each claim attached to its source metadata as structured data across agents.",
+"source": "Exam guide"
+},
+{
+"objective": "1.3",
+"scenario": 3,
+"angle": "emit several Task calls in one response",
+"difficulty": "easy",
+"stem": "The coordinator must research three subtopics that do not depend on each other. The research stage is too slow, and the team does not want to lose any source coverage or research quality. Based on the trace, what is the best change?",
+"exhibit": {
+"title": "Coordinator trace",
+"lang": "text",
+"code": "turn 1  Task(search: solar)    -> waits\nturn 1  result: solar          (4 min)\nturn 2  Task(search: wind)     -> waits\nturn 2  result: wind           (4 min)\nturn 3  Task(search: storage)  -> waits\nturn 3  result: storage        (4 min)"
+},
+"options": [
+{
+"t": "Prompt the coordinator to issue all three Task calls together in a single response",
+"ok": true,
+"why": "Multiple Task calls in one response let the independent searches run concurrently instead of waiting for one another."
+},
+{
+"t": "Merge the three subtopics into one Task call that asks a single subagent to cover them all",
+"ok": false,
+"why": "One subagent would still work through the topics mostly in turn and would fill one context with all three."
+},
+{
+"t": "Lower each search subagent's maximum turns so that every one of the three calls finishes sooner",
+"ok": false,
+"why": "This shortens each search, possibly cutting coverage, but the calls still happen one after another."
+},
+{
+"t": "Move the search subagent to a smaller, faster model tier so the three waits add up to less",
+"ok": false,
+"why": "A faster model may shorten each step but keeps the serial pattern, and it may lower research quality."
+}
+],
+"takeaway": "Parallel subagents come from multiple Task calls in the same coordinator response.",
+"source": "Exam guide"
+},
+{
+"objective": "1.3",
+"scenario": 3,
+"angle": "goals and quality criteria beat rigid procedural delegation",
+"difficulty": "hard",
+"stem": "The coordinator's search prompt says: \"Run these four queries in order, open the top three results for each, and summarize them.\" On emerging topics the queries often return outdated or thin pages, yet the subagent finishes and reports them. Topics vary widely from run to run. How should the coordinator delegate?",
+"options": [
+{
+"t": "State the research question, what good evidence looks like and when to stop, leaving the search tactics open",
+"ok": true,
+"why": "Goals and quality criteria let the subagent notice weak results and change its queries, which a fixed script prevents."
+},
+{
+"t": "Extend the script to eight queries and five results for each, so weak pages are outweighed by the volume",
+"ok": false,
+"why": "More fixed queries add noise and cost. The subagent still has no way to judge results or change course."
+},
+{
+"t": "Add a branch to the script for each known topic type, with its own query list and result count",
+"ok": false,
+"why": "Topics vary widely, so scripted branches will keep missing new cases and grow hard to maintain."
+},
+{
+"t": "Have the coordinator run the queries itself and give the subagent only the page text to summarize",
+"ok": false,
+"why": "This removes the subagent's ability to adapt and fills the coordinator's context with search output."
+}
+],
+"takeaway": "Tell subagents what to achieve and how to judge it, not every step to take.",
+"source": "Exam guide"
+},
+{
+"objective": "1.3",
+"scenario": 4,
+"angle": "vague AgentDefinition description prevents subagent selection",
+"difficulty": "easy",
+"stem": "You added a custom subagent for tracing how data moves through legacy COBOL batch jobs. Its system prompt is detailed and works well when the subagent is named explicitly. For ordinary requests such as \"where does the balance field get updated?\", the main agent does the tracing itself. Its description is \"Helper agent.\" What should you do first?",
+"options": [
+{
+"t": "Rewrite the description to say it traces data flow in legacy batch code and when to use it",
+"ok": true,
+"why": "The main agent chooses subagents by their descriptions, and \"Helper agent\" gives it no reason to delegate here."
+},
+{
+"t": "Expand the system prompt with more examples of COBOL tracing and the expected report format",
+"ok": false,
+"why": "The system prompt already works once invoked. It does not guide the main agent's decision to delegate."
+},
+{
+"t": "Require engineers to name the subagent in each request that involves tracing legacy data",
+"ok": false,
+"why": "This works around the problem and depends on every engineer knowing the subagent exists."
+},
+{
+"t": "Remove Read and Grep from the main agent so that it has to delegate any request about code",
+"ok": false,
+"why": "This cripples ordinary exploration and still gives the main agent no information about which subagent fits."
+}
+],
+"takeaway": "The description field is what tells the agent when to use a subagent.",
+"source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective": "1.3",
+"scenario": 4,
+"angle": "omitted tools field lets explorer subagent modify files",
+"difficulty": "medium",
+"stem": "An \"architecture-explorer\" subagent is meant only to map an unfamiliar codebase. During one run it \"fixed\" a suspicious config file it found. Its AgentDefinition has a description and a prompt that says \"Explore and report,\" and no tools field. The parent session auto-approves edits. What is the most reliable fix?",
+"options": [
+{
+"t": "Set the subagent's tools to Read, Grep and Glob in its AgentDefinition",
+"ok": true,
+"why": "Without a tools field the subagent inherits the available tools. Listing only read tools removes the ability to edit."
+},
+{
+"t": "Add to the subagent's prompt that it must not modify any file for any reason",
+"ok": false,
+"why": "Prompt instructions lower the chance of edits but leave the editing tools available, so compliance is not assured."
+},
+{
+"t": "Set the subagent's tools to Read, Grep, Glob and Bash so it can explore freely",
+"ok": false,
+"why": "Bash can rewrite files through shell commands, so the explorer would still be able to change the codebase."
+},
+{
+"t": "Add a PostToolUse hook that logs every file the subagent changes for later review",
+"ok": false,
+"why": "This records changes after they happen. It detects the problem but does not stop the edit."
+}
+],
+"takeaway": "Restrict a subagent's tools explicitly; an omitted list means it inherits them.",
+"source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective": "1.3",
+"scenario": 5,
+"angle": "fresh CI review needs prior findings passed in",
+"difficulty": "hard",
+"stem": "Each push to a pull request starts a new CI runner. A coordinator there spawns a custom review subagent. After developers push fixes, the review reposts comments already addressed and cannot say which earlier issues remain. Runners keep no session files. The pipeline can fetch the bot's earlier PR comments. What should you change? (Select TWO.)",
+"options": [
+{
+"t": "Include the earlier findings, with file and line, in the review subagent's Task prompt",
+"ok": true,
+"why": "The new subagent has no memory of earlier runs, so prior findings must be supplied explicitly in its prompt."
+},
+{
+"t": "Ask the subagent to report only issues that are new or still unresolved against that list",
+"ok": true,
+"why": "Stating how to treat the prior findings stops duplicates while keeping open issues visible."
+},
+{
+"t": "Tell the subagent to remember its findings so that the next push can build on them",
+"ok": false,
+"why": "Nothing carries between these isolated runs. An instruction to remember does not create persistent storage."
+},
+{
+"t": "Run the job with --continue so the coordinator picks up the previous review session",
+"ok": false,
+"why": "Each runner is new and keeps no session files, so there is no earlier session to continue."
+},
+{
+"t": "Limit each new review to the files changed by the latest push and nothing else",
+"ok": false,
+"why": "This can miss unresolved issues in untouched files and still cannot say whether earlier findings were fixed."
+}
+],
+"takeaway": "Carry prior findings into a new run explicitly and say how to use them.",
+"source": "Exam guide"
+},
+{
+"objective": "1.3",
+"scenario": 6,
+"angle": "dependent subagent spawned in parallel with prerequisite",
+"difficulty": "hard",
+"stem": "For each filing, a coordinator spawns three subagents in one response: a table extractor, a footnote extractor and a reconciler that checks table totals against the adjustments in the footnotes. The reconciler often reports that no figures were provided. Latency matters. What is the best change?",
+"options": [
+{
+"t": "Run both extractors in parallel, then spawn the reconciler with their outputs in its prompt",
+"ok": true,
+"why": "The extractors are independent, but the reconciler depends on both results, which exist only after they return."
+},
+{
+"t": "Run all three subagents one after another so that each step finishes before the next begins",
+"ok": false,
+"why": "This fixes the ordering but needlessly serializes two independent extractors, adding latency."
+},
+{
+"t": "Tell the reconciler to wait until both extractors finish before it reads their figures",
+"ok": false,
+"why": "The reconciler cannot observe its sibling subagents, and their results do not flow into its context."
+},
+{
+"t": "Give the reconciler the filing and have it extract the tables and footnotes a second time",
+"ok": false,
+"why": "This duplicates both extractions and checks its own figures rather than the ones the pipeline will use."
+}
+],
+"takeaway": "Parallelize independent subagents and sequence only those that need earlier results.",
+"source": "Exam guide"
+}
+]

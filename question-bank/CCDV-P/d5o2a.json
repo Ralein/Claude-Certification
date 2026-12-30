@@ -1,0 +1,145 @@
+[
+{
+"objective":"5.2",
+"angle":"High raw agreement hides poor detection of failures",
+"difficulty":"medium",
+"stem":"A team proposes to let an LLM judge block releases because it agrees with human graders on 92% of a 200-item labeled set. The purpose of the gate is to catch bad answers. The counts are below. What is the right reading of this evidence?",
+"exhibit":{"title":"Judge verdicts against human labels","lang":"text","code":"                 judge: pass   judge: fail\nhuman: pass          178             2\nhuman: fail           14             6"},
+"options":[
+{"t":"The judge is not ready, since it catches only 6 of 20 answers that humans failed","ok":true,"why":"Recall on the fail class is 30%. High overall agreement comes from the many passing items, which is not what the gate exists to detect."},
+{"t":"The judge is ready, since 92% agreement is high for a task that needs subjective judgment","ok":false,"why":"A judge that passed everything would agree on 90% of these items, so 92% says very little about its ability to block bad answers."},
+{"t":"The judge is too strict, since it disagrees with humans on 16 items and should be loosened","ok":false,"why":"The errors run the other way: 14 of the 16 are bad answers it let through. Loosening the judge would pass even more."},
+{"t":"The labeled set is flawed, since humans failed only 20 items and labels should be split evenly","ok":false,"why":"Imbalance is normal and does not make labels wrong. More failing examples would sharpen the estimate, but the current misses are already visible."}
+],
+"takeaway":"With imbalanced classes, check per-class recall or chance-corrected agreement, not raw agreement.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2",
+"angle":"Low human inter-rater agreement must be fixed first",
+"difficulty":"medium",
+"stem":"A health content team wants a judge for \"appropriately cautious\" answers. Two clinicians labeled the same 150 answers and reached a Cohen's kappa of 0.31. The judge agrees with the first clinician somewhat more than with the second. The product owner asks the developer to improve the judge prompt this week. What should the developer do first?",
+"options":[
+{"t":"Have the clinicians review disagreements and agree on a rubric with concrete examples, then relabel","ok":true,"why":"Experts who barely agree give no stable target. A shared definition is needed before any judge agreement figure can mean something."},
+{"t":"Tune the judge prompt against the first clinician's labels, since the judge already matches them better","ok":false,"why":"This encodes one person's unstated standard. The disagreement about what cautious means stays unresolved and would resurface at release review."},
+{"t":"Use a more capable judge model so it can resolve the cases where the two clinicians disagree","ok":false,"why":"A stronger model cannot discover which clinical standard the team intends. It would only apply some standard more consistently."},
+{"t":"Label many more answers with both clinicians so that the kappa estimate becomes more stable","ok":false,"why":"More labels would measure the disagreement more precisely without reducing it, because the underlying criterion is still undefined."}
+],
+"takeaway":"A judge cannot be calibrated against a standard that humans do not share.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2",
+"angle":"Judge preference for longer answers at equal quality",
+"difficulty":"medium",
+"stem":"A travel company scores chatbot replies with a judge. After a prompt change made replies longer, judge scores rose sharply, but agents rate the old and new replies as equally helpful. On a set that humans scored as equal, the judge still prefers the longer reply in most pairs, whichever position it is shown in. Which change should the developer test first?",
+"options":[
+{"t":"State in the rubric that length earns no credit and penalize padding, then re-check the matched pairs","ok":true,"why":"The matched pairs isolate a length bias. An explicit criterion targets it, and the same pairs show whether the change worked."},
+{"t":"Swap the order of each pair and average both verdicts so the preference for length cancels out","ok":false,"why":"Order swapping addresses position bias. The longer reply stays longer in either position, so a length preference survives the averaging."},
+{"t":"Truncate every reply to a fixed character count before judging so that all replies look equally long","ok":false,"why":"Truncation can cut off the part that answers the question, so the judge would score text that customers never see in that form."},
+{"t":"Raise the pass threshold by the average score gain so that longer replies no longer pass more often","ok":false,"why":"A global offset also penalizes short good replies and leaves the bias in place for any future change in length."}
+],
+"takeaway":"Diagnose judge bias with pairs that differ only in the suspected factor, then fix the rubric.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2",
+"angle":"Judge model upgrade shifts scores on unchanged system",
+"difficulty":"hard",
+"stem":"A team's dashboard shows the average judge score for its summarizer rising from 3.6 to 4.2 in one day. The summarizer's prompt and model did not change. The judge was moved to a newer model that morning. The team keeps a frozen set of outputs with human scores. What should they do?",
+"options":[
+{"t":"Score the frozen set with both judge versions and accept the new one only if it matches humans well","ok":true,"why":"Identical outputs isolate the judge as the variable, and the human scores show which version is closer before trends are trusted again."},
+{"t":"Subtract 0.6 from every new score so that the historical trend line stays comparable on the dashboard","ok":false,"why":"A one-day average shift need not be uniform across items or score levels, and the offset says nothing about agreement with humans."},
+{"t":"Report the gain as a quality improvement, since a newer model should judge more accurately than before","ok":false,"why":"The summaries did not change, so their quality did not. A newer judge may be better or merely more lenient until measured."},
+{"t":"Lower the newer judge's effort setting until its average score on live traffic returns to about 3.6","ok":false,"why":"Forcing the average to match hides differences item by item and tunes the judge to a number rather than to human judgment."}
+],
+"takeaway":"Treat a judge upgrade as a new instrument: recalibrate on frozen human-labeled data.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2",
+"angle":"Holistic single score replaced by specific anchored criteria",
+"difficulty":"easy",
+"stem":"A judge rates drafted legal intake emails with the instruction \"score overall quality from 1 to 10\". Nearly all drafts get 7 or 8, including ones that reviewers reject for omitting the filing deadline or promising an outcome. What change would help most?",
+"options":[
+{"t":"Grade separate criteria such as deadline stated and no outcome promised, each with a clear definition","ok":true,"why":"Specific criteria force the judge to check what reviewers actually reject, and each verdict can be compared with human labels directly."},
+{"t":"Widen the scale to 1 to 100 so that the judge has more room to separate strong drafts from weak ones","ok":false,"why":"A finer scale adds apparent precision but no definition of quality, so scores would likely cluster in the same relative place."},
+{"t":"Tell the judge to be much harsher and to use the full range of the scale when it scores each draft","ok":false,"why":"This spreads the numbers without telling the judge about deadlines or promises, so the same defective drafts could still rank high."},
+{"t":"Run the same overall-quality prompt five times per draft and average the scores to reduce noise","ok":false,"why":"Averaging reduces random variation, but the problem is a consistent blind spot that every repetition would share."}
+],
+"takeaway":"Turn vague quality into specific, observable rubric criteria.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.2",
+"angle":"Judge cannot verify claims without source passages",
+"difficulty":"easy",
+"stem":"A judge for a retrieval assistant receives the user question and the answer, and is asked whether the answer is grounded in company documents. It passes fluent answers that cite refund windows found nowhere in the documents. Human reviewers, who see the retrieved passages, fail them. What is the fix?",
+"options":[
+{"t":"Give the judge the retrieved passages and ask it to check each claim against them","ok":true,"why":"Groundedness is a relation between answer and sources. Without the passages the judge can only assess whether the answer sounds plausible."},
+{"t":"Tell the judge to be skeptical of any specific number or date that appears in an answer","ok":false,"why":"This would fail correct refund windows as readily as invented ones, because the judge still has nothing to compare them with."},
+{"t":"Switch the judge to a more capable model with broader knowledge of common refund policies","ok":false,"why":"General knowledge cannot reveal this company's documents, so a more capable judge would still be guessing about what they say."},
+{"t":"Ask the judge to report its confidence and send low-confidence verdicts to human review","ok":false,"why":"Fluent invented answers can receive confident passes, so the failures that matter would often skip review entirely."}
+],
+"takeaway":"A judge must see the evidence that the criterion is about.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2",
+"angle":"Judge prompt tuned and reported on same labels",
+"difficulty":"hard",
+"stem":"A developer had 80 human-labeled examples. Over twelve revisions, she added instructions to the judge prompt to correct each disagreement, and agreement rose from 68% to 96%. On next month's production sample, labeled by the same reviewers using the same guidelines, agreement is 71%. What should the next calibration cycle change?",
+"options":[
+{"t":"Split labels into tuning and held-out sets, and report agreement only from the held-out set","ok":true,"why":"Patching each disagreement fitted the prompt to those 80 items. Unseen labeled data gives an honest estimate of how it generalizes."},
+{"t":"Keep revising on the same 80 examples until agreement reaches 100%, then freeze the judge prompt","ok":false,"why":"This deepens the overfitting that produced the gap, since more item-specific patches still say little about unseen responses."},
+{"t":"Ask reviewers to relabel the production sample with the judge's verdicts shown beside each item","ok":false,"why":"Showing verdicts anchors the reviewers toward the judge and inflates agreement without making the judge any more accurate."},
+{"t":"Move to a larger judge model and keep the current prompt, which already scores 96% on the labels","ok":false,"why":"The 96% is an artifact of tuning on those items. A model change would still be measured against a misleading baseline."}
+],
+"takeaway":"Never report judge accuracy on the examples used to tune it.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2",
+"angle":"Choosing judge threshold from asymmetric error costs",
+"difficulty":"medium",
+"stem":"A bank gates drafted loan explanations with a judge score from 1 to 5. Failed drafts go to a human writer, which is cheap. A bad draft reaching a customer is a regulatory breach. The policy allows at most 2% of all bad drafts to pass the gate. Held-out results for three thresholds are below. Which setting should be used?",
+"exhibit":{"title":"Held-out set: 900 good drafts, 100 bad drafts","lang":"text","code":"pass if score >=   bad drafts passed   good drafts sent to writer\n      3                 14 / 100              18 / 900\n      4                  5 / 100              81 / 900\n      5                  1 / 100             207 / 900"},
+"options":[
+{"t":"Pass at 5, because it is the only threshold shown that lets through at most 2% of bad drafts","ok":true,"why":"Only this setting, at 1%, meets the stated cap. The extra writer workload is the cheap error in this situation."},
+{"t":"Pass at 4, because it stops most bad drafts while sending far fewer good ones to a writer","ok":false,"why":"It lets 5% of bad drafts through, which breaks the policy cap, however attractive the balance of workload may look."},
+{"t":"Pass at 3, because it has the lowest total number of wrong decisions across the held-out set","ok":false,"why":"Total errors treat a breach like an extra review. At 14% of bad drafts passed, it is far over the cap."},
+{"t":"Pass at 4, and add a line to the judge prompt asking it to be careful about regulatory wording","ok":false,"why":"The added line is untested, so its effect is unknown. Shipping on it means the measured 5% is still the only evidence."}
+],
+"takeaway":"Set judge thresholds from the cost of each error type, not from overall accuracy.",
+"source":"Exam guide"
+},
+{
+"objective":"5.2",
+"angle":"Deterministic criterion belongs in code, not the judge",
+"difficulty":"medium",
+"stem":"An invoicing assistant's eval asks an LLM judge whether the total in each reply equals the sum of the line items in the input record, and whether the tone is courteous. Human review shows the tone verdicts are reliable, but the judge sometimes passes wrong totals. The reply returns the total as a separate field, and the line items are structured data. What is the best change?",
+"options":[
+{"t":"Compute the total in code and compare it exactly, and keep the judge for tone only","ok":true,"why":"Arithmetic on structured data has one right answer that code checks reliably and cheaply, while tone still benefits from model judgment."},
+{"t":"Ask the judge to show its addition step by step before giving a verdict on the total","ok":false,"why":"Reasoning first may reduce errors but cannot match an exact computation that is available here at almost no cost."},
+{"t":"Run three judges on each reply and take the majority verdict on whether the total is right","ok":false,"why":"Voting triples the cost and can still agree on a wrong sum, for a check that needs no model at all."},
+{"t":"Add worked examples of correct and incorrect totals to the judge prompt and recalibrate it","ok":false,"why":"Examples can improve the judge, but this spends calibration effort on something a few lines of code settle completely."}
+],
+"takeaway":"Use code-based grading wherever a criterion can be computed; save judges for nuance.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+},
+{
+"objective":"5.2",
+"angle":"Good overall agreement conceals one failing language slice",
+"difficulty":"hard",
+"stem":"A judge gates releases for a support bot. Overall it agrees with human labels on 92% of 500 items. Broken down, English is 95% on 460 items and Thai is 55% on 40 items, where humans agree with each other well. A Thai market launch depends on this gate. Which actions should the team take? (Select TWO.)",
+"options":[
+{"t":"Require human review for Thai releases until the judge is validated on that language","ok":true,"why":"At 55% on a pass or fail decision, the Thai verdicts are close to chance, so they should not carry launch authority."},
+{"t":"Label more Thai examples, analyze the disagreements, and recalibrate and report by language","ok":true,"why":"A larger Thai set shows the failure pattern and confirms any fix, and per-language reporting stops the average hiding it again."},
+{"t":"Accept the gate as it stands, since 92% overall agreement is above the usual release standard","ok":false,"why":"The average is dominated by English items. It says almost nothing about whether Thai answers are judged correctly."},
+{"t":"Remove the Thai items from the calibration set so the reported figure reflects the judge's ability","ok":false,"why":"This raises the headline number by deleting the evidence of failure in exactly the market about to launch."},
+{"t":"Lower the judge's pass threshold for Thai responses so that fewer acceptable answers are blocked","ok":false,"why":"The direction of the errors is not stated, and moving a threshold on unreliable verdicts does not make them reliable."}
+],
+"takeaway":"Check judge agreement per segment before trusting it for that segment.",
+"source":"Exam guide"
+}
+]

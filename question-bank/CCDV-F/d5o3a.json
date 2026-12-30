@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "5.3",
+  "angle": "Output tokens dominate so caching is wrong lever",
+  "difficulty": "medium",
+  "stem": "A marketing tool's bill has grown. Assume $2 per million input tokens and $10 per million output tokens. Editors say they use only the headline and first paragraph of each draft. Based on the log, which change targets the dominant cost driver?",
+  "exhibit": {
+   "title": "Average usage per request",
+   "lang": "json",
+   "code": "{\n  \"input_tokens\": 900,\n  \"cache_read_input_tokens\": 0,\n  \"cache_creation_input_tokens\": 0,\n  \"output_tokens\": 3800,\n  \"requests_per_day\": 20000\n}"
+  },
+  "options": [
+   {
+    "t": "Ask for only a headline and one paragraph, and confirm quality on sample drafts",
+    "ok": true,
+    "why": "Output costs about $0.038 per request against under $0.002 for input, so removing unused output cuts most of the bill."
+   },
+   {
+    "t": "Add a cache breakpoint after the system prompt so repeated input is billed less",
+    "ok": false,
+    "why": "Input is under 5 percent of the cost here, so even a large discount on it would barely change the total."
+   },
+   {
+    "t": "Trim the system prompt and examples so that each request sends fewer input tokens",
+    "ok": false,
+    "why": "This also works only on the small input share and may weaken drafts without addressing the long output."
+   },
+   {
+    "t": "Lower max_tokens to 800 and keep the prompt that requests a full-length draft",
+    "ok": false,
+    "why": "A hard limit cuts the draft off mid-sentence. The model is still being asked to write content nobody uses."
+   }
+  ],
+  "takeaway": "Find which token type dominates the cost before picking an optimization.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+ },
+ {
+  "objective": "5.3",
+  "angle": "input_tokens counts only the uncached remainder after breakpoint",
+  "difficulty": "easy",
+  "stem": "After enabling prompt caching, a developer reports to finance that each request now sends only 120 input tokens, so input cost is nearly zero. A finance analyst doubts this and asks for an explanation. The usage block for a typical request is shown. What is the correct reading?",
+  "exhibit": {
+   "title": "Response usage",
+   "lang": "json",
+   "code": "{\n  \"input_tokens\": 120,\n  \"cache_creation_input_tokens\": 0,\n  \"cache_read_input_tokens\": 48000,\n  \"output_tokens\": 350\n}"
+  },
+  "options": [
+   {
+    "t": "Total input is 48,120 tokens, and the 48,000 read from cache are still billed at a lower rate",
+    "ok": true,
+    "why": "input_tokens counts only the uncached part. Cache reads are separate input tokens and carry their own reduced price."
+   },
+   {
+    "t": "Total input is 120 tokens, and the cached 48,000 are free because they were processed earlier",
+    "ok": false,
+    "why": "Cache reads are discounted, not free, and they remain part of the input the model processes."
+   },
+   {
+    "t": "Total input is 47,880 tokens, because the uncached tokens are already counted within the reads",
+    "ok": false,
+    "why": "The usage fields do not overlap, so they are added together rather than subtracted from one another."
+   },
+   {
+    "t": "Total input is 48,470 tokens, and every one of them is billed at the full base input rate",
+    "ok": false,
+    "why": "This adds output to input and ignores the discount that applies to tokens read from the cache."
+   }
+  ],
+  "takeaway": "Total input equals input_tokens plus cache writes plus cache reads, each priced differently.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "5.3",
+  "angle": "Changing timestamp before breakpoint prevents any cache reads",
+  "difficulty": "medium",
+  "stem": "A helpdesk bot caches its 15,000-token system prompt with one breakpoint at the end of the system block. The prompt starts with \"Current time:\" down to the second. Requests arrive every few seconds, yet usage shows cache writes on every request and no cache reads. What is the best fix?",
+  "options": [
+   {
+    "t": "Move the timestamp out of the cached prefix, placing it after the breakpoint",
+    "ok": true,
+    "why": "Caching needs an exact prefix match. A value that changes each second makes every prefix new until it sits after the breakpoint."
+   },
+   {
+    "t": "Switch the breakpoint to a 1-hour lifetime so that entries survive much longer",
+    "ok": false,
+    "why": "Entries are not expiring here. Requests arrive within seconds, but none has the same prefix as an earlier one."
+   },
+   {
+    "t": "Add three more breakpoints inside the system prompt, spread evenly through it",
+    "ok": false,
+    "why": "Every later position still includes the changing first line, so each of those prefix hashes differs on every request too."
+   },
+   {
+    "t": "Replace the explicit breakpoint with automatic caching on the whole request",
+    "ok": false,
+    "why": "Automatic caching also depends on a matching prefix, and it places the breakpoint even later, after the changing content."
+   }
+  ],
+  "takeaway": "Keep per-request values after the cache breakpoint; one changed byte early breaks the whole prefix.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "5.3",
+  "angle": "Prompt below minimum cacheable length is silently uncached",
+  "difficulty": "easy",
+  "stem": "A developer adds cache_control to a 900-token system prompt on a model whose minimum cacheable length is 4,096 tokens. Calls succeed with no error, but both cache_creation_input_tokens and cache_read_input_tokens stay at 0. The user message differs each time. What explains this?",
+  "options": [
+   {
+    "t": "The marked prefix is shorter than the model's minimum, so it is processed uncached",
+    "ok": true,
+    "why": "A prefix below the minimum is not cached and no error is returned, which shows up as zero in both cache fields."
+   },
+   {
+    "t": "The cache entry expired between calls, so each request had to start over again",
+    "ok": false,
+    "why": "Expiry would still produce cache writes on each request. Here nothing is written at all."
+   },
+   {
+    "t": "The changing user message breaks the prefix, so the system prompt cannot be reused",
+    "ok": false,
+    "why": "A user message after the system breakpoint does not affect the cached prefix before it."
+   },
+   {
+    "t": "Caching takes effect after the same prefix has been sent several times in a row",
+    "ok": false,
+    "why": "A write happens on the first eligible request. There is no warm-up count before an entry is created."
+   }
+  ],
+  "takeaway": "Zero writes and zero reads with no error usually means the prefix is below the minimum cacheable length.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "5.3",
+  "angle": "One-hour TTL suits gaps longer than five minutes",
+  "difficulty": "medium",
+  "stem": "Analysts at a bank chat with Claude about a 60,000-token filing. They typically pause 10 to 40 minutes between questions and ask about eight per session. Usage shows a fresh cache write on almost every question with the default settings. Which change reduces cost the most?",
+  "options": [
+   {
+    "t": "Set a 1-hour lifetime on the breakpoint that covers the filing",
+    "ok": true,
+    "why": "Gaps exceed 5 minutes but stay under an hour, so one pricier write is followed by cheap reads instead of repeated writes."
+   },
+   {
+    "t": "Keep the 5-minute lifetime and add a second breakpoint on the filing",
+    "ok": false,
+    "why": "An extra breakpoint does not extend how long an entry lives, so it would still expire during a typical pause."
+   },
+   {
+    "t": "Move the filing after the question so the newest text is cached",
+    "ok": false,
+    "why": "A changing question ahead of the filing would make each prefix unique and prevent reuse altogether."
+   },
+   {
+    "t": "Submit each question as a message batch to get the lower batch price",
+    "ok": false,
+    "why": "Analysts are waiting in a live chat, and a batch has no latency guarantee, so this breaks the use case."
+   }
+  ],
+  "takeaway": "Use the 1-hour TTL when reuse gaps are longer than 5 minutes but shorter than an hour.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "5.3",
+  "angle": "Sparse traffic makes cache writes a net loss",
+  "difficulty": "medium",
+  "stem": "An internal tool sends a 20,000-token prompt with a 5-minute cache breakpoint. It is used about six times a day, hours apart. Usage shows a cache write on each call and never a read. Users wait on screen for each answer. What should the developer do?",
+  "options": [
+   {
+    "t": "Remove cache_control so the prompt is billed at the normal input rate",
+    "ok": true,
+    "why": "Writes cost more than normal input, and with no reads that premium is pure loss at this traffic level."
+   },
+   {
+    "t": "Change the lifetime to 1 hour so that later calls can reuse the prompt",
+    "ok": false,
+    "why": "Calls are hours apart, so entries still expire unused, and a 1-hour write costs even more than a 5-minute one."
+   },
+   {
+    "t": "Keep caching and add a breakpoint so more of the prompt is stored",
+    "ok": false,
+    "why": "Storing more, or in more pieces, does not help when nothing survives until the next call."
+   },
+   {
+    "t": "Move the calls to the Batch API to halve the price of every request",
+    "ok": false,
+    "why": "Users are waiting on screen, and batch results can take much longer than an interactive tool allows."
+   }
+  ],
+  "takeaway": "Caching pays off only if the entry is read before it expires; otherwise the write premium is wasted.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "5.3",
+  "angle": "Parallel requests miss cache until first response starts",
+  "difficulty": "hard",
+  "stem": "A due diligence job loads an 80,000-token document, then fires 40 questions about it at the same instant. Each request has a breakpoint after the document and a different question. Usage shows 40 cache writes and no reads. The job can tolerate a few extra seconds. What change fixes this?",
+  "options": [
+   {
+    "t": "Send one request, wait for its response to start, then send the other 39",
+    "ok": true,
+    "why": "An entry becomes available only once the first response begins, so the later requests can then read the document from cache."
+   },
+   {
+    "t": "Use a 1-hour lifetime so that the entry is still present for every question",
+    "ok": false,
+    "why": "The problem is that no entry exists yet when the requests arrive, not that one expires too soon."
+   },
+   {
+    "t": "Move the breakpoint after each question so that the whole request is cached",
+    "ok": false,
+    "why": "Each question differs, so this writes forty unique prefixes and reuses none of them."
+   },
+   {
+    "t": "Put the document in the system prompt so that all requests share it sooner",
+    "ok": false,
+    "why": "Its location does not change timing: simultaneous requests would still each write before any entry is available."
+   }
+  ],
+  "takeaway": "Before fanning out, let one request start responding so the cache entry exists for the rest.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "5.3",
+  "angle": "Turns adding over twenty blocks miss the lookback window",
+  "difficulty": "hard",
+  "stem": "A research agent sets one breakpoint on the final block of each request. Early turns add about 6 blocks and show cache reads. Later turns add 30 separate text blocks at once, one per retrieved passage, and those requests show no reads, although earlier content is unchanged and calls are seconds apart. What fixes this?",
+  "options": [
+   {
+    "t": "Add a second breakpoint fewer than 20 blocks past the previous request's breakpoint",
+    "ok": true,
+    "why": "Each breakpoint checks only 20 positions back. A second one near the last write lets the lookback find that earlier entry."
+   },
+   {
+    "t": "Extend the lifetime on the final breakpoint from 5 minutes to 1 hour",
+    "ok": false,
+    "why": "Calls are seconds apart, so the entry has not expired. It lies outside the positions that are checked."
+   },
+   {
+    "t": "Move the single breakpoint to the first block of the conversation history",
+    "ok": false,
+    "why": "Only the small prefix up to that block would be cacheable, so most of the growing history would be billed in full."
+   },
+   {
+    "t": "Resend the earlier history as one large text block placed before new content",
+    "ok": false,
+    "why": "Rewriting history changes the prefix, so existing entries no longer match and the transcript structure is lost."
+   }
+  ],
+  "takeaway": "When one turn adds more than 20 blocks, place another breakpoint so the lookback reaches the last write.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "objective": "5.3",
+  "angle": "Quantifying hourly savings from a cached shared prefix",
+  "difficulty": "hard",
+  "stem": "A service makes 1,000 evenly spaced requests an hour that share a 30,000-token prefix. Input costs $2 per million tokens, a 5-minute cache write costs 1.25x that, and a cache read costs 0.1x. Assume one write and 999 reads. Ignoring other tokens, about how much does caching save per hour?",
+  "options": [
+   {
+    "t": "About $54, since the prefix cost falls from $60 to roughly $6",
+    "ok": true,
+    "why": "Uncached is 30 million tokens at $2. Cached is about $0.08 for the write plus $5.99 for reads."
+   },
+   {
+    "t": "About $60, since all of the repeated prefix is no longer billed",
+    "ok": false,
+    "why": "This treats cache reads as free. They are billed at a tenth of the input price, about $6 here."
+   },
+   {
+    "t": "About $45, since cached tokens are billed at a quarter of the price",
+    "ok": false,
+    "why": "This applies a 0.25 rate to reads. The stem gives 0.1x for reads; 1.25x applies to the write."
+   },
+   {
+    "t": "About $30, since caching halves the price of the repeated prefix",
+    "ok": false,
+    "why": "Half price is the Batch API discount, not the cache read rate stated in the stem."
+   }
+  ],
+  "takeaway": "Estimate caching savings as base cost minus one write premium and the discounted reads.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+ },
+ {
+  "objective": "5.3",
+  "angle": "Agent cost growth from large tool results in history",
+  "difficulty": "medium",
+  "stem": "A DevOps agent's cost per incident has tripled. Traces show each log search returns about 40,000 tokens of raw lines, the agent uses only a few error lines, and every result is resent on all later turns. Which two changes address the driver? (Select TWO.)",
+  "options": [
+   {
+    "t": "Have the log tool filter and return only matching lines with brief context",
+    "ok": true,
+    "why": "Shrinking each result at the source reduces both the tokens first read and the tokens resent on later turns."
+   },
+   {
+    "t": "Clear old tool results from the context once the agent has used them",
+    "ok": true,
+    "why": "Context editing removes stale results, so large outputs are not carried through every remaining turn."
+   },
+   {
+    "t": "Lower max_tokens so that each of the agent's replies is shorter",
+    "ok": false,
+    "why": "The growth comes from input carried in history. A lower output limit risks truncating tool calls and leaves results intact."
+   },
+   {
+    "t": "Submit each turn of the agent loop through the Message Batches API",
+    "ok": false,
+    "why": "Each turn waits on the previous one, so batching would stall incident response and leave the oversized history unchanged."
+   },
+   {
+    "t": "Tell the agent in the system prompt to skip irrelevant log lines",
+    "ok": false,
+    "why": "The raw lines are still sent and billed on every turn, whether or not the model pays attention to them."
+   }
+  ],
+  "takeaway": "In agent loops, cut tool output at the source and drop stale results, since history is resent each turn.",
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context"
+ }
+]

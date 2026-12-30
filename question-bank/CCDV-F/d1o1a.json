@@ -1,0 +1,317 @@
+[
+ {
+  "objective": "1.1",
+  "angle": "Fixed, audited invoice steps favor a code-defined workflow",
+  "difficulty": "easy",
+  "stem": "A finance team wants Claude to process supplier invoices. Every invoice goes through the same steps: extract fields, match to a purchase order, check tax rules, then queue for payment. Auditors require proof that no step can be skipped or reordered. Which architecture fits best?",
+  "options": [
+   {
+    "t": "A code-orchestrated workflow where your program calls Claude at each step in a fixed order",
+    "ok": true,
+    "why": "The steps are known in advance, and code controls the order, so auditors can verify that nothing is skipped or reordered."
+   },
+   {
+    "t": "A single agent given all four tools and a system prompt that lists the steps in the required order",
+    "ok": false,
+    "why": "A prompt asks for the order but cannot guarantee it. The model still chooses which tool to call next on each invoice."
+   },
+   {
+    "t": "An orchestrator agent that plans the steps for each invoice and delegates them to four subagents",
+    "ok": false,
+    "why": "Planning per invoice adds variation and cost where the plan never changes, and it makes the audit trail harder to defend."
+   },
+   {
+    "t": "A single large prompt that performs extraction, matching and tax checks together in one response",
+    "ok": false,
+    "why": "One response gives no separate checkpoint per step, so there is no evidence that each check actually ran before queuing."
+   }
+  ],
+  "takeaway": "When the path is fixed and must be provable, let code own the order and let the model do the steps.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Unpredictable investigation steps justify an agent",
+  "difficulty": "easy",
+  "stem": "An operations team wants help diagnosing production alerts. Their tools are read-only, and an engineer reviews every conclusion. They share notes from three past investigations of the same alert type. Which design is most appropriate?",
+  "exhibit": {
+   "title": "Past investigations: \"checkout latency high\"",
+   "lang": "text",
+   "code": "Incident A: metrics -> DB slow query log -> schema history\nIncident B: metrics -> deploy log -> config diff -> pod logs\nIncident C: metrics -> vendor status page -> gateway logs\nNote: each next lookup was chosen from the previous finding.\nNote: new causes appear most months."
+  },
+  "options": [
+   {
+    "t": "A prompt chain that always queries logs, then metrics, then config, and then writes a diagnosis",
+    "ok": false,
+    "why": "A fixed order cannot follow leads. Many alerts would need a different sequence or repeated lookups based on what was found."
+   },
+   {
+    "t": "An agent that chooses its next read-only lookup from earlier results, with a turn limit",
+    "ok": true,
+    "why": "The path depends on intermediate findings, while read-only tools, human review and a turn limit keep the risk of wrong turns low."
+   },
+   {
+    "t": "A router that classifies each alert into one of five categories and runs that category's script",
+    "ok": false,
+    "why": "Routing suits distinct, known categories. The stem says the useful paths cannot be listed ahead of time."
+   },
+   {
+    "t": "One call that receives every log, dashboard export and config file and returns a diagnosis",
+    "ok": false,
+    "why": "Sending everything is slow, costly and noisy, and it may exceed the context window, while most of it is irrelevant."
+   }
+  ],
+  "takeaway": "Use an agent when the next step depends on what the last step found and mistakes are cheap to catch.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Single classification call needs no agent loop",
+  "difficulty": "easy",
+  "stem": "A retailer wants each incoming product review tagged as positive, negative or mixed, using only the review text. A developer proposes building the tagger with the Agent SDK and shares the prototype results. What should you recommend?",
+  "exhibit": {
+   "title": "Prototype results",
+   "lang": "text",
+   "code": "Test set: 500 human-labeled reviews\nTarget accuracy: 95%\nDesign: one Messages API call, no tools\nAccuracy: 96.8%\np95 latency: 0.9 s\nFailures: sarcasm (11), other (5)"
+  },
+  "options": [
+   {
+    "t": "Adopt the Agent SDK so the tagger can gain tools and subagents later without a rewrite of the code",
+    "ok": false,
+    "why": "No current requirement needs tools or subagents. Paying for an agent harness now solves a problem that may never appear."
+   },
+   {
+    "t": "Use a Managed Agents session for each review so Anthropic runs the infrastructure for you",
+    "ok": false,
+    "why": "A sandboxed agent session is far more machinery than a stateless tagging request needs, with added latency and setup."
+   },
+   {
+    "t": "Keep the single call, request a structured label, and monitor accuracy against labeled data",
+    "ok": true,
+    "why": "The task is one step with no actions to take, and it already meets the target, so the simplest design is the right one."
+   },
+   {
+    "t": "Add an evaluator agent that rereads each label and asks the tagger to revise any it disputes",
+    "ok": false,
+    "why": "The single call already meets the target. A second model pass would add cost and latency without a stated gap to close."
+   }
+  ],
+  "takeaway": "If one call meets the measured goal, do not wrap it in an agent.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Distinct request categories call for a routing workflow",
+  "difficulty": "medium",
+  "stem": "A telecom help desk sends every message through one large prompt. Billing, outage and cancellation messages need different instructions and data. Each time the team improves billing answers, outage answers get worse on their test set. The three categories are easy to tell apart. Which change fits best?",
+  "options": [
+   {
+    "t": "Classify each message first, then send it to a focused prompt and toolset for that category",
+    "ok": true,
+    "why": "Routing separates the concerns, so billing changes no longer affect outage behavior, and the categories are easy to classify reliably."
+   },
+   {
+    "t": "Replace the large prompt with an agent that decides for itself which instructions apply on each turn",
+    "ok": false,
+    "why": "All instructions would still share one context, so the cross-category interference remains, now with less predictable control flow."
+   },
+   {
+    "t": "Run all three category prompts on every message in parallel and keep whichever answer is longest",
+    "ok": false,
+    "why": "This triples the calls and uses length as a poor proxy for correctness. The categories are easy to identify up front."
+   },
+   {
+    "t": "Add more examples to the large prompt for both billing and outage cases until the two scores recover",
+    "ok": false,
+    "why": "The prompt keeps growing and the instructions keep competing. Each future improvement risks another regression elsewhere."
+   }
+  ],
+  "takeaway": "When clearly different inputs compete inside one prompt, route them to separate prompts.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Hosted loop with tool execution inside own network",
+  "difficulty": "medium",
+  "stem": "A hospital software vendor wants Anthropic to run the agent loop so its two developers do not maintain a harness. Security policy says shell commands and file access must happen on the vendor's own servers, which can reach an internal database. Zero Data Retention is not required. Which option meets both needs?",
+  "options": [
+   {
+    "t": "Claude Managed Agents with an Anthropic cloud environment and limited networking to the database",
+    "ok": false,
+    "why": "Commands would still run in Anthropic's cloud sandbox, which breaks the policy that execution happens on the vendor's servers."
+   },
+   {
+    "t": "Claude Managed Agents with a self-hosted sandbox environment on the vendor's infrastructure",
+    "ok": true,
+    "why": "Anthropic runs the harness while tool execution happens on the vendor's machines, which satisfies both the staffing and security needs."
+   },
+   {
+    "t": "The Agent SDK deployed in containers that the two developers operate inside the vendor network",
+    "ok": false,
+    "why": "Execution stays internal, but the developers would own the loop process, scaling and session storage they want to avoid."
+   },
+   {
+    "t": "A custom Messages API loop with the bash tool executed by a service on the vendor's own servers",
+    "ok": false,
+    "why": "This keeps execution internal but requires building and maintaining the whole harness, the very work they want to drop."
+   }
+  ],
+  "takeaway": "Managed Agents can keep the loop hosted while the sandbox runs on your own infrastructure.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "No-infrastructure long async file tasks fit Managed Agents",
+  "difficulty": "easy",
+  "stem": "A three-person startup needs an agent that takes uploaded datasets, writes and runs analysis code for up to an hour, and returns charts. Users submit a job and check back later. The team has no container platform and does not want to build one. No residency or retention rules apply. Which runtime fits best?",
+  "options": [
+   {
+    "t": "A Messages API tool loop inside the web request handler, running code on the web server",
+    "ok": false,
+    "why": "Hour-long work does not fit a web request, and running model-written code on the application server is unsafe."
+   },
+   {
+    "t": "The Agent SDK on virtual machines that the team provisions, patches and scales for each job",
+    "ok": false,
+    "why": "It works, but it creates exactly the infrastructure and sandbox work that the team said it does not want."
+   },
+   {
+    "t": "Claude Managed Agents, with a session per job running in an Anthropic cloud sandbox",
+    "ok": true,
+    "why": "It supplies the harness, a secure sandbox and long-running stateful sessions, so the team builds only submission and retrieval."
+   },
+   {
+    "t": "The Message Batches API, with each dataset submitted as one request and results polled later",
+    "ok": false,
+    "why": "A batch request cannot run a client-side multi-turn tool loop, so it is the wrong shape for iterative analysis."
+   }
+  ],
+  "takeaway": "Long, asynchronous, code-running tasks with no infrastructure team point to Managed Agents.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Zero Data Retention requirement rules out hosted sessions",
+  "difficulty": "medium",
+  "stem": "A law firm's client contract requires Zero Data Retention for all model traffic, and the firm's account has it for the Messages API. A developer wants a document-review agent that calls three internal tools over several turns. The firm does not qualify for any legacy self-hosted exception. Which design complies?",
+  "options": [
+   {
+    "t": "A Managed Agents deployment that deletes each session through the API as soon as the review ends",
+    "ok": false,
+    "why": "Sessions are stateful and store transcripts server-side, so the product is not ZDR eligible even if sessions are deleted afterward."
+   },
+   {
+    "t": "A Managed Agents cloud environment with limited networking and no hosts in the allowlist",
+    "ok": false,
+    "why": "Networking limits control what the sandbox can reach. They do nothing about session history retained by the service."
+   },
+   {
+    "t": "Submit each review to the Message Batches API and remove the results after they are downloaded",
+    "ok": false,
+    "why": "Batch results are stored for later retrieval, and a batch cannot drive the multi-turn client tool loop the agent needs."
+   },
+   {
+    "t": "Your own loop on the Messages API, with history and tool execution kept in the firm's systems",
+    "ok": true,
+    "why": "The Messages API is stateless and covered by the firm's arrangement, and the firm holds the conversation history itself."
+   }
+  ],
+  "takeaway": "Stateful hosted sessions are not ZDR eligible, so a retention mandate can decide the runtime.",
+  "source": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Unknown subtask count needs orchestrator-workers, not fixed parallel",
+  "difficulty": "medium",
+  "stem": "A code tool receives requests such as \"rename this billing concept everywhere.\" One request may touch two files and another forty, and which files need changes is known only after inspecting the repository. The per-file edits are largely independent. Which pattern fits?",
+  "options": [
+   {
+    "t": "A fixed parallel fan-out that always starts eight workers and assigns each a top-level folder",
+    "ok": false,
+    "why": "A preset split does not follow where the changes are. Some workers would have nothing to do and others far too much."
+   },
+   {
+    "t": "A prompt chain with one hard-coded step for each service directory in the repository",
+    "ok": false,
+    "why": "Hard-coded steps assume the affected areas are known and stable, but they differ with every request."
+   },
+   {
+    "t": "An orchestrator that inspects the repository, defines the subtasks, and hands them to workers",
+    "ok": true,
+    "why": "The orchestrator decides the number and scope of subtasks at run time, which matches work that is unknown until inspection."
+   },
+   {
+    "t": "An evaluator-optimizer loop where one model edits everything and another scores it until it passes",
+    "ok": false,
+    "why": "A review loop can improve quality but does not solve how to break a variably sized change into manageable pieces."
+   }
+  ],
+  "takeaway": "Use orchestrator-workers when subtasks can only be defined after looking at the input.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Role-based handoffs lose context in tightly coupled coding",
+  "difficulty": "hard",
+  "stem": "A team split a bug-fixing system into planner, coder and tester subagents. Logs show the coder often ignores constraints the planner discovered, and the tester reports failures the coder cannot reproduce. Each stage needs most of what the previous one learned. Tasks are small and sequential. What is the best redesign?",
+  "options": [
+   {
+    "t": "Merge the roles into one agent that plans, edits and tests within a single context",
+    "ok": true,
+    "why": "The stages share nearly all their context and run in sequence, so splitting them only creates lossy handoffs."
+   },
+   {
+    "t": "Add an orchestrator above the three subagents to relay messages and settle their disagreements",
+    "ok": false,
+    "why": "Another layer adds one more place for details to be lost and more tokens, without giving the coder the full picture."
+   },
+   {
+    "t": "Run the three subagents in parallel so that each can start before the others have finished",
+    "ok": false,
+    "why": "Planning, coding and testing depend on each other. Running them at once would leave later roles with even less information."
+   },
+   {
+    "t": "Move each of the three subagents to a larger model tier so they infer more from short handoffs",
+    "ok": false,
+    "why": "No tier can recover facts that were never passed on. This raises cost while the handoff design stays broken."
+   }
+  ],
+  "takeaway": "Split agents along independent context, not along job titles.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "1.1",
+  "angle": "Requirements that favor an agent over a workflow",
+  "difficulty": "medium",
+  "stem": "A product manager lists traits of several planned features and asks which traits argue for an agent instead of a predefined workflow. Which two support choosing an agent? (Select TWO.)",
+  "options": [
+   {
+    "t": "The number and order of steps cannot be predicted until the work is under way",
+    "ok": true,
+    "why": "Model-directed control is valuable exactly when the path cannot be written down as code ahead of time."
+   },
+   {
+    "t": "Each step's success can be checked from real feedback, such as test results",
+    "ok": true,
+    "why": "Ground truth after each step lets an agent notice mistakes and correct course, which makes autonomy workable."
+   },
+   {
+    "t": "A regulator requires every request to follow an identical, documented sequence",
+    "ok": false,
+    "why": "An identical required sequence is best guaranteed by code. Model-chosen paths vary between runs."
+   },
+   {
+    "t": "Responses must appear within one second of the user pressing the button",
+    "ok": false,
+    "why": "Multi-turn agent loops add latency with every call, so a one-second limit argues against them."
+   },
+   {
+    "t": "Mistakes cannot be detected afterward and would send money to the wrong party",
+    "ok": false,
+    "why": "Undetectable and costly errors call for tight deterministic control, not more autonomy for the model."
+   }
+  ],
+  "takeaway": "Agents suit open-ended work with checkable progress, not fixed, instant or unforgiving paths.",
+  "source": "Exam guide"
+ }
+]

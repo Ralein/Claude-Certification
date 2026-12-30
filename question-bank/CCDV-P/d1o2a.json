@@ -1,0 +1,146 @@
+[
+{
+"objective":"1.2",
+"angle":"Restart restores transcript but not workspace or memory files",
+"difficulty":"medium",
+"stem":"A research agent built on the Agent SDK mirrors sessions to object storage with a SessionStore adapter. After a node replacement, the session resumes and Claude recalls the earlier discussion. However, the draft report it wrote in the working directory and the notes in the project CLAUDE.md are gone. What should the team change?",
+"options":[
+{"t":"Persist the working directory and memory files through a mounted volume or a sync to object storage","ok":true,"why":"SessionStore mirrors transcripts only. The report and CLAUDE.md lived on the replaced node's disk, so they need their own durable storage."},
+{"t":"Add retries inside the adapter's append method so that every file the agent writes reaches the store","ok":false,"why":"The append method receives transcript entries, not workspace files. Making it more reliable cannot save a report that was never sent to it."},
+{"t":"Resume with fork_session enabled so that the new node receives a complete copy of the earlier session","ok":false,"why":"A fork copies conversation history into a new session. It does not copy files, and the history already came back correctly here."},
+{"t":"Switch from resume to continue so the SDK reloads the newest state found in the project directory","ok":false,"why":"Continue only changes how a session is chosen. The missing files are absent from the new node's disk whichever session is picked."}
+],
+"takeaway":"A session store saves the conversation; files and memory need separate persistence.",
+"source":"https://code.claude.com/docs/en/agent-sdk/hosting"
+},
+{
+"objective":"1.2",
+"angle":"Crash between external side effect and checkpoint causes replay",
+"difficulty":"hard",
+"stem":"A claims agent issues payouts through a tool. The orchestrator saves a checkpoint after each tool result returns. A worker died after the payment provider accepted a payout but before the checkpoint was written. On restart, the agent repeated the step and the claimant was paid twice. The provider supports idempotency keys. Which design change fixes this?",
+"options":[
+{"t":"Derive a stable key from the claim and step, record the intent first, and send the same key on replay","ok":true,"why":"The replayed call carries the same key, so the provider recognizes it. The recorded intent tells the restarted worker the outcome is unknown, not absent."},
+{"t":"Write the checkpoint before calling the provider, and mark the step complete so a restart skips it","ok":false,"why":"This swaps duplicate payouts for lost ones. A crash before the provider accepts the request would leave a claim marked paid that never was."},
+{"t":"Add an instruction telling Claude to check the conversation for an earlier payout before paying a claim","ok":false,"why":"The crash happened before the result was saved, so the restored conversation holds no evidence of the payment for Claude to find."},
+{"t":"Generate a fresh idempotency key for each tool call and store it together with the result checkpoint","ok":false,"why":"A replay would create a new key, which the provider treats as a new payment. Storing it with the result also loses it in this crash."}
+],
+"takeaway":"Make side effects safe to replay with a stable idempotency key recorded before the call.",
+"source":"Exam guide"
+},
+{
+"objective":"1.2",
+"angle":"Model upgrade while long-running runs are still in flight",
+"difficulty":"medium",
+"stem":"A contract review platform runs agent jobs that last up to three days. A newer model is available and passes the team's offline evals for new contracts. About 200 jobs are mid-run, each with a checkpoint that records its model ID. A compliance lead requires that one review not mix unvalidated behavior partway through. What is the best rollout?",
+"options":[
+{"t":"Let in-flight jobs finish on their recorded model ID and start newly created jobs on the new model","ok":true,"why":"A pinned ID keeps behavior constant for running reviews, and the new model has been validated for new contracts, which is exactly where it goes."},
+{"t":"Switch every job at its next checkpoint, since the checkpoint preserves the conversation and tool results","ok":false,"why":"Preserved history does not preserve behavior. The evals covered new contracts, not reviews handed over halfway, which the compliance lead rules out."},
+{"t":"Cancel the running jobs and restart them on the new model so that each review uses one model throughout","ok":false,"why":"This keeps each review consistent but throws away up to three days of work per job, with no stated reason the old model must stop."},
+{"t":"Point the service at a floating model alias so that all jobs pick up improvements as soon as they ship","ok":false,"why":"An unpinned reference removes control over when behavior changes, which is the opposite of what a long-running, compliance-bound review needs."}
+],
+"takeaway":"Pin the model per run; move new runs after validation and drain the old ones.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+},
+{
+"objective":"1.2",
+"angle":"File rewind does not undo changes made through Bash",
+"difficulty":"medium",
+"stem":"A migration agent runs with file checkpointing enabled. After a bad run, an engineer rewinds to the first checkpoint and expects a clean tree. Using the trace below, which changes will still be present afterward? The files in the trace had not been touched before this run.",
+"exhibit":{"title":"Tool calls after the checkpoint","lang":"text","code":"1  Edit   src/config.py\n2  Write  src/loader.py          (new file)\n3  Bash   sed -i 's/v1/v2/g' src/routes.py\n4  Edit   src/handlers.py\n5  Bash   rm src/legacy.py"},
+"options":[
+{"t":"The rewrite of routes.py and the removal of legacy.py, because both were done by shell commands","ok":true,"why":"Checkpointing tracks Write, Edit and NotebookEdit. Neither file was edited with those tools earlier, so the Bash changes are not restored."},
+{"t":"The new loader.py file, because rewinding restores modified files but leaves created files on disk","ok":false,"why":"Rewind deletes files that the tracked tools created after the checkpoint, so loader.py is removed rather than left behind."},
+{"t":"Only the removal of legacy.py, because in-place rewrites are captured by comparing file contents","ok":false,"why":"There is no content comparison across the tree. The sed rewrite is also a Bash change, so routes.py stays modified."},
+{"t":"Nothing at all, because a checkpoint is a snapshot of the whole working directory at that prompt","ok":false,"why":"Checkpoints back up files as the editing tools modify them. They are not directory snapshots and do not replace version control."}
+],
+"takeaway":"File checkpoints cover editing tools, not shell commands; keep git for full recovery.",
+"source":"https://code.claude.com/docs/en/agent-sdk/file-checkpointing"
+},
+{
+"objective":"1.2",
+"angle":"Continue picks the wrong session in multi-user service",
+"difficulty":"easy",
+"stem":"A support backend runs Agent SDK queries for many customers from one working directory. To keep multi-turn context, each request sets continue_conversation to true. QA reports that a customer's follow-up sometimes refers to another customer's order. What is the correct fix?",
+"options":[
+{"t":"Store each customer's session ID and pass it in the resume option on their follow-up requests","ok":true,"why":"Continue selects the most recent session in the directory, whoever owns it. Resume by stored ID ties each request to the right customer."},
+{"t":"Keep continue_conversation and add the customer name to each prompt so Claude can filter the history","ok":false,"why":"The wrong transcript would still be loaded into context, so another customer's data is exposed even if Claude usually ignores it."},
+{"t":"Set fork_session together with continue_conversation so each request works on a private copy","ok":false,"why":"The fork would copy whichever session is newest, which may belong to someone else. Copying it does not correct the selection."},
+{"t":"Lower the maximum turns per request so that sessions finish before another customer's request starts","ok":false,"why":"Turn limits do not change which session is most recent, and concurrent customers would still overlap while also getting shorter answers."}
+],
+"takeaway":"Use continue for a single conversation and resume by ID when there are many.",
+"source":"https://code.claude.com/docs/en/agent-sdk/sessions"
+},
+{
+"objective":"1.2",
+"angle":"Mirror errors on store-resumed runs lose history permanently",
+"difficulty":"hard",
+"stem":"Containers in a hybrid deployment resume each session from a SessionStore and are destroyed after the run. Users report that some returning conversations are missing a recent exchange, although each run finished successfully. The log below is from one affected session. Which response addresses the cause?",
+"exhibit":{"title":"Run log","lang":"text","code":"10:02:11 resume session=7f3a source=store\n10:02:40 system/mirror_error  append timed out (batch dropped)\n10:02:58 result subtype=success\n10:02:59 cleanup temp config dir removed\n10:03:00 container exit 0"},
+"options":[
+{"t":"Alert on mirror_error, make append reliable within its timeout, and treat such a run as incomplete","ok":true,"why":"On a store-resumed run the local copy is deleted, so a dropped batch is gone. The success result does not show that history was saved."},
+{"t":"Recover the dropped batch from the local transcript that the subprocess wrote before mirroring it","ok":false,"why":"For runs resumed from the store, the temporary directory holding that local transcript is deleted at run end, as the cleanup line shows."},
+{"t":"Rely on the SDK's automatic retries, since it re-sends a timed-out append until the store accepts it","ok":false,"why":"A timed-out call is not retried because it may still land. Rejected calls get limited retries, after which the batch is dropped."},
+{"t":"Fail over to continue instead of resume so the newest complete transcript is chosen on the next run","ok":false,"why":"Continue only picks a different session or the same incomplete one. It cannot restore entries that never reached the store."}
+],
+"takeaway":"A successful run can still lose history: monitor mirror_error when the store is the only copy.",
+"source":"https://code.claude.com/docs/en/agent-sdk/session-storage"
+},
+{
+"objective":"1.2",
+"angle":"Progress file must record only verified work as done",
+"difficulty":"easy",
+"stem":"A coding agent builds an application over many context windows. It reads a progress file at the start of each one. A later session skipped the checkout feature because the file said it was done, but checkout had never been run and it failed. Which practice would have prevented this?",
+"options":[
+{"t":"Mark a feature complete in the progress file only after an end-to-end check confirms it works","ok":true,"why":"Later sessions trust the file as ground truth. Recording completion after verification keeps that record accurate across context windows."},
+{"t":"Have each new session re-read the whole codebase and ignore the progress file when deciding what remains","ok":false,"why":"This discards the recovery value of the file and costs a full exploration every session, and reading code still does not run checkout."},
+{"t":"Enable compaction so that the earlier implementation details remain available to the later session","ok":false,"why":"A summary of earlier work would carry the same unverified belief that checkout was done. The problem is what was recorded."},
+{"t":"Write the progress file once at the end of the project so that it reflects the final state of the work","ok":false,"why":"Later sessions need it during the project. Writing it only at the end leaves every interruption with no recovery point."}
+],
+"takeaway":"Persisted progress is only useful if \"done\" means verified.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+},
+{
+"objective":"1.2",
+"angle":"Days-long human approval wait with process shut down",
+"difficulty":"medium",
+"stem":"An Agent SDK procurement agent drafts purchase orders, then waits for a manager's approval, which usually takes one to three days. Today each waiting task holds a running container, and a nightly redeploy kills them all. Approvals arrive as webhooks. Which design fits best?",
+"options":[
+{"t":"Persist the transcript and pending request, stop the container, and resume by session ID on the webhook","ok":true,"why":"Durable state outlives redeploys and idle compute is released. The webhook supplies the decision that the resumed session needs to proceed."},
+{"t":"Keep the containers running and exclude them from the nightly redeploy until their approvals arrive","ok":false,"why":"This pays for idle compute for days and delays patches. Any crash or node loss would still destroy the waiting tasks."},
+{"t":"Have the agent poll an approval endpoint in a loop, with a high turn limit so that it can keep waiting","ok":false,"why":"Polling consumes tokens and turns while nothing happens, and a redeploy still kills the loop along with its local state."},
+{"t":"Drop the session after drafting and have the webhook start a new agent with only the order number","ok":false,"why":"A fresh start with just a number loses the draft, its rationale and what was already checked, so work is redone and may differ."}
+],
+"takeaway":"For long waits, persist state, release compute and resume on the event.",
+"source":"https://code.claude.com/docs/en/agent-sdk/hosting"
+},
+{
+"objective":"1.2",
+"angle":"Securing persistent memory paths and tenant isolation",
+"difficulty":"hard",
+"stem":"A multi-tenant assistant implements the memory tool with its own file handler. All tenants share one /memories root, with a subfolder per tenant that the system prompt tells Claude to use. A security review reads another tenant's notes, and also reaches a server file through \"/memories/../\". Which changes close both findings? (Select TWO.)",
+"options":[
+{"t":"Resolve every requested path to canonical form and reject any that falls outside the permitted root","ok":true,"why":"Canonical resolution followed by a containment check defeats traversal sequences, including encoded ones once decoded, before any file operation runs."},
+{"t":"Map the memory root to a tenant directory chosen by the handler from the authenticated session","ok":true,"why":"The application, not the model, decides which tenant's files are reachable, so a manipulated prompt cannot select another tenant's folder."},
+{"t":"Strengthen the system prompt to forbid reading other tenants' folders or using parent directory paths","ok":false,"why":"Prompt text guides behavior but does not enforce it. The handler would still execute any path that a manipulated request produces."},
+{"t":"Expire memory files that have not been accessed recently and cap the size that each file can reach","ok":false,"why":"Both are sound hygiene for growth and stale data, but a recently used note remains just as readable by another tenant."},
+{"t":"Enable context editing so that memory file contents are cleared from context after they are used","ok":false,"why":"Clearing tool results shrinks the context window. The files stay on disk and the handler will still serve them again."}
+],
+"takeaway":"The memory handler is your code: enforce path containment and tenant scope there.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+},
+{
+"objective":"1.2",
+"angle":"Unanswered tool_use in persisted history after a crash",
+"difficulty":"medium",
+"stem":"A team runs its own Messages API agent loop and saves the message array after every API response and after every tool result. A process crashed while a report export tool was running. On restart, the loop appends a new user text message and the API returns a 400 error. The export service can report a job's status. What should the recovery code do?",
+"exhibit":{"title":"Tail of the saved history","lang":"json","code":"[\n {\"role\":\"user\",\"content\":\"Export the Q3 ledger\"},\n {\"role\":\"assistant\",\"content\":[\n   {\"type\":\"tool_use\",\"id\":\"toolu_81\",\n    \"name\":\"export_ledger\",\n    \"input\":{\"quarter\":\"Q3\"}}\n ]}\n]"},
+"options":[
+{"t":"Check the job status, then send a tool_result for toolu_81 reporting success, failure or unknown","ok":true,"why":"Every tool_use needs a matching tool_result in the next user message. Checking first makes that result truthful and avoids a blind second export."},
+{"t":"Delete the last assistant message and replay the request so that Claude decides again what to call","ok":false,"why":"The history becomes valid, but the record of a possibly running export is erased, so Claude is likely to start a duplicate job."},
+{"t":"Retry the same request with exponential backoff until the API accepts the restored conversation","ok":false,"why":"A 400 invalid request is caused by the content itself. Sending the unchanged history again produces the same error every time."},
+{"t":"Add a system prompt note saying the earlier export was interrupted and can safely be ignored","ok":false,"why":"The tool_use block still has no tool_result, so the request remains invalid, and the note asserts an outcome nobody has checked."}
+],
+"takeaway":"On resume, close every pending tool_use with a truthful tool_result.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+}
+]

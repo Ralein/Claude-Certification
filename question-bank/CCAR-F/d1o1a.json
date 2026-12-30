@@ -1,0 +1,84 @@
+[
+{"objective":"1.1","scenario":1,"angle":"loop exits on first block type, ignoring stop_reason","difficulty":"medium","stem":"In testing, your agent sometimes tells a customer it will check the order and then does nothing. Your hand-written loop treats a response as final when its first content block is text. The response below was logged just before one of these stalls. What should the loop do instead?",
+"exhibit":{"title":"Logged response","lang":"json","code":"{\n  \"stop_reason\": \"tool_use\",\n  \"content\": [\n    {\"type\": \"text\",\n     \"text\": \"Let me look up that order.\"},\n    {\"type\": \"tool_use\",\n     \"id\": \"toolu_07\",\n     \"name\": \"lookup_order\",\n     \"input\": {\"order_id\": \"A-5521\"}}\n  ]\n}"},
+"options":[
+{"t":"Continue while stop_reason is tool_use, running each tool_use block in the content","ok":true,"why":"The stop reason states that Claude is waiting on a tool. A text block can come before the call, so block position says nothing about completion."},
+{"t":"Add a system prompt rule telling Claude to call tools without writing any text first","ok":false,"why":"This leaves the faulty check in place. Text beside a tool call is normal, and an instruction cannot reliably prevent it."},
+{"t":"Treat a response as final only when the text does not announce an upcoming action","ok":false,"why":"Guessing intent from wording is fragile. The response already carries a structured field that says whether a tool call is pending."},
+{"t":"Send one more request after each text-first response to prompt Claude to carry on","ok":false,"why":"The pending tool_use still has no result, so the next request would be invalid or would skip the lookup."}
+],
+"takeaway":"Drive the loop from stop_reason, not from what the first content block is.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"},
+{"objective":"1.1","scenario":1,"angle":"tool results missing from history cause repeated calls","difficulty":"easy","stem":"A new build of your agent loops on lookup_order with identical arguments. The tool logs show correct data returned every time. A code review finds that the loop runs the tool, stores the output in an application variable, and then calls the API again with the same message list as before. What is the fix?",
+"options":[
+{"t":"Append Claude's tool_use turn and a matching tool_result before the next request","ok":true,"why":"Claude only knows what is in the messages it receives. Without the call and its result, every iteration looks like the first one."},
+{"t":"Cache the lookup_order output so that repeated calls return without hitting the backend","ok":false,"why":"This makes the loop cheaper for the backend, but Claude still never sees the result and will keep asking."},
+{"t":"Tell Claude in the system prompt not to call the same tool twice with equal arguments","ok":false,"why":"Claude cannot know it already called the tool when the call is absent from the history it is given."},
+{"t":"Stop the loop after three identical calls and escalate the case to a human agent","ok":false,"why":"A useful safety net, but it sends solvable cases to people while the plumbing error remains."}
+],
+"takeaway":"Each iteration must add both the tool call and its result to the conversation.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"1.1","scenario":3,"angle":"low iteration cap used as primary stopping mechanism","difficulty":"medium","stem":"The search subagent's loop always stops after six iterations, a limit chosen when topics were simple. Broad topics now produce thin reports, and traces show the subagent still issuing useful new searches at iteration six. Narrow topics finish in two or three. What is the best change?",
+"options":[
+{"t":"End on end_turn and keep a much higher cap purely as a runaway backstop","ok":true,"why":"Claude then stops when its research is done, short for narrow topics and longer for broad ones, while a backstop still bounds failures."},
+{"t":"Raise the fixed limit to fifteen and run exactly that many iterations on each topic","ok":false,"why":"Narrow topics would waste calls after finishing, and some broader topic may still need more than fifteen."},
+{"t":"Have the coordinator estimate the iterations needed and set that as the limit","ok":false,"why":"A guess made before any searching is still a preset stopping point, and it cannot react to what the searches find."},
+{"t":"Remove all limits so that the subagent can research for as long as it wants","ok":false,"why":"Ending on end_turn is right, but with no backstop a confused run can continue and spend without bound."}
+],
+"takeaway":"Let the model's end_turn finish the loop; use a cap only as a safety net.","source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
+{"objective":"1.1","scenario":4,"angle":"completion detected by matching a phrase in text","difficulty":"easy","stem":"Your agent's loop ends when the response text contains \"TASK COMPLETE\", which the system prompt asks Claude to write. Some runs end early because Claude mentions the phrase while describing its plan. Others never end because Claude writes \"the task is done\" instead. What should replace this check?",
+"options":[
+{"t":"Exit when stop_reason is end_turn rather than tool_use, and handle other values","ok":true,"why":"The API reports why generation stopped in a structured field, so completion no longer depends on any wording."},
+{"t":"Require the phrase on its own final line and match it with a stricter pattern","ok":false,"why":"This reduces false matches but still depends on Claude writing an exact string, which it may not do."},
+{"t":"Accept a list of common completion phrases such as \"done\" and \"finished\"","ok":false,"why":"More phrases raise the chance of early exits and still cannot cover every way of saying it."},
+{"t":"Ask a small second model to judge after each turn whether the work is finished","ok":false,"why":"This adds cost and another source of error to answer a question the response already answers."}
+],
+"takeaway":"Never infer loop completion from natural-language text.","source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+{"objective":"1.1","scenario":4,"angle":"all parallel tool results go in one user message","difficulty":"medium","stem":"Your agent often asks to read several files at once. The loop below handles this, but the next request fails with an API error saying tool_use ids were found without tool_result blocks. What is the correct change?",
+"exhibit":{"title":"Loop excerpt","lang":"python","code":"messages.append(assistant(resp.content))\nfor block in resp.content:\n    if block.type == \"tool_use\":\n        out = run(block)\n        messages.append(user([\n            tool_result(block.id, out)\n        ]))\n        resp = call_api(messages)"},
+"options":[
+{"t":"Collect every result into one user message, then call the API once after the loop","ok":true,"why":"The API expects a result for each tool_use of that turn in the next user message. The code calls it after only the first."},
+{"t":"Set disable_parallel_tool_use so that Claude asks for one file in each response","ok":false,"why":"This avoids the error but adds a round trip per file. The real defect is when the request is sent."},
+{"t":"Send each result in its own request, repeating the assistant turn before each one","ok":false,"why":"Each such request would still lack results for the other calls in that assistant turn."},
+{"t":"Run the tools concurrently so that all the outputs are ready before the first request","ok":false,"why":"Faster execution does not change the message layout. The request inside the loop would still carry one result."}
+],
+"takeaway":"Return all tool results for a turn together in a single user message.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"},
+{"objective":"1.1","scenario":1,"angle":"model-driven tool choice beats hard-coded decision tree","difficulty":"medium","stem":"A colleague proposes replacing the agent's tool selection with a decision tree: classify the first message, then run that category's fixed tool sequence. Logs show many customers raise a second problem mid-conversation or give details that change which record is needed. No compliance rule fixes the order of the lookups. Which design fits best?",
+"options":[
+{"t":"Keep the agentic loop so Claude picks each next tool from the results and replies","ok":true,"why":"Choices that depend on new information are what a model-driven loop handles, and no rule here requires a fixed order."},
+{"t":"Build the tree and add branches for each mid-conversation change seen in the logs","ok":false,"why":"The tree grows with every new combination and still fails on the ones nobody has logged yet."},
+{"t":"Build the tree and rerun the classifier on every message to restart the sequence","ok":false,"why":"Restarting a fixed sequence repeats lookups and still cannot adapt to what a tool result reveals."},
+{"t":"Keep the loop but list a required tool sequence for every category in the prompt","ok":false,"why":"This recreates the decision tree as instructions and discourages adapting when a case does not fit a category."}
+],
+"takeaway":"Use model-driven loops when the next step depends on what was just learned.","source":"Exam guide"},
+{"objective":"1.1","scenario":3,"angle":"failed tool call returned as is_error result","difficulty":"easy","stem":"Your document-analysis subagent runs a custom loop. When the PDF reader tool raises an exception for one corrupt file, the loop catches it, abandons the run, and loses the analysis of the other documents. The coordinator can use partial findings. What should the loop do on a tool exception?",
+"options":[
+{"t":"Return a tool_result with is_error true and a clear message, then keep looping","ok":true,"why":"Claude sees what failed and can skip the file or try another way, keeping the work already done."},
+{"t":"Return an empty tool_result marked successful so that the loop carries on","ok":false,"why":"Claude would think the document had no content and might report that as a finding."},
+{"t":"Leave out the tool_result for that call and send the next request without it","ok":false,"why":"Every tool_use needs a matching result. Omitting it makes the next request invalid."},
+{"t":"Restart the whole run from the beginning with the corrupt file still listed","ok":false,"why":"The same exception would recur, and the completed analysis would be repeated for nothing."}
+],
+"takeaway":"Report tool failures to the model as error results instead of ending the loop.","source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+{"objective":"1.1","scenario":6,"angle":"truncated final response accepted as complete","difficulty":"medium","stem":"Your extraction agent uses a lookup tool, then writes a large JSON record as its final answer. The loop accepts any response without a tool call as final. A few long contracts produce JSON that stops partway through a field, and the downstream parser rejects it. What should the loop check?",
+"options":[
+{"t":"Check for stop_reason max_tokens and treat that response as incomplete","ok":true,"why":"A response cut off at the output limit has no tool call but is not finished, so it needs a higher limit or continuation."},
+{"t":"Parse the JSON and close any unfinished brackets before passing it downstream","ok":false,"why":"The result would parse but silently miss the fields that were never generated."},
+{"t":"Ask Claude in the system prompt to keep every record short enough to fit","ok":false,"why":"Long contracts need long records. Shortening them risks dropping required data, and nothing detects a cutoff."},
+{"t":"Retry the same request unchanged whenever the parser rejects the output","ok":false,"why":"The same output limit would probably truncate the record again, wasting calls without addressing the cause."}
+],
+"takeaway":"No tool call does not mean finished; check stop_reason for truncation.","source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+{"objective":"1.1","scenario":5,"angle":"unattended CI agent still needs hard backstops","difficulty":"medium","stem":"A CI job runs your review agent unattended with the Agent SDK. It normally finishes on its own in about ten turns. Last week one run retried a failing test command for hours before someone cancelled it. Normal reviews must not be cut short. What is the best safeguard?",
+"options":[
+{"t":"Set max_turns and max_budget_usd well above normal use and fail the job when hit","ok":true,"why":"Generous limits leave ordinary reviews alone while bounding a stuck run, and a failed job makes the problem visible."},
+{"t":"Set max_turns to ten, since that is how many turns a normal review takes","ok":false,"why":"About ten is typical, not the maximum. Larger reviews would be cut off before finishing."},
+{"t":"Add a prompt instruction to give up after three failures of the same command","ok":false,"why":"Worth adding as guidance, but an instruction is not an enforced bound on an unattended job."},
+{"t":"Remove Bash from the agent so that no command can ever be retried in a loop","ok":false,"why":"This stops the review from running tests, giving up a core capability to prevent a rare runaway."}
+],
+"takeaway":"Autonomous loops should end naturally but still have enforced outer limits.","source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
+{"objective":"1.1","scenario":2,"angle":"what the loop does with text plus tool request","difficulty":"easy","stem":"You ask Claude Code to fix a failing test. Its first response contains the sentence \"I'll run the tests to see the failure.\" followed by a Bash tool call, with stop_reason tool_use. Permissions allow the command. What happens next in the agentic loop?",
+"options":[
+{"t":"The command runs, its output is added to context, and Claude is called again","ok":true,"why":"A tool_use stop means the loop executes the call and feeds the result back so Claude can decide the next step."},
+{"t":"The sentence is taken as the reply, and the loop waits for your next message","ok":false,"why":"The turn is not over. The response includes a pending tool call, shown by the stop reason."},
+{"t":"Claude runs the command itself on the server and returns the fixed test","ok":false,"why":"Bash is a client-side tool. The local harness executes it and must return the output to Claude."},
+{"t":"The command runs and its raw output is returned to you as the final answer","ok":false,"why":"Tool output goes back to the model, which then reasons about it and may call more tools."}
+],
+"takeaway":"Request, execute, return the result, repeat until no tool is requested.","source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"}
+]

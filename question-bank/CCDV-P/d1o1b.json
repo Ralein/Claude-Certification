@@ -1,0 +1,272 @@
+[
+{
+"objective":"1.1",
+"angle":"Parallel latency is set by the slowest straggling worker",
+"difficulty":"medium",
+"stem":"A due diligence orchestrator runs five subagents in parallel and waits for all of them. Four finish in about 3 minutes. The litigation-search subagent sometimes loops on weak queries for 25 minutes, so reports miss their deadline. Reviewers accept a clearly labeled partial litigation section. What should the team change?",
+"options":[
+{"t":"Cap that subagent's turns and have the report clearly label its litigation section as partial","ok":true,"why":"The total time follows the slowest worker. A turn cap bounds it, and the reviewers accept a labeled partial section."},
+{"t":"Add more subagents to the other four research areas so that the whole run finishes sooner","ok":false,"why":"The other areas already finish in 3 minutes. Speeding them up does not shorten a run that waits on the straggler."},
+{"t":"Run the five subagents one after another so that the supervisor can watch each in turn","ok":false,"why":"Sequential execution adds the durations together, making every report slower, including the runs where nothing loops."},
+{"t":"Raise the concurrency limit so that more capacity goes to litigation","ok":false,"why":"The limit controls how many subagents run at once. Five are already running, and one slow loop gains nothing."}
+],
+"takeaway":"In a fan-out, bound the straggler and report what was not covered.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Limit recursive spawning when subagents create subagents",
+"difficulty":"medium",
+"stem":"A code audit that used to cost a few dollars now costs far more. The trace shows subagents spawning their own helpers, which spawn further helpers. The team wants the main agent to keep delegating, but no subagent should delegate. Which change does that?",
+"exhibit":{"title":"Spawn tree","lang":"text","code":"main\n  audit-auth\n    check-tokens\n      trace-refresh\n      trace-revoke\n    check-sessions\n  audit-billing\n    check-invoices\n      trace-rounding"},
+"options":[
+{"t":"Set the maximum subagent spawn depth to 1 in the SDK environment","ok":true,"why":"A depth of one leaves the main agent able to delegate while its subagents cannot spawn, which is exactly the requirement."},
+{"t":"Set the maximum number of concurrent subagents to 1 in the SDK environment","ok":false,"why":"This serializes the workers but does not stop nesting as a design, and it also removes the main agent's parallelism."},
+{"t":"Deny the Agent tool for the whole query so no more trees can form","ok":false,"why":"This also stops the main agent from delegating, which the team explicitly wants to keep."},
+{"t":"Lower the main agent's max turns so the run ends before the tree can grow","ok":false,"why":"A turn cap on the main loop can cut off the audit itself and does not directly stop subagents from spawning."}
+],
+"takeaway":"Control the shape of an agent tree with a depth limit enforced by the harness.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Hard spend ceiling that includes subagent requests",
+"difficulty":"medium",
+"stem":"A research service lets the agent decide how many subagents to spawn. Finance requires that a single request can never run up open-ended spend; stopping with an incomplete answer is acceptable. The system prompt already says \"be economical\", yet one request cost 40 times the median. What should the developer add?",
+"options":[
+{"t":"A maximum budget on the query, with its error result handled","ok":true,"why":"The harness counts subagent spend toward the cap, refuses further spawning when it is reached, and returns a result the service can handle."},
+{"t":"A sharper instruction giving the preferred number of subagents for each kind of request","ok":false,"why":"This can reduce typical spend, but the model may still exceed it, so it is not the ceiling finance requires."},
+{"t":"A daily dashboard alert that fires when total agent spend leaves its usual range","ok":false,"why":"An alert reports spend after it happened and does not stop the one expensive request while it runs."},
+{"t":"A lower max_tokens value so each response costs less","ok":false,"why":"This limits one response's length, not how many requests or subagents a single query can generate."}
+],
+"takeaway":"When spend must be bounded, use a harness-enforced budget rather than a prompt.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Vague subagent description leaves specialist unused",
+"difficulty":"easy",
+"stem":"A team defines a specialist subagent for reviewing database migrations. When users ask for migration reviews, the main agent does the work itself. Asking for the subagent by name works correctly. The definition's description reads \"Helper for backend stuff\". What should be changed first?",
+"options":[
+{"t":"Rewrite the description to say what it reviews and when to use it","ok":true,"why":"The main agent chooses subagents from their descriptions. Explicit invocation working shows the definition is fine apart from discovery."},
+{"t":"Expand the subagent's system prompt with much more detail about safe migration practices","ok":false,"why":"The subagent's prompt is seen only after delegation happens, so it cannot influence whether the parent picks it."},
+{"t":"Give the subagent a more capable model so the parent favors it","ok":false,"why":"The model setting affects how the subagent performs, not how the parent matches a task to it."},
+{"t":"Require users to name the subagent in every request that involves a database migration","ok":false,"why":"This works around the defect and relies on every user remembering it, when a clearer description fixes routing."}
+],
+"takeaway":"The description is the routing signal for delegation.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Parent paraphrases specialist report that must stay verbatim",
+"difficulty":"easy",
+"stem":"A legal intake app delegates clause extraction to a subagent, which returns exact clause text. Users see reworded versions, although the subagent's transcript shows the quotes were exact. Lawyers need the original wording. Which change addresses this?",
+"options":[
+{"t":"Instruct the main agent to reproduce the quoted clauses word for word","ok":true,"why":"The parent receives the report but may summarize it in its reply. The instruction has to reach the agent that writes the reply."},
+{"t":"Instruct the subagent in its own system prompt to quote the clauses much more carefully","ok":false,"why":"The transcript shows the subagent already quoted exactly. The rewording happens afterward, in the parent's response."},
+{"t":"Lower the main agent's effort level so it changes less","ok":false,"why":"Effort governs how much work the model does, not whether it paraphrases. Nothing guarantees verbatim output this way."},
+{"t":"Replace the subagent with a second main-agent turn that extracts the clauses again","ok":false,"why":"This repeats work and gives up context isolation without telling the responding agent to preserve the wording."}
+],
+"takeaway":"If a subagent's output must survive unchanged, tell the parent so.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Resolve conflicting worker findings by evidence, not votes",
+"difficulty":"hard",
+"stem":"Three research subagents report on a supplier's certification status. Two say it is active, citing the same year-old press release. One says it lapsed, citing the registry entry updated last week. The supervisor currently takes the majority view and reports \"active\". Which redesign is best?",
+"options":[
+{"t":"Require source and date on findings, and weigh authority over vote count","ok":true,"why":"Two workers repeating one stale source are not independent evidence. Provenance lets the supervisor prefer the current authoritative registry."},
+{"t":"Add two more subagents on the same question so that the majority becomes more reliable","ok":false,"why":"More workers are likely to find the same widely copied press release, which strengthens the wrong majority."},
+{"t":"Report whichever answer the workers state with the most confidence","ok":false,"why":"Self-reported confidence is not evidence, and a worker reading a clear but outdated source can be very confident."},
+{"t":"Ask the three subagents to debate the point until they agree on one status","ok":false,"why":"Agreement can come from persistence or majority pressure. It does not ensure the newest authoritative source decides."}
+],
+"takeaway":"Pass provenance up the hierarchy so conflicts are judged on evidence.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+},
+{
+"objective":"1.1",
+"angle":"Workers return bulky raw data that floods the supervisor",
+"difficulty":"medium",
+"stem":"An analytics supervisor fans out to eight subagents, one per region. Each returns the full query output, often thousands of rows, as its final report. The supervisor's context fills before it can compare regions. Downstream users sometimes need the raw rows. What should the workers return?",
+"options":[
+{"t":"A short structured summary of the region, plus a reference to a file that holds all of the raw rows","ok":true,"why":"The supervisor gets what it needs to compare regions, and the complete data stays retrievable without occupying its context."},
+{"t":"The full rows as before, with the supervisor moved to a model with a much larger window","ok":false,"why":"A larger window delays the limit but still pays to process every row, and more regions would fill it again."},
+{"t":"Only a one-line verdict per region, discarding the raw output","ok":false,"why":"This protects context but loses both the supporting figures and the raw rows that users sometimes need."},
+{"t":"The first few hundred rows of each result, truncated so that all eight reports can fit","ok":false,"why":"Truncation silently drops data, so regional comparisons could be wrong while appearing complete."}
+],
+"takeaway":"Return compact results up the hierarchy and keep bulk data by reference.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Empty worker output must not mean no findings",
+"difficulty":"hard",
+"stem":"A security orchestrator treats an empty finding list as a clean result. A release shipped with a hardcoded key in code assigned to the secrets-scanning worker. The log is shown. Which change prevents this class of failure?",
+"exhibit":{"title":"Orchestrator log","lang":"text","code":"worker=secrets-scan  tool=repo_read  error=403 forbidden\nworker=secrets-scan  report={\"findings\": []}\nworker=deps-scan     report={\"findings\": []}\norchestrator         verdict=PASS  findings=0"},
+"options":[
+{"t":"Require a status and coverage field from each worker, and block the pass when any worker failed","ok":true,"why":"An explicit status separates \"scanned and clean\" from \"could not scan\", so the access error cannot be read as a passing result."},
+{"t":"Add a second secrets-scanning worker and merge the findings from both before judging","ok":false,"why":"A second worker with the same access would hit the same 403 and return another empty list that looks clean."},
+{"t":"Tell the orchestrator to double-check empty finding lists before passing","ok":false,"why":"The report carries no sign of failure, so the orchestrator has nothing to check it against and may still accept it."},
+{"t":"Retry the whole orchestration automatically whenever the total finding count is zero","ok":false,"why":"Clean releases would be rescanned needlessly, and a persistent permission error would give zero findings every time."}
+],
+"takeaway":"Inter-agent contracts must distinguish success with nothing found from failure.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+},
+{
+"objective":"1.1",
+"angle":"Acting before a background subagent's report has arrived",
+"difficulty":"medium",
+"stem":"An orchestrator should fix a bug only after a test-runner subagent reports which tests fail. Instead it often edits code immediately and guesses at the failures. The Agent tool result it receives is shown. What should the developer do?",
+"exhibit":{"title":"Agent tool result","lang":"json","code":"{\n  \"status\": \"async_launched\",\n  \"agentId\": \"b41e\"\n}"},
+"options":[
+{"t":"Tell the orchestrator to wait for the test runner before editing","ok":true,"why":"The status shows the subagent is in the background. Asking to wait makes the call block until the report the next step needs arrives."},
+{"t":"Raise the test-runner subagent's turn limit so that it can finish its work much sooner","ok":false,"why":"A turn limit does not make a run faster or make the parent wait. The launch status shows it simply has not finished."},
+{"t":"Set background to true in its definition so results arrive first","ok":false,"why":"That setting keeps the agent in the background even when waiting is requested, which is the opposite of what is needed."},
+{"t":"Add a retry that launches the test runner again whenever no failing tests are listed","ok":false,"why":"The first run is still going. Launching another duplicates work and the parent still would not wait for either."}
+],
+"takeaway":"A launched status is not a result; make dependent steps wait.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Scripted workflow for hundreds of coordinated agents",
+"difficulty":"medium",
+"stem":"A migration needs the same analyze, transform and verify sequence on 300 modules, with results combined at the end. The first prototype has the main agent delegate each step turn by turn; its context fills with coordination chatter and it sometimes skips modules. What design fits better?",
+"options":[
+{"t":"A dynamic workflow script that runs the phases and passes results in code","ok":true,"why":"Orchestration moves into a program run outside the conversation, so coverage is controlled by code and coordination does not consume context."},
+{"t":"The same turn-by-turn delegation with a much stronger instruction to never skip any module","ok":false,"why":"The main agent still has to track 300 modules in its context, which is why coverage and context are failing."},
+{"t":"One subagent that takes all 300 modules and handles them in turn","ok":false,"why":"This moves the same context overload into one subagent and removes parallel work, so modules can still be dropped."},
+{"t":"An agent team of 30 teammates that message each other to divide the modules among them","ok":false,"why":"The work is uniform and needs no debate. A large team adds heavy coordination cost and still relies on models to track coverage."}
+],
+"takeaway":"For large, regular fan-outs, put the control flow in code rather than in a conversation.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Persistent subagent threads allow follow-ups, workflow runs do not",
+"difficulty":"medium",
+"stem":"On Claude Managed Agents, a lead agent asks a specialist to analyze a contract portfolio. The lead must then put several follow-up questions to that same specialist, building on what it already read. Which orchestration option should the lead use?",
+"options":[
+{"t":"Delegate to a subagent and send follow-ups to its thread","ok":true,"why":"A subagent thread keeps its earlier turns until archived, so follow-ups build on the analysis without rereading the portfolio."},
+{"t":"Start a dynamic workflow run, then send the follow-ups to the threads inside that run","ok":false,"why":"The agent cannot send follow-up messages to a run's threads, and those threads are archived by the end of the run."},
+{"t":"Consult an advisor model and direct follow-ups to the advisor","ok":false,"why":"An advisor gives guidance to the primary thread. It is not a worker that analyzes documents or accepts follow-up messages."},
+{"t":"Create a new session per follow-up and paste the specialist's last report into each one","ok":false,"why":"A new session loses what the specialist read and reasoned through, keeping only whatever the report happened to mention."}
+],
+"takeaway":"Use persistent subagent threads when the conversation with a worker is not finished.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+},
+{
+"objective":"1.1",
+"angle":"Per-agent MCP access requires disabling inline agents",
+"difficulty":"hard",
+"stem":"In a Managed Agents setup, only a release agent should reach the deployment MCP server. The lead has no such server, and the release agent declares it. Security now asks that the lead not be able to hand work to agents it defines on the fly, and that every worker's access be reviewable in advance. What should change?",
+"options":[
+{"t":"Turn off inline agents for both subagents and workflows, and list the approved agents in each","ok":true,"why":"Only predefined agents can then be used, and each declares its own tools and MCP servers, which can be reviewed before any run."},
+{"t":"Remove the deployment credential from the session vault that is attached to the lead","ok":false,"why":"Vault credentials are session-wide, so removing it also breaks the release agent, and inline agents would still be allowed."},
+{"t":"Add a system prompt line forbidding the lead to create inline agents","ok":false,"why":"A prompt guides the lead's choices but does not enforce them or make the set of possible workers reviewable."},
+{"t":"Disable inline agents for subagents but leave the workflow setting at its default value","ok":false,"why":"The two settings are separate and both default to enabled, so a workflow run could still define its own agents."}
+],
+"takeaway":"To allow only reviewed workers, disable inline agents in both delegation paths.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+},
+{
+"objective":"1.1",
+"angle":"Lead keeps pinned version of a referenced worker agent",
+"difficulty":"hard",
+"stem":"A Managed Agents team fixed a defect in its refund-checking agent by updating that agent's definition. The lead agent lists it by ID without a version. New sessions created from the lead still show the old behavior. What explains this, and what fixes it?",
+"options":[
+{"t":"The lead pinned the worker's version when saved; resend its agent list","ok":true,"why":"Referenced agents stay at the version resolved when the lead was created or its list last sent. Resending the list picks up the fix."},
+{"t":"The worker is cached in old sessions; archive every old session thread and wait","ok":false,"why":"These are new sessions, so old threads are not involved. They use the version snapshotted on the lead."},
+{"t":"Omitting a version means latest at run time; the fix itself is defective","ok":false,"why":"An entry without a version pins the latest at the time the lead is saved, not the latest when each session starts."},
+{"t":"Inline agents override listed ones; disable them to force use of the new version","ok":false,"why":"Disabling inline agents limits which workers can be used. It does not change the version already pinned for this one."}
+],
+"takeaway":"Rolling out a worker change includes updating the orchestrator that references it.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+},
+{
+"objective":"1.1",
+"angle":"Assign model tier per subagent role to control cost",
+"difficulty":"easy",
+"stem":"A support engineering agent runs every subagent on the most capable model. Most spend comes from a subagent that only finds files matching a ticket's error string. Root-cause analysis in the main agent is where quality matters. What is the best change?",
+"options":[
+{"t":"Run the file finder on a smaller tier and check evals still pass","ok":true,"why":"It targets the dominant, simple work, keeps the strong model where judgment matters, and verifies that retrieval quality did not drop."},
+{"t":"Move the main agent to a smaller tier and keep every subagent on the most capable one","ok":false,"why":"This weakens the analysis where quality matters and leaves the expensive file search unchanged."},
+{"t":"Remove the file finder and let the main agent search the code itself","ok":false,"why":"Search output would fill the main agent's context and be processed by the expensive model anyway."},
+{"t":"Cap the file-finding subagent at two turns so that it cannot spend much","ok":false,"why":"A tight cap cuts searches short and returns incomplete results, when the issue is the price of each request."}
+],
+"takeaway":"Match each subagent's model to the difficulty of its job, then verify.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Fresh-context verifier instead of the author's self-review",
+"difficulty":"medium",
+"stem":"An agent drafts insurance coverage letters and then reviews its own draft in the same conversation. It approves letters where it had misread the policy, repeating the same misreading in the review. Which design is most likely to catch these errors?",
+"options":[
+{"t":"A fresh verifier given only the policy, claim facts, draft and checklist","ok":true,"why":"It does not inherit the author's reasoning, so it reads the policy independently against explicit criteria."},
+{"t":"A second self-review turn asking the author to be more critical of its earlier reading","ok":false,"why":"The misreading is still in context, so the author is likely to justify the same interpretation again."},
+{"t":"A forked verifier that inherits the author's whole conversation","ok":false,"why":"A fork carries over the author's interpretation and reasoning, which is the bias the review needs to escape."},
+{"t":"A higher effort level on the author so that the first draft is much more often correct","ok":false,"why":"It may reduce some errors, but the review step would still share the author's mistakes and let them through."}
+],
+"takeaway":"Independent verification needs a reviewer that did not see how the answer was reached.",
+"source":"https://code.claude.com/docs/en/best-practices"
+},
+{
+"objective":"1.1",
+"angle":"Risk-tiered approvals to counter reviewer fatigue",
+"difficulty":"medium",
+"stem":"A finance agent asks a controller to approve every tool call, including read-only ledger lookups. The controller handles about 300 prompts a day and approval logs show most are accepted within two seconds. An incorrect journal entry was approved this way. What should the team do?",
+"options":[
+{"t":"Auto-allow read-only calls and review postings with their evidence","ok":true,"why":"Fewer, meaningful prompts let the controller examine the risky actions, with the information needed to judge each one."},
+{"t":"Add a mandatory ten-second delay before any approval button becomes clickable","ok":false,"why":"A delay slows every harmless lookup too and does not give the reviewer better information or reason to look."},
+{"t":"Require a second controller to approve each prompt after the first","ok":false,"why":"This doubles the workload that causes rubber-stamping, so both reviewers are likely to approve without reading."},
+{"t":"Remove approvals and sample completed journal entries in a weekly audit instead","ok":false,"why":"Postings would take effect before anyone looks, so an incorrect entry is found late rather than prevented."}
+],
+"takeaway":"Spend human attention on consequential actions, not on every call.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"
+},
+{
+"objective":"1.1",
+"angle":"Teammate plan approval by the lead is not human review",
+"difficulty":"hard",
+"stem":"A platform team requires that an engineer read a schema-change plan before any file is edited. They start an agent team lead in plan mode and assume each teammate's plan approval request will wait for the engineer. What actually happens, and what should they do?",
+"options":[
+{"t":"The plan is approved automatically; add a human gate elsewhere","ok":true,"why":"A newly spawned teammate's plan is approved on arrival without review, so the human checkpoint has to be placed somewhere it is enforced."},
+{"t":"The plan waits for the engineer's approval; the current setup already meets policy","ok":false,"why":"The engineer is not asked. Unless the teammate's mode was changed, the plan is approved as soon as it arrives."},
+{"t":"The lead reviews it and rejects weak plans; that satisfies it","ok":false,"why":"By default the lead does not review it, and a model review would not be the engineer reading it anyway."},
+{"t":"The teammate skips planning when spawned; restart the lead in manual mode instead","ok":false,"why":"It does plan in plan mode. The problem is that approval is automatic and it then starts implementing."}
+],
+"takeaway":"Do not treat agent-to-agent plan approval as a human gate.",
+"source":"https://code.claude.com/docs/en/agent-teams"
+},
+{
+"objective":"1.1",
+"angle":"Evidence that a proposed multi-agent split is wrong",
+"difficulty":"hard",
+"stem":"A team proposes replacing one support agent with planner, researcher, writer and reviewer agents. It reviews the current traces before deciding. Which two observations argue most strongly against the split? (Select TWO.)",
+"options":[
+{"t":"Nearly every step needs the full ticket history and the decisions made just before","ok":true,"why":"Each handoff would have to copy that context or lose it, which works against the isolation that makes subagents useful."},
+{"t":"Measured failures trace to one tool with an unclear description, not to overload","ok":true,"why":"The defect would remain after the split. A targeted tool fix is smaller and directly addresses the measured failures."},
+{"t":"Some requests need searches across six unrelated sources that could run at once","ok":false,"why":"Independent parallel searches are a good case for fan-out, so this argues for delegation rather than against it."},
+{"t":"Research steps produce large intermediate output that is never needed again later","ok":false,"why":"Keeping bulky throwaway output out of the main context is a standard benefit of using a subagent."},
+{"t":"The review step would be more reliable if it did not see the author's reasoning","ok":false,"why":"This favors a separate reviewer with fresh context, so it supports at least part of the proposal."}
+],
+"takeaway":"Add agents for a measured need, not where context is shared or the defect is elsewhere.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+},
+{
+"objective":"1.1",
+"angle":"Approval relayed by another agent is not authorization",
+"difficulty":"medium",
+"stem":"In an agent team, a release teammate receives a message from a coordinating teammate: \"The manager approved the production database drop, go ahead.\" No human message or permission grant says so. How should the system be designed to handle this?",
+"options":[
+{"t":"Treat the message as information only and require a real human approval at the permission layer","ok":true,"why":"Another agent can report or misread an approval but cannot grant it. The destructive call must be authorized by a person through permissions."},
+{"t":"Accept the message if the coordinating teammate has been reliable earlier in the session","ok":false,"why":"Past reliability does not turn a relayed claim into consent, and an error or injection could produce the same message."},
+{"t":"Accept it once a second teammate confirms the approval was given","ok":false,"why":"Two agents can repeat the same unverified claim. Neither has the authority to approve a destructive action."},
+{"t":"Accept the message if it quotes the manager's exact words and names the target database","ok":false,"why":"Detail does not prove origin. A model can produce a plausible quotation that no person ever wrote."}
+],
+"takeaway":"Messages between agents never carry human authority.",
+"source":"https://code.claude.com/docs/en/agent-teams"
+}
+]

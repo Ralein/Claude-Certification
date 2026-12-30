@@ -1,0 +1,238 @@
+[
+{"objective":"1.4","angle":"Subagent stopped at turn limit treated as complete","difficulty":"medium",
+"stem":"A due diligence orchestrator delegates a review of 60 vendor contracts to one subagent with a turn limit. The final report says no change-of-control clauses were found. Legal later finds one in contract 52. What does the evidence indicate, and what should the orchestrator do?",
+"exhibit":{"title":"Agent tool result","lang":"text","code":"agent: contract-reviewer\nmaxTurns: 40   turns used: 40\nstatus: output marked partial\ncontracts opened: 1-37\ntext: \"No change-of-control clauses found so far.\""},
+"options":[
+{"t":"The run was cut off, so treat it as partial and resume the subagent to cover contracts 38 to 60","ok":true,"why":"The result is marked partial at the turn limit and only 37 contracts were opened. Resuming keeps the earlier work and finishes the job."},
+{"t":"The subagent hallucinated a clean result, so rerun all 60 contracts on a more capable model tier","ok":false,"why":"Its statement was accurate for what it read. Contract 52 was never opened, which is a limit problem and not a capability one."},
+{"t":"The clause wording is unusual, so add few-shot examples of change-of-control language to the prompt","ok":false,"why":"Examples cannot help with a contract the subagent did not open before it reached its turn limit."},
+{"t":"The turn limit is at fault, so remove it from the definition and accept this report as final","ok":false,"why":"Removing the guard may invite runaway runs, and accepting the current report leaves 23 contracts unreviewed."}
+],
+"takeaway":"Check for the partial marker and coverage before trusting a negative result from a bounded subagent.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+{"objective":"1.4","angle":"Synthesis must gate on required branches that failed","difficulty":"medium",
+"stem":"A credit memo orchestrator runs financials, litigation and collateral subagents in the background. The litigation agent ended on a repeated server error. The orchestrator wrote a confident memo from the other two. Credit policy requires all three checks. Which control should the design add?",
+"options":[
+{"t":"Gate synthesis in code on a success status from every required branch, else retry or escalate","ok":true,"why":"Policy makes all three checks mandatory, so a failed branch must block the memo deterministically and be retried or flagged."},
+{"t":"Instruct the orchestrator to mention in the memo any subagent that did not return a full report","ok":false,"why":"Disclosure depends on the model and still issues a memo that credit policy says cannot be produced without the check."},
+{"t":"Let the orchestrator fill the litigation section from its own general knowledge of the borrower","ok":false,"why":"General knowledge is not a litigation check, and it would disguise the failed branch as completed work."},
+{"t":"Move the three subagents to the foreground so that they run strictly one after another instead","ok":false,"why":"Running in sequence adds latency and a server error can still end the litigation run. No completeness rule is created."}
+],
+"takeaway":"Required branches need an enforced completeness gate before synthesis.",
+"source":"https://code.claude.com/docs/en/sub-agents"},
+{"objective":"1.4","angle":"Surfacing conflicting subagent findings instead of blending","difficulty":"medium",
+"stem":"An investment research system has two subagents report a company's headcount: 1,200 from a 2024 annual report and 2,100 from a recent careers page. The orchestrator's synthesis states \"about 1,650.\" Analysts must be able to defend every number. What should the synthesis step do?",
+"options":[
+{"t":"Report both figures with source and date, apply a stated precedence rule, and flag the conflict","ok":true,"why":"The sources differ in date and authority. Keeping both visible and resolving by an explicit rule gives analysts a number they can defend."},
+{"t":"Always keep the most recent figure and drop the older one so that the report reads cleanly","ok":false,"why":"A careers page may be newer but less reliable, and dropping the audited figure hides a disagreement analysts should see."},
+{"t":"Run a third subagent and accept whichever figure two of the three subagents end up reporting","ok":false,"why":"Voting counts repetitions, not source quality or date. A third agent would likely read one of the same two pages."},
+{"t":"Give the midpoint as a range from 1,200 to 2,100 and leave out sources so that the report stays short","ok":false,"why":"A bare range cannot be defended, because it hides which source is audited and how old each figure is."}
+],
+"takeaway":"Synthesis should reconcile conflicts by stated rules and show them, never average them away.",
+"source":"Exam guide"},
+{"objective":"1.4","angle":"Verbatim subagent returns overflow the orchestrator context","difficulty":"easy",
+"stem":"A migration orchestrator delegates module analysis to 30 subagents and asks each to return every file it read, in full. After about 12 returns, quality drops and earlier instructions are lost. The orchestrator needs findings for planning. What should change?",
+"options":[
+{"t":"Have subagents return short structured findings and file paths to any detail saved elsewhere","ok":true,"why":"Planning needs conclusions, not file contents. Compact returns preserve the isolation that subagents exist to provide, with detail available on demand."},
+{"t":"Switch on automatic compaction in the orchestrator and keep the subagents returning full files","ok":false,"why":"Compaction would repeatedly summarize text that never needed to arrive, and can lose details of the plan along the way."},
+{"t":"Move the orchestrator to a model with a larger context window and keep the return format as is","ok":false,"why":"Thirty sets of full files can exceed even large windows, and paying to carry them on every turn is wasteful."},
+{"t":"Reduce the number of subagents to 12 so that the returned files still fit in the orchestrator","ok":false,"why":"This leaves most of the codebase unanalyzed, or crowds each subagent, instead of fixing what they send back."}
+],
+"takeaway":"Subagents should return distilled results, with bulk material passed by reference.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Fan-out limits enforced by runtime, not prompt text","difficulty":"medium",
+"stem":"An Agent SDK research service let one vague user request spawn dozens of subagents, several of which spawned more. The orchestrator prompt already says \"use no more than five subagents.\" The business needs a guaranteed ceiling on runaway runs. What should the architect do?",
+"options":[
+{"t":"Set the runtime's limits on spawn depth and concurrency, plus a spend cap for each query","ok":true,"why":"These limits are enforced by the harness whatever the model decides, which is what a guaranteed ceiling requires."},
+{"t":"Rewrite the prompt to explain the cost of extra subagents and repeat the limit at the end","ok":false,"why":"Better wording may reduce spawning, but it only steers the model. The existing instruction has already been ignored."},
+{"t":"Alert the on-call engineer when the daily token total passes a threshold set by finance","ok":false,"why":"An alert reports the overspend after it happens and depends on a person reacting. It caps nothing."},
+{"t":"Use a smaller model for every subagent so that each extra spawn costs much less","ok":false,"why":"Cheaper workers lower the slope of the bill, but an unbounded number of them is still unbounded."}
+],
+"takeaway":"Prompts guide delegation; only runtime limits bound it.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Run independent branches concurrently to meet latency target","difficulty":"easy",
+"stem":"A travel firm's itinerary assistant must answer within 60 seconds. The trace shows flight, hotel and visa lookups done by subagents, none using another's output. What change best addresses the missed target?",
+"exhibit":{"title":"Orchestrator trace","lang":"text","code":"00:00 start\n00:02 spawn flights      00:31 return\n00:31 spawn hotels       00:55 return\n00:55 spawn visa-rules   01:16 return\n01:16 synthesize         01:24 done\nrequirement: <= 60 s"},
+"options":[
+{"t":"Start all three subagents together and synthesize once the slowest of them has returned","ok":true,"why":"Wall time falls to about 2 plus 29 seconds for the slowest branch plus 8 for synthesis, well inside 60 seconds."},
+{"t":"Merge the three lookups into one subagent so that the delegation overhead is paid just once","ok":false,"why":"One agent would likely still do the lookups in turn. Spawn overhead is about 2 seconds here, not the main cost."},
+{"t":"Move the synthesis step to a faster model tier so the final write-up takes less time","ok":false,"why":"Synthesis takes 8 of 84 seconds. Even removing it completely would leave the run far over the limit."},
+{"t":"Lower the effort level of all three subagents and keep them running in the current order","ok":false,"why":"This might trim each branch at some quality cost, while the serial ordering remains the main source of delay."}
+],
+"takeaway":"Independent subtasks should fan out, so latency follows the slowest branch rather than the sum.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Separate untrusted-content reader from privileged actor subagents","difficulty":"hard",
+"stem":"A procurement workflow has one subagent that reads supplier emails, updates the vendor database and releases payments. Red-team testing showed an email could steer it into changing bank details. The workflow must still process email automatically. Which two design changes should the architect make? (Select TWO.)",
+"options":[
+{"t":"Give the email-reading subagent no write tools and have it return only typed, validated fields","ok":true,"why":"Untrusted text then cannot directly trigger an action, and the narrow return format limits what can pass to the next step."},
+{"t":"Keep bank changes and payments in a separate step that checks records and requires approval","ok":true,"why":"The irreversible actions sit behind code checks and a human gate that do not rely on reading the email's instructions correctly."},
+{"t":"Add a system prompt rule that the subagent must ignore any instructions found inside emails","ok":false,"why":"This helps but is probabilistic. The same agent would still hold the tools an attacker wants to reach."},
+{"t":"Run the same subagent on the most capable tier so that it recognizes manipulation attempts","ok":false,"why":"A stronger model resists more attacks, yet the architecture still lets one injected message reach payment tools."},
+{"t":"Log each database write with the email identifier so that fraud can be traced afterwards","ok":false,"why":"Traceability matters, but it records a fraudulent change after the fact and does not stop the payment."}
+],
+"takeaway":"Put the trust boundary between subagents: readers of untrusted input should not hold the power to act.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"},
+{"objective":"1.4","angle":"Nesting depth that hurts tracing and recovery","difficulty":"medium",
+"stem":"A support engineering design lets the orchestrator spawn an investigator, which spawns log readers, which spawn parsers. Failures surface three levels up as \"investigation inconclusive.\" The task has one level of real parallelism: reading separate log sources. What should the architect propose?",
+"options":[
+{"t":"Flatten to one orchestrator with log-source subagents that report status and evidence directly","ok":true,"why":"One level matches the real parallelism and puts each failure and its evidence directly in front of the component that decides recovery."},
+{"t":"Keep the three levels but require every layer to pass child error text upward without edits","ok":false,"why":"This repairs some information loss but keeps layers that do no useful work and must each obey the rule."},
+{"t":"Keep the three levels and add a separate monitoring agent that watches the whole agent tree","ok":false,"why":"Another agent adds cost and judgment calls when the structure itself is what hides the failures."},
+{"t":"Replace the whole tree with one agent that reads all of the log sources in turn within a single context","ok":false,"why":"This removes the useful parallelism and may fill the context with raw logs from every source."}
+],
+"takeaway":"Add delegation layers only where the work truly splits again.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Vague subagent descriptions cause misrouted delegation","difficulty":"easy",
+"stem":"An orchestrator has subagents for billing, shipping and returns. Traces show returns questions often go to the billing agent, which answers badly. The three descriptions read \"handles customer issues,\" \"handles orders\" and \"helps customers.\" What is the best first change?",
+"options":[
+{"t":"Rewrite each description to say which requests that agent handles and which it should not","ok":true,"why":"Delegation is chosen from the descriptions, and these three overlap almost completely. Clear boundaries address the routing error directly."},
+{"t":"Give every subagent the returns tools so that whichever one is chosen can finish the job","ok":false,"why":"This erases specialization and widens each agent's permissions, while the orchestrator still cannot tell them apart."},
+{"t":"Add a second model call that reviews every delegation and redirects any that look wrong","ok":false,"why":"A review layer adds latency and cost to work around descriptions that can simply be made distinct."},
+{"t":"Expand the returns agent's own system prompt with the full returns policy and worked examples","ok":false,"why":"A better returns prompt does not help when requests are sent to the billing agent instead."}
+],
+"takeaway":"Descriptions are the routing interface, so make them distinct and specific.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Verifier needs fresh context, not author's reasoning","difficulty":"medium",
+"stem":"A tax software team adds a checker subagent that receives the drafting agent's full conversation, including its reasoning, then judges the draft. It approves 99% of drafts, while expert reviewers reject about 15%. What change is most likely to improve the check?",
+"options":[
+{"t":"Give the checker only the draft, the source facts and explicit pass criteria, in fresh context","ok":true,"why":"Seeing the author's reasoning invites agreement with it. An independent reading against stated criteria is what makes a second pass useful."},
+{"t":"Tell the checker to reject at least 15% of drafts so that its rate matches the expert panel","ok":false,"why":"A quota forces rejections regardless of correctness. Matching a rate is not the same as catching the right drafts."},
+{"t":"Run the checker three times on the same full conversation and take the majority verdict","ok":false,"why":"All three runs see the same persuasive reasoning, so they are likely to share the same blind spot."},
+{"t":"Ask the drafting agent to rate its own confidence and send only low ratings to the checker","ok":false,"why":"Self-reported confidence shares the author's errors and would let confident mistakes skip review entirely."}
+],
+"takeaway":"A verifier adds value when it judges the work independently against criteria.",
+"source":"Exam guide"},
+{"objective":"1.4","angle":"Scale delegation to task complexity with guidance","difficulty":"medium",
+"stem":"A helpdesk orchestrator spawns three subagents for every question, including \"What are your opening hours?\". Complex outage reports are handled well. Median latency and cost are far above target. What is the best change?",
+"options":[
+{"t":"Tell the orchestrator when to answer directly and when a task justifies delegating work","ok":true,"why":"Delegation pays off for complex, separable work. Stating that threshold keeps the good outage handling and removes waste on lookups."},
+{"t":"Remove the subagents entirely and let one agent handle both simple and complex questions","ok":false,"why":"This cuts cost for lookups but risks the outage handling that works well with delegation today."},
+{"t":"Set the concurrency limit to one subagent so that every question spawns less parallel work","ok":false,"why":"Simple questions would still delegate, and complex outage work would slow down because it can no longer run in parallel."},
+{"t":"Cache the full answers of all three subagents so that repeated questions cost nothing","ok":false,"why":"Answer caching helps only exact repeats and leaves the habit of delegating trivial new questions untouched."}
+],
+"takeaway":"Tell the orchestrator how much effort each kind of task deserves.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"},
+{"objective":"1.4","angle":"Resume a subagent for follow-up instead of respawning","difficulty":"easy",
+"stem":"A security orchestrator's subagent spent 20 minutes mapping a service's endpoints and reported back. The user now asks which three of those endpoints carry the most complex authorization logic. The session is still open. What should the orchestrator do?",
+"options":[
+{"t":"Resume that subagent by its agent ID and ask the follow-up with its history intact","ok":true,"why":"A resumed subagent keeps its tool calls, results and reasoning, so it can rank the endpoints without repeating 20 minutes of exploration."},
+{"t":"Spawn a new subagent of the same type and ask it to map the endpoints and then rank them","ok":false,"why":"A new instance starts fresh and repeats the whole exploration to reach knowledge the first one already holds."},
+{"t":"Answer from the subagent's short summary by inferring which endpoints are likely complex","ok":false,"why":"A summary of endpoints may lack the authorization details, so ranking from it would be largely guesswork."},
+{"t":"Fork the main conversation so the fork can see how the subagent did its mapping","ok":false,"why":"The main conversation received only the final report, so a fork of it does not hold the subagent's detailed exploration."}
+],
+"takeaway":"Resume a subagent when the follow-up depends on what it already read.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Partitioning documents so cross-references survive map-reduce","difficulty":"hard",
+"stem":"A reinsurer splits each 300-page treaty into equal 10-page chunks, one per subagent, then concatenates findings. Exclusions that refer to definitions in other sections are regularly misread. Latency must stay low. Which revision best addresses the failure?",
+"options":[
+{"t":"Split along sections, give each subagent the definitions, and add a cross-reference pass","ok":true,"why":"Workers get the shared terms they depend on, work still runs in parallel, and one pass resolves links that span sections."},
+{"t":"Keep equal chunks but overlap each one with a page from the chunk before and after it","ok":false,"why":"Overlap repairs sentences cut at boundaries, but a definition hundreds of pages away still never reaches the worker."},
+{"t":"Keep equal chunks and have each subagent guess the meaning of any term it cannot find","ok":false,"why":"Guessed definitions are the misreading the team is trying to stop, now produced deliberately."},
+{"t":"Process the chunks one at a time, passing all earlier text forward to each new subagent","ok":false,"why":"This carries growing context through about thirty serial steps, which conflicts with the low latency requirement."}
+],
+"takeaway":"Cut work along the material's structure and give each part the shared context it depends on.",
+"source":"Exam guide"},
+{"objective":"1.4","angle":"Missing completion criteria lets subagent run on","difficulty":"medium",
+"stem":"A subagent prompt reads \"Find evidence about whether our churn rose after the price change.\" Runs vary from 4 to 60 tool calls and return essays of very different shapes, which the orchestrator struggles to compare. Which revision addresses both problems?",
+"options":[
+{"t":"State what counts as enough evidence, when to stop, and the exact fields to return","ok":true,"why":"A stopping condition bounds the search and a fixed return shape makes runs comparable, which are the two symptoms described."},
+{"t":"Set a low turn limit so that every run ends at about the same number of tool calls","ok":false,"why":"A limit caps length but cuts runs off mid-search and does nothing to make the outputs share a shape."},
+{"t":"Ask the orchestrator to rewrite each returned essay into one common format afterwards","ok":false,"why":"Reformatting adds a step and cannot recover evidence a short run skipped. The long runs remain unbounded."},
+{"t":"Add a sentence telling the subagent to be thorough but concise in all of its work","ok":false,"why":"Thorough and concise are undefined here, so the subagent still has no rule for stopping or structuring."}
+],
+"takeaway":"A good delegation defines done and the shape of the answer.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+{"objective":"1.4","angle":"Coverage gap traced to orchestrator's narrow decomposition","difficulty":"hard",
+"stem":"A policy team asks for the effects of a new regulation on the whole supply chain. The report covers manufacturers well and omits distributors and retailers. Each subagent completed successfully. Delegation prompts are shown. Where is the root cause?",
+"exhibit":{"title":"Orchestrator delegations","lang":"text","code":"sub-1: \"Effects on raw material suppliers of manufacturers\"\nsub-2: \"Effects on manufacturer compliance costs\"\nsub-3: \"Effects on manufacturer pricing\"\nstatus: sub-1 ok, sub-2 ok, sub-3 ok\nsynthesis: covers all three returns accurately"},
+"options":[
+{"t":"The orchestrator's decomposition left downstream parts of the chain unassigned","ok":true,"why":"All three assignments center on manufacturers. No subagent was asked about distributors or retailers, though each did its own job."},
+{"t":"The synthesis step dropped distributor and retailer findings while merging the reports","ok":false,"why":"The synthesis covers all three returns accurately, and none of them was about distributors or retailers."},
+{"t":"The subagents searched too little and stopped before reaching any of the downstream material","ok":false,"why":"Each had a manufacturer-focused brief and completed it. Searching further would have been outside their assignments."},
+{"t":"The subagents could not see one another's work and so each assumed another had it","ok":false,"why":"Their prompts do not mention downstream groups at all, so no agent had reason to think about who covered them."}
+],
+"takeaway":"When every worker succeeds but the answer has holes, inspect the task split.",
+"source":"Exam guide"},
+{"objective":"1.4","angle":"Local retry for transient errors, structured escalation otherwise","difficulty":"medium",
+"stem":"In a claims system, one data-gathering subagent either retries forever on a bad policy number or aborts the whole run on a brief timeout. Operators want fast recovery and a useful report when recovery fails. Which error policy should the architect specify?",
+"options":[
+{"t":"Retry transient errors a few times locally, and escalate others with attempts and partial data","ok":true,"why":"Timeouts often clear on retry, while a bad number will not. Escalating with context lets the orchestrator or a person act quickly."},
+{"t":"Send every error straight to the orchestrator so that one component decides how to recover","ok":false,"why":"Brief timeouts would interrupt the whole flow and fill the orchestrator with noise it could have been spared."},
+{"t":"Retry every error with exponential backoff until it succeeds or the job's time window ends","ok":false,"why":"An invalid policy number fails on every attempt, so this wastes the window and delays the report operators need."},
+{"t":"Catch every error inside the subagent and return an empty result so that the run continues","ok":false,"why":"The orchestrator cannot tell failure from absence of data, and operators receive no explanation to act on."}
+],
+"takeaway":"Recover locally from transient faults and escalate the rest with enough context to act.",
+"source":"Exam guide"},
+{"objective":"1.4","angle":"Managed Agents allows only one level of delegation","difficulty":"medium",
+"stem":"An architect proposes this Claude Managed Agents design: a lead delegates to a regional-lead agent, which itself has a multiagent block listing three country agents. What will happen, and what is the right revision?",
+"exhibit":{"title":"Proposed agent definitions","lang":"yaml","code":"lead:\n  multiagent:\n    subagents: [regional-lead]\nregional-lead:\n  multiagent:\n    subagents: [de-agent, fr-agent, es-agent]"},
+"options":[
+{"t":"Creating the lead fails validation, so list the three country agents directly under the lead","ok":true,"why":"Delegation is one level deep, and referencing an agent that has its own multiagent block fails with a validation error."},
+{"t":"It runs, but country results skip the lead, so ask regional-lead to forward every report","ok":false,"why":"The design does not run at all, because the reference to an agent with multiagent set is rejected."},
+{"t":"It runs, but the threads share one context, so give each country agent its own session","ok":false,"why":"Threads have isolated conversation histories, and the real obstacle is the second level of delegation."},
+{"t":"Creating the lead fails on geography, so pin the same inference region on all five of the agents","ok":false,"why":"Matching geography matters when pins differ, but none are shown. The second delegation level is what breaks."}
+],
+"takeaway":"Managed Agents multiagent delegation is one level deep, so design flat rosters.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"},
+{"objective":"1.4","angle":"Shared sandbox filesystem makes threads overwrite outputs","difficulty":"medium",
+"stem":"In a Claude Managed Agents session, a lead delegates regional sales analysis to four subagents. Each writes its result to summary.csv, and the lead's report shows one region's numbers under all four headings. What explains this, and what is the fix?",
+"options":[
+{"t":"The threads share a filesystem, so assign each subagent its own output path","ok":true,"why":"Contexts are isolated per thread but files are not. Four writers to one name leave only the last version for the lead to read."},
+{"t":"The threads share conversation history, so archive each one before the next starts","ok":false,"why":"Each thread has its own history. Archiving would not stop two agents writing the same file name."},
+{"t":"The lead lost three reports to compaction, so raise the session's token budget","ok":false,"why":"Nothing points to lost context. Identical numbers follow naturally from one file being overwritten."},
+{"t":"The subagents inherited one system prompt, so define each region as its own agent","ok":false,"why":"Separate definitions would not prevent all of them from writing to the same file in the shared sandbox."}
+],
+"takeaway":"Isolated context does not mean isolated files: give parallel agents distinct outputs.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"},
+{"objective":"1.4","angle":"Reject multiagent split without measured single-agent shortfall","difficulty":"medium",
+"stem":"A retailer's single agent drafts product descriptions, passes quality targets at 97% and meets its cost budget. A vendor proposes splitting it into writer, critic, SEO, tone, legal and orchestrator agents, calling this \"enterprise grade.\" What should the architect advise?",
+"options":[
+{"t":"Keep the single agent, and add agents only if evals show a gap that separation would close","ok":true,"why":"Targets are met today. More agents add tokens, latency and failure points with no identified problem for them to solve."},
+{"t":"Adopt the full design now so that the system is ready for stricter quality targets later","ok":false,"why":"Building for unstated future targets pays real cost and complexity today, with no evidence this split would meet them."},
+{"t":"Adopt only the orchestrator and legal agents, as a sensible middle ground for this quarter","ok":false,"why":"A compromise still adds coordination without a measured legal or quality problem that the new agents would fix."},
+{"t":"Run all six of the proposed agents on the smallest tier so that the new design fits inside today's budget","ok":false,"why":"This trades model quality for structure and may lower the pass rate that the current agent already achieves."}
+],
+"takeaway":"Multiagent designs need a measured reason, not an architectural aesthetic.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"},
+{"objective":"1.4","angle":"Programmatic orchestration with work ledger for large sweeps","difficulty":"hard",
+"stem":"An audit must apply the same check to each of 400 repositories. An orchestrator agent that delegates them one conversation turn at a time loses count, skips some and repeats others after compaction. Every repository must be accounted for. Which design fits?",
+"options":[
+{"t":"Drive the fan-out from a script or workflow that tracks each repository's status in code","ok":true,"why":"Code holds the list and state exactly, retries failures and aggregates results without depending on a long conversation's memory."},
+{"t":"Keep the agent in charge and have it restate the finished repositories after every return","ok":false,"why":"Restating a growing list consumes context and still relies on the model's recall, which compaction has already disturbed."},
+{"t":"Keep the agent in charge and move it to the largest context window that is available","ok":false,"why":"A larger window delays the problem but leaves completeness dependent on the model tracking 400 items itself."},
+{"t":"Split the list into four sessions, each with an agent delegating 100 repositories by turn","ok":false,"why":"Shorter lists help, but each agent still tracks completion conversationally and nothing verifies that all 400 ran."}
+],
+"takeaway":"For large uniform sweeps, let code own the work list and let agents do the items.",
+"source":"https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"},
+{"objective":"1.4","angle":"Peer communication needed favors agent teams over subagents","difficulty":"medium",
+"stem":"In Claude Code, a team wants to debug an intermittent outage with three competing hypotheses. They want investigators to challenge each other's evidence directly as it emerges, and they accept higher token use. Which setup matches this need?",
+"options":[
+{"t":"An agent team, where teammates have own contexts and can message one another directly","ok":true,"why":"Direct peer messaging lets investigators test and dispute findings during the work, and the team has accepted the extra token cost."},
+{"t":"Three background subagents, where each one reports its final findings back to the caller","ok":false,"why":"This suits focused independent work. Here the value lies in investigators debating directly while they work, not only reporting."},
+{"t":"One session that studies the three hypotheses in order and compares them when it finishes","ok":false,"why":"A single context tends to anchor on the first theory, and there are no separate investigators to challenge it."},
+{"t":"Three separate headless runs, with a script that concatenates their outputs at the end","ok":false,"why":"The runs cannot interact, so disagreements appear only after all investigation has already finished."}
+],
+"takeaway":"Use subagents for report-back work and agent teams when workers must coordinate with each other.",
+"source":"https://code.claude.com/docs/en/agent-teams"},
+{"objective":"1.4","angle":"Approval gate belongs in orchestrator control flow","difficulty":"hard",
+"stem":"An IT operations orchestrator delegates diagnosis and remediation to a subagent that can restart production services. Policy requires a named human's approval before any restart, and diagnosis should run unattended. Which two design choices meet both needs? (Select TWO.)",
+"options":[
+{"t":"Split the work so the diagnosis subagent has read-only tools and returns a proposed action","ok":true,"why":"Diagnosis can run freely because it cannot change anything, and the proposal becomes a clear artifact for a person to judge."},
+{"t":"Execute restarts in a separate step that code releases only after recording an approval","ok":true,"why":"The gate is enforced in control flow and records who approved, whatever any model concludes about the need to restart."},
+{"t":"Tell the remediation subagent to ask the orchestrator for permission before each restart","ok":false,"why":"The orchestrator is a model, not the named human, and an instruction does not stop the tool call."},
+{"t":"Require approval for every tool call that either subagent makes, including reading of logs","ok":false,"why":"This meets the restart rule but breaks unattended diagnosis and buries the important decision among trivial ones."},
+{"t":"Let restarts proceed and send the named human a summary of each one within five minutes","ok":false,"why":"Notification after the action is not approval before it, so the policy is not satisfied."}
+],
+"takeaway":"Decompose so that the irreversible action is its own gated step.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+{"objective":"1.4","angle":"Match parallel results by identifier, not arrival order","difficulty":"easy",
+"stem":"A catalog system fans out pricing checks to ten background subagents and pairs results with products by the order in which reports arrive. In testing, some products show another product's price. What is the correct fix?",
+"options":[
+{"t":"Have each report carry its product ID, and join results on that ID during synthesis","ok":true,"why":"Concurrent work finishes in any order, so an explicit key in each result is the reliable way to pair it with its product."},
+{"t":"Run the ten subagents one at a time so that reports arrive in the order they were started","ok":false,"why":"This restores ordering by giving up parallelism, and it remains fragile if any run is retried."},
+{"t":"Ask the orchestrator to infer which product each price most plausibly belongs to","ok":false,"why":"Inference from price plausibility will sometimes be wrong, and a catalog needs exact pairing."},
+{"t":"Lower every subagent's effort level so all of them finish at nearly the same time","ok":false,"why":"Similar durations do not guarantee order, and lower effort may reduce the accuracy of the checks."}
+],
+"takeaway":"Never rely on completion order; key every parallel result.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"}
+]

@@ -1,0 +1,104 @@
+[
+{"objective":"1.4","scenario":1,"angle":"Return-window check must gate refunds in code","difficulty":"medium",
+"stem":"Company policy says no refund may be issued until lookup_order confirms the order is inside the return window. The system prompt states this rule in capital letters. Last month, 2% of refunds still went out without the check, and finance requires that this stop completely. What should you change?",
+"options":[
+{"t":"Have process_refund reject any order that lookup_order has not confirmed as eligible","ok":true,"why":"A check in code runs on every call, so the model cannot skip the step. That matches a requirement of zero exceptions."},
+{"t":"Move the rule to the top of the system prompt and explain the financial risk of skipping it","ok":false,"why":"Better placement and reasons can raise compliance, but prompt instructions stay probabilistic. Finance asked for no exceptions at all."},
+{"t":"Add few-shot conversations where the agent checks the return window before every refund","ok":false,"why":"Examples make the correct order more likely. They still leave a non-zero rate of skipped checks on unusual requests."},
+{"t":"Run a nightly audit that flags refunds lacking an eligibility check and sends them to finance","ok":false,"why":"An audit finds violations after money has left. It is useful monitoring but does not stop the refund from going out."}
+],
+"takeaway":"When a step must never be skipped, enforce it in code rather than in the prompt.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":1,"angle":"Handoff summary for a human without transcript","difficulty":"easy",
+"stem":"The agent escalates a billing dispute after confirming the customer's identity and finding a duplicate charge. It cannot authorize the needed credit. The human team works from a ticket queue and cannot open the chat transcript. What should the escalate_to_human call carry?",
+"options":[
+{"t":"A short note that the customer disputes a charge and asked for help from a person","ok":false,"why":"The human would have to repeat identity checks and investigation. It omits the finding, the amount and the next step."},
+{"t":"Customer ID, the duplicate charge found, the credit amount, and the recommended action","ok":true,"why":"These let the human act at once: who it is, what caused the problem, how much is owed, and what to do."},
+{"t":"The raw JSON from every tool call in the session, listed in the order the calls were made","ok":false,"why":"Raw results bury the conclusion in noise. The human has to redo the analysis the agent already completed."},
+{"t":"The session ID and timestamp so that engineering can reconstruct the conversation if asked","ok":false,"why":"The team cannot open transcripts, so an identifier gives them nothing to act on while the customer waits."}
+],
+"takeaway":"A handoff must stand alone: identity, root cause, amounts and recommended action.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":1,"angle":"Decompose multi-concern message, then give one resolution","difficulty":"medium",
+"stem":"A customer writes one long message: a blender arrived cracked, a subscription was billed twice, and the account email is wrong. Logs show the agent resolves the first concern, replies, and forgets the other two. The three concerns do not depend on each other. What design is best?",
+"options":[
+{"t":"Ask the customer to open a separate chat for each concern so none gets lost","ok":false,"why":"This pushes the agent's problem onto the customer and hurts first-contact resolution, which is the target."},
+{"t":"Escalate any message with more than one concern, since these are complex cases","ok":false,"why":"Each concern here is routine. Escalating by count lowers first-contact resolution without any real need for a human."},
+{"t":"List each concern, investigate them in parallel with shared customer context, and answer once","ok":true,"why":"Explicit decomposition stops items from being dropped, shared context avoids repeated lookups, and one reply covers everything."},
+{"t":"Start a fresh session for each concern with no shared history and send three separate replies","ok":false,"why":"Separate sessions repeat identity lookups and can give disjointed or conflicting answers to the same customer."}
+],
+"takeaway":"Split a multi-concern request into tracked items, investigate with shared context, and reply once.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":2,"angle":"A style preference does not need programmatic enforcement","difficulty":"easy",
+"stem":"A developer asks you to block file edits in Claude Code unless every new function name starts with a verb. It is a team preference. CLAUDE.md does not mention it yet, and reviewers accept exceptions such as event handlers. What should you do first?",
+"options":[
+{"t":"Write a PreToolUse hook that parses each edit and denies any function not named with a verb","ok":false,"why":"A hard block would also reject the accepted exceptions, and a naming parser is costly to build and maintain."},
+{"t":"Describe the naming preference and the accepted exceptions in CLAUDE.md, then watch how well Claude follows it","ok":true,"why":"A flexible convention suits guidance that Claude can apply with judgment. Nothing shows that guidance fails, since none exists yet."},
+{"t":"Add a second agent that reviews each edit and sends non-conforming names back for rework","ok":false,"why":"A review agent adds cost and latency for a low-stakes preference that has not yet been stated to the model at all."},
+{"t":"Add a CI check that fails the build whenever a new function name does not begin with a verb","ok":false,"why":"This is also strict enforcement, so the exceptions reviewers accept would break builds before simple guidance has been tried."}
+],
+"takeaway":"Use prompt guidance for flexible preferences; reserve enforcement for rules that must not fail.","source":"https://code.claude.com/docs/en/memory"},
+
+{"objective":"1.4","scenario":3,"angle":"Code gate on citations before report generation","difficulty":"medium",
+"stem":"Published reports occasionally contain claims with no source. The coordinator prompt already says every claim must be cited. The synthesis subagent returns JSON with a claims array, where each claim has a source field. Uncited claims must never reach the report generator. What should you do?",
+"exhibit":{"title":"Synthesis output","lang":"json","code":"{\n  \"claims\": [\n    {\"text\": \"Adoption doubled in 2025\",\n     \"source\": \"https://example.org/survey\"},\n    {\"text\": \"Costs fell sharply\",\n     \"source\": null}\n  ]\n}"},
+"options":[
+{"t":"Tell the report subagent in its prompt to drop any claim whose source field is empty","ok":false,"why":"The report agent would still receive uncited claims and might keep one. A prompt cannot guarantee the filtering."},
+{"t":"Raise the effort level of the synthesis subagent so that it attaches sources more carefully","ok":false,"why":"More effort may reduce omissions but cannot guarantee none, and nothing would catch the ones that remain."},
+{"t":"Check the array in code and return uncited claims to synthesis before invoking the report step","ok":true,"why":"The source field is machine-checkable, so code can block the handoff every time and send back exactly what needs fixing."},
+{"t":"Ask the coordinator to read the synthesis output and confirm that the citations look complete","ok":false,"why":"A model reading the list is still probabilistic. A null field is a simple condition that code checks reliably."}
+],
+"takeaway":"If a handoff requirement is machine-checkable, check it in code before the next agent runs.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":3,"angle":"Handoff schema needs status and coverage gaps","difficulty":"hard",
+"stem":"The document analysis subagent sometimes runs out of turns after reading 6 of 15 files. It returns a fluent summary, and synthesis treats it as covering all 15. The coordinator sees only the returned text. Which change to the handoff best fixes this?",
+"options":[
+{"t":"Require a structured result with completion status, files covered and files not read","ok":true,"why":"Explicit status and coverage let the coordinator tell partial work from complete work and then delegate the rest or report the gap."},
+{"t":"Raise the subagent's turn limit well above what 15 files should ever require","ok":false,"why":"This makes truncation rarer for this batch, but a larger batch hits it again and the result would still look complete."},
+{"t":"Instruct the synthesis subagent to be skeptical of any summary that seems too short","ok":false,"why":"Length is a weak clue, and a fluent partial summary can be long. Synthesis has no list of files to compare."},
+{"t":"Have the subagent return its full transcript so that synthesis can see every step it took","ok":false,"why":"This floods synthesis with tool output and still leaves it to infer coverage, which a small explicit field states directly."}
+],
+"takeaway":"Handoffs should state what was completed and what was not, in explicit fields.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":4,"angle":"Prerequisite gate for destructive database migration script","difficulty":"medium",
+"stem":"Your agent automates database upgrades through custom tools backup_database and run_migration. Once, it ran a migration on a shared staging database after the backup call had failed, and a day of test data was lost. Which TWO changes enforce that a good backup exists first? (Select TWO.)",
+"options":[
+{"t":"Make run_migration refuse to start unless a successful backup of that same database is recorded","ok":true,"why":"The precondition is checked in code for the exact target, so a failed or missing backup blocks the migration every time."},
+{"t":"Record the backup as done only when the tool verifies the backup file, not when it is called","ok":true,"why":"The gate is only as good as its evidence. A failed call, as in this incident, must not satisfy the prerequisite."},
+{"t":"Add a system prompt rule that the agent must check the backup result before it runs a migration","ok":false,"why":"This helps, but the agent can still misread or skip the result, so it does not enforce anything."},
+{"t":"Have the agent state in its reply that the backup succeeded before it calls run_migration","ok":false,"why":"A self-report is not evidence. The model can state success wrongly, and nothing in code checks the claim."},
+{"t":"Schedule run_migration only during hours when fewer people are using the staging database","ok":false,"why":"Timing may reduce disruption, but a migration without a backup would still destroy data at any hour."}
+],
+"takeaway":"Gate risky tools on verified evidence of the prerequisite, not on the model's say-so.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":4,"angle":"Gate state must come from tool results","difficulty":"hard",
+"stem":"You built a gate so the agent cannot call publish_package until tests pass. A review finds that a package with failing tests was published anyway. Here is the gate. What is the flaw?",
+"exhibit":{"title":"Gate logic","lang":"python","code":"def can_publish(transcript):\n    for msg in transcript:\n        if msg.role == \"assistant\":\n            if \"tests passed\" in msg.text.lower():\n                return True\n    return False"},
+"options":[
+{"t":"It scans the whole transcript, so it becomes too slow to run during very long sessions","ok":false,"why":"Speed is not what let a failing package through. A fast scan of the same text would make the same mistake."},
+{"t":"It trusts what the model wrote in the chat instead of the recorded exit status of the actual test run","ok":true,"why":"Any sentence containing the phrase opens the gate, even a plan or a wrong claim. The test command's result is the real evidence."},
+{"t":"It matches one English phrase, so it misses other ways of saying that the tests passed","ok":false,"why":"Missing synonyms would block more publishes, not allow bad ones. Widening the phrase list makes the gate even weaker."},
+{"t":"It lacks a system prompt instruction telling the agent to report test results honestly","ok":false,"why":"A prompt cannot repair a gate that reads claims. The condition needs data the model does not author."}
+],
+"takeaway":"A programmatic gate should read tool outcomes, never the model's own claims.","source":"Exam guide"},
+
+{"objective":"1.4","scenario":5,"angle":"Pipeline enforces stage order, not the prompt","difficulty":"easy",
+"stem":"Your pipeline gives Claude one long prompt: run the build, and if it succeeds, review the pull request. Sometimes Claude reviews code that does not compile, which wastes reviewers' time. The build is a single shell command with a clear exit code. What is the best change?",
+"options":[
+{"t":"Run the build as its own pipeline step and start the Claude review only if it succeeds","ok":true,"why":"The CI system enforces the order from the exit code, so no review can start on a broken build."},
+{"t":"Rewrite the prompt so that the build requirement appears first and is marked as critical","ok":false,"why":"Stronger wording may help, but the model still decides whether to continue, so the order is not guaranteed."},
+{"t":"Ask Claude to include the build log in every review so readers can spot a failed build","ok":false,"why":"This exposes the problem after the review was produced. It does not prevent the wasted review."},
+{"t":"Split the work into two subagents, one to build and one to review, inside the same run","ok":false,"why":"A model would still coordinate the two, adding complexity where a pipeline condition settles it deterministically."}
+],
+"takeaway":"Let the pipeline enforce deterministic stage order and give Claude only the judgment work.","source":"https://code.claude.com/docs/en/headless"},
+
+{"objective":"1.4","scenario":6,"angle":"Code validation must precede the downstream write","difficulty":"medium",
+"stem":"Extracted invoices go to an accounting system through a post_invoice tool. The system prompt asks Claude to check that line items add up to the total before posting. Some mismatched invoices still get posted and must be reversed by hand. What is the most reliable fix?",
+"options":[
+{"t":"Ask Claude to show its addition step by step in the reply before it calls post_invoice","ok":false,"why":"Visible arithmetic may improve accuracy, but Claude can still post after a wrong sum or skip the step."},
+{"t":"Add a second Claude call that re-reads each invoice and approves the totals before posting","ok":false,"why":"This costs an extra call and is still probabilistic, while adding up numbers is something code does exactly."},
+{"t":"Have post_invoice compute the sum itself and reject mismatches with the two figures","ok":true,"why":"The check runs on every post, blocks bad records before they reach accounting, and tells Claude what to re-read."},
+{"t":"Add a JSON schema that marks the total and every line item amount as required numbers","ok":false,"why":"A schema checks presence and type. Numbers of the right type can still fail to add up."}
+],
+"takeaway":"Put exact business checks in code on the write path, ahead of the downstream system.","source":"Exam guide"}
+]

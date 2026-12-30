@@ -1,0 +1,327 @@
+[
+{
+"objective": "4.4",
+"scenario": 1,
+"angle": "semantic check for swapped values that pass schema",
+"difficulty": "medium",
+"stem": "Before calling process_refund, your agent builds a refund request that passes the strict tool schema. Audits find cases where refund_amount holds the order total while the customer disputed a single item. No error is raised. What is the most effective safeguard?",
+"options": [
+{
+"t": "Check the amount against the disputed line items from lookup_order, and return a specific error on mismatch",
+"ok": true,
+"why": "This is a semantic error. Only a check against the source data catches it, and the specific error lets the agent correct."
+},
+{
+"t": "Add a schema description saying refund_amount is the disputed item's price and not the total of the whole order",
+"ok": false,
+"why": "Clearer wording may reduce the mistake, but it is guidance. Nothing verifies the amount before money is refunded."
+},
+{
+"t": "Retry the process_refund call whenever it fails, up to three attempts with a short backoff",
+"ok": false,
+"why": "The call does not fail. It succeeds with the wrong amount, so a failure-based retry never triggers."
+},
+{
+"t": "Force the process_refund tool through tool_choice so the request always matches the expected shape",
+"ok": false,
+"why": "Forcing a tool affects whether it is called, not whether the values placed in it are correct."
+}
+],
+"takeaway": "Schema validation catches shape errors; business checks against source data catch meaning errors.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 2,
+"angle": "feed back exact test failure on code retry",
+"difficulty": "easy",
+"stem": "Claude Code generated a date-parsing function for your project, and two of its unit tests fail. A developer has replied \"That's wrong, try again\" three times. Each attempt changes something different, and the same two tests still fail. What should the developer do next?",
+"options": [
+{
+"t": "Give Claude the failing test inputs with their expected and actual outputs",
+"ok": true,
+"why": "Specific errors tell Claude what is wrong, so the next change targets the real fault instead of guessing."
+},
+{
+"t": "Repeat the request with a stronger note that the function must be correct",
+"ok": false,
+"why": "Emphasis adds no information about which behavior fails, so another attempt is still a guess."
+},
+{
+"t": "Ask for five alternative implementations and run the tests on each",
+"ok": false,
+"why": "This is sampling by luck. None of the attempts learns why the two tests are failing."
+},
+{
+"t": "Switch to plan mode and request a design for the whole date module",
+"ok": false,
+"why": "The problem is one function with known failing tests. A module redesign is far larger than needed."
+}
+],
+"takeaway": "Retry with the concrete failure, not just the news that it failed.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 3,
+"angle": "targeted retry when validator flags bad citation IDs",
+"difficulty": "medium",
+"stem": "The synthesis subagent receives findings, each with a source ID, and returns a report section as JSON. A validator rejects it because two claims cite IDs that are not in the supplied findings. The findings that support those claims are present under other IDs. What should the retry send?",
+"options": [
+{
+"t": "The findings, the rejected output, and the two claims with their invalid IDs named",
+"ok": true,
+"why": "The correct sources are available, so naming the exact errors lets the subagent repair those citations."
+},
+{
+"t": "The original findings and instructions again, unchanged, as a fresh attempt",
+"ok": false,
+"why": "Nothing tells the subagent what failed, so it may repeat the same mistake or introduce new ones."
+},
+{
+"t": "The validator's message that the section is invalid, without the findings or output",
+"ok": false,
+"why": "A fresh subagent would lack both its earlier work and the sources, and could not tell what to fix."
+},
+{
+"t": "A request to the search subagent to gather new sources for the two claims",
+"ok": false,
+"why": "Sources supporting the claims are already present. New research solves a gap that does not exist."
+}
+],
+"takeaway": "A useful retry includes the source material, the failed output and the specific errors.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 4,
+"angle": "repeated identical failures point to an outdated validator",
+"difficulty": "hard",
+"stem": "Your agent generates service boilerplate, and a validation script checks it, with up to five retries using the script's error. The team recently moved to a new logging library. Every run now exhausts its retries. What is the right fix?",
+"exhibit": {
+"title": "Retry log and project note",
+"lang": "text",
+"code": "attempt 1: ERROR missing import 'oldlog'\nattempt 2: ERROR missing import 'oldlog'\n  (agent added oldlog; build: module not found)\nattempt 3: ERROR missing import 'oldlog'\n...\nCLAUDE.md: \"All services log with 'newlog'.\n  'oldlog' has been removed.\""
+},
+"options": [
+{
+"t": "Update the validation script to require the new logging library instead",
+"ok": true,
+"why": "The validator enforces a removed library, so no output can satisfy both it and the build. The rule is the fault."
+},
+{
+"t": "Raise the retry limit and keep appending each new error message to the prompt",
+"ok": false,
+"why": "The same impossible demand repeats on every attempt, so extra retries only add cost."
+},
+{
+"t": "Add a stronger instruction telling the agent to satisfy the validator before the build",
+"ok": false,
+"why": "This pushes the agent to import a removed module, which produces code that cannot build."
+},
+{
+"t": "Give the agent few-shot examples of services that import the old logging library",
+"ok": false,
+"why": "Examples of the removed library teach the wrong convention and the generated code would not build."
+}
+],
+"takeaway": "When retries fail identically, question the check before blaming the output.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "detected_pattern field enables dismissal analysis",
+"difficulty": "medium",
+"stem": "Developers dismiss about a third of your CI reviewer's findings. Each finding records file, line, severity and a free-text message. The team wants to learn which code constructs cause the dismissed findings so they can improve the prompt. What should you add first?",
+"options": [
+{
+"t": "A detected_pattern field naming the construct that triggered each finding",
+"ok": true,
+"why": "A consistent field lets dismissals be grouped by construct, showing which patterns produce false positives."
+},
+{
+"t": "A self-reported confidence score so that low-scoring findings can be hidden",
+"ok": false,
+"why": "Hiding findings does not show which constructs cause dismissals, and self-reported confidence may be poorly calibrated."
+},
+{
+"t": "A prompt instruction to report only findings that the reviewer is sure about",
+"ok": false,
+"why": "A vague caution changes output without revealing which constructs are behind the dismissed findings."
+},
+{
+"t": "A second review pass that removes any finding the second reviewer disputes",
+"ok": false,
+"why": "It may filter some noise but still gives no grouped data about what developers reject."
+}
+],
+"takeaway": "Record what triggered each finding so dismissals can be analyzed by pattern.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 5,
+"angle": "refine the one criterion driving most dismissals",
+"difficulty": "medium",
+"stem": "After a month of tracking, you group dismissed CI findings by detected_pattern. Your framework guarantees that injected fields are set before any of your code runs. The team wants fewer false positives without losing the findings that developers act on. What is the best change?",
+"exhibit": {
+"title": "Dismissals, last 30 days",
+"lang": "text",
+"code": "detected_pattern           raised  dismissed\ninjected_field_no_null        210        193\nunclosed_resource              64          5\nsql_string_concat              31          1\nswallowed_exception            88         11"
+},
+"options": [
+{
+"t": "State in the review criteria that framework-injected fields are non-null and need no check",
+"ok": true,
+"why": "One pattern causes most dismissals for a known reason, so a precise criterion removes them without hurting other checks."
+},
+{
+"t": "Tell the reviewer to be conservative and to report far fewer findings across all of its categories",
+"ok": false,
+"why": "This also suppresses accurate findings, such as SQL concatenation, and leaves the reviewer guessing what to drop."
+},
+{
+"t": "Remove every null-safety check from the review prompt until the false positives stop",
+"ok": false,
+"why": "The problem is limited to injected fields. Real null bugs elsewhere would now go unreported."
+},
+{
+"t": "Add a retry that reruns the review when more than half of its findings get dismissed",
+"ok": false,
+"why": "Rerunning the same criteria would likely raise the same findings, since the reviewer learned nothing."
+}
+],
+"takeaway": "Use dismissal data to make a narrow fix to the criterion that is wrong.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "retry cannot recover information absent from the source",
+"difficulty": "easy",
+"stem": "Your pipeline extracts a purchase_order_number from supplier emails. Validation fails when the field is empty, and the pipeline then retries with that error. For one supplier, the number appears only in an attached file that the pipeline never sends to Claude. What should happen?",
+"options": [
+{
+"t": "Stop retrying, mark the value as missing, and supply the attachment or route to review",
+"ok": true,
+"why": "Retries cannot find information that is not in the input. The fix is to provide the document or escalate."
+},
+{
+"t": "Retry with a firmer error message stating that the purchase order number is mandatory",
+"ok": false,
+"why": "Pressure to fill a value that is not present invites a fabricated number."
+},
+{
+"t": "Raise the retry limit so Claude can search the email text more carefully each time",
+"ok": false,
+"why": "The number is not in the email text, so every additional attempt has the same input and result."
+},
+{
+"t": "Add few-shot examples showing where other suppliers print their purchase order numbers",
+"ok": false,
+"why": "Examples help locate data that is present. They cannot reveal content of a file never sent."
+}
+],
+"takeaway": "Retry fixes format and structure mistakes, not missing source data.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "follow-up retry with document, failed output, errors",
+"difficulty": "medium",
+"stem": "An extraction from a lease fails validation: end_date is earlier than start_date, and monthly_rent contains the deposit amount. Your pipeline now makes a new, separate API request to have Claude correct the extraction result. What should that new request contain?",
+"options": [
+{
+"t": "The lease text, the failed extraction, and the two specific validation errors",
+"ok": true,
+"why": "The API is stateless, so Claude needs the source, its earlier answer and exactly what is wrong to correct it."
+},
+{
+"t": "The failed extraction and the two validation errors, without sending the full text of the lease again",
+"ok": false,
+"why": "A new request has no memory of the lease, so Claude cannot find the right dates or rent."
+},
+{
+"t": "The lease text and the original instructions, exactly as they were sent before",
+"ok": false,
+"why": "Without the errors, Claude has no reason to change its reading and may repeat both mistakes."
+},
+{
+"t": "The lease text and a note saying that the previous extraction did not validate",
+"ok": false,
+"why": "A generic note does not identify the faulty fields or the rule they broke, so correction is guesswork."
+}
+],
+"takeaway": "Send the document, the failed result and precise errors when asking for a correction.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "calculated versus stated totals flag document inconsistencies",
+"difficulty": "hard",
+"stem": "Invoices are extracted with strict tool use. Some printed totals do not match the sum of the line items, sometimes through supplier error and sometimes through a misread line. Finance wants every mismatch visible and will not accept silently corrected figures. Which design fits best?",
+"options": [
+{
+"t": "Extract stated_total as printed and calculated_total from the lines, and flag differences for review",
+"ok": true,
+"why": "Keeping both values exposes the conflict without altering the document's figures, and code can compare them."
+},
+{
+"t": "Extract a single total field and instruct Claude to replace it with the sum of all the line items",
+"ok": false,
+"why": "This silently overwrites the printed figure, hiding supplier errors and any misread line."
+},
+{
+"t": "Retry each mismatched invoice until the line items add up to the total that is printed",
+"ok": false,
+"why": "When the supplier's total is wrong, repeated retries pressure Claude to alter lines so they match."
+},
+{
+"t": "Add a schema description saying that the total must equal the sum of all line items",
+"ok": false,
+"why": "Strict schemas guarantee shape, not arithmetic, and some printed totals really are inconsistent."
+}
+],
+"takeaway": "Capture stated and computed values side by side and flag disagreement.",
+"source": "Exam guide"
+},
+{
+"objective": "4.4",
+"scenario": 6,
+"angle": "identify which logged extraction failures retries can fix",
+"difficulty": "hard",
+"stem": "Your pipeline retries every failed extraction with the validation error appended. You want to retry only the failures that a second attempt on the same input is likely to fix. Which entries from the failure log should be retried? (Select TWO.)",
+"options": [
+{
+"t": "A date returned as \"March 3rd\" when the validator requires the YYYY-MM-DD form",
+"ok": true,
+"why": "The information was found and only its format is wrong, which error feedback usually corrects."
+},
+{
+"t": "Shipping and billing addresses both present but placed in each other's fields",
+"ok": true,
+"why": "Both values are in the input, so naming the misplacement lets Claude put them in the right fields."
+},
+{
+"t": "A tax ID that the form refers to as \"listed in the vendor master file\"",
+"ok": false,
+"why": "The value lives in an external file that was not provided, so no retry can recover it."
+},
+{
+"t": "A signature date left blank on the scanned original that was received",
+"ok": false,
+"why": "The source has no date. Retrying would either fail again or encourage an invented one."
+},
+{
+"t": "A contract value on a second page that was never included in the request",
+"ok": false,
+"why": "The same input still lacks page two. The pipeline must send the page before extraction can succeed."
+}
+],
+"takeaway": "Retry when the answer is in the input but came out wrong.",
+"source": "Exam guide"
+}
+]

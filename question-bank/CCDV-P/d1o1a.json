@@ -1,0 +1,145 @@
+[
+{
+"objective":"1.1",
+"angle":"Tightly dependent steps argue against parallel fan-out",
+"difficulty":"medium",
+"stem":"A billing team wants to split a ledger reconciliation agent into four parallel subagents. Traces show each step needs the matched rows from the step before it, and a single agent already fits well within its context window. Run time is acceptable, but accuracy has slipped on one matching rule. What should the team do?",
+"options":[
+{"t":"Keep one agent and fix the matching rule, using evals to confirm the accuracy gain","ok":true,"why":"The steps depend on each other and context is not strained, so fan-out adds coordination without addressing the faulty rule."},
+{"t":"Split the work into four parallel subagents that each reconcile one stage of the ledger","ok":false,"why":"Each stage needs the previous stage's matched rows, so parallel workers would wait on one another or guess at missing input."},
+{"t":"Add a supervisor agent that relays matched rows between four stage-specific subagents","ok":false,"why":"This runs a sequential pipeline through extra handoffs, adding tokens and failure points while the matching rule stays wrong."},
+{"t":"Move to an agent team so that the four stage owners can message each other directly","ok":false,"why":"Direct messaging suits work needing debate or coordination between independent tracks, not a strictly ordered chain with one faulty rule."}
+],
+"takeaway":"Fan out only work that is independent, and fix a quality defect where it occurs.",
+"source":"https://code.claude.com/docs/en/agent-teams"
+},
+{
+"objective":"1.1",
+"angle":"Vague supervisor briefs cause overlapping worker research",
+"difficulty":"medium",
+"stem":"A market research supervisor sends three search subagents the same one-line brief: \"Research competitors in the EV charging market.\" Traces show all three read largely the same sources and return overlapping summaries, while pricing data is never collected. What is the most effective change?",
+"options":[
+{"t":"Have the supervisor give each worker a distinct scope, the questions to answer and an output format","ok":true,"why":"Workers start fresh and only see their brief. Clear boundaries remove overlap and naming pricing ensures someone collects it."},
+{"t":"Add a deduplication agent that merges the three summaries before the supervisor reads them","ok":false,"why":"Merging hides the repeated effort after paying for it, and it cannot produce the pricing data that nobody looked for."},
+{"t":"Increase the number of search subagents to six so that more of the sources get covered","ok":false,"why":"More workers with an identical brief mostly repeat the same searches, raising cost without directing anyone to pricing."},
+{"t":"Raise the turn limit on every worker so that each one can read further into its results","ok":false,"why":"The workers are not stopping early. They share one vague target, so extra turns extend the same overlapping search."}
+],
+"takeaway":"Delegation quality depends on each worker's brief: scope, questions and expected output.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Non-fork subagent never saw the user's stated constraint",
+"difficulty":"medium",
+"stem":"Early in a session, a user tells a coding agent that the public API of the payments module must not change. A refactoring subagent later renames two exported functions. The delegation call is shown. What is the root cause?",
+"exhibit":{"title":"Agent tool call","lang":"json","code":"{\n  \"name\": \"Agent\",\n  \"input\": {\n    \"subagent_type\": \"refactorer\",\n    \"prompt\": \"Clean up naming in src/payments for consistency.\"\n  }\n}"},
+"options":[
+{"t":"The delegation prompt omits the constraint, and the subagent cannot see the parent conversation","ok":true,"why":"A non-fork subagent receives its own system prompt and the delegation prompt, not the parent's history, so the rule never reached it."},
+{"t":"The subagent ran on a smaller model that tends to drop instructions given early in long sessions","ok":false,"why":"Nothing shows a smaller model, and the instruction was never in this subagent's context for any model to drop."},
+{"t":"The parent's context was compacted, which removed the user's instruction before delegation","ok":false,"why":"There is no sign of compaction. Even an intact parent history is not passed to a non-fork subagent."},
+{"t":"The subagent definition grants edit tools, which lets it override restrictions set by the user","ok":false,"why":"Tool access controls what it can do, not what it knows. A refactorer needs edit tools and still should be told the limit."}
+],
+"takeaway":"Put every relevant constraint and decision into the delegation prompt.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Subagent isolation keeps noisy investigation out of parent",
+"difficulty":"easy",
+"stem":"During incident triage, an agent greps tens of thousands of log lines to find one failing request ID. The raw output crowds its context, and it then loses track of the remediation plan. Only the ID and a short explanation matter afterward. Which design change fits best?",
+"options":[
+{"t":"Delegate the log search to a subagent that returns the request ID and a brief explanation","ok":true,"why":"The intermediate tool output stays in the subagent's context. The parent receives only the small result it needs for the plan."},
+{"t":"Move to a model with a larger context window so that the raw output and the plan both fit","ok":false,"why":"This pays to carry noise through every later turn. More room does not stop irrelevant output from diluting attention."},
+{"t":"Run two copies of the main agent in parallel on the logs and compare which request IDs they find","ok":false,"why":"Each copy still floods its own context, and the problem is retained noise rather than doubt about the search result."},
+{"t":"Tell the agent in its system prompt to ignore log lines that are not relevant to the incident","ok":false,"why":"The lines are already in context once the tool returns them. An instruction to ignore them frees no space."}
+],
+"takeaway":"Use a subagent when the exploration is large and the needed answer is small.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Agent teams suit investigators who must challenge each other",
+"difficulty":"easy",
+"stem":"An engineer is stuck on an intermittent disconnect bug with several plausible causes. She wants separate investigators in an interactive Claude Code session to share evidence with one another and actively try to disprove each other's theories. Which setup matches this need?",
+"options":[
+{"t":"An agent team, whose members message each other directly","ok":true,"why":"Teammates communicate with each other and share tasks, which supports the adversarial debate she wants in an interactive session."},
+{"t":"Independent subagents that each return one final report for the main agent to compare","ok":false,"why":"Comparing finished reports at the end does not let investigators test and rebut each other's evidence while they work."},
+{"t":"A single agent told to consider each theory in turn and then pick the most likely one","ok":false,"why":"Sequential exploration tends to anchor on the first plausible theory, and there are no separate investigators to disagree."},
+{"t":"A fixed script that runs one scripted check per theory and reports whichever check fails","ok":false,"why":"An intermittent bug needs open investigation. A fixed script neither shares evidence nor revises theories as findings arrive."}
+],
+"takeaway":"Choose agent teams when workers need to talk to each other, not only report back.",
+"source":"https://code.claude.com/docs/en/agent-teams"
+},
+{
+"objective":"1.1",
+"angle":"Parallel writers need separate worktrees to avoid collisions",
+"difficulty":"medium",
+"stem":"A supervisor runs three subagents in parallel to try different fixes for a slow query. Each edits the same repository files and runs the tests. Results are erratic: one subagent's tests fail on code another one just wrote. Which change addresses the cause?",
+"options":[
+{"t":"Run each subagent with worktree isolation so it edits and tests its own copy of the repository","ok":true,"why":"Separate worktrees stop one attempt's edits from appearing in another's test run, while all three still work in parallel."},
+{"t":"Ask each subagent in its prompt to avoid touching files that another subagent is changing","ok":false,"why":"All three need the same files, and they cannot see each other's work, so a prompt request cannot coordinate them."},
+{"t":"Give each subagent a larger turn budget so that it can rerun tests until they settle down","ok":false,"why":"Rerunning on a shared tree keeps mixing edits. A pass could reflect another subagent's change rather than its own."},
+{"t":"Restrict the subagents to read-only tools and have them describe their fixes for review","ok":false,"why":"This removes the collisions but also removes testing, which each candidate fix needs to show whether it helps."}
+],
+"takeaway":"Parallel agents that write to the same files need isolated working copies.",
+"source":"https://code.claude.com/docs/en/worktrees"
+},
+{
+"objective":"1.1",
+"angle":"Supervisor must not treat a turn-capped report as complete",
+"difficulty":"hard",
+"stem":"A compliance supervisor delegated a review of 40 vendor contracts and then told the user that no problem clauses exist. A later audit found several. The subagent's result is shown. What should the orchestration change?",
+"exhibit":{"title":"Agent tool result (summarized)","lang":"text","code":"status: completed\nnote: PARTIAL - subagent stopped at maxTurns (15)\nagentId: a7c2\nreport: Reviewed contracts 1-14. No problem clauses\n        found so far."},
+"options":[
+{"t":"Treat the partial marker as unfinished work, then resume or re-split until all 40 are covered","ok":true,"why":"The result says it stopped at the limit after 14 contracts. The supervisor must continue the work and report coverage honestly."},
+{"t":"Remove the turn limit from the reviewing subagent so that it can never stop before finishing","ok":false,"why":"This removes a guard against runaway loops and still leaves the supervisor ready to accept any incomplete report as final."},
+{"t":"Move the reviewing subagent to a more capable model so that it spots problem clauses earlier","ok":false,"why":"The misses were in contracts the subagent never read. A stronger model under the same limit does not cover them."},
+{"t":"Run a second subagent over contracts 1 to 14 to confirm that the first finding is accurate","ok":false,"why":"Checking the reviewed set again leaves 26 contracts unread, which is where the unreported problems can be."}
+],
+"takeaway":"Check completion status and coverage before a supervisor states a conclusion.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Enforce human approval outside the model for irreversible actions",
+"difficulty":"medium",
+"stem":"An operations agent built on the Agent SDK can delete cloud resources through a custom tool. The system prompt says to ask the on-call engineer first, yet one run deleted a volume without asking. Policy now requires that no deletion runs without a recorded human decision. What should the team do?",
+"options":[
+{"t":"Gate the delete tool in code, through the approval callback or a hook, before it can execute","ok":true,"why":"A check in the harness runs on every call whatever the model decides, and it can record who approved or denied."},
+{"t":"Rewrite the system prompt with stronger wording and several examples of asking for approval","ok":false,"why":"This may lower the failure rate, but the requirement is that no deletion runs, which prompt text cannot guarantee."},
+{"t":"Add a supervisor agent that reviews each proposed deletion and approves the ones that look safe","ok":false,"why":"A second model is not a human decision, and it can also be wrong or persuaded by the same context."},
+{"t":"Log every deletion with its arguments and alert the on-call engineer right after it completes","ok":false,"why":"Alerting after the fact gives visibility but cannot stop or undo a deletion that needed approval beforehand."}
+],
+"takeaway":"A mandatory approval belongs in the execution path, not only in the prompt.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"
+},
+{
+"objective":"1.1",
+"angle":"Restrict reviewer subagent tools to least privilege",
+"difficulty":"easy",
+"stem":"A pipeline has an implementer subagent and a documentation reviewer subagent. The reviewer definition omits the tools field. Last week the reviewer \"fixed\" the files it was supposed to assess, so its report described code that no longer matched the submitted change. What is the best correction?",
+"options":[
+{"t":"List only read and search tools in the reviewer's definition so that it cannot modify files","ok":true,"why":"With tools omitted it inherited editing ability. An explicit read-only list removes that ability while keeping what review needs."},
+{"t":"State in the reviewer's description that it is a reviewer and should never edit any files","ok":false,"why":"The description tells the parent when to delegate. It does not remove the editing tools the reviewer still holds."},
+{"t":"Run the reviewer in its own worktree and let it keep the full set of tools it inherits","ok":false,"why":"Edits would be isolated, but the reviewer could still change code before assessing it, so the report may not match."},
+{"t":"Have the implementer subagent recheck the files after every review and revert surprise edits","ok":false,"why":"This cleans up after the problem with extra work and can miss changes, when the access itself can be removed."}
+],
+"takeaway":"Give each subagent only the tools its role requires.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"1.1",
+"angle":"Bounding wide parallel dispatch that triggers rate limits",
+"difficulty":"hard",
+"stem":"A nightly Agent SDK job asks one agent to audit 120 repositories and spawns a subagent for each at once. Logs show bursts of 429 errors and many subagents failing partway. The job has a six-hour window and currently needs only a fraction of it when it succeeds. Which two changes help most? (Select TWO.)",
+"options":[
+{"t":"Lower the concurrent subagent limit and dispatch the repositories in smaller batches","ok":true,"why":"The window has ample slack, so trading some parallelism for a lower request rate directly reduces the bursts that trigger 429s."},
+{"t":"Track each repository's status durably and rerun only the ones that failed or are missing","ok":true,"why":"Some failures will still occur. A status record avoids redoing finished audits and makes gaps visible instead of silently lost."},
+{"t":"Allow deeper subagent nesting so each repository audit can be split among more workers","ok":false,"why":"Nesting multiplies the number of simultaneous requests, which makes the rate limit pressure worse."},
+{"t":"Lower max_tokens on each subagent request so that the fleet stays under its output limit","ok":false,"why":"A higher max_tokens carries no output rate limit penalty, so lowering it mainly risks truncated audit reports."},
+{"t":"Replace the subagents with one long session that audits all repositories in sequence","ok":false,"why":"One session would accumulate every repository's content and likely exceed the window, giving up isolation that was working."}
+],
+"takeaway":"Bound fan-out to your rate limits and make each unit of work restartable.",
+"source":"https://code.claude.com/docs/en/agent-sdk/hosting"
+}
+]

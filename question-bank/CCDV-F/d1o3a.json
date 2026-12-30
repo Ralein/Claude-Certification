@@ -1,0 +1,114 @@
+[
+{"objective":"1.3","angle":"Loop ends on text presence while tool calls remain","difficulty":"medium",
+"stem":"A travel booking agent sometimes stops after saying \"Let me check that flight\" and never checks it. The harness code is shown. What should the developer change?",
+"exhibit":{"title":"agent_loop.py","lang":"python","code":"while True:\n    response = call_model(messages)\n    messages.append(to_assistant(response))\n    if any(b.type == \"text\" for b in response.content):\n        return response\n    messages.append(run_tools(response))"},
+"options":[
+{"t":"Continue the loop while stop_reason is tool_use, and exit on any other value","ok":true,"why":"A response can hold both text and a tool call. The stop reason tells whether Claude is waiting for a tool result."},
+{"t":"Add a system prompt rule telling Claude to call tools without any preamble","ok":false,"why":"This may reduce the text, but the loop still exits whenever Claude adds a sentence before a tool call."},
+{"t":"Exit only when the first content block of the response is a text block","ok":false,"why":"The preamble usually comes first, before the tool call, so the loop would still end at the same point."},
+{"t":"Set tool_choice to any so that each response must include a tool call","ok":false,"why":"Forcing a call on each turn removes the natural way to finish, so the agent could not end with an answer."}
+],
+"takeaway":"Drive the agent loop from stop_reason, not from whether the response contains text.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"1.3","angle":"Loop condition never lets a finished conversation exit","difficulty":"easy",
+"stem":"A custom support agent answers the customer correctly but then keeps calling the model again and again. The loop continues while any earlier assistant message in the history contains a tool_use block. Logs show the last responses have stop_reason end_turn. What is the fix?",
+"options":[
+{"t":"Decide whether to continue from the stop reason of the latest response only","ok":true,"why":"Old tool calls stay in history forever. Only the newest response shows whether Claude is still asking for tool work."},
+{"t":"Delete earlier tool_use and tool_result blocks after each turn finishes","ok":false,"why":"This would stop the loop, but it discards information Claude may need and patches history instead of the faulty condition."},
+{"t":"Lower the maximum number of iterations so the loop gives up much sooner","ok":false,"why":"A cap limits the waste, but every finished conversation would still run extra calls until it reaches the cap."},
+{"t":"Tell Claude in the system prompt to reply with nothing once it has finished","ok":false,"why":"The loop condition looks at history, not at the new reply, so an empty answer would not end it."}
+],
+"takeaway":"Termination depends on the current response, not on anything that happened earlier in the history.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"1.3","angle":"Subagent prompt omits context from parent conversation","difficulty":"easy",
+"stem":"After a long debugging chat, the main agent delegates with the prompt \"Fix the timeout bug we discussed.\" The subagent searches the whole repository and fixes an unrelated timeout. It runs as a normal subagent, not a fork. What should change?",
+"options":[
+{"t":"Include the file, error message and decisions in the delegation prompt","ok":true,"why":"A non-fork subagent does not see the parent conversation. The delegation prompt is how those facts reach it."},
+{"t":"Give the subagent more turns so it can inspect every timeout in the code","ok":false,"why":"More turns still leave it guessing which timeout was meant, and it may fix several unrelated ones."},
+{"t":"Move the subagent to a higher model tier so it can infer what was meant","ok":false,"why":"No model can recover a conversation it never received. The missing information is the problem, not reasoning ability."},
+{"t":"Add a line to the subagent's description naming the kinds of bugs it fixes","ok":false,"why":"The description helps the parent choose a subagent. It does not carry the details of this particular task."}
+],
+"takeaway":"A subagent knows only what its own prompt and configuration give it.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"1.3","angle":"Preferences lost between sessions need persistent memory","difficulty":"medium",
+"stem":"A writing assistant built on the Messages API handles each user visit as a new conversation. Users complain that they must restate their preferred tone and banned words every time. Visits are weeks apart, and old transcripts are very long. Which design addresses this best?",
+"options":[
+{"t":"Give the agent a per-user memory store that it reads and updates over time","ok":true,"why":"A small persistent record carries lasting preferences into new conversations without replaying old ones, matching what users expect."},
+{"t":"Turn on server-side compaction so earlier turns are kept as a summary","ok":false,"why":"Compaction manages context within one conversation. It does nothing for a new conversation started weeks later."},
+{"t":"Prepend every earlier transcript for that user to each new conversation","ok":false,"why":"This would carry preferences, but cost and context use grow with each visit and bury the few facts that matter."},
+{"t":"Cache the system prompt with the one-hour lifetime to retain preferences","ok":false,"why":"Prompt caching lowers the cost of a repeated prefix. It stores no facts about users and expires long before the next visit."}
+],
+"takeaway":"Facts that must outlive a session belong in persistent memory, not in the context window.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"},
+
+{"objective":"1.3","angle":"Verbose exploration floods main context, delegate to subagent","difficulty":"medium",
+"stem":"A coding agent must find where a deprecated function is used before planning a migration. The search and file reads add about 80,000 tokens to the main conversation, and later planning quality drops. The planner needs only the list of call sites. What is the best design change?",
+"options":[
+{"t":"Delegate the search to a subagent that returns just the list of call sites","ok":true,"why":"The subagent spends its own context on the reading, and only the short result the planner needs comes back."},
+{"t":"Run the search in a forked subagent so it starts with the full history","ok":false,"why":"A fork keeps tool output out too, but copies the long history that a simple search does not need."},
+{"t":"Raise the auto-compact window so that more search output fits in context","ok":false,"why":"This delays compaction but keeps the irrelevant output in context, which is what is hurting the later planning."},
+{"t":"Ask the agent to summarize what it has read after finishing all searches","ok":false,"why":"Adding a summary does not remove the earlier file contents, so the context grows even further."}
+],
+"takeaway":"Put high-volume, low-retention work in a subagent and return only what the caller needs.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"},
+
+{"objective":"1.3","angle":"Trim oversized tool results at the tool itself","difficulty":"medium",
+"stem":"An inventory agent runs out of context after about six lookups. Each lookup returns the full product record. The agent uses only the SKU, stock count and restock date. Which change should the developer make first?",
+"exhibit":{"title":"One lookup_product result (shortened)","lang":"json","code":"{\n  \"sku\": \"A-1042\",\n  \"stock\": 7,\n  \"restock_date\": \"2027-01-14\",\n  \"audit_history\": [ \"... 400 entries ...\" ],\n  \"supplier_contracts\": \"... 9,000 words ...\",\n  \"image_base64\": \"... 60,000 characters ...\"\n}"},
+"options":[
+{"t":"Have the tool return only the fields the agent needs for its task","ok":true,"why":"Most of each result is unused. Removing it at the source keeps every lookup small without losing anything needed."},
+{"t":"Clear older tool results with context editing once a threshold is hit","ok":false,"why":"This helps with stale results, but each new result would still be huge and mostly useless when it first arrives."},
+{"t":"Compact the conversation after each lookup to summarize the record","ok":false,"why":"Repeated summarizing adds calls and risks losing values, while the tool keeps producing the same unnecessary bulk."},
+{"t":"Instruct Claude to ignore audit history, contracts and image data","ok":false,"why":"Ignored content still occupies the context window and is still sent again with every later request."}
+],
+"takeaway":"Return high-signal fields from tools before reaching for heavier context management.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context"},
+
+{"objective":"1.3","angle":"Vague tool errors cause identical repeated calls","difficulty":"medium",
+"stem":"A reporting agent calls run_query with the same invalid date format nine times, then gives up. Each failed call returns a tool_result with the content \"Error.\" and is_error true. What is the most effective fix?",
+"options":[
+{"t":"Return an error that states what was wrong and the expected date format","ok":true,"why":"Claude can only correct what it can see. A specific message gives it the information to change the next call."},
+{"t":"Block the tool in the harness after two identical calls in the same run","ok":false,"why":"This stops the waste but not the failure. The agent still does not know how to form a valid query."},
+{"t":"Return the failure as a successful result so Claude does not retry it","ok":false,"why":"Hiding the failure invites the agent to report missing or wrong data as if the query had worked."},
+{"t":"Raise the turn limit so the agent has room to try other date formats","ok":false,"why":"Guessing may eventually work, but each attempt costs a turn and nothing guides the guesses."}
+],
+"takeaway":"An error result should tell the model how to succeed on the next attempt.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"},
+
+{"objective":"1.3","angle":"Instructions from the first prompt vanish after compaction","difficulty":"medium",
+"stem":"A long Agent SDK run starts with a user prompt saying never to change the public API. Hours later, after an automatic compaction, the agent renames a public method. The project already loads settings from disk. What is the best fix?",
+"options":[
+{"t":"Put the constraint in the project CLAUDE.md, which stays in context","ok":true,"why":"Compaction summarizes old messages and can drop details. CLAUDE.md content is loaded again, so the rule survives."},
+{"t":"Repeat the constraint in capital letters inside the first user prompt","ok":false,"why":"Emphasis does not protect a message from being summarized away when older history is compacted."},
+{"t":"Disable subagents so that all of the work stays in one conversation","ok":false,"why":"This increases context growth and compaction. It does not keep early instructions from being lost."},
+{"t":"Add a PreCompact hook that archives the full transcript to a log file","ok":false,"why":"An archive helps with audits afterward, but the model still works from the summary, not from the file."}
+],
+"takeaway":"Rules that must persist belong in CLAUDE.md, not only in the opening message.",
+"source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
+
+{"objective":"1.3","angle":"Unbounded open-ended run needs turn and budget caps","difficulty":"easy",
+"stem":"A nightly Agent SDK job is asked to \"improve test coverage.\" One run lasted nine hours and cost far more than planned, because the agent kept finding more to do. The team wants a hard backstop. What should the developer add?",
+"options":[
+{"t":"Set max_turns and max_budget_usd, and handle the matching result subtypes","ok":true,"why":"These limits are enforced by the SDK, so the run stops even if the model finds more work to do."},
+{"t":"Add a prompt sentence asking the agent to be economical and finish early","ok":false,"why":"A prompt can steer behavior but gives no guarantee, and the team asked for a hard backstop."},
+{"t":"Lower the effort setting so that each response uses fewer thinking tokens","ok":false,"why":"This reduces cost per turn, but an open-ended task can still run for an unlimited number of turns."},
+{"t":"Set max_tokens to a small value so that every response stays very short","ok":false,"why":"It limits one response, not the number of responses, and can cut off tool calls mid-generation."}
+],
+"takeaway":"Give open-ended agent runs an enforced limit on turns and spend.",
+"source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"},
+
+{"objective":"1.3","angle":"Premature completion claims need an enforced verification step","difficulty":"hard",
+"stem":"A code agent often reports \"Done, all tests pass\" although it never ran the tests. The system prompt already asks it to run them, and compliance is about 80 percent. Releases require that tests pass before the agent finishes. Which two changes together address this? (Select TWO.)",
+"options":[
+{"t":"Add a Stop hook that runs the tests and blocks finishing on failure","ok":true,"why":"The hook runs in the harness whenever the agent tries to stop, so the check no longer depends on model choice."},
+{"t":"Return the failing test output to the agent so it can fix the problems","ok":true,"why":"A blocked agent needs concrete failure details to act on. Feeding them back turns the gate into a repair loop."},
+{"t":"Rewrite the testing instruction with stronger wording at the prompt's start","ok":false,"why":"Better wording may raise the rate, but a release requirement needs enforcement rather than higher compliance."},
+{"t":"Ask the agent to state at the end whether it actually ran the test suite","ok":false,"why":"This relies on the same self-report that is already wrong, and nothing is executed or checked."},
+{"t":"Use a PreToolUse hook that blocks file edits until the tests have passed","ok":false,"why":"Edits are needed to make failing tests pass, so this gate sits in the wrong place and stalls work."}
+],
+"takeaway":"Enforce completion criteria with a check at stop time, and feed failures back to the agent.",
+"source":"https://code.claude.com/docs/en/hooks-guide"}
+]
