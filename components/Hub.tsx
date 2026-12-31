@@ -33,7 +33,7 @@ export default function Hub({ code }: { code: string }) {
       </section>
       <section><h2>Mock exams</h2>
         {tries.length === 0 ? <p className="muted">Your results will appear here after your first mock exam.</p> :
-          <ul className="rows">{tries.map((a) => <li key={a.id}><div className="rowhead"><Link href={`${base}/results?id=${a.id}`}>{new Date(a.at).toLocaleString()}</Link><span className={a.pass ? "tag good" : "tag bad"}>{a.pass ? "Pass" : "Not yet"}, about {a.score}</span></div><p className="muted">{a.right} of {a.total} scored questions correct, {Math.round(a.seconds / 60)} min</p></li>)}</ul>}
+          <ul className="rows">{tries.map((a) => <li key={a.id}><div className="rowhead"><Link href={`${base}/results?id=${a.id}`}>{new Date(a.at).toLocaleString()}</Link><span className={a.learn ? "tag" : a.pass ? "tag good" : "tag bad"}>{a.learn ? "Learn mode" : `${a.pass ? "Pass" : "Not yet"}, about ${a.score}`}</span></div><p className="muted">{a.right} of {a.total} scored questions correct{a.learn ? "" : `, ${Math.round(a.seconds / 60)} min`}</p></li>)}</ul>}
       </section>
       <p className="muted">Format from Anthropic’s exam guide {e.guide}.</p>
     </>

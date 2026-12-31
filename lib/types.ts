@@ -11,7 +11,7 @@ export type Exam = {
 };
 /** One question placed on an exam form. `o` is the shuffled option order; `s` is false for hidden unscored items. */
 export type FormItem = { q: string; s: boolean; o: number[] };
-export type Session = { id: string; exam: string; startedAt: number; endsAt: number; items: FormItem[]; answers: Record<number, number[]>; flags: number[]; cur: number };
+export type Session = { id: string; exam: string; startedAt: number; endsAt: number; items: FormItem[]; answers: Record<number, number[]>; flags: number[]; cur: number; /** Learn mode: untimed, each answer explained when checked. */ learn?: boolean; checked?: number[] };
 export type DomainScore = { id: number; right: number; total: number };
-export type Attempt = { id: string; exam: string; at: number; seconds: number; items: FormItem[]; answers: Record<number, number[]>; flags: number[]; right: number; total: number; score: number; pass: boolean; domains: DomainScore[] };
+export type Attempt = { id: string; exam: string; at: number; seconds: number; items: FormItem[]; answers: Record<number, number[]>; flags: number[]; right: number; total: number; score: number; pass: boolean; domains: DomainScore[]; learn?: boolean };
 export type Stat = { r: number; w: number; last: 0 | 1; t: number };

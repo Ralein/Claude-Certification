@@ -12,7 +12,7 @@ export default function Home() {
       <p className="lead">Take a timed mock exam, or practise one topic at a time with every answer explained.</p>
       <div className="grid two">
         {CODES.map((c) => {
-          const e = EXAMS[c], tries = s.attempts.filter((a) => a.exam === c), best = Math.max(0, ...tries.map((a) => a.score));
+          const e = EXAMS[c], tries = s.attempts.filter((a) => a.exam === c && !a.learn), best = Math.max(0, ...tries.map((a) => a.score));
           return (
             <Link key={c} href={`/${slug(c)}`} className="card examcard">
               <span className="code">{c}</span><h2>{e.short}</h2>

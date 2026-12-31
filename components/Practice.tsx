@@ -30,6 +30,10 @@ function Inner({ code, bank }: { code: string; bank: Bank }) {
   const pool = useMemo(() => bank.list.filter((q) => (!topic || q.objective === topic || String(q.domain) === topic) && (!scenario || String(q.scenario) === scenario)
     && (show === "any" || (show === "new" ? !store.stats[q.id] : show === "wrong" ? store.stats[q.id]?.last === 0 : store.marks[q.id]))), [bank, topic, scenario, show, store]);
 
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => { const f = (x: KeyboardEvent) => keys.current(x); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, []);
+  useEffect(() => { if (!queue || at >= queue.length) keys.current = () => {}; }, [at, queue]);
+
   const start = () => {
     const seen = getStore().seen;
     setQueue(shuffle(pool).sort((a, b) => (seen[a.id] ?? 0) - (seen[b.id] ?? 0)).map((q) => ({ q, o: shuffle(q.options.map((_, i) => i)) })));
@@ -38,7 +42,7 @@ function Inner({ code, bank }: { code: string; bank: Bank }) {
 
   if (!queue) return (
     <div className="narrow">
-      <p className="code">{code}</p><h1>Practise by topic</h1><p className="lead">No timer. Each answer is explained as soon as you check it.</p>
+      <p className="code">{code}</p><h1>Practise by topic</h1><p className="lead">No timer. Each answer is explained as soon as you check it. On a laptop, keys 1 to 5 choose and Enter checks.</p>
       <div className="form">
         <label>Topic<select value={topic} onChange={(x) => setTopic(x.target.value)}><option value="">All topics</option>{e.domains.map((d) => <optgroup key={d.id} label={d.name}><option value={d.id}>All of {d.name}</option>{d.objectives.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</optgroup>)}</select></label>
         {e.scenarios && <label>Scenario<select value={scenario} onChange={(x) => setScenario(x.target.value)}><option value="">All scenarios</option>{e.scenarios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
@@ -53,6 +57,11 @@ function Inner({ code, bank }: { code: string; bank: Bank }) {
   const { q, o } = queue[at], need = correctSet(q).length, sc = e.scenarios?.find((s) => s.id === q.scenario), d = e.domains[q.domain - 1];
   const check = () => { const ok = isRight(q, sel); setShown(true); if (ok) setRight(right + 1); recordAnswers([{ id: q.id, ok }]); };
   const next = () => { setAt(at + 1); setSel([]); setShown(false); };
+  keys.current = (x) => {
+    if (x.metaKey || x.ctrlKey || x.altKey || x.repeat || /^(BUTTON|A|SUMMARY|PRE)$/.test((x.target as HTMLElement).tagName)) return;
+    if (x.key === "Enter") { if (shown) next(); else if (sel.length === need) check(); }
+    else if (/^[1-5]$/.test(x.key) && !shown) { const i = o[Number(x.key) - 1]; if (i === undefined) return; if (need === 1) setSel([i]); else if (sel.includes(i)) setSel(sel.filter((v) => v !== i)); else if (sel.length < need) setSel([...sel, i]); }
+  };
   return (
     <div className="narrow wide">
       <div className="exambar"><strong>{at + 1} of {queue.length.toLocaleString("en-US")}</strong><span className="muted">{right} correct</span><button className="btn small" onClick={() => setQueue(null)}>End practice</button></div>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import HomeLink from "@/components/HomeLink";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
 
@@ -20,7 +21,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <a className="skip" href="#main">Skip to content</a>
         <header className="top"><div className="wrap bar">
-          <Link href="/" className="brand">Cert Practice</Link>
+          <HomeLink />
           <nav aria-label="Main"><Link href="/backup">Backup</Link><ThemeToggle /></nav>
         </div></header>
         <main id="main" className="wrap">{children}</main>

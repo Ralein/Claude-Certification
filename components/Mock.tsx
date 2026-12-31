@@ -19,8 +19,8 @@ export default function Mock({ code }: { code: string }) {
     if (!s || !bank) return;
     setScoring(true);
     const a = grade(s, exam, bank.byId, Date.now());
-    addAttempt(a);
-    recordAnswers(s.items.flatMap((it, i) => { const q = bank.byId.get(it.q); return q ? [{ id: q.id, ok: isRight(q, s.answers[i]) }] : []; }));
+    addAttempt(s.learn ? { ...a, learn: true } : a);
+    recordAnswers(s.items.flatMap((it, i) => { const q = bank.byId.get(it.q), skip = s.learn && (s.checked?.includes(i) || !s.answers[i]); return q && !skip ? [{ id: q.id, ok: isRight(q, s.answers[i]) }] : []; }));
     setActive(code, null);
     router.replace(`/${slug(code)}/results?id=${a.id}`);
   }, [bank, code, exam, router]);
@@ -35,23 +35,26 @@ export default function Mock({ code }: { code: string }) {
 }
 
 function Intro({ code, exam, bank }: { code: string; exam: Exam; bank: Bank }) {
-  const start = () => {
+  const start = (learn: boolean) => {
     const now = Date.now();
-    setActive(code, { id: now.toString(36), exam: code, startedAt: now, endsAt: now + exam.minutes * 60_000, items: assemble(bank.list, exam, getStore().seen), answers: {}, flags: [], cur: 0 });
+    setActive(code, { id: now.toString(36), exam: code, startedAt: now, endsAt: learn ? Number.MAX_SAFE_INTEGER : now + exam.minutes * 60_000, items: assemble(bank.list, exam, getStore().seen), answers: {}, flags: [], cur: 0, ...(learn && { learn, checked: [] }) });
     window.scrollTo(0, 0);
   };
   return (
     <div className="narrow">
       <p className="code">{code}</p><h1>Mock exam</h1>
       <ul className="facts">
-        <li><strong>{exam.items} questions</strong> in {exam.minutes} minutes, split across domains by their official weights.</li>
+        <li><strong>{exam.items} questions</strong>, split across domains by their official weights.</li>
         {exam.items > exam.scored && <li><strong>{exam.items - exam.scored} questions don’t count</strong> toward your score, as on the real exam. You won’t know which until the end.</li>}
         {exam.scenarioDraw && <li><strong>{exam.scenarioDraw} of {exam.scenarios!.length} scenarios</strong> are picked at random, with {exam.scored / exam.scenarioDraw} questions each.</li>}
-        <li><strong>Answers stay hidden</strong> until you submit. A question with two answers needs both right.</li>
-        <li><strong>The clock keeps running</strong> if you close the page. You can come back and resume.</li>
+        <li><strong>Two-answer questions</strong> need both right.</li>
       </ul>
-      <div className="actions"><button className="btn primary" onClick={start}>Start the {exam.minutes}-minute exam</button><Link className="btn" href={`/${slug(code)}`}>Not now</Link></div>
-      <p className="muted">On a laptop: keys 1 to 5 choose an answer, the arrow keys move between questions, and F flags one for review.</p>
+      <div className="grid two">
+        <section className="card mode"><h2>Learn mode</h2><p>Check each answer as you go and see why every option is right or wrong. No time limit, and you can leave and resume.</p><button className="btn primary" onClick={() => start(true)}>Start in learn mode</button></section>
+        <section className="card mode"><h2>Exam mode</h2><p>Like the real exam. Answers stay hidden until you submit, and the clock keeps running if you close the page.</p><button className="btn primary" onClick={() => start(false)}>Start the {exam.minutes}-minute exam</button></section>
+      </div>
+      <div className="actions"><Link className="btn" href={`/${slug(code)}`}>Not now</Link></div>
+      <p className="muted">On a laptop: keys 1 to 5 choose an answer, Enter checks it in learn mode, the arrow keys move between questions, and F flags one for review.</p>
     </div>
   );
 }
@@ -73,10 +76,15 @@ function Timer({ endsAt, onEnd }: { endsAt: number; onEnd: () => void }) {
 function Runner({ code, exam, bank, sess, finish }: { code: string; exam: Exam; bank: Bank; sess: Session; finish: () => void }) {
   const [overview, setOverview] = useState(false), head = useRef<HTMLHeadingElement>(null), moved = useRef(false);
   const cur = sess.cur, item = sess.items[cur], q = bank.byId.get(item.q)!, n = sess.items.length, sel = sess.answers[cur] ?? [];
+  const learn = !!sess.learn, checked = sess.checked ?? [], shown = learn && checked.includes(cur);
   const save = useCallback((p: Partial<Session>) => { const s = getStore().active[code]; if (s) setActive(code, { ...s, ...p }); }, [code]);
   const go = useCallback((i: number) => { if (i < 0 || i >= n) return; moved.current = true; setOverview(false); save({ cur: i }); }, [n, save]);
-  const answer = useCallback((v: number[]) => { const s = getStore().active[code]; if (!s) return; const answers = { ...s.answers }; if (v.length) answers[s.cur] = v; else delete answers[s.cur]; save({ answers }); }, [code, save]);
+  const answer = useCallback((v: number[]) => { const s = getStore().active[code]; if (!s || s.checked?.includes(s.cur)) return; const answers = { ...s.answers }; if (v.length) answers[s.cur] = v; else delete answers[s.cur]; save({ answers }); }, [code, save]);
   const flag = useCallback(() => { const s = getStore().active[code]; if (s) save({ flags: s.flags.includes(s.cur) ? s.flags.filter((x) => x !== s.cur) : [...s.flags, s.cur] }); }, [code, save]);
+
+  const ready = learn && !shown && sel.length === correctSet(q).length;
+  const check = useCallback(() => { const s = getStore().active[code]; if (!s || s.checked?.includes(s.cur)) return; save({ checked: [...(s.checked ?? []), s.cur] }); recordAnswers([{ id: q.id, ok: isRight(q, s.answers[s.cur]) }]); }, [code, q, save]);
+  const next = useCallback(() => { if (cur < n - 1) go(cur + 1); else { moved.current = true; setOverview(true); } }, [cur, go, n]);
 
   useEffect(() => { if (moved.current) { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); } }, [cur, overview]);
   useEffect(() => {
@@ -86,6 +94,7 @@ function Runner({ code, exam, bank, sess, finish }: { code: string; exam: Exam; 
       if (e.key === "ArrowRight" && !radio) go(cur + 1);
       else if (e.key === "ArrowLeft" && !radio) go(cur - 1);
       else if (e.key.toLowerCase() === "f") flag();
+      else if (e.key === "Enter" && learn && !e.repeat && !/^(BUTTON|A|SUMMARY)$/.test((e.target as HTMLElement).tagName)) { if (ready) check(); else if (shown) next(); }
       else if (/^[1-5]$/.test(e.key)) {
         const i = item.o[Number(e.key) - 1]; if (i === undefined) return;
         const need = correctSet(q).length;
@@ -93,7 +102,7 @@ function Runner({ code, exam, bank, sess, finish }: { code: string; exam: Exam; 
       }
     };
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
-  }, [answer, cur, flag, go, item, overview, q, sel]);
+  }, [answer, check, cur, flag, go, item, learn, next, overview, q, ready, sel, shown]);
 
   const complete = (i: number) => (sess.answers[i]?.length ?? 0) === correctSet(bank.byId.get(sess.items[i].q)!).length;
   const open = sess.items.map((_, i) => i).filter((i) => !complete(i)), flagged = sess.flags.includes(cur);
@@ -104,7 +113,7 @@ function Runner({ code, exam, bank, sess, finish }: { code: string; exam: Exam; 
 
   return (
     <div className="runner">
-      <div className="exambar"><strong>{code}</strong><Timer endsAt={sess.endsAt} onEnd={finish} /><button className="btn small" aria-expanded={overview} onClick={() => { moved.current = true; setOverview(!overview); }}>{overview ? "Back to question" : "Review all"}</button></div>
+      <div className="exambar"><strong>{code}</strong>{learn ? <span className="muted">{checked.filter((i) => isRight(bank.byId.get(sess.items[i].q)!, sess.answers[i])).length} of {checked.length} correct</span> : <Timer endsAt={sess.endsAt} onEnd={finish} />}<button className="btn small" aria-expanded={overview} onClick={() => { moved.current = true; setOverview(!overview); }}>{overview ? "Back to question" : "Review all"}</button></div>
       {overview ? (
         <section className="narrow"><h1 ref={head} tabIndex={-1}>Review your answers</h1>
           <p>{open.length ? `${open.length} not fully answered.` : "Every question is answered."} {sess.flags.length ? `${sess.flags.length} flagged.` : ""}</p>
@@ -116,11 +125,12 @@ function Runner({ code, exam, bank, sess, finish }: { code: string; exam: Exam; 
           <section>
             <h1 className="qnum" ref={head} tabIndex={-1}>Question {cur + 1} of {n}</h1>
             {sc && <details className="scenario" key={sc.id} open><summary>Scenario {scIndex} of {exam.scenarioDraw}: {sc.name}</summary><p>{sc.text}</p></details>}
-            <QuestionView q={q} order={item.o} selected={sel} onChange={answer} reveal={false} name={`q${cur}`} />
+            <QuestionView q={q} order={item.o} selected={sel} onChange={answer} reveal={shown} name={`q${cur}`} />
+            {learn && <p className={shown ? `verdict ${isRight(q, sel) ? "good" : "bad"}` : "sr"} role="status">{shown ? (isRight(q, sel) ? "Correct" : "Not correct") : ""}</p>}
             <div className="pager">
               <button className="btn" disabled={cur === 0} onClick={() => go(cur - 1)}>Previous</button>
               <button className="btn" aria-pressed={flagged} onClick={flag}>{flagged ? "Flagged" : "Flag"}</button>
-              {cur < n - 1 ? <button className="btn primary" onClick={() => go(cur + 1)}>Next</button> : <button className="btn primary" onClick={() => { moved.current = true; setOverview(true); }}>Review and submit</button>}
+              {ready ? <button key="check" className="btn primary" onClick={check}>Check answer</button> : <button key="next" className={learn && !shown ? "btn" : "btn primary"} onClick={next}>{cur === n - 1 ? "Review and submit" : learn && !shown ? "Skip" : "Next"}</button>}
             </div>
           </section>
           <aside aria-label="All questions">{map}</aside>
