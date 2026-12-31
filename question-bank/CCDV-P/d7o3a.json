@@ -1,0 +1,146 @@
+[
+{
+"objective":"7.3",
+"angle":"Federate CI instead of storing a static key",
+"difficulty":"easy",
+"stem":"A GitHub Actions pipeline calls the Claude API with a static API key stored as a repository secret. Security wants no long-lived Anthropic secret anywhere in CI, and the organization admin is willing to configure the Claude Console. What should the team use?",
+"options":[
+{"t":"Rotate the stored key every week with a scheduled job that writes the new secret","ok":false,"why":"Rotation shortens exposure but a usable long-lived secret still sits in CI, and the rotation job needs its own credentials."},
+{"t":"Workload Identity Federation, exchanging the job's OIDC token for a short-lived one","ok":true,"why":"The pipeline proves its identity with a token it already receives, so there is no stored Anthropic secret to leak."},
+{"t":"Move the key into an external secrets manager that the job reads at each run","ok":false,"why":"This improves storage and access control, but the long-lived key still exists and is handed to every job."},
+{"t":"Sign in with the ant CLI on a runner and reuse that stored sign-in for later jobs","ok":false,"why":"CLI sign-in is meant for a person's own computer, and keeping its token on a runner recreates a stored credential."}
+],
+"takeaway":"When a workload has an identity provider, federate instead of storing a key.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"
+},
+{
+"objective":"7.3",
+"angle":"Leftover API key silently overrides federation",
+"difficulty":"medium",
+"stem":"A team moved a Kubernetes service to Workload Identity Federation and deleted nothing else. Audit data still attributes its calls to the old API key, and no authentication errors appear. The pod environment is shown. What explains this?",
+"exhibit":{"title":"Pod environment","lang":"text","code":"ANTHROPIC_API_KEY=sk-ant-api03-****\nANTHROPIC_FEDERATION_RULE_ID=fdrl_01...\nANTHROPIC_ORGANIZATION_ID=4f1c...\nANTHROPIC_SERVICE_ACCOUNT_ID=svac_01...\nANTHROPIC_IDENTITY_TOKEN_FILE=/var/run/secrets/anthropic.com/token"},
+"options":[
+{"t":"The API key variable takes precedence over the federation variables, so it is still used","ok":true,"why":"The SDK uses the first credential source that yields one, and ANTHROPIC_API_KEY ranks above federation, so nothing fails."},
+{"t":"The federation exchange is failing, and the SDK silently falls back to the old key","ok":false,"why":"This is not a fallback after failure. With the key set, the federation source is not reached at all."},
+{"t":"The projected token file has expired, so the SDK keeps using the last credential it cached","ok":false,"why":"The file rotates and is reread on exchange, and the API key has been winning regardless of the file."},
+{"t":"Federation takes effect only after the old key is deleted in the Console and caches clear","ok":false,"why":"Deleting the key would break this service while the variable remains. Unsetting the variable is what switches sources."}
+],
+"takeaway":"After migrating to federation, unset the API key everywhere and check which source wins.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"
+},
+{
+"objective":"7.3",
+"angle":"Fields an audit record needs for agent actions",
+"difficulty":"medium",
+"stem":"An agent closes accounts for many support staff using one service identity. A closure is now disputed. Besides the chat transcript, this database entry is all there is. What should the application add to each security-relevant action record?",
+"exhibit":{"title":"Database audit entry","lang":"json","code":"{\n  \"time\": \"2026-11-04T14:02:11Z\",\n  \"principal\": \"svc-support-agent\",\n  \"operation\": \"UPDATE accounts SET status='closed'\",\n  \"rows\": 1\n}"},
+"options":[
+{"t":"The model's full reasoning for the turn, stored beside the transcript for every action","ok":false,"why":"A narrative from the model does not establish who asked or who allowed it, and may not reflect the actual cause."},
+{"t":"Token counts, latency and the model ID for every request in the session that led to it","ok":false,"why":"These serve cost and performance analysis and say nothing about responsibility for the closure."},
+{"t":"The complete system prompt and tool definitions that were in force during the session","ok":false,"why":"Versions of these are useful context, but they do not identify the requester or the decision."},
+{"t":"Requesting user, agent identity, tool and arguments, the authorization decision and outcome","ok":true,"why":"Together these answer who asked, what was done to what, who or what permitted it, and whether it succeeded."}
+],
+"takeaway":"Audit records must tie each action to a person, an agent, a decision and a result.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Enforce the end user's entitlements, not the agent's",
+"difficulty":"hard",
+"stem":"A document agent searches a company file system with a service account that can read everything, so that indexing and search work. Staff have very different entitlements. A junior employee obtained board minutes by asking. Which change is most appropriate?",
+"options":[
+{"t":"Add a rule to the system prompt naming which job titles may receive which kinds of document","ok":false,"why":"This makes the model the access control, and it can be persuaded or can misclassify a document."},
+{"t":"Narrow the service account to the folders that every employee is allowed to read","ok":false,"why":"It stops the leak but also stops people from finding restricted documents they are entitled to use."},
+{"t":"Query the file system with the requesting user's own delegated authorization","ok":true,"why":"The file system then applies each person's real entitlements, so the agent can never return more than that user may see."},
+{"t":"Scan each answer for confidential markings and block those for employees below a set grade","ok":false,"why":"Unmarked or paraphrased content slips through, and grade alone does not reflect actual entitlements."}
+],
+"takeaway":"An agent acting for a user should not be able to see more than that user can.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Proxy injects credentials outside the agent boundary",
+"difficulty":"medium",
+"stem":"A sandboxed coding agent must call an internal artifact registry that requires a long-lived token. It runs untrusted build scripts in the same environment. How should the token be handled?",
+"options":[
+{"t":"Put the token in an environment variable in the sandbox and tell the agent not to print it","ok":false,"why":"Any build script in the sandbox can read the variable, regardless of what the agent has been told."},
+{"t":"Have a proxy outside the sandbox add the token to requests that go to the registry","ok":true,"why":"Neither the agent nor its scripts ever hold the secret, and the proxy can also limit and log the calls."},
+{"t":"Write the token to a file with owner-only permissions that the agent's user can read","ok":false,"why":"Scripts run as that same user, so file permissions do not separate them from the secret."},
+{"t":"Pass the token in the system prompt so the agent includes it only when calling the registry","ok":false,"why":"This places the secret in model context and transcripts, where injection or logging can expose it."}
+],
+"takeaway":"Keep secrets outside the boundary that runs untrusted code.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+"objective":"7.3",
+"angle":"Give agents their own identity, not an engineer's",
+"difficulty":"medium",
+"stem":"A nightly remediation agent uses the personal cloud credentials of the engineer who built it. She is about to change teams, and the agent needs only a small set of operations. Based on the log entry, what should be done?",
+"exhibit":{"title":"Cloud audit log","lang":"json","code":"{\n  \"time\": \"03:12:40Z\",\n  \"principal\": \"user:dana.ortiz\",\n  \"roles\": [\"project.owner\"],\n  \"action\": \"compute.instances.delete\",\n  \"userAgent\": \"remediation-agent/1.4\"\n}"},
+"options":[
+{"t":"Create a dedicated workload identity for the agent with only the permissions it needs","ok":true,"why":"Actions are then attributable to the agent, its rights match its job, and it does not depend on one person."},
+{"t":"Transfer the agent to another engineer's personal credentials before she changes teams","ok":false,"why":"This keeps the same misattribution and excess rights, and repeats the problem at the next move."},
+{"t":"Share one team administrator account with the agent and the engineers who maintain it","ok":false,"why":"A shared account hides who did what and usually carries far more rights than the agent needs."},
+{"t":"Keep her credentials, and add a tag to each log line saying that the agent was acting","ok":false,"why":"A self-added tag does not change what the credential can do or survive her access being removed."}
+],
+"takeaway":"Each agent should be a named, least-privileged principal of its own.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Choose the tool set from the caller's role in code",
+"difficulty":"medium",
+"stem":"One support agent serves both front-line staff and supervisors. Only supervisors may issue credits. Today every session is given the credit tool, and the system prompt says to use it only for supervisors. The application knows each user's role at login. What is the best design?",
+"options":[
+{"t":"Ask the user to state their role at the start, and let the agent decide whether to use the tool","ok":false,"why":"A claimed role in chat is not verified, and anyone can type that they are a supervisor."},
+{"t":"Add a credit tool parameter for role, which the model fills in from the conversation","ok":false,"why":"The model would be supplying the fact used to authorize it, which a user can manipulate."},
+{"t":"Include the credit tool only in supervisor sessions, and check the role again on execution","ok":true,"why":"Staff sessions cannot call what they do not have, and the server-side check covers mistakes in session setup."},
+{"t":"Keep one tool set, and have a second model check each credit request against the role","ok":false,"why":"A role is a known fact, so a probabilistic check adds cost and error where code is exact."}
+],
+"takeaway":"Grant tools according to verified identity, and verify again at execution.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Developer laptops use CLI sign-in, not shared keys",
+"difficulty":"easy",
+"stem":"Six developers prototype on their own laptops with one shared API key pasted into local files. The laptops have no workload identity token. The lead wants to stop sharing keys and avoid creating new long-lived secrets where possible. What should the developers use?",
+"options":[
+{"t":"Workload Identity Federation configured with each laptop as a separate trusted issuer","ok":false,"why":"Federation is for workloads with an identity provider token, which the question says these laptops lack."},
+{"t":"One new shared key kept in a team password manager and copied into each local file","ok":false,"why":"It is still shared and long-lived, so use cannot be attributed and one leak affects everyone."},
+{"t":"A personal API key for each developer, stored in an environment file in the repository","ok":false,"why":"Separate keys help attribution but are new long-lived secrets, and storing them in the repository invites leaks."},
+{"t":"Sign in with the ant CLI, which gives each person a short-lived token for one workspace","ok":true,"why":"Each developer authenticates as themselves with no key to create, copy or rotate."}
+],
+"takeaway":"People at their own machines should sign in; workloads should federate.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"
+},
+{
+"objective":"7.3",
+"angle":"Revoke a leaked key before cleaning up",
+"difficulty":"hard",
+"stem":"A production API key was committed to a public repository an hour ago. The service using it is customer-facing, and a second key can be created in minutes. Usage graphs show no unusual traffic yet. What should you do?",
+"options":[
+{"t":"Delete the commit and rewrite history, then watch usage to decide whether rotation is needed","ok":false,"why":"The key has been public and may already be copied, and removing the commit does not make it secret again."},
+{"t":"Create and deploy a new key, then revoke the old one right away and review its usage","ok":true,"why":"A short swap avoids an outage while closing the exposure quickly. Quiet graphs do not show the key is unused."},
+{"t":"Keep the key active with a lower workspace spend limit until the next scheduled rotation","ok":false,"why":"A limit caps cost but lets a stranger keep using the credential and reaching workspace resources."},
+{"t":"Make the repository private and ask the hosting provider to purge cached copies of the file","ok":false,"why":"These are worthwhile cleanups, but copies may exist elsewhere and the key remains valid meanwhile."}
+],
+"takeaway":"A secret that has been exposed must be replaced, not hidden.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"
+},
+{
+"objective":"7.3",
+"angle":"Separation of duties in recorded approvals",
+"difficulty":"hard",
+"stem":"An agent prepares production access grants. An audit finds that requesters often approved their own requests in chat, and the log says only \"approved: true.\" The auditors want approvals that prove independent review of what was done. Which two changes are needed? (Select TWO.)",
+"options":[
+{"t":"Reject, in code, any approval whose authenticated approver is the same person as the requester","ok":true,"why":"Independence is enforced from verified identities, so self-approval cannot happen whatever is typed in chat."},
+{"t":"Record the approver's identity and the exact grant approved, linked to the executed action","ok":true,"why":"The evidence shows who reviewed which precise change and that the executed change matched it."},
+{"t":"Require the word APPROVE in capitals, so that casual agreement is not counted as consent","ok":false,"why":"A stricter phrase does not identify who typed it or prevent the requester from typing it."},
+{"t":"Have the agent ask the requester to confirm that another person has reviewed the grant","ok":false,"why":"This is self-attestation by the same person and produces no evidence of a second reviewer."},
+{"t":"Keep the chat transcripts for seven years so that each approval message can be found","ok":false,"why":"Retention preserves messages but cannot turn a self-approval into an independent one."}
+],
+"takeaway":"An auditable approval binds a verified, independent approver to a specific action.",
+"source":"Exam guide"
+}
+]

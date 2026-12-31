@@ -1,0 +1,145 @@
+[
+{
+"objective":"8.4",
+"angle":"Managed settings, not repository settings, enforce fleet policy",
+"difficulty":"easy",
+"stem":"A security team requires that no developer, on any repository, can let Claude Code read files under `~/.aws`. Developers have local admin on nothing, and devices are managed with MDM. A platform engineer must choose where to put the deny rule. Where should it go?",
+"options":[
+{"t":"In each repository's `.claude/settings.json`, committed and protected by code owners","ok":false,"why":"It covers only those repositories and can be bypassed by working in any folder that lacks the file."},
+{"t":"In managed settings pushed to every device, which lower-level files cannot override","ok":true,"why":"Managed settings apply above user, project and command-line values on every repository."},
+{"t":"In an organization-wide `CLAUDE.md` that tells Claude never to read those files","ok":false,"why":"Instruction files are context that guides behavior; they do not enforce a permission."},
+{"t":"In each developer's `~/.claude/settings.json`, set up during their onboarding","ok":false,"why":"Developers own that file and can edit or delete the rule at any time."}
+],
+"takeaway":"Put rules that must hold everywhere in managed settings.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+},
+{
+"objective":"8.4",
+"angle":"MCP allowlist can be widened without the managed lock",
+"difficulty":"medium",
+"stem":"An organization deployed the managed settings below, intending that only its two approved MCP servers can run. An audit finds a developer using a third server, added with an allow entry in their own settings file. What should the administrator change?",
+"exhibit":{"title":"managed-settings.json","lang":"json","code":"{\n  \"allowedMcpServers\": [\n    { \"serverUrl\": \"https://mcp.tracker.example.com/*\" },\n    { \"serverUrl\": \"https://mcp.docs.example.com/*\" }\n  ]\n}"},
+"options":[
+{"t":"Add `allowManagedPermissionRulesOnly: true`, so that developer entries are ignored","ok":false,"why":"That key governs permission rules. It does not make the MCP server allowlist authoritative."},
+{"t":"Add a `deniedMcpServers` entry naming the third server the developer is using","ok":false,"why":"It blocks this one server, but developers could allow any other unlisted server tomorrow."},
+{"t":"Add `allowManagedMcpServersOnly: true`, so that only the managed list counts","ok":true,"why":"Without this lock, allowlist entries from other settings files broaden the managed list."},
+{"t":"Replace each `serverUrl` entry with a `serverName` entry for the approved servers","ok":false,"why":"Name matching is weaker, since users choose names, and developer entries would still merge in."}
+],
+"takeaway":"An allowlist is authoritative only with `allowManagedMcpServersOnly`.",
+"source":"https://code.claude.com/docs/en/managed-mcp"
+},
+{
+"objective":"8.4",
+"angle":"Server names are user-chosen and not a security control",
+"difficulty":"medium",
+"stem":"A company locks its MCP allowlist to managed settings with one entry, `{\"serverName\": \"github\"}`, to permit only the official GitHub server. A red team connects its own remote server and gets it loaded anyway. How should the administrator fix the policy?",
+"options":[
+{"t":"Allow the server by its `serverUrl`, so that the address decides what may load","ok":true,"why":"Anyone can name a server `github`; matching the URL ties the permission to the real endpoint."},
+{"t":"Use a wildcard name such as `github*`, so that only GitHub-named servers match","ok":false,"why":"Name entries do not expand wildcards, and a looser name would still be chosen by the user."},
+{"t":"Deny the red team's server URL and keep the existing name entry in place","ok":false,"why":"A new hostile server can simply use another URL with the same permitted name."},
+{"t":"Tell developers in onboarding to use the name `github` for the official server only","ok":false,"why":"A naming convention has no effect on someone who intends to get around the policy."}
+],
+"takeaway":"Allowlist MCP servers by URL or command, not by label.",
+"source":"https://code.claude.com/docs/en/managed-mcp"
+},
+{
+"objective":"8.4",
+"angle":"Providing shared servers while users keep their own",
+"difficulty":"hard",
+"stem":"A research division wants every engineer to have the internal search MCP server automatically. Engineers must remain free to add their own experimental servers, and security has decided not to restrict which ones. The search server is remote over HTTPS. Which mechanism fits?",
+"options":[
+{"t":"Deploy `managed-mcp.json` through MDM with the search server as its entry","ok":false,"why":"This takes exclusive control, so engineers' own servers would stop loading. It would suit a fixed approved set."},
+{"t":"Lock `allowedMcpServers` to the search server's URL in managed settings","ok":false,"why":"An allowlist filters servers; it does not install one, and locking it blocks the experiments."},
+{"t":"Commit the server to `.mcp.json` in the repositories engineers use most","ok":false,"why":"It reaches only those repositories, while the requirement is every engineer automatically."},
+{"t":"List the server under `managedMcpServers` in the managed settings","ok":true,"why":"Provided servers reach every user in addition to the servers they configure themselves."}
+],
+"takeaway":"Use `managedMcpServers` to add for everyone, `managed-mcp.json` to take exclusive control.",
+"source":"https://code.claude.com/docs/en/managed-mcp"
+},
+{
+"objective":"8.4",
+"angle":"Default first-wins ignores lower-ranked managed sources",
+"difficulty":"hard",
+"stem":"IT ships deny rules in a `managed-settings.json` file. Last week a claude.ai admin added a server-managed setting that sets only the default model. Developers report that the file's deny rules stopped applying. Neither source sets any merge option. What explains this?",
+"exhibit":{"title":"Developer machine","lang":"text","code":"/status\n  Setting sources: User settings,\n    Enterprise managed settings (remote)\n\nremote:   { \"model\": \"sonnet\" }\nfile:     { \"permissions\": { \"deny\": [\"Bash(curl *)\"] } }"},
+"options":[
+{"t":"The model setting is invalid in managed sources, so the whole policy was dropped","ok":false,"why":"`/status` shows the remote source in effect, so it was accepted rather than dropped."},
+{"t":"User settings now rank above the managed file and have overridden its deny rules","ok":false,"why":"User settings never outrank managed ones. The line lists sources in use, not an override."},
+{"t":"Only the highest-ranked source with policy keys applies, unless merging is enabled","ok":true,"why":"Server-managed settings outrank the file, and by default a single key there causes the file to be skipped."},
+{"t":"The file's rules apply at the next restart, because remote changes are cached first","ok":false,"why":"A restart does not change source ranking; the remote source would still be selected."}
+],
+"takeaway":"By default one managed source wins; set `managedSourcesBehavior` to merge or keep policy together.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+},
+{
+"objective":"8.4",
+"angle":"Confirming which managed source a machine uses",
+"difficulty":"easy",
+"stem":"An administrator rolled out a new managed policy to 20 pilot laptops by MDM. Before expanding to 2,000, they need to confirm on a pilot machine that Claude Code is actually reading the policy from the intended source. What should they do?",
+"options":[
+{"t":"Ask Claude in a session to describe which organization policies it must follow","ok":false,"why":"The model's own answer is not an authoritative report of which settings the program actually loaded."},
+{"t":"Open the MDM console and confirm that the profile shows as delivered","ok":false,"why":"Delivery to the device does not prove that Claude Code selected and applied that source."},
+{"t":"Run `/status` and read the setting sources line for the managed source","ok":true,"why":"It shows which managed source Claude Code actually selected on that particular machine."},
+{"t":"Check that each repository's `.claude/settings.json` contains the same keys","ok":false,"why":"Project files are a different settings level and say nothing about whether the MDM policy loaded."}
+],
+"takeaway":"Verify policy from the client's own status, not only from the delivery tool.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+},
+{
+"objective":"8.4",
+"angle":"Cloud sessions do not read device MDM policy",
+"difficulty":"medium",
+"stem":"A company enforces its Claude Code restrictions with a macOS configuration profile, and local tests pass. Developers have started using cloud sessions in Anthropic-hosted environments, and the restrictions do not apply there. The same rules must cover both. What should the administrator add?",
+"options":[
+{"t":"Deliver the same policy through server-managed settings for the organization","ok":true,"why":"Cloud sessions cannot read a device profile or file, so their policy must come from the server."},
+{"t":"Add the configuration profile to the developers' remaining unmanaged laptops","ok":false,"why":"Cloud sessions do not run on laptops, so more device coverage changes nothing there."},
+{"t":"Commit the restrictions to each developer's `~/.claude/settings.json` as a backup","ok":false,"why":"That file lives on the laptop, not in the hosted environment, and is user-editable."},
+{"t":"Ask developers to use cloud sessions only for repositories that hold no secrets","ok":false,"why":"A usage request is not enforcement and leaves the missing policy in place."}
+],
+"takeaway":"Policy for hosted sessions has to be delivered from the server side.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+},
+{
+"objective":"8.4",
+"angle":"Locking telemetry destination and attributing usage by team",
+"difficulty":"medium",
+"stem":"A platform team collects Claude Code telemetry. Some developers had redirected their metrics to personal collectors, and finance wants cost broken down by team. Each team already receives its own MDM profile. Developers must not be able to redirect it. Which approach meets both needs?",
+"options":[
+{"t":"Add the OTLP variables and a team name to each repository's `.claude/settings.json`","ok":false,"why":"Claude Code ignores telemetry exporter variables in repository settings, so this would not take effect."},
+{"t":"Publish a shell profile snippet with the variables and check compliance monthly","ok":false,"why":"Developers can change their own shell, which is how the redirection happened."},
+{"t":"Route model traffic through a gateway and stop collecting client telemetry","ok":false,"why":"A gateway can attribute spend, but it was not needed and loses client-side events the team already collects."},
+{"t":"Set exporter, endpoint and a team resource attribute in each profile's managed `env`","ok":true,"why":"A managed endpoint removes developer overrides, and per-team attributes let finance group the cost."}
+],
+"takeaway":"Set telemetry destination in managed settings and tag it with resource attributes.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"
+},
+{
+"objective":"8.4",
+"angle":"Requirements that justify an LLM gateway",
+"difficulty":"hard",
+"stem":"A bank wants no provider API keys on laptops, hard per-team budgets enforced on requests, a central log of every model request, and the ability to move between two cloud providers without reconfiguring machines. There are 600 developers. Which approach meets these requirements?",
+"options":[
+{"t":"Distribute one provider key through MDM and export OpenTelemetry for cost and audit","ok":false,"why":"Keys would sit on laptops and telemetry reports usage without enforcing budgets on requests."},
+{"t":"Route Claude Code through an LLM gateway set by managed settings, with issued credentials","ok":true,"why":"A gateway keeps the provider key server-side, enforces budgets, logs requests and can switch upstreams."},
+{"t":"Give each developer a personal provider key with a spend limit set in the console","ok":false,"why":"Keys still live on laptops, and switching providers would mean reconfiguring each machine."},
+{"t":"Set a `--max-budget-usd` wrapper on every laptop and collect the session transcripts","ok":false,"why":"A per-run cap is not a team budget, and laptop transcripts are not a controlled central log."}
+],
+"takeaway":"Central credentials, budgets, request logs and provider switching are gateway jobs.",
+"source":"https://code.claude.com/docs/en/llm-gateway"
+},
+{
+"objective":"8.4",
+"angle":"Managed keys blocking bypass mode and self-granted allows",
+"difficulty":"medium",
+"stem":"An auditor found two gaps on developer laptops: some engineers start sessions with permission checks skipped entirely, and others pre-approve risky commands in their own settings files. Both must be enforced centrally. Which two managed settings close these gaps? (Select TWO.)",
+"options":[
+{"t":"`permissions.disableBypassPermissionsMode` set to `\"disable\"`","ok":true,"why":"This stops anyone from starting a session in the mode that skips the permission checks."},
+{"t":"`allowManagedPermissionRulesOnly` set to `true`","ok":true,"why":"Permission rules from user, project and local files no longer apply, so self-granted allows stop."},
+{"t":"`allowManagedMcpServersOnly` set to `true` for all devices","ok":false,"why":"This locks which MCP servers may load and does not affect command approvals."},
+{"t":"`allowManagedHooksOnly` set to `true` for all devices","ok":false,"why":"This restricts which hooks run; it neither removes bypass mode nor users' allow rules."},
+{"t":"`cleanupPeriodDays` set to a very low number of days","ok":false,"why":"This controls how long local data is kept, not what actions are permitted."}
+],
+"takeaway":"Disable bypass mode and make managed permission rules the only ones.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+}
+]

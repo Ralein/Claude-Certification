@@ -10,7 +10,7 @@ const files = () => readdirSync(dir).filter((f) => f.endsWith(".txt"));
 const answers = () => { const A = {}; for (const f of files()) for (const l of readFileSync(`${dir}/${f}`, "utf8").split("\n")) { const m = l.replace(/^(\S+\s+[A-E])\s*,\s*([A-E])\b/, '$1$2').match(/^([0-9a-f]{8})\s+([A-E]{1,2})\b\s*(.*)$/); if (m) A[m[1]] = { a: m[2], note: m[3] }; } return A; };
 if (cmd === "plan") {
   const A = answers(), plan = existsSync(`${dir}/plan.json`) ? JSON.parse(readFileSync(`${dir}/plan.json`)) : [], used = new Set(plan.flat());
-  const settled = (x) => Date.now() - statSync(x.at.split("#")[0]).mtimeMs > 6 * 60_000; // skip files still being edited
+  const settled = (x) => (process.env.BUSY ? !new RegExp(process.env.BUSY).test(x.at) : Date.now() - statSync(x.at.split("#")[0]).mtimeMs > 6 * 60_000); // skip files still being edited
   const todo = all.filter((x) => !A[code(x.q)] && !used.has(code(x.q)) && settled(x)).sort((a, b) => (code(a.q) < code(b.q) ? -1 : 1)); const size = Number(n) || 150;
   for (let i = 0; i < todo.length && (process.argv.includes("--rest") || todo.length - i >= size); i += size) plan.push(todo.slice(i, i + size).map((x) => code(x.q)));
   writeFileSync(`${dir}/plan.json`, JSON.stringify(plan)); plan.forEach((p, i) => console.log(`set ${i + 1}: ${p.length}${p.every((c) => A[c]) ? " done" : ""}`));

@@ -1,0 +1,375 @@
+[
+{
+"objective":"8.3",
+"angle":"which needs Anthropic executes without your code",
+"difficulty":"medium",
+"stem":"A small team is building on the Messages API and has no servers for running tool code. They want to start with the needs that Anthropic-run tools can meet, so that their application executes nothing. Which two needs qualify? (Select TWO.)",
+"options":[
+{"t":"Finding this week's public announcements and citing their sources","ok":true,"why":"The web search server tool runs on Anthropic's side and returns cited results, so the application only enables it."},
+{"t":"Computing summary statistics over a CSV that the user has attached","ok":true,"why":"The code execution tool runs in Anthropic's sandbox on the attached file, with no execution code in the application."},
+{"t":"Saving notes about each user with the memory tool for later sessions","ok":false,"why":"Anthropic defines the memory tool's schema, but the application must carry out each file operation and store the data."},
+{"t":"Running commands on the team's own host through the bash tool","ok":false,"why":"The bash tool is also a client tool: Claude requests a command and the application has to execute it."},
+{"t":"Reading a customer's order history from the company's private database","ok":false,"why":"No Anthropic tool knows this database. It needs a custom tool or a server that the team operates."}
+],
+"takeaway":"Anthropic-schema does not mean Anthropic-executed: memory and bash run on your side.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+},
+{
+"objective":"8.3",
+"angle":"Managed Agents mix built-in toolset with custom tool",
+"difficulty":"medium",
+"stem":"A team is building on Claude Managed Agents. The agent must run shell commands and edit files in its sandbox, and also look up accounts in a CRM that only the team's own backend can reach. The backend has no MCP server, and no other agent needs the lookup. How should they equip it?",
+"options":[
+{"t":"Enable the built-in agent toolset and define a custom tool for the CRM lookup","ok":true,"why":"Shell and file work are built in. A custom tool lets the backend run the lookup and return the result to the session."},
+{"t":"Define custom tools for the shell, the file edits and the CRM lookup alike","ok":false,"why":"This would make the team execute shell and file operations itself, rebuilding what the built-in toolset already provides in the sandbox."},
+{"t":"Enable the built-in agent toolset and let bash query the CRM from the sandbox","ok":false,"why":"The question says only the team's backend can reach the CRM, so a shell command in the sandbox has no route to it."},
+{"t":"Enable the built-in agent toolset and attach a Skill describing the CRM schema","ok":false,"why":"A schema description helps Claude understand the records, but it gives the agent no way to fetch any of them."}
+],
+"takeaway":"Use the built-in toolset for sandbox work and custom tools for what only your application can do.",
+"source":"https://platform.claude.com/docs/en/managed-agents/tools"
+},
+{
+"objective":"8.3",
+"angle":"web fetch for a URL the user supplies",
+"difficulty":"easy",
+"stem":"A Messages API app lets users paste a link to a public, static article and ask questions about that specific page. The team wants the least code to maintain and has no need to control how the page is retrieved. Which tool should they enable?",
+"options":[
+{"t":"The server-side web fetch tool","ok":true,"why":"It retrieves a URL that appears in the conversation and Anthropic runs it, so the app writes no retrieval code."},
+{"t":"The server-side web search tool","ok":false,"why":"Search finds pages matching a query. The user already has the exact page and wants that one read."},
+{"t":"A custom page-download tool","ok":false,"why":"This works and allows full control, which the team says it does not need, at the price of code to maintain."},
+{"t":"The server-side code execution tool","ok":false,"why":"The code execution container has no internet access, so code running there cannot download the article."}
+],
+"takeaway":"A known URL calls for web fetch; an open question calls for web search.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool"
+},
+{
+"objective":"8.3",
+"angle":"JavaScript-rendered pages need a client-side browser",
+"difficulty":"hard",
+"stem":"An agent reads supplier price pages whose public URLs users paste in. It uses the server-side web fetch tool. For one supplier, fetches succeed but return a page frame with no prices; the prices appear in a normal browser a moment after loading. The supplier offers no API. What is the best change?",
+"exhibit":{"title":"Fetched content (excerpt)","lang":"text","code":"Acme Fasteners - Price list\nHome | Catalog | Contact\n\nLoading prices...\n\n(c) Acme Fasteners"},
+"options":[
+{"t":"Add a client-side browser tool that renders the page before reading it","ok":true,"why":"The prices are filled in by script after load. Web fetch does not render JavaScript, so the app has to drive a browser."},
+{"t":"Raise the web fetch content token limit so the whole page is returned","ok":false,"why":"Nothing was truncated; the excerpt is the complete page as served, including its footer. The prices were never in it."},
+{"t":"Add web search so Claude can find the prices in the search index","ok":false,"why":"Search may surface old or partial figures from elsewhere. It does not reliably read the current prices on this page."},
+{"t":"Add code execution so Claude can run the page's scripts in the sandbox","ok":false,"why":"The container has no internet access and is not a browser, so it cannot load the page or its price data."}
+],
+"takeaway":"Web fetch does not render JavaScript; use a browser tool for script-built pages.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool"
+},
+{
+"objective":"8.3",
+"angle":"server search domain allowlist meets source restriction",
+"difficulty":"medium",
+"stem":"A compliance helper must answer from current pages, and only from four regulator websites. The team uses the Messages API, has no search infrastructure, and has no requirement to inspect queries before they are sent. Which approach is the best fit?",
+"options":[
+{"t":"The server web search tool with allowed_domains set to the four regulator sites","ok":true,"why":"The server tool enforces the restriction itself and needs no infrastructure, which covers both freshness and source limits."},
+{"t":"Web search plus a system prompt naming the four sites as the sole sources","ok":false,"why":"A prompt guides Claude but does not stop other sites appearing in results. The tool has a setting that does."},
+{"t":"A custom search tool over a crawler the team builds for the four sites","ok":false,"why":"This enforces the limit but requires crawling, indexing and refreshing that the server tool makes unnecessary here."},
+{"t":"A Skill containing saved copies of the key pages from the four regulators","ok":false,"why":"Saved copies go out of date, and the helper must answer from current pages."}
+],
+"takeaway":"When a server tool has a setting for your restriction, use the setting.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+},
+{
+"objective":"8.3",
+"angle":"pre-send query screening forces client-side search",
+"difficulty":"hard",
+"stem":"A law firm's assistant needs current web results. Policy requires that the firm's own software screen every outbound search query for client names and block offending ones before anything is searched. The team can call a commercial search API. Which design meets the policy?",
+"options":[
+{"t":"A custom search tool that the firm's application screens and then executes","ok":true,"why":"With a client tool, each query reaches the application first, so it can block it before any search request leaves."},
+{"t":"The server web search tool, with the firm's trusted sites in allowed_domains","ok":false,"why":"Domain lists restrict which results are used. The query itself is still issued without the firm's software seeing it first."},
+{"t":"The server web search tool, with each response's queries logged and audited","ok":false,"why":"Logging detects a leak after the search has already run. It would suit an audit rule, but the policy demands blocking."},
+{"t":"The server web search tool, with a system prompt forbidding client names","ok":false,"why":"A prompt lowers the risk but is not the firm's software screening queries, and nothing blocks a query that slips through."}
+],
+"takeaway":"If your code must act before an operation runs, the tool has to run on your side.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+},
+{
+"objective":"8.3",
+"angle":"Claude only knows tools declared in the request",
+"exhibit":{"title":"Request in the app","lang":"python","code":"def get_invoice(invoice_id: str) -> dict:\n    \"\"\"Return one invoice by its ID.\"\"\"\n    return billing.fetch(invoice_id)\n\nresponse = client.messages.create(\n    model=MODEL,\n    max_tokens=1024,\n    messages=history,\n)"},
+"difficulty":"easy",
+"stem":"A developer writes a well-documented Python function, get_invoice, in the same file as their Messages API calls. When users ask about invoices, Claude says it has no way to look them up. The request is shown below. What is missing?",
+"options":[
+{"t":"A tools entry giving the function's name, a description and its input schema","ok":true,"why":"Claude learns about a custom tool only from the definition in the request; code in the application is invisible to it."},
+{"t":"A docstring on the function that says when Claude should call it","ok":false,"why":"A docstring stays in the source file. Unless its text is sent in a tool definition, Claude never receives it."},
+{"t":"A system prompt line saying that get_invoice exists in the codebase","ok":false,"why":"Naming the function gives no schema and no way to emit a structured call that the application can execute."},
+{"t":"A tool_choice setting of any, so that Claude is required to call it","ok":false,"why":"tool_choice selects among declared tools. With none declared there is nothing for it to require."}
+],
+"takeaway":"Custom tools are discovered through the definitions you send, not through your code.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+},
+{
+"objective":"8.3",
+"angle":"API Skills need the code execution tool",
+"difficulty":"medium",
+"stem":"A developer uploaded a custom Skill through the Skills API and now sends the request below. The Skill has a clear description, and the user's question matches it. What is wrong with this request?",
+"exhibit":{"title":"Request body (abridged)","lang":"json","code":"{\n  \"model\": \"claude-sonnet-5-6\",\n  \"max_tokens\": 4096,\n  \"container\": {\n    \"skills\": [\n      {\"type\": \"custom\", \"skill_id\": \"skill_01Ab\"}\n    ]\n  },\n  \"messages\": [{\"role\": \"user\", \"content\": \"...\"}]\n}"},
+"options":[
+{"t":"The request lists a Skill but does not include the code execution tool","ok":true,"why":"Skills run in the code execution container, so the tool must be in the request alongside container.skills. The body has no tools array."},
+{"t":"Custom Skills have to be listed in the system prompt and not in the container","ok":false,"why":"The API takes Skills in container.skills. Claude receives their metadata automatically, without a manual system prompt entry."},
+{"t":"Only Anthropic's pre-built Skills can be attached to a Messages API request","ok":false,"why":"Custom Skills uploaded through the Skills API are supported and are referenced by ID in the same way."},
+{"t":"The request has to send the SKILL.md text itself along with the skill ID","ok":false,"why":"Uploaded Skills are referenced by ID; their files are made available in the container without being resent."}
+],
+"takeaway":"On the Messages API, Skills require the code execution tool.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+},
+{
+"objective":"8.3",
+"angle":"custom Skills do not carry from claude.ai to API",
+"difficulty":"easy",
+"stem":"A marketing lead built a tone-of-voice Skill by uploading it in claude.ai, where it works well. A developer now wants the same behavior in a product that calls the Messages API, but the API cannot find the Skill. What should the developer do?",
+"options":[
+{"t":"Upload the same Skill files through the Skills API and reference the new ID","ok":true,"why":"Custom Skills do not sync from claude.ai to the API, so each surface needs its own upload."},
+{"t":"Ask the lead to share the Skill with the whole organization in claude.ai","ok":false,"why":"Sharing inside claude.ai does not make a Skill available to Messages API requests, which use separately uploaded Skills."},
+{"t":"Place the Skill folder under .claude/skills in the product's repository","ok":false,"why":"That location is read by Claude Code. A Messages API request does not load folders from a repository."},
+{"t":"Reference the Skill in the API request by the name shown in claude.ai","ok":false,"why":"The API refers to Skills that exist on the API side by ID. A claude.ai name matches nothing there."}
+],
+"takeaway":"Manage custom Skills separately for each surface where they are used.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+},
+{
+"objective":"8.3",
+"angle":"cloud sessions need the skill in the repository",
+"difficulty":"medium",
+"stem":"A developer keeps a release-notes skill in ~/.claude/skills on her laptop. She moves the job to a Claude Code cloud scheduled task, and the run reports that the skill is not found. Her teammates should be able to use and review the skill too. What should she do?",
+"options":[
+{"t":"Commit the skill under .claude/skills in the repository","ok":true,"why":"Cloud runs start fresh and cannot read her home folder. A committed skill travels with the repository and can be reviewed by teammates."},
+{"t":"Add the skill's folder path to her ~/.claude/settings.json","ok":false,"why":"That settings file and the path it names both live on her laptop, which the cloud session does not read."},
+{"t":"Reference the laptop skill folder from the project CLAUDE.md","ok":false,"why":"The reference would be committed, but it points at a folder that does not exist in the cloud environment."},
+{"t":"Keep the file local and type the skill's name in the task prompt","ok":false,"why":"Naming a skill does not transfer it. The run still has no copy to load."}
+],
+"takeaway":"Skills that cloud runs and teammates need belong in the repository.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"8.3",
+"angle":"pin Skill versions in production",
+"exhibit":{"title":"Request fragment","lang":"json","code":"\"container\": {\n  \"skills\": [\n    {\"type\": \"custom\",\n     \"skill_id\": \"skill_01Rpt\"}\n  ]\n}"},
+"difficulty":"medium",
+"stem":"A production app attaches a shared custom Skill that another department edits. On Tuesday the app's output format changed although the app had not been deployed. The relevant part of each request is shown. The team wants to keep receiving improvements, but only after testing them. What should they do?",
+"options":[
+{"t":"Pin a tested version in the requests, and move the pin only after evaluations pass","ok":true,"why":"Without a version the latest upload is used at once. Pinning makes adoption a deliberate, tested step and allows rollback."},
+{"t":"Request the latest version explicitly and monitor production output daily","ok":false,"why":"This keeps the current behavior: untested uploads still reach users, and monitoring only reports problems after they happen."},
+{"t":"Copy the Skill's instructions into the app's system prompt and drop the Skill","ok":false,"why":"This stops surprise changes but also stops improvements, and it loses the on-demand loading and bundled files."},
+{"t":"Ask the other department to announce each edit before uploading it","ok":false,"why":"A notice helps planning, but the app would still switch to the new version the moment it is uploaded."}
+],
+"takeaway":"Pin Skill versions in production and promote new ones after evaluation.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+},
+{
+"objective":"8.3",
+"angle":"bundled script beats a server for local transform",
+"difficulty":"hard",
+"stem":"An API workflow must convert uploaded bank statements to the firm's ledger layout using fixed rules. Claude's ad hoc code varies between runs. The conversion needs no network, secrets or internal systems, and uses only libraries already in the code execution container. Accountants own the rules. What fits best?",
+"options":[
+{"t":"A Skill that bundles a tested conversion script and tells Claude to run it","ok":true,"why":"A bundled script gives repeatable processing in the container, and the rules live with their instructions without any service to operate."},
+{"t":"An MCP server that accepts a statement and returns the converted ledger rows","ok":false,"why":"This would suit a conversion needing internal systems or many clients. Here it adds hosting and transfers for a self-contained script."},
+{"t":"A custom tool whose handler runs the conversion inside the team's application","ok":false,"why":"It works, but the files would leave the container and the team must add an execution loop that nothing here requires."},
+{"t":"A Skill that states the conversion rules in prose for Claude to code each time","ok":false,"why":"Prose rules leave Claude writing fresh code on every run, which is the source of the variation the team sees."}
+],
+"takeaway":"For self-contained repeatable processing, bundle a script in a Skill.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+},
+{
+"objective":"8.3",
+"angle":"keep secrets in a tool handler, not a script",
+"difficulty":"hard",
+"stem":"An Agent SDK application processes untrusted customer emails and can run shell commands in its container. It must now create refunds through a payments API using a powerful secret key. The refund procedure is already written up. Which design is best for the refund call?",
+"options":[
+{"t":"A custom tool whose handler holds the key outside the agent's reach and enforces limits","ok":true,"why":"Claude supplies only refund details. The key stays where the shell cannot read it, and code checks each request."},
+{"t":"A Skill with a refund script that reads the key from an environment variable in the container","ok":false,"why":"This avoids hardcoding, but the agent's shell can read the same variable, and injected email text could exploit that."},
+{"t":"A Skill with the key in a private reference file that is loaded only during refunds","ok":false,"why":"On-demand loading saves context but protects nothing: the key is a readable file and enters context when used."},
+{"t":"A system prompt giving Claude the key and telling it to call the API with curl for refunds","ok":false,"why":"This places the secret directly in context alongside untrusted emails, where it can be repeated or misused."}
+],
+"takeaway":"When a capability needs a secret, run it where the model cannot read the secret.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+"objective":"8.3",
+"angle":"plugin ships server configuration and usage skill together",
+"difficulty":"medium",
+"stem":"A platform team has an MCP server for its deployment system and a skill explaining the safe rollout procedure. Engineers in 20 repositories use Claude Code, and many end up with one piece but not the other, or an old copy. How should the team distribute them?",
+"options":[
+{"t":"As a plugin in a team marketplace, holding the server config and the skill","ok":true,"why":"A plugin installs both as one versioned unit across repositories, which addresses missing pieces and stale copies."},
+{"t":"As .mcp.json and skill files copied into each of the 20 repositories","ok":false,"why":"This shares both through version control, but 20 copies must be updated by hand and will drift apart."},
+{"t":"As a setup guide telling each engineer to add the server and copy the skill","ok":false,"why":"Manual steps are what produce one piece without the other, and local copies do not update."},
+{"t":"As MCP tool descriptions rewritten to contain the whole rollout procedure","ok":false,"why":"This loads a long procedure as tool text and mixes connection with guidance, while engineers still configure the server themselves."}
+],
+"takeaway":"Use a plugin to distribute related components as one versioned package.",
+"source":"https://code.claude.com/docs/en/plugins/overview"
+},
+{
+"objective":"8.3",
+"angle":"select which needs are Skills, not tools",
+"difficulty":"medium",
+"stem":"A team is planning capabilities for an insurance assistant and wants to use Skills where they are the natural fit. Claims data and payment systems are reached through separate integrations. Which two needs should be built as Skills? (Select TWO.)",
+"options":[
+{"t":"A multi-step claim review method with reference tables and examples","ok":true,"why":"This is procedural knowledge with supporting files, loaded when relevant, which is what Skills are designed to package."},
+{"t":"The house format for decision letters, with templates and wording rules","ok":true,"why":"Templates and conventions used only when drafting letters fit a Skill's on-demand instructions and resources."},
+{"t":"Fetching the current status of a claim from the claims database","ok":false,"why":"This is live access to a system of record, which needs a tool or server that can execute the query."},
+{"t":"Issuing an approved payment through the finance department's service","ok":false,"why":"A real side effect in another system needs an executable tool with controls, not a set of instructions."},
+{"t":"Checking the signed-in adjuster's permissions before showing a file","ok":false,"why":"Authorization must be enforced by code in the system, since instructions can be misread or ignored."}
+],
+"takeaway":"Skills package know-how; tools and servers provide access and actions.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+},
+{
+"objective":"8.3",
+"angle":"vetting a third-party Skill before API production",
+"difficulty":"medium",
+"stem":"A team wants to add a promising third-party Skill to a production agent that already runs several Skills and can reach customer data. They will upload it through the Skills API. Which two steps should they take before release? (Select TWO.)",
+"options":[
+{"t":"Review every bundled file and script for unexpected behavior","ok":true,"why":"A Skill can direct Claude to run code and tools, so its full contents need review when it can reach customer data."},
+{"t":"Evaluate it alongside the existing Skills for triggering and output","ok":true,"why":"A new Skill can trigger wrongly or compete with current ones, which only testing them together will reveal."},
+{"t":"Rely on the automatic security scan that runs on API uploads","ok":false,"why":"Skill scanning applies to claude.ai and Cowork uploads for some organizations; Skills API uploads are not scanned."},
+{"t":"Confirm the description says what the Skill does and when to use it","ok":false,"why":"A good description helps triggering, but it tells you nothing about what the instructions and scripts actually do."},
+{"t":"Release it to all users and audit its recorded actions a week later","ok":false,"why":"That exposes customer data to an unreviewed Skill first. Monitoring complements pre-release checks and does not replace them."}
+],
+"takeaway":"Treat a third-party Skill like installed software: review it, then test it in context.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+},
+{
+"objective":"8.3",
+"angle":"route Skill sets when bundles exceed limits",
+"exhibit":{"title":"Evaluation summary","lang":"text","code":"skills today:              34 narrow\nneeded per department:     about 12\n\nsetup              eval pass rate\nnarrow skills      91%\nmerged bundles     74%"},
+"difficulty":"hard",
+"stem":"A company's API assistant serves sales, legal and support. It has more Skills than the 20 allowed per request. The app already knows each user's department. The team ran the trial below. What should it do?",
+"options":[
+{"t":"On each request, attach just the set of Skills that the user's department needs","ok":true,"why":"Each set fits the limit, the app already knows the department, and the Skills stay in the narrow form that scored well."},
+{"t":"Merge the 34 Skills into three broad department Skills with richer detail","ok":false,"why":"Consolidation is reasonable when evaluations show equal performance, but the trial showed scores falling noticeably."},
+{"t":"Move the Skill instructions into one system prompt covering all departments","ok":false,"why":"Every request would carry all 34 sets of instructions, wasting context and mixing unrelated guidance."},
+{"t":"Attach the 20 most frequently used Skills and drop the others from requests","ok":false,"why":"This meets the limit but removes capabilities that some department needs, although routing would keep them all."}
+],
+"takeaway":"Route Skill sets by task or role; consolidate only when evaluations hold up.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise"
+},
+{
+"objective":"8.3",
+"angle":"MCP connector avoids client-side MCP code",
+"difficulty":"easy",
+"stem":"A vendor hosts a public HTTPS MCP server for its helpdesk. A developer wants a Messages API app to use its tools, without writing an MCP client or executing the calls in the app. Only tools are needed. What should the developer use?",
+"options":[
+{"t":"The API's MCP connector, pointed at the vendor's public server URL","ok":true,"why":"The connector lets the API call a remote server's tools directly, so the app needs no MCP client or execution loop."},
+{"t":"An MCP client in the app that lists the tools and runs each call","ok":false,"why":"This works and gives more control, but it is exactly the code the developer wants to avoid writing."},
+{"t":"Custom tools that mirror each of the vendor server's definitions","ok":false,"why":"The app would have to execute every call and keep the copied schemas in step with the vendor."},
+{"t":"The web fetch tool, given the address of the vendor's MCP endpoint","ok":false,"why":"Web fetch retrieves page content. It does not speak MCP or invoke a server's tools."}
+],
+"takeaway":"For tools on a public remote server, the MCP connector removes the client work.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+},
+{
+"objective":"8.3",
+"angle":"zero data retention rules out hosted mechanisms",
+"difficulty":"hard",
+"stem":"A health-services firm has a zero data retention arrangement for the Messages API, and every feature it uses must be covered by it. It needs Claude to trigger a scoring calculation on patient records. The firm can run the calculation itself. Which mechanism should it use?",
+"options":[
+{"t":"A custom tool that the firm's own application executes","ok":true,"why":"Client tool execution stays in the firm's systems and avoids the hosted features that fall outside its retention arrangement."},
+{"t":"The code execution tool with the records attached as a file","ok":false,"why":"Code execution is not eligible for zero data retention; container data can be kept for up to 30 days."},
+{"t":"A custom Skill that bundles the scoring script and records","ok":false,"why":"Agent Skills are not covered by zero data retention, and they run in the code execution container."},
+{"t":"The MCP connector calling a scoring server the firm hosts","ok":false,"why":"Hosting the server does not help: data exchanged through the MCP connector is not covered by the arrangement."}
+],
+"takeaway":"Check data retention eligibility of each mechanism, not only of the API.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool"
+},
+{
+"objective":"8.3",
+"angle":"changing business rules stay behind the owner's service",
+"difficulty":"medium",
+"stem":"A sales assistant must quote prices. The pricing team owns a service that applies discount rules, which change several times a week. A developer proposes writing the current rules into a Skill so Claude can calculate quotes. What is the better design?",
+"options":[
+{"t":"Give Claude a tool that calls the pricing team's service and returns the finished quote","ok":true,"why":"The rules stay in one place, maintained by their owners, and every quote reflects the current version."},
+{"t":"Write the rules into a Skill and have the pricing team upload new versions","ok":false,"why":"This creates a second copy of fast-changing rules that can lag or differ from the service that bills customers."},
+{"t":"Put the rules in the system prompt and regenerate the prompt after each change","ok":false,"why":"It copies the logic, adds it to every request and still relies on Claude to apply the arithmetic correctly."},
+{"t":"Bundle a pricing script in a Skill that mirrors the service's discount logic","ok":false,"why":"A script computes consistently, but it is a duplicate implementation that must be changed several times a week."}
+],
+"takeaway":"Call the system that owns changing logic instead of copying the logic.",
+"source":"Exam guide"
+},
+{
+"objective":"8.3",
+"angle":"small always-needed facts need no new mechanism",
+"difficulty":"medium",
+"stem":"A hotel chat assistant on the Messages API often forgets to use the property's facts: check-in times, parking, pet rules and similar, about 400 tokens in all. They change once or twice a year and apply to most conversations. A developer proposes an MCP server to serve them. What should you do instead?",
+"options":[
+{"t":"Put the facts in the system prompt and update them when they change","ok":true,"why":"They are small, stable and usually relevant, so including them directly is simplest and avoids any extra call."},
+{"t":"Define a get_property_facts tool that returns them when Claude asks","ok":false,"why":"This adds a round trip and a chance of not calling, for a short text that most conversations need."},
+{"t":"Package the facts as a Skill that loads when a guest asks about them","ok":false,"why":"On-demand loading suits bulky or occasional material, and it would require code execution for 400 tokens."},
+{"t":"Upload the facts once with the Files API and attach the file when needed","ok":false,"why":"The app would have to decide when to attach it, and a short stable text gains nothing from being a file."}
+],
+"takeaway":"Small, stable, frequently needed context belongs in the prompt.",
+"source":"https://code.claude.com/docs/en/features-overview"
+},
+{
+"objective":"8.3",
+"angle":"memory tool for cross-conversation state you store",
+"difficulty":"easy",
+"stem":"A tutoring app on the Messages API should let Claude record each student's progress and consult it in later conversations. The company must keep that data in its own database. Which option fits best?",
+"options":[
+{"t":"The memory tool, with the app mapping its file operations to the database","ok":true,"why":"Claude decides what to record and read, while the application executes each operation and controls where the data lives."},
+{"t":"The code execution tool, reusing the same container for each of the students","ok":false,"why":"Containers are hosted by Anthropic and expire, so progress would be neither in the company database nor permanent."},
+{"t":"A Skill for each student that is uploaded again after every tutoring session","ok":false,"why":"Skills package shared know-how. Using them for changing per-student records is awkward and stores data outside the company."},
+{"t":"Prompt caching with a long lifetime applied to each student's past sessions","ok":false,"why":"Caching reduces the cost of repeated input. It expires and is not storage that Claude can write progress into."}
+],
+"takeaway":"Use the memory tool when Claude should persist notes in storage you control.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+},
+{
+"objective":"8.3",
+"angle":"pre-built document Skill over custom generator",
+"difficulty":"medium",
+"stem":"A reporting service on the Messages API must deliver Excel workbooks with formulas and charts, built from figures included in the request. No company-specific layout is required, and hosted execution is acceptable. A developer is about to write an export tool from scratch. What should you suggest?",
+"options":[
+{"t":"Attach the pre-built xlsx Skill with code execution and download the file","ok":true,"why":"Anthropic already maintains workbook creation as a Skill, so the team gets formulas and charts without writing a generator."},
+{"t":"Define a custom export tool that accepts rows and writes a workbook file","ok":false,"why":"This suits strict or unusual layouts, which are not required here, and leaves the team maintaining formulas and charts."},
+{"t":"Upload a custom Skill that teaches Claude the Excel file format in detail","ok":false,"why":"A maintained Skill for this already exists, so writing one duplicates it with more effort."},
+{"t":"Ask for CSV text in the reply and have users add formulas and charts","ok":false,"why":"A CSV file cannot carry charts, and hand-adding formulas leaves the required workbook for users to build."}
+],
+"takeaway":"Use a pre-built Skill before building your own document generator.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+},
+{
+"objective":"8.3",
+"angle":"client bash tool to act on your own server",
+"difficulty":"hard",
+"stem":"A Messages API agent must run test commands against source files that live on the team's own build server, which has licensed compilers and private dependencies. The files must stay on that server apart from what appears in command output. Which tool should the team provide?",
+"options":[
+{"t":"The bash tool, with the team's application running each command on the server","ok":true,"why":"It is a client tool, so commands run where the files, compilers and dependencies already are."},
+{"t":"The code execution tool, with the source files uploaded through the Files API","ok":false,"why":"This suits self-contained work, but it moves files off the server and the sandbox lacks the licensed compilers."},
+{"t":"The code execution tool, with a Skill that describes how the build server works","ok":false,"why":"Commands would still run in Anthropic's container, which cannot reach the server; a description does not change that."},
+{"t":"The text editor tool, with the application serving file reads from the server","ok":false,"why":"It lets Claude view and change files, but it does not run the test commands the task requires."}
+],
+"takeaway":"Choose the tool by where the code must run.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+},
+{
+"objective":"8.3",
+"angle":"remove a second environment that only confuses",
+"difficulty":"medium",
+"stem":"A coding agent has the client bash tool, running on the team's server, and the code execution tool. All its tasks concern files on that server. The trace shows a recurring failure. What should the team change first?",
+"exhibit":{"title":"Trace excerpt","lang":"text","code":"tool: bash (client)\n  cmd: ls /srv/app/tests\n  out: test_orders.py  test_users.py\ntool: code_execution (server)\n  cmd: pytest /srv/app/tests/test_orders.py\n  out: ERROR: file or directory not found\nassistant: The test file appears to be missing."},
+"options":[
+{"t":"Remove the code execution tool from this agent's requests","ok":true,"why":"The second sandbox cannot see the server's files, and no task needs it, so removing it eliminates the wrong choice."},
+{"t":"Copy the server's test directory into the sandbox before each run","ok":false,"why":"This creates a second, drifting copy to support a tool that none of the agent's tasks actually require."},
+{"t":"Return a longer error from the client bash tool listing the files","ok":false,"why":"The client tool worked correctly. The failing call ran in the server sandbox, which your error text never touches."},
+{"t":"Reuse one code execution container across all of the requests","ok":false,"why":"Keeping sandbox state does not give it access to the team's server, so the file would still be missing."}
+],
+"takeaway":"Do not offer a second execution environment that the task does not need.",
+"source":"https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool"
+},
+{
+"objective":"8.3",
+"angle":"promote a gated action from shell to tool",
+"difficulty":"hard",
+"stem":"An Agent SDK assistant sends customer emails by composing shell commands that call a mail script. Product now wants a confirmation screen showing recipient, subject and body as separate fields before each send. Other shell use should keep working as it does. What is the best change?",
+"options":[
+{"t":"Add a send_email custom tool with those fields and require approval for it","ok":true,"why":"A dedicated tool hands the application typed fields to display and a distinct action to gate, leaving other shell work unchanged."},
+{"t":"Add a hook that parses each shell command and shows any mail script call","ok":false,"why":"A hook can block, but recovering three fields from free-form command text is fragile with quoting, files and variables."},
+{"t":"Require approval for every Bash call and show the command text to users","ok":false,"why":"This gates unrelated shell work and shows raw commands instead of the separate fields the product asked for."},
+{"t":"Add a Skill telling Claude to print the three fields and then ask before sending","ok":false,"why":"This relies on Claude following instructions, so a send can happen without the confirmation screen the product requires."}
+],
+"takeaway":"Give an action its own tool when your application must inspect or gate it.",
+"source":"https://code.claude.com/docs/en/agent-sdk/custom-tools"
+}
+]

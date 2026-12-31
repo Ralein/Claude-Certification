@@ -1,0 +1,114 @@
+[
+{"objective":"5.5","scenario":6,"angle":"aggregate accuracy hides a weak document type","difficulty":"medium",
+"stem":"An extraction system scores 97% on a validation set, and the operations lead wants to stop human review for high-confidence results. The breakdown is shown. What should the team do?",
+"exhibit":{"title":"Validation by document type","lang":"text","code":"type              docs   field accuracy\ntyped invoices     900   99.2%\ntyped receipts     250   97.5%\nhandwritten forms   50   61.0%\n-----------------------------------\noverall           1200   97.3%"},
+"options":[
+{"t":"Stop review for all high-confidence results, since the overall figure exceeds the 95% target","ok":false,"why":"The overall figure is carried by the large typed groups and would let many handwritten errors through unreviewed."},
+{"t":"Keep reviewing everything until the handwritten forms reach the same accuracy as the invoices","ok":false,"why":"This holds back automation for segments already shown to perform well, because of a group that is 4% of the set."},
+{"t":"Raise the confidence threshold for all document types until the overall figure reaches 99%","ok":false,"why":"A single higher cutoff sends more good typed documents to review and does not show handwritten scores are trustworthy."},
+{"t":"Reduce review for validated typed documents, and keep reviewing handwritten forms","ok":true,"why":"The breakdown supports automation where accuracy holds up and shows that handwritten forms still need people."}
+],
+"takeaway":"Validate accuracy by segment before removing review; an average can hide failures.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":6,"angle":"field-level confidence targets reviewer attention","difficulty":"easy",
+"stem":"Each extracted contract has 30 fields and one overall confidence score. Reviewers open any contract below the cutoff and check all 30 fields, although usually only one or two are doubtful. Review capacity is the bottleneck. What change helps most?",
+"options":[
+{"t":"Lower the document cutoff so that fewer contracts are sent to the reviewers","ok":false,"why":"This cuts the workload by letting doubtful values pass unreviewed, rather than making each review more focused."},
+{"t":"Have the model return confidence per field and direct reviewers to the weak ones","ok":true,"why":"Reviewers then check the one or two doubtful values, so the same capacity covers far more contracts."},
+{"t":"Have the model explain its overall score in a short paragraph for each contract","ok":false,"why":"A narrative adds reading time and may not say which values need checking."},
+{"t":"Run each extraction twice and send the contract to review if any field differs","ok":false,"why":"This finds some unstable values but doubles extraction work, and reviewers still receive whole contracts unless fields are surfaced."}
+],
+"takeaway":"Score confidence at the level at which reviewers can act: the field.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":1,"angle":"resolution rate counts confident wrong answers as successes","difficulty":"hard",
+"stem":"The support agent reports 84% first-contact resolution, above the 80% target. A case counts as resolved when the conversation ends without escalation. A manager says some customers were given wrong refund rules and did not reply. What should the team do before relying on the figure?",
+"options":[
+{"t":"Have reviewers grade a random sample of resolved cases against policy and account records","ok":true,"why":"It measures whether resolutions were correct, which ending without escalation cannot show."},
+{"t":"Count a case as resolved only when the customer does not contact again within a week","ok":false,"why":"A customer who accepted a wrong rule may never return, which is exactly the failure the manager describes."},
+{"t":"Lower the bar for escalation so that more uncertain cases are passed on to human staff","ok":false,"why":"This changes agent behavior before anyone knows the size or type of the error, and leaves the metric as blind as before."},
+{"t":"Ask the agent to rate its own certainty at the end of each case and report the average","ok":false,"why":"The agent can be confident and wrong. Its own rating is not an independent check on the rule it applied."}
+],
+"takeaway":"An outcome proxy is not accuracy; grade a sample against the truth.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":1,"angle":"stratified sampling of auto-handled cases for ongoing checks","difficulty":"medium",
+"stem":"The agent now handles returns, billing disputes and account changes without review. Returns are 90% of volume, and disputes, the costliest when wrong, are 3%. The team can check 200 cases a week. How should they choose them?",
+"options":[
+{"t":"Pick 200 cases at random from the whole week so the sample mirrors the real traffic","ok":false,"why":"About six would be disputes, far too few to notice a rising error rate where mistakes cost most."},
+{"t":"Pick the 200 cases in which the agent reported its lowest confidence during that week","ok":false,"why":"Useful for catching doubtful cases, but it says nothing about errors the agent makes while confident."},
+{"t":"Sample each case type separately, giving disputes a larger share than their volume","ok":true,"why":"Every type gets enough cases to estimate its error rate, and the riskiest one is examined most closely."},
+{"t":"Pick 200 disputes each week, because they are where a mistake costs the business most","ok":false,"why":"Returns and account changes would go unmeasured, so problems in most of the traffic would stay hidden."}
+],
+"takeaway":"Stratify review samples so rare, costly categories are measured.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":2,"angle":"human review depth set by change risk","difficulty":"medium",
+"stem":"Claude Code now produces about 60 pull requests a day, and two senior engineers cannot review them all deeply. Changes range from copy edits to edits in authentication and billing. All pass the existing tests. How should the team assign deep review?",
+"options":[
+{"t":"Send to deep review the changes where Claude states low confidence in its own work","ok":false,"why":"Self-reported confidence misses confident mistakes, and a risky billing edit could skip review simply because Claude felt sure."},
+{"t":"Deeply review sensitive areas and changes with flagged doubts, and sample the rest","ok":true,"why":"Scarce attention goes where errors cost most, while sampling still measures quality in the lower-risk changes."},
+{"t":"Give each pull request an equal, shorter look so that nothing is merged without one","ok":false,"why":"Spreading time evenly leaves authentication and billing with the same shallow look as a copy edit."},
+{"t":"Merge every change that passes tests and review only those that later cause incidents","ok":false,"why":"Passing tests does not cover every risk, and an incident in billing or authentication is found too late."}
+],
+"takeaway":"Allocate review by the cost of being wrong, then sample the rest.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":2,"angle":"review requests carry evidence so approval is meaningful","difficulty":"medium",
+"stem":"A team requires human approval of Claude's database migration scripts. Approvals take about 20 seconds, and last week an approved script dropped a column that was still read. Each request shows only \"Apply migration 0042? Confidence: high\". What is the best change?",
+"options":[
+{"t":"Require two engineers to approve each migration request before the script can be applied","ok":false,"why":"A second person seeing the same one-line request has no better basis for judging it than the first."},
+{"t":"Add a mandatory waiting period of ten minutes before the approve button becomes active","ok":false,"why":"Waiting does not tell the reviewer what to examine or give them the facts needed to examine it."},
+{"t":"Show the schema changes, the code still using affected columns and the rollback plan","ok":true,"why":"The reviewer can now check the specific risk, including live readers of a column that is about to be dropped."},
+{"t":"Remove the confidence label so that reviewers are not swayed by the model's own view","ok":false,"why":"This may reduce anchoring, but the request still gives the reviewer nothing with which to check the migration."}
+],
+"takeaway":"A review step works only if it shows what the reviewer needs to judge.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":3,"angle":"conflicting sources route to a person despite confidence","difficulty":"medium",
+"stem":"A research pipeline publishes claims automatically when the synthesis agent reports confidence above 0.9. The claim shown is waiting to be published. What should the routing rules do?",
+"exhibit":{"title": "Claim record", "lang": "json", "code": "{\n \"claim\": \"Market size in 2025 was $8.0B\",\n \"confidence\": 0.95,\n \"cited\": {\"doc\": \"filing-A\", \"value\": \"8.0B\", \"year\": 2025},\n \"also_retrieved\": {\"doc\": \"filing-B\", \"value\": \"4.8B\", \"year\": 2025}\n}"},
+"options":[
+{"t":"Publish the claim, because it cites a real filing and its score is above the threshold","ok":false,"why":"A valid citation does not settle a disagreement, and readers would not learn that another filing differs sharply."},
+{"t":"Publish the average of the two figures and cite both filings beneath the claim","ok":false,"why":"An average is a number neither source reports and hides that the two may measure different things."},
+{"t":"Raise the publishing threshold to 0.97 so that claims like this one are held back","ok":false,"why":"The next conflicting claim may score higher still. The problem is the conflict, not this particular score."},
+{"t":"Send claims with conflicting evidence to a reviewer whatever their score is","ok":true,"why":"A known contradiction is direct evidence of uncertainty that should override the model's own confidence."}
+],
+"takeaway":"Route on source conflicts as well as on confidence.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":3,"angle":"validation set must mirror production mix","difficulty":"hard",
+"stem":"A claim-checking step showed 96% accuracy on 300 labeled claims, and the team set its review threshold from that set. In production, reviewers find far more errors. The labeled claims all came from English peer-reviewed papers; production also uses news, filings and translated pages. What is the best next step?",
+"options":[
+{"t":"Label a sample of production claims across the source types and re-evaluate by type","ok":true,"why":"The original set never tested most of what production sees, so accuracy and thresholds must be measured on those sources."},
+{"t":"Raise the threshold by a few points and see whether reviewers report fewer errors","ok":false,"why":"This adjusts blindly. Without labels from the new sources, no one knows what error rate the new threshold gives."},
+{"t":"Restrict the research agents to peer-reviewed papers so that the 96% figure applies again","ok":false,"why":"It would remove sources the reports depend on, to protect a number instead of measuring the real task."},
+{"t":"Label 1,000 more English peer-reviewed claims to make the accuracy estimate more precise","ok":false,"why":"A tighter estimate on the same source type still says nothing about news, filings or translations."}
+],
+"takeaway":"A calibration set is valid only for inputs that resemble it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.5","scenario":4,"angle":"run a test instead of sending checkable claims to review","difficulty":"easy",
+"stem":"A developer agent explaining a legacy date library says, with moderate confidence, that `parseShort()` treats two-digit years below 50 as 20xx. An engineer is about to build on this. The function runs locally, and the only expert reviewer is busy until next week. What should the agent do?",
+"options":[
+{"t":"State the behavior with a warning that the confidence is moderate, and let the engineer decide","ok":false,"why":"The warning is honest but leaves a cheaply checkable fact unresolved for the person about to build on it."},
+{"t":"Queue the claim for the expert and pause the engineer's work until it is confirmed","ok":false,"why":"Waiting a week for something that can be executed now wastes both the engineer's and the expert's time."},
+{"t":"Run the function with years on both sides of the boundary and report what it actually returns","ok":true,"why":"Execution gives direct evidence in seconds, which is stronger than a confidence score and needs no reviewer."},
+{"t":"Reread the function several times and raise the confidence if the readings agree","ok":false,"why":"Repeated readings by the same model can repeat the same misunderstanding and are not independent evidence."}
+],
+"takeaway":"Verify what can be executed; reserve human review for what cannot.",
+"source":"https://code.claude.com/docs/en/best-practices"},
+
+{"objective":"5.5","scenario":5,"angle":"merge gate chosen by measured precision per category","difficulty":"hard",
+"stem":"A CI review labels each finding with a category. The team wants some findings to block merges without a person deciding first. A month of adjudicated findings shows null-dereference reports correct 96% of the time, concurrency 55% and naming 70%, with all of them scored as high confidence. Which policy fits? (Select TWO.)",
+"options":[
+{"t":"Block the merge on null-dereference findings, where the measured precision is high","ok":true,"why":"Its record supports acting automatically, since few developers would be stopped by a wrong report."},
+{"t":"Block the merge on any finding that the model labels with high confidence","ok":false,"why":"All categories carry that label while precision ranges from 55% to 96%, so the label does not separate them."},
+{"t":"Block the merge on concurrency findings, because a race that slips through is costly","ok":false,"why":"Almost half are wrong. Automatic blocking would stall many good changes and erode trust in the check."},
+{"t":"Post concurrency findings as non-blocking comments for a person to judge","ok":true,"why":"The risk is real enough to surface, while the low precision means a human should decide."},
+{"t":"Drop concurrency and naming findings entirely so that developers see reliable reports","ok":false,"why":"Removing concurrency reports loses real defects that a person could catch from an advisory comment."}
+],
+"takeaway":"Automate an action only for categories whose measured precision justifies it.",
+"source":"Exam guide"}
+]

@@ -1,0 +1,145 @@
+[
+{
+"objective":"8.3",
+"angle":"Goal conditions must be provable from the transcript",
+"difficulty":"medium",
+"stem":"A developer will leave Claude Code running in auto mode with `/goal` to finish a module refactor overnight. The first draft of the goal is \"the billing module is clean and well structured\". The developer wants the run to stop when the work is really done. Which condition is best?",
+"options":[
+{"t":"`the billing module follows good practice and a senior engineer would be happy with it`","ok":false,"why":"This is still a matter of taste. The evaluator has no observable result that settles it either way."},
+{"t":"`billing tests and lint pass, shown in output, and no file in billing/ exceeds 300 lines`","ok":true,"why":"Each part can be demonstrated by commands Claude runs, so the evaluator can judge it from what appears in the conversation."},
+{"t":"`the CI dashboard for this branch shows green once someone has opened it and checked`","ok":false,"why":"The evaluator runs no tools and sees only what Claude surfaced, so an unopened dashboard is invisible to it."},
+{"t":"`Claude has worked carefully through the module and is confident nothing is left`","ok":false,"why":"This lets the working model declare itself done, which removes the value of an independent check."}
+],
+"takeaway":"Write goals as observable results that show up in the session output.",
+"source":"https://code.claude.com/docs/en/goal"
+},
+{
+"objective":"8.3",
+"angle":"Bounding a goal-driven run with a stop clause",
+"difficulty":"easy",
+"stem":"A team runs `/goal all integration tests pass` unattended. One night a test depended on a service that was down, and the session kept trying changes for hours. The team wants to keep the goal-driven approach but limit how long it can go. What should they change?",
+"options":[
+{"t":"Add a clause to the condition such as `or stop after 20 turns`","ok":true,"why":"A turn or time clause in the condition gives the run an explicit way to end when success is out of reach."},
+{"t":"Switch the session to Manual mode so that each tool call prompts","ok":false,"why":"Nobody is there to answer, so the run would stall at the first prompt instead of working."},
+{"t":"Replace the goal with `/loop` so the same prompt repeats hourly","ok":false,"why":"A loop repeats on a timer and does not by itself bound how long the attempts continue."},
+{"t":"Write the condition in capital letters to stress its importance","ok":false,"why":"Emphasis does not add any limit, so the run would still continue while the test keeps failing."}
+],
+"takeaway":"Give every unattended goal an exit besides success.",
+"source":"https://code.claude.com/docs/en/goal"
+},
+{
+"objective":"8.3",
+"angle":"Choosing an event trigger for failure response",
+"difficulty":"easy",
+"stem":"A team wants Claude to start diagnosing within minutes whenever their deployment pipeline reports a failed production deploy. Failures happen about twice a week, at unpredictable times. The pipeline can send authenticated HTTP requests. Which way of starting a cloud scheduled task fits best?",
+"options":[
+{"t":"A schedule trigger that runs hourly and looks for a failed deploy since the last run","ok":false,"why":"It can wait up to an hour to react and spends hundreds of runs finding nothing."},
+{"t":"A `/loop` in an engineer's terminal that polls the pipeline status every few minutes","ok":false,"why":"It depends on one machine and an open session, which is fragile for production response."},
+{"t":"A schedule trigger that runs each morning and writes a summary of the failed deploys","ok":false,"why":"A morning report is useful for trends but is far too late for a first response."},
+{"t":"An API trigger that the pipeline calls with the failure details when a deploy fails","ok":true,"why":"The pipeline knows the moment of failure and can start a run then, passing the context along."}
+],
+"takeaway":"Use event triggers for responses and schedules for routine sweeps.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"Session-scoped loops stop when the machine sleeps",
+"difficulty":"medium",
+"stem":"An engineer set up `/loop` to check dependency advisories every morning and open a fix branch. It worked while testing. After the engineer went on leave with the laptop closed, nothing ran for two weeks. The job needs only the repository on GitHub. What should the engineer use instead?",
+"options":[
+{"t":"The same `/loop` with a shorter interval, so that a missed morning is caught sooner","ok":false,"why":"No interval helps while the machine is asleep or the session is gone."},
+{"t":"A `/goal` whose condition says that advisories have been checked every single day","ok":false,"why":"A goal keeps one session working turn after turn; it is not a scheduler and needs that session running."},
+{"t":"A cloud scheduled task with a daily trigger that clones the repository on each run","ok":true,"why":"It runs on cloud infrastructure, so it does not depend on the laptop or an open session."},
+{"t":"A `SessionStart` hook that runs the check whenever the engineer opens Claude Code","ok":false,"why":"The check would still happen only when this one person is working, which is the gap that occurred."}
+],
+"takeaway":"`/loop` lives in a session; durable schedules belong in the cloud or CI.",
+"source":"https://code.claude.com/docs/en/scheduled-tasks"
+},
+{
+"objective":"8.3",
+"angle":"When a responder may act without waiting",
+"difficulty":"hard",
+"stem":"A CI/CD agent responds to failed canaries. The team's runbook already says any on-call engineer should roll back a failed canary immediately, rollback is one tested command that restores the previous build, and this service makes no database changes in deploys. Pages often take 20 minutes to be answered. How much authority should the agent have?",
+"options":[
+{"t":"Diagnose and draft a rollback, then wait for the on-call engineer to approve it","ok":false,"why":"This would suit an irreversible action, but here rollback is safe, pre-approved, and waiting prolongs harm by 20 minutes."},
+{"t":"Run the rollback when the canary fails, verify recovery, then notify on-call","ok":true,"why":"The action is reversible, tested, already standing policy and time-critical, so bounded autonomy is justified and reported."},
+{"t":"Write a code fix for the failure, deploy it forward, then notify on-call","ok":false,"why":"A new unreviewed change is far riskier than restoring a known build, and no runbook authorizes it."},
+{"t":"Page on-call with its diagnosis and take no action on any environment","ok":false,"why":"Users stay exposed during the delay although the team already decided what should happen."}
+],
+"takeaway":"Grant autonomy where the action is pre-decided, reversible and urgent, and report it.",
+"source":"Exam guide"
+},
+{
+"objective":"8.3",
+"angle":"Green run status does not mean the task succeeded",
+"difficulty":"medium",
+"stem":"A nightly cloud scheduled task should publish a dependency report to an internal tracker. The task list showed Succeeded every night, yet no reports appeared for a week. Based on the run log, what should the team change in the task design?",
+"exhibit":{"title":"Run log excerpt","lang":"text","code":"tool: tracker.create_issue\n  -> error: connector not available in this run\nassistant: I could not reach the tracker, so I wrote the\n  report into this session instead. Done.\nsession ended\nstatus: Succeeded"},
+"options":[
+{"t":"Run the task twice each night so that one of the two runs is likely to publish","ok":false,"why":"The connector is missing from the task, so a second run meets the same error."},
+{"t":"Treat Succeeded as proof of delivery and ask readers to open sessions for details","ok":false,"why":"The status only shows the session ended without a reported failure, and nobody was reading the sessions."},
+{"t":"Raise the model effort level so that the agent tries harder to reach the tracker","ok":false,"why":"More reasoning cannot supply a connector that the run does not have."},
+{"t":"Verify the issue exists after each run and alert a person when it is missing","ok":true,"why":"Only an outcome check catches runs that end normally without doing the work; the connector also needs fixing."}
+],
+"takeaway":"Monitor the intended outcome, not just the run status.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"Preventing unattended headless runs from waiting on approvals",
+"difficulty":"medium",
+"stem":"A nightly job runs an Agent SDK host that passes a permission prompt tool to `claude -p`. No human watches at night, and the job sometimes hangs for hours on a request nobody answers. The team wants unapproved actions refused and the run to carry on. Which change does this?",
+"options":[
+{"t":"Add `--permission-mode bypassPermissions` so that no request is ever raised again","ok":false,"why":"This allows nearly everything, the opposite of refusing what has not been approved."},
+{"t":"Add `--permission-prompts none` so that anything that would prompt is denied","ok":true,"why":"The run stops consulting the host, denies what nothing else resolves, tells Claude, and continues."},
+{"t":"Set a low `--max-turns` value so that a waiting run is cut off much sooner","ok":false,"why":"A run stuck waiting for an answer is not consuming turns, and a low cap would also truncate real work."},
+{"t":"Add an instruction to avoid any action that might require someone's approval","ok":false,"why":"Claude cannot reliably predict every prompt, so the run can still block on one."}
+],
+"takeaway":"In unattended runs, make prompts resolve to denial instead of waiting.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"8.3",
+"angle":"External checkpoints let a fresh run resume long work",
+"difficulty":"medium",
+"stem":"A scheduled cloud task upgrades 300 files over several nights. Every run starts from a fresh clone of the default branch and a new session. Runs keep redoing the first 60 files, because nothing merges until the whole upgrade is done. What should the task do?",
+"options":[
+{"t":"Ask each run to remember which files it finished, and trust that on the next night","ok":false,"why":"Each run is a new session with no memory of the previous night's conversation."},
+{"t":"Commit progress and a status file to a long-lived branch that each run starts from","ok":true,"why":"State written outside the session survives, so the next run can read it and continue where work stopped."},
+{"t":"Raise the turn and time limits so that one night is enough to finish all 300","ok":false,"why":"This may not fit in one run, and any interruption would still lose everything."},
+{"t":"Keep a progress file in the run's temporary directory for the next run to read","ok":false,"why":"The next run starts in a new environment with a fresh clone, so the file would not be there."}
+],
+"takeaway":"Checkpoint unattended work somewhere the next run will actually look.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"Run-specific trigger text is inert unless the prompt references it",
+"difficulty":"hard",
+"stem":"A monitoring system calls a task's API trigger with alert details. Runs start and the request succeeds, but the agent performs a generic health check and ignores the alert. The alert should drive the investigation. What should the developer change?",
+"exhibit":{"title":"Task configuration and request","lang":"text","code":"saved prompt:\n  \"Check the health of the orders service and\n   report anything unusual to #ops.\"\n\nPOST /fire\n  { \"text\": \"p95 latency 4s on /checkout since 02:10\" }\n-> 200, session created"},
+"options":[
+{"t":"Send the alert as structured JSON so that the task can parse its fields","ok":false,"why":"The text value is freeform and not parsed; JSON would simply arrive as a literal string."},
+{"t":"Regenerate the trigger token, because the text is dropped for an old token","ok":false,"why":"The request returns success and starts a session, so authentication is working."},
+{"t":"Revise the saved prompt to say it should investigate the alert in the fire payload","ok":true,"why":"Fire text is treated as inert context unless the saved prompt tells the task to act on it."},
+{"t":"Add a schedule trigger as well, so that the agent sees the alert on its next run","ok":false,"why":"A scheduled run carries no alert text at all and does not change how payloads are treated."}
+],
+"takeaway":"The saved prompt must explicitly opt in to acting on trigger payloads.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"What an actionable agent escalation must contain",
+"difficulty":"medium",
+"stem":"An on-call agent escalates to a human with the message \"Build pipeline is failing, please look.\" Engineers say they redo the whole investigation from scratch, and twice they repeated an action the agent had already tried. Which two additions to the escalation would help most? (Select TWO.)",
+"options":[
+{"t":"The actions already taken, their results, and the current state of the pipeline","ok":true,"why":"This stops engineers repeating attempts and tells them what has changed since the failure."},
+{"t":"The likely cause with its supporting evidence, and the decision now needed","ok":true,"why":"The reader can check the reasoning quickly and knows exactly what they are being asked to do."},
+{"t":"The full transcript of every tool call and its output, pasted into the page","ok":false,"why":"A large dump makes the on-call engineer search for the facts under time pressure."},
+{"t":"An urgent label on each escalation so that engineers open it without delay","ok":false,"why":"Marking every escalation urgent adds no information about the failure, and the label soon gets ignored."},
+{"t":"A list of every file in the repository that the agent read while investigating","ok":false,"why":"A list of files read rarely helps an on-call engineer decide what to do next."}
+],
+"takeaway":"Escalate with state, attempts, evidence and the specific decision needed.",
+"source":"Exam guide"
+}
+]

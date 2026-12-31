@@ -1,0 +1,171 @@
+[
+{"objective":"6.2","angle":"Auditability constraint needs versioned inputs and outputs logged","difficulty":"medium",
+"stem":"Compliance requires that any loan recommendation be reconstructable two years later. A draft ADR for the Claude recommender says \"all requests are traceable\" and lists the fields logged. What revision closes the gap without overstating?",
+"exhibit":{"title":"ADR logging section","lang":"text","code":"Logged per request:\n  - request_id\n  - timestamp\n  - final recommendation\nRetention: 2 years"},
+"options":[
+{"t":"Log inputs, prompt and model versions and tool results; note reruns may differ","ok":true,"why":"Reconstruction needs what the model saw and which configuration ran. Stored outputs matter because a rerun is not guaranteed to match."},
+{"t":"Log the model ID so any past recommendation can be regenerated exactly","ok":false,"why":"A model ID alone lacks inputs and prompt, and regeneration is not guaranteed to give the same output."},
+{"t":"Keep the fields but extend retention from two years to seven years","ok":false,"why":"Longer retention of a thin record still cannot show what information led to a recommendation."},
+{"t":"Ask Claude to add its reasons to each recommendation and log only those","ok":false,"why":"Stated reasons help reviewers but do not record the actual inputs or configuration used."}
+],
+"takeaway":"To reconstruct a decision, log what went in, what ran and what came out.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Provider-portability constraint versus hosted agent runtime lock-in","difficulty":"hard",
+"stem":"The CTO's stated condition is that the company could move to another model provider within one quarter. A draft ADR adopts Claude Managed Agents so the team need not build an agent loop, and lists \"faster delivery\" as its only consequence. The CTO is willing to accept a slower launch. What is the best revision?",
+"options":[
+{"t":"Keep Managed Agents and state that migration would be easy if it were needed","ok":false,"why":"Nothing supports \"easy\": session state and the harness are provider-run and would need replacing."},
+{"t":"Keep Managed Agents and add that the CTO's condition applies only to later phases","ok":false,"why":"This redefines a stated constraint without the CTO's agreement in order to protect the choice."},
+{"t":"Own the loop and state behind a model adapter, and record the added effort","ok":true,"why":"It meets the condition the CTO set, who accepts slower delivery, and states the cost. Prompts and evals would still need rework."},
+{"t":"Own the loop and state, and record that switching providers will need no rework","ok":false,"why":"Prompts, tool behavior and evaluation results differ between providers, so this overstates portability."}
+],
+"takeaway":"Meet the portability constraint and still name the rework that remains.",
+"source":"https://platform.claude.com/docs/en/managed-agents/overview"},
+
+{"objective":"6.2","angle":"Model rationale presented as faithful explanation to regulator","difficulty":"medium",
+"stem":"An insurer's regulator requires the actual grounds for each claim denial. A draft ADR says: \"Explainability: Claude writes its reasoning, which shows exactly why it decided.\" Denial criteria are a written list of policy rules. What is the best revision?",
+"options":[
+{"t":"Request more detailed reasoning at higher effort and keep the statement","ok":false,"why":"A longer account is still model-generated and is not proven to reflect what drove the output."},
+{"t":"Have each denial cite rule IDs, verify them in code, and drop \"exactly\"","ok":true,"why":"Grounds tied to checkable rules can be evidenced, and the record stops claiming insight into the model's internals."},
+{"t":"Publish the model's raw thinking to claimants as the official grounds","ok":false,"why":"Thinking output is not a verified statement of grounds, and may contain tentative or irrelevant material."},
+{"t":"Run a second model to confirm the first one's explanation is faithful","ok":false,"why":"A second model can judge plausibility but cannot observe what actually caused the first output."}
+],
+"takeaway":"Offer verifiable grounds, not a claim to know why the model decided.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Approval-dependent design conflicts with no night staffing","difficulty":"medium",
+"stem":"A draft ADR makes every account lockout action wait for human approval. The security lead requires that a compromised account be contained within 10 minutes at any hour. Operations states that no approver is available overnight. Lockouts are reversible; account deletion is not. What should the revision say?",
+"options":[
+{"t":"Keep approval for all actions and record that overnight containment may wait","ok":false,"why":"Recording the failure does not satisfy a stated 10-minute requirement when a reversible action could meet it."},
+{"t":"Let the agent lock and delete accounts alone at night, with morning review","ok":false,"why":"Deletion is irreversible and containment does not need it, so this adds serious unnecessary risk."},
+{"t":"Keep approval and state that operations will arrange an on-call approver","ok":false,"why":"Operations has said nobody is available, so this records an unconfirmed assumption as a solution."},
+{"t":"Auto-lock with alerting, keep approval for deletion, record false-lock risk","ok":true,"why":"Reversible containment meets the time limit, the irreversible step stays gated, and the new risk is stated."}
+],
+"takeaway":"Gate by reversibility and record the risk the automation adds.",
+"source":"https://platform.claude.com/docs/en/managed-agents/permission-policies"},
+
+{"objective":"6.2","angle":"Zero retention requirement conflicts with stateful managed runtime","difficulty":"medium",
+"stem":"A healthcare client requires zero data retention. A draft ADR picks Claude Managed Agents on an Anthropic cloud environment and states \"data handling: compliant.\" No Legacy ZDR arrangement or self-hosted sandbox is planned. What should the revision do?",
+"options":[
+{"t":"Keep the design and delete every session as soon as its task has finished","ok":false,"why":"Deletion after use is not zero retention, since the service stores state while the session exists."},
+{"t":"Keep the design and reword to say retention is minimized wherever possible","ok":false,"why":"This softens the claim but still selects a design that does not meet a stated requirement."},
+{"t":"Choose a self-run Messages API loop under ZDR and record the added upkeep","ok":true,"why":"Managed Agents is stateful and not ZDR eligible here. Owning the loop can meet it, at a stated engineering cost."},
+{"t":"Keep the design and add encryption of documents before the agent reads them","ok":false,"why":"The model must read the content, and encryption beforehand does not change what the service retains."}
+],
+"takeaway":"A stateful hosted runtime and a zero-retention requirement do not fit by default.",
+"source":"https://platform.claude.com/docs/en/managed-agents/overview"},
+
+{"objective":"6.2","angle":"Model knowledge assumed current for changing tax rules","difficulty":"easy",
+"stem":"A draft ADR for a payroll assistant states: \"Claude already knows tax rules, so no document source is needed.\" The finance director requires that answers reflect the current year's rates, which change annually and are published by the tax authority. What is the best revision?",
+"options":[
+{"t":"Supply current published rates at answer time and name who updates them","ok":true,"why":"Training knowledge has a cutoff and may be wrong. A maintained source with an owner meets the currency requirement."},
+{"t":"Choose the newest model tier, since its training data is the most recent","ok":false,"why":"Any model has a training cutoff, so later rate changes can still be missing."},
+{"t":"Add a disclaimer that rates might be out of date and keep the decision","ok":false,"why":"A disclaimer warns users but does not meet the requirement for current rates."},
+{"t":"Instruct Claude to state only rates it is fully certain are up to date","ok":false,"why":"The model cannot verify from memory whether a rate changed after its training."}
+],
+"takeaway":"Do not rely on model memory for facts that change on a schedule.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"6.2","angle":"Offline eval presented as proof of production behavior","difficulty":"medium",
+"stem":"A draft ADR for a returns assistant reads: \"Eval score 97%, therefore it will handle 97% of customer requests correctly.\" The eval set was written before launch from policy documents. The operations director will size the human support team from this number. What is the best revision?",
+"options":[
+{"t":"Raise the set to ten times its size from the same documents and keep the claim","ok":false,"why":"More cases from the same source still do not reflect how real customers ask."},
+{"t":"State the offline result and its source, and size staffing with a live pilot","ok":true,"why":"It reports the measure honestly and gets the production figure that the staffing decision depends on."},
+{"t":"State that production accuracy will be lower by about ten percentage points","ok":false,"why":"No evidence supports that particular discount, so it replaces one unsupported figure with another."},
+{"t":"Remove the score, since offline evaluations say nothing about live traffic","ok":false,"why":"Offline results are useful evidence. The error is in treating them as a production forecast."}
+],
+"takeaway":"Label offline scores as offline and measure the deployed distribution.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.2","angle":"English-only evidence against a bilingual service requirement","difficulty":"medium",
+"stem":"A city requires equal service in English and Spanish. A draft ADR selects a small model tier citing eval results from English cases, and says it \"meets quality requirements.\" The team has Spanish-speaking staff and two weeks before approval. What is the best action on the record?",
+"options":[
+{"t":"Add that the model supports Spanish well, based on published information","ok":false,"why":"General language support does not show performance on this task, and the city requires equal service."},
+{"t":"Approve now and add a consequence that Spanish will be tested after launch","ok":false,"why":"There is time and staff to test before approval, and the current claim would mislead the city."},
+{"t":"Switch to the top tier without testing, to be safe on Spanish requests","ok":false,"why":"A larger tier is still untested on this task and may add cost without evidence of need."},
+{"t":"Run a Spanish eval, report both languages, and revisit the tier choice","ok":true,"why":"The requirement concerns both languages, so evidence for both is needed before the record can claim it."}
+],
+"takeaway":"Evidence in an ADR must cover every population the constraint names.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.2","angle":"Broad database credential contradicts least-privilege security constraint","difficulty":"medium",
+"stem":"The security team requires least privilege. A draft ADR gives an analytics agent the database admin account and says \"the system prompt restricts it to reading sales tables.\" The database supports fine-grained roles. What revision is correct?",
+"options":[
+{"t":"Keep the admin account and add a query filter that rejects the word DROP","ok":false,"why":"Keyword filters are easy to bypass and leave write and read access far beyond what is needed."},
+{"t":"Keep the admin account and log every query for weekly security review","ok":false,"why":"Review after the fact does not reduce privilege. A harmful statement would already have run."},
+{"t":"Use a read-only role on sales tables and note what that role still exposes","ok":true,"why":"The database enforces the limit, and recording remaining read exposure keeps the risk visible."},
+{"t":"Keep the admin account and test the prompt rule against adversarial inputs","ok":false,"why":"Testing cannot turn an instruction into access control, and the credential still permits everything."}
+],
+"takeaway":"Enforce access in the system that owns the data, not in the prompt.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"},
+
+{"objective":"6.2","angle":"Two revisions that make a cost-quality trade-off explicit","difficulty":"medium",
+"stem":"A draft ADR moves support summarization to a cheaper tier and says \"quality is unaffected.\" An eval shows 94% versus 90% for the cheaper tier, with most new misses on complaints that mention legal action. The head of support requires that such complaints are never summarized worse than today. Which two revisions belong? (Select TWO.)",
+"options":[
+{"t":"Report both scores and state where the cheaper tier's extra misses fall","ok":true,"why":"The record must replace \"unaffected\" with the measured difference and its concentration."},
+{"t":"Route legal-action complaints to the current tier and record the router's miss risk","ok":true,"why":"It protects the constrained group, and states that a complaint could be misrouted."},
+{"t":"State that a four-point drop is within normal variation and can be ignored","ok":false,"why":"Nothing shows it is noise, and the misses cluster on the cases the head of support named."},
+{"t":"Report only the combined cost saving so that approval is not delayed","ok":false,"why":"Leaving out the quality loss hides the trade-off from the person whose constraint it affects."},
+{"t":"Promise that prompt tuning will close the gap before the next quarter","ok":false,"why":"An untested improvement is a hope and cannot be recorded as a property of the design."}
+],
+"takeaway":"Show the loss, protect the constrained cases, and name what protection can miss.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Evidence table shows chosen tier misses stated recall floor","difficulty":"easy",
+"stem":"A clinic's safety officer requires at least 99% recall on urgent messages. A draft ADR picks the smallest tier and says \"Consequences: lower cost.\" The team's results are shown. Which revision should the architect make?",
+"exhibit":{"title":"Eval on 1,000 urgent messages","lang":"text","code":"tier      urgent_recall   cost_per_month\nsmall     96.8%           $300\nmid       99.4%           $2,100"},
+"options":[
+{"t":"Keep the small tier and describe 96.8% as close to the required level","ok":false,"why":"The floor is a requirement, and 32 missed urgent messages per thousand is not meeting it."},
+{"t":"Choose the mid tier, record the added cost and the 0.6% still missed","ok":true,"why":"Only the mid tier meets the floor. The record states its price and that urgent misses remain."},
+{"t":"Keep the small tier and add staff review of a random tenth of messages","ok":false,"why":"A random sample would catch only a fraction of missed urgent messages, so recall stays below the floor."},
+{"t":"Choose the mid tier and state that urgent messages will not be missed","ok":false,"why":"The data show 99.4% recall, so claiming no misses overstates what was measured."}
+],
+"takeaway":"Pick what meets the floor and still state the residual misses.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Incompatible stakeholder constraints escalated instead of silently picking","difficulty":"hard",
+"stem":"For one design, the privacy officer requires that no customer text leave the premises. The product VP requires Claude specifically, launched this quarter. The team finds no offered surface that runs Claude on the company's own hardware. A draft ADR quietly chooses a cloud-hosted surface. What should the revised record do?",
+"options":[
+{"t":"State the conflict, options and consequences, and name who must decide","ok":true,"why":"Both constraints cannot hold. The people who own them must choose what to relax, with the facts in front of them."},
+{"t":"Choose the cloud surface and state that its contract terms satisfy privacy","ok":false,"why":"The officer required text to stay on premises. An architect cannot reinterpret that through contract terms."},
+{"t":"Choose a different on-premises model and record the VP requirement as dropped","ok":false,"why":"This silently overrides the other stakeholder, which is the same fault in the opposite direction."},
+{"t":"Choose the cloud surface and redact names, stating that no customer text leaves","ok":false,"why":"Redacted text is still customer text leaving the premises, so the statement is false."}
+],
+"takeaway":"When constraints conflict, record it and get an owner's decision.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Over-hedged record replaced with measured rate and controls","difficulty":"medium",
+"stem":"An executive sponsor must approve an ADR and has said she needs enough to judge the risk. The draft's risk section reads as shown. Testing on 3,000 cases measured 1.2% misclassification, and low-value errors are corrected by a weekly reconciliation. What is the best revision?",
+"exhibit":{"title":"Risk section (draft)","lang":"text","code":"AI is inherently unpredictable. Claude may behave in\nunexpected ways. Outcomes cannot be known in advance.\nUsers should exercise caution."},
+"options":[
+{"t":"Keep the text and add a longer list of ways that models can possibly fail","ok":false,"why":"A longer generic list still gives the sponsor no likelihood or consequence to weigh."},
+{"t":"Replace it with a statement that testing shows the system is safe to run","ok":false,"why":"This swaps vagueness for an unsupported verdict and hides the measured error rate."},
+{"t":"State the measured rate, its test scope, the correction control and what escapes","ok":true,"why":"She gets concrete likelihood, coverage and remaining exposure without claiming certainty about future behavior."},
+{"t":"Delete the section, since weekly reconciliation already handles the errors","ok":false,"why":"Reconciliation covers low-value errors, and the sponsor asked to see the risk she is approving."}
+],
+"takeaway":"Vague caution is as unhelpful as false certainty; quantify and bound.",
+"source":"Exam guide"},
+
+{"objective":"6.2","angle":"Third-party MCP server dependency and injection residual recorded","difficulty":"hard",
+"stem":"A draft ADR adds a vendor's hosted MCP server so Claude can read shipping updates, noting \"the vendor is reputable, so no additional risk.\" The security architect requires dependency and untrusted-content risks to be recorded. The agent can also issue credits. What is the best revision?",
+"options":[
+{"t":"State the vendor's certifications and record that they remove injection risk","ok":false,"why":"Certifications concern the vendor's practices and cannot stop hostile text reaching the model through shipping data."},
+{"t":"Treat its output as untrusted, gate credits, and record outage and change risk","ok":true,"why":"It addresses both named risks: content that could steer the agent, and reliance on a service outside the team's control."},
+{"t":"Add a system prompt rule to distrust the server and record the risk as closed","ok":false,"why":"A prompt rule reduces but does not close injection risk, and dependency risk is left out."},
+{"t":"Drop the server and have staff paste shipping updates into the conversation","ok":false,"why":"Pasted carrier text is still untrusted, and this gives up automation without recording either risk."}
+],
+"takeaway":"A reputable vendor is still an untrusted input and an external dependency.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"},
+
+{"objective":"6.2","angle":"Two elements missing when eval evidence drives model choice","difficulty":"medium",
+"stem":"An ADR choosing between two prompts reads: \"Prompt B is better. We tried both and B won.\" The quality lead requires that a later reviewer be able to check the decision. Which two additions matter most? (Select TWO.)",
+"options":[
+{"t":"The test cases, scoring method and pass criteria used for the comparison","ok":true,"why":"A reviewer cannot check a result without knowing what was measured and how."},
+{"t":"Per-prompt scores with number of runs, and categories where B was worse","ok":true,"why":"Run counts show whether the difference exceeds noise, and the losses make the trade-off visible."},
+{"t":"The names of the engineers who preferred B when reading sample outputs","ok":false,"why":"Who preferred it is not evidence a later reviewer can verify or repeat."},
+{"t":"A statement that B will remain the better prompt on future model versions","ok":false,"why":"Nothing supports a claim about untested models, and it overstates certainty."},
+{"t":"The full text of every response that both prompts produced during testing","ok":false,"why":"Raw outputs can be archived and linked, but in the record they bury the decision."}
+],
+"takeaway":"A decision record must let someone else verify the comparison.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"}
+]

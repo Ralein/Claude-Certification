@@ -1,0 +1,585 @@
+[
+ {
+  "objective": "5.1",
+  "scenario": 1,
+  "angle": "structured per-issue state in multi-issue sessions",
+  "difficulty": "medium",
+  "stem": "In one chat a customer raises a late order, a damaged item from a second order and a double charge on a third. By the twentieth turn the agent quotes the second order's amount when discussing the third. All tool results are still in context. What change helps most?",
+  "options": [
+   {
+    "t": "Ask customers to open a separate chat for each problem they have",
+    "ok": false,
+    "why": "This pushes the agent's limitation onto customers and hurts first-contact resolution."
+   },
+   {
+    "t": "Summarize the conversation every five turns to make it shorter",
+    "ok": false,
+    "why": "Running prose can merge details from different orders even more, and the data is not yet too large."
+   },
+   {
+    "t": "Keep a structured record per issue with its order ID, amounts and current status",
+    "ok": true,
+    "why": "Separating each issue's facts in structured form removes the need to pick the right amount out of intermingled history."
+   },
+   {
+    "t": "Tell the agent to re-check amounts carefully before quoting any",
+    "ok": false,
+    "why": "It still has to find the right value among similar ones, which is exactly where it is going wrong."
+   }
+  ],
+  "takeaway": "Give each open issue its own structured facts.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 1,
+  "angle": "capture customer-stated deadlines and expectations",
+  "difficulty": "medium",
+  "stem": "A facts block holds order IDs, amounts and statuses, and older turns are summarized. A customer had said early on that a replacement is useless unless it arrives before a trip on the 14th. Later the agent offers a replacement arriving on the 20th as a good solution. What should change?",
+  "options": [
+   {
+    "t": "Add customer-stated deadlines and requirements to the facts block",
+    "ok": true,
+    "why": "What the customer expects is as decisive as account data, and storing it outside the summary keeps the date exact."
+   },
+   {
+    "t": "Have the order tool return the estimated arrival date of replacements",
+    "ok": false,
+    "why": "The agent already offered a date. What it lost was the customer's deadline to compare it with."
+   },
+   {
+    "t": "Instruct the agent to ask before every offer whether timing matters",
+    "ok": false,
+    "why": "The customer already answered this, so asking again shows the information was lost and adds friction."
+   },
+   {
+    "t": "Keep refunds as the default offer whenever a customer mentions travel",
+    "ok": false,
+    "why": "This is a narrow rule for one case and does not preserve other stated requirements."
+   }
+  ],
+  "takeaway": "Case facts include what the customer needs, not only what the systems say.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 1,
+  "angle": "do not summarize short conversations that fit easily",
+  "difficulty": "hard",
+  "stem": "Support chats average seven turns and use a small fraction of the context window. Tool results are already trimmed to relevant fields. An engineer proposes summarizing history after every turn to prevent context problems. Logs show no errors linked to long context. What is the best response?",
+  "options": [
+   {
+    "t": "Adopt it, since a shorter history makes every response more reliable",
+    "ok": false,
+    "why": "Shorter is not automatically more reliable. Each summary can lose exact values, and no problem is shown."
+   },
+   {
+    "t": "Summarize every turn but keep order IDs and amounts in a facts block",
+    "ok": false,
+    "why": "This protects some values, yet still adds calls and risk to solve a problem the logs do not show."
+   },
+   {
+    "t": "Summarize only tool results, turning each one into a short sentence",
+    "ok": false,
+    "why": "The results are already trimmed. Turning fields into sentences risks changing values for little saving."
+   },
+   {
+    "t": "Keep the full history and revisit if chats grow or errors appear",
+    "ok": true,
+    "why": "At this size the complete history is the most faithful context, and nothing measured calls for compression."
+   }
+  ],
+  "takeaway": "Do not compress context that fits and causes no measured problem.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 1,
+  "angle": "update case facts from tool results in code",
+  "difficulty": "medium",
+  "stem": "An application keeps a case facts block that the model wrote at the start of the chat and that is sent with each request. After a successful process_refund call, the agent later tells the customer the refund is still pending approval. The exhibit shows the request. What is the fix?",
+  "exhibit": {
+   "title": "Latest request (excerpt)",
+   "lang": "text",
+   "code": "<case_facts>\n  order: A-2291  amount: 84.50\n  refund_status: pending approval\n</case_facts>\n...\ntool_result (process_refund):\n  {\"order\": \"A-2291\", \"status\": \"completed\"}"
+  },
+  "options": [
+   {
+    "t": "Move the facts block to the end so it is read after the tool results",
+    "ok": false,
+    "why": "This gives the outdated value the most prominent position and leaves the two sources contradicting each other."
+   },
+   {
+    "t": "Have application code rewrite the affected fields whenever a tool changes state",
+    "ok": true,
+    "why": "The block is stale. Updating it from authoritative results keeps the persistent facts in step with what happened."
+   },
+   {
+    "t": "Remove the facts block and rely on the tool results in history",
+    "ok": false,
+    "why": "This fixes the contradiction now but loses the protection when older turns are later summarized or trimmed."
+   },
+   {
+    "t": "Tell the model to prefer the newest information if sources conflict",
+    "ok": false,
+    "why": "It helps at times, but the request would still carry a known false fact for the model to weigh."
+   }
+  ],
+  "takeaway": "A facts block is only useful if it is kept current.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 2,
+  "angle": "subagent absorbs verbose test output",
+  "difficulty": "medium",
+  "stem": "In a long Claude Code session, the developer repeatedly runs a large test suite. Each run prints thousands of lines, and after a few runs the context is mostly test logs. The developer needs the names and messages of failing tests to continue fixing code. What is the best approach?",
+  "options": [
+   {
+    "t": "Run /compact after every test run to clear the logs from context",
+    "ok": false,
+    "why": "Each compaction also summarizes design discussion and code context, and the logs still enter first."
+   },
+   {
+    "t": "Run the tests in a subagent that returns only failing names and messages",
+    "ok": true,
+    "why": "The bulky output stays in the subagent's own context, and the main session receives just what is needed to fix code."
+   },
+   {
+    "t": "Ask Claude to disregard the passing lines in each log it reads",
+    "ok": false,
+    "why": "The lines still occupy the context window whether or not Claude is asked to ignore them."
+   },
+   {
+    "t": "Run the suite less often, after many fixes have been made",
+    "ok": false,
+    "why": "This reduces log volume by giving up fast feedback, and each run is still just as large."
+   }
+  ],
+  "takeaway": "Send verbose work to a subagent and bring back only the result.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 2,
+  "angle": "clear context between unrelated tasks",
+  "difficulty": "easy",
+  "stem": "A developer finishes a long debugging session on the payment service and now wants help writing documentation for an unrelated internal CLI. Nothing from the debugging is needed. What should they do before starting?",
+  "options": [
+   {
+    "t": "Run /compact so a summary of the debugging carries over",
+    "ok": false,
+    "why": "A summary of unrelated work still takes space and can distract, and the developer needs none of it."
+   },
+   {
+    "t": "Tell Claude to forget the payment service and focus on the CLI",
+    "ok": false,
+    "why": "The earlier content remains in context regardless of the instruction."
+   },
+   {
+    "t": "Run /clear so the new task starts with an empty conversation",
+    "ok": true,
+    "why": "With no carry-over needed, clearing removes irrelevant history while project instructions still load."
+   },
+   {
+    "t": "Continue as is, since Claude can tell which parts are relevant",
+    "ok": false,
+    "why": "Stale debugging content consumes context and can pull attention away from the new task."
+   }
+  ],
+  "takeaway": "Start unrelated work with a clean context.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 2,
+  "angle": "inspect context usage before changing configuration",
+  "difficulty": "medium",
+  "stem": "A team reports that new Claude Code sessions in their repository seem to run short of context quickly. They have several MCP servers, a long CLAUDE.md and many skills, and are debating which to remove. Nobody has looked at actual usage. What should they do first?",
+  "options": [
+   {
+    "t": "Cut the CLAUDE.md in half, since it is loaded into every session",
+    "ok": false,
+    "why": "It may be a small share. Removing guidance without checking could cost quality and save little."
+   },
+   {
+    "t": "Disable all MCP servers and add them back one at a time later",
+    "ok": false,
+    "why": "This disrupts work to discover something that can be read directly from a usage breakdown."
+   },
+   {
+    "t": "Move to a model with a larger window so there is more room",
+    "ok": false,
+    "why": "This may hide the waste without showing what consumes the space."
+   },
+   {
+    "t": "Run /context to see what is consuming the window in a session",
+    "ok": true,
+    "why": "It shows the breakdown by source, so the team can act on the largest consumer instead of guessing."
+   }
+  ],
+  "takeaway": "Measure what fills the context before removing things.",
+  "source": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 2,
+  "angle": "progress file lets later sessions resume long work",
+  "difficulty": "easy",
+  "stem": "A migration of 200 endpoints will take several days and many Claude Code sessions, run by different developers on different machines. Each new session currently spends a long time working out what is done and which decisions were made. What is the best practice?",
+  "options": [
+   {
+    "t": "Keep a committed progress file that each session reads and updates",
+    "ok": true,
+    "why": "State on disk in the repository is exact, survives any session and travels to other developers and machines."
+   },
+   {
+    "t": "Have each developer resume their own previous session with --continue",
+    "ok": false,
+    "why": "Sessions are local conversation history, so another developer on another machine does not get that state."
+   },
+   {
+    "t": "Keep one session running for the whole migration with compaction",
+    "ok": false,
+    "why": "Repeated summaries lose detail over days, and one session cannot be shared across developers."
+   },
+   {
+    "t": "Have each session rediscover progress by searching the codebase",
+    "ok": false,
+    "why": "This is the current cost, and code alone does not record why decisions were made."
+   }
+  ],
+  "takeaway": "Persist long-running state in files, not in conversation history.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 3,
+  "angle": "restate key constraints in each subagent prompt",
+  "difficulty": "easy",
+  "stem": "Early in a research conversation, the user tells the coordinator to include only studies published since 2022 and to exclude vendor white papers. The web search subagent keeps returning older vendor material. The coordinator's prompts to it name just the topic. Which TWO changes help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "Tell the search subagent to check the coordinator's conversation first",
+    "ok": false,
+    "why": "A subagent does not see the parent's conversation, so there is nothing for it to check."
+   },
+   {
+    "t": "Include the date limit and exclusion in the prompt for each delegation",
+    "ok": true,
+    "why": "The subagent knows only what it is given, so the user's constraints must travel with every task."
+   },
+   {
+    "t": "Require each result to carry its publication date and publisher type",
+    "ok": true,
+    "why": "These fields let the coordinator check every returned item against the user's limits instead of trusting that the search obeyed them."
+   },
+   {
+    "t": "Have the coordinator filter out unsuitable results after they return",
+    "ok": false,
+    "why": "This wastes searching and may leave too few usable studies, because the subagent never aimed for them."
+   },
+   {
+    "t": "Ask the user to repeat the constraints before each new search starts",
+    "ok": false,
+    "why": "The coordinator already has them. Repeating to the coordinator does not pass them to the subagent."
+   }
+  ],
+  "takeaway": "Subagents inherit nothing from the conversation, so pass constraints explicitly.",
+  "source": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 3,
+  "angle": "persist key facts before old results are cleared",
+  "difficulty": "hard",
+  "stem": "A research agent uses context editing to clear old search results and stay within limits. In long runs, its final answer lacks exact figures it had found early on. The figures were never written into any reply, and the searches are expensive to repeat. Which change is best?",
+  "options": [
+   {
+    "t": "Turn context editing off so that no result is ever removed",
+    "ok": false,
+    "why": "Long runs would then exceed the context limit, which is why clearing was enabled."
+   },
+   {
+    "t": "Clear results later, keeping more of the most recent ones in context",
+    "ok": false,
+    "why": "This delays the loss, but figures from early searches are still removed in long enough runs."
+   },
+   {
+    "t": "Have the agent record key figures and sources in notes as it goes",
+    "ok": true,
+    "why": "Notes keep the needed facts after raw results are cleared, at a tiny fraction of their size."
+   },
+   {
+    "t": "Have the agent repeat earlier searches before writing its answer",
+    "ok": false,
+    "why": "The searches are expensive, results can change, and the agent may not remember what to search again."
+   }
+  ],
+  "takeaway": "Save what you need before clearing what you do not.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 3,
+  "angle": "trim by what downstream steps need, keeping methodology",
+  "difficulty": "medium",
+  "stem": "To save context, the document analysis subagent was changed to return only each study's headline finding and title. The synthesis subagent now treats a 12-person pilot and a 5,000-person trial as equally strong. Context use is well below the limit. What should change?",
+  "options": [
+   {
+    "t": "Return the full text of every study so synthesis can judge quality",
+    "ok": false,
+    "why": "This brings back the bloat when a few structured fields would give synthesis what it needs."
+   },
+   {
+    "t": "Have synthesis guess study strength from the wording of each title",
+    "ok": false,
+    "why": "Titles rarely state sample size or design, so the guess would be unreliable."
+   },
+   {
+    "t": "Order findings so that the studies searched first appear at the top",
+    "ok": false,
+    "why": "Search order says nothing about strength and leaves synthesis without the missing information."
+   },
+   {
+    "t": "Add sample size, design and date as fields in each returned finding",
+    "ok": true,
+    "why": "These compact fields are what synthesis needs to weigh evidence, and there is room for them."
+   }
+  ],
+  "takeaway": "Trim fields by downstream need, not just by size.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 3,
+  "angle": "context window exceeded means the output is truncated",
+  "difficulty": "medium",
+  "stem": "A report-generation call returns a report that stops in the middle of its third section. The code treats any HTTP 200 as success and publishes it. The response is shown. What should the pipeline do?",
+  "exhibit": {
+   "title": "Response (excerpt)",
+   "lang": "json",
+   "code": "{\n  \"stop_reason\": \"model_context_window_exceeded\",\n  \"usage\": {\"input_tokens\": 991200, \"output_tokens\": 8800}\n}"
+  },
+  "options": [
+   {
+    "t": "Treat it as incomplete and regenerate with a much smaller input",
+    "ok": true,
+    "why": "Input plus output filled the window, so the report is cut off and room must be made before trying again."
+   },
+   {
+    "t": "Retry the identical request, since the failure is likely transient",
+    "ok": false,
+    "why": "The same input fills the same window, so the report would be cut off again."
+   },
+   {
+    "t": "Raise max_tokens so the model can finish writing the report",
+    "ok": false,
+    "why": "The limit reached is the context window, not max_tokens, so a higher output cap gives no more room."
+   },
+   {
+    "t": "Publish it, since a 200 response means generation completed",
+    "ok": false,
+    "why": "HTTP status shows the request was served. The stop reason shows generation was cut short."
+   }
+  ],
+  "takeaway": "Check stop_reason; a full context window truncates output.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 4,
+  "angle": "clear stale tool results instead of summarizing everything",
+  "difficulty": "hard",
+  "stem": "An exploration agent built on the API reads hundreds of files. Its context is dominated by old file contents it can re-read at any time. The engineer's detailed instructions and the back-and-forth about them are small and must stay word for word. Which context strategy fits best?",
+  "options": [
+   {
+    "t": "Compaction that replaces older turns, instructions included, by summary",
+    "ok": false,
+    "why": "This rewrites the instructions and discussion that must stay exact, in order to shrink content of a different kind."
+   },
+   {
+    "t": "Context editing that clears old tool results and keeps recent ones",
+    "ok": true,
+    "why": "It removes exactly the bulky, re-readable material and leaves the instructions and discussion untouched."
+   },
+   {
+    "t": "Drop the oldest messages of any type once a size limit is reached",
+    "ok": false,
+    "why": "The oldest messages hold the detailed instructions, which would be the first to go."
+   },
+   {
+    "t": "Keep everything and switch to the model with the largest window",
+    "ok": false,
+    "why": "Hundreds of files can still fill it, and stale content continues to compete for attention."
+   }
+  ],
+  "takeaway": "Clear bulky, recoverable results before summarizing what must stay exact.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 4,
+  "angle": "filter and paginate oversized MCP tool results at source",
+  "difficulty": "medium",
+  "stem": "A custom MCP tool returns every open ticket in a project, often thousands, with full comment threads. One call can fill much of the agent's context, though engineers usually ask about tickets for one component. The team owns the server. What is the best change?",
+  "options": [
+   {
+    "t": "Ask the agent to call the tool no more than once in any session",
+    "ok": false,
+    "why": "A single call is already enough to flood the context, so limiting repeats does not help."
+   },
+   {
+    "t": "Have the agent summarize the result right after it receives it",
+    "ok": false,
+    "why": "The full payload has already entered context, and the summary adds still more."
+   },
+   {
+    "t": "Add component filters and pagination, returning brief entries unless asked",
+    "ok": true,
+    "why": "The server can return only the relevant slice, with full threads fetched when a specific ticket matters."
+   },
+   {
+    "t": "Cut every response at a fixed character count inside the server",
+    "ok": false,
+    "why": "Truncation silently loses arbitrary tickets, possibly the ones for the component in question."
+   }
+  ],
+  "takeaway": "Design tools to return the relevant slice, with detail on request.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 5,
+  "angle": "exclude generated files from review context",
+  "difficulty": "easy",
+  "stem": "A CI review sends the whole diff to Claude. On dependency-update pull requests, lockfiles and generated clients make up about 90% of the diff, and reviews miss problems in the few hand-written changes. Lockfiles are already checked by a separate security scanner. What should change?",
+  "options": [
+   {
+    "t": "Tell the reviewer to give the generated files less of its attention",
+    "ok": false,
+    "why": "The content still fills the request and surrounds the few lines that matter."
+   },
+   {
+    "t": "Split the diff into equal-sized chunks and review each in turn",
+    "ok": false,
+    "why": "Most chunks would be generated content, spending calls on material that needs no model review."
+   },
+   {
+    "t": "Summarize the entire diff first and review only that summary",
+    "ok": false,
+    "why": "A summary loses the exact hand-written code that the review is supposed to inspect."
+   },
+   {
+    "t": "Exclude lockfiles and generated files from what the review receives",
+    "ok": true,
+    "why": "They are covered elsewhere or not hand-maintained, so removing them leaves context focused on reviewable code."
+   }
+  ],
+  "takeaway": "Keep material that needs no review out of the review context.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 5,
+  "angle": "pass prior review findings into follow-up runs",
+  "difficulty": "medium",
+  "stem": "A CI job reviews a pull request again after each push, using a fresh Claude Code run. Developers complain that it re-posts comments they already addressed and words old issues differently each time. Which TWO changes would best fix this? (Select TWO.)",
+  "options": [
+   {
+    "t": "Give the new run the findings posted by earlier runs on this request",
+    "ok": true,
+    "why": "A fresh run remembers nothing, so it needs the earlier findings to know what has been said."
+   },
+   {
+    "t": "Instruct it to report only new issues and ones still unresolved",
+    "ok": true,
+    "why": "With prior findings available, this tells the run how to use them so settled items are not repeated."
+   },
+   {
+    "t": "Review only the lines in the latest commit, ignoring the older ones",
+    "ok": false,
+    "why": "This hides unresolved earlier problems and misses effects of the new commit on older changed code."
+   },
+   {
+    "t": "Raise the effort level so the run produces more stable wording",
+    "ok": false,
+    "why": "Effort does not give a run knowledge of what earlier runs posted."
+   },
+   {
+    "t": "Delete all earlier comments before every new run posts its own",
+    "ok": false,
+    "why": "This removes developer replies and history, and addressed issues could still be raised again."
+   }
+  ],
+  "takeaway": "A fresh run needs prior results passed in explicitly.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 6,
+  "angle": "carry document-level context into each chunk",
+  "difficulty": "medium",
+  "stem": "A long financial report is split into chunks and extracted separately. Figures from later chunks are recorded a thousand times too small. The exhibit shows the start of the report and a later chunk. What should the pipeline do?",
+  "exhibit": {
+   "title": "Report excerpts",
+   "lang": "text",
+   "code": "[chunk 1]\nConsolidated statements\n(All amounts in EUR thousands)\n...\n[chunk 7]\nOperating lease liabilities ........ 4,210"
+  },
+  "options": [
+   {
+    "t": "Include the units and currency statement with every chunk sent",
+    "ok": true,
+    "why": "Chunk 7 alone cannot show that 4,210 means thousands, so that document-level fact must travel with it."
+   },
+   {
+    "t": "Ask each extraction to infer units from how large the numbers look",
+    "ok": false,
+    "why": "4,210 is plausible in many units, so inference would be guesswork."
+   },
+   {
+    "t": "Reject any figure below one million and retry that chunk again",
+    "ok": false,
+    "why": "Real values can be small, and retrying the same chunk still lacks the units line."
+   },
+   {
+    "t": "Make the chunks overlap by several lines at every boundary",
+    "ok": false,
+    "why": "Overlap carries neighboring text only. The units line is far away from chunk 7."
+   }
+  ],
+  "takeaway": "Facts that govern the whole document must accompany each piece.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 6,
+  "angle": "send whole document when it fits instead of chunking",
+  "difficulty": "hard",
+  "stem": "An extractor handles 30-page agreements where fees are defined in one section and modified by exceptions many pages later. Each agreement uses under a tenth of the context window. An engineer proposes chunking by page, summarizing each chunk, and extracting from the summaries. What should you recommend?",
+  "options": [
+   {
+    "t": "Chunk by page with summaries, which keeps every request small",
+    "ok": false,
+    "why": "Requests are already small enough, and summaries can lose exact fees and the exceptions that change them."
+   },
+   {
+    "t": "Chunk by page without summaries and merge the fields afterwards",
+    "ok": false,
+    "why": "A fee and its exception would be read apart, so the merge cannot reliably apply one to the other."
+   },
+   {
+    "t": "Send each full agreement and ask for relevant clauses first",
+    "ok": true,
+    "why": "The whole text fits, keeping definitions and exceptions together, and quoting clauses first directs attention to them."
+   },
+   {
+    "t": "Send only the sections whose headings mention fees or pricing",
+    "ok": false,
+    "why": "Exceptions may sit under other headings, so this can silently omit what modifies the fee."
+   }
+  ],
+  "takeaway": "Do not split a document that fits and whose parts depend on each other.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ }
+]

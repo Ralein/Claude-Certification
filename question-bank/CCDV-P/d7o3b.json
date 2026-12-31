@@ -1,0 +1,216 @@
+[
+{
+"objective":"7.3",
+"angle":"Federation rule subject match is far too broad",
+"difficulty":"medium",
+"stem":"A company federates its GitHub Actions deploy job to a service account that can call Claude in production. A review shows that a workflow on an experimental branch of an unrelated repository also obtained a token. The rule is shown. What should change?",
+"exhibit":{"title":"Federation rule","lang":"json","code":"{\n  \"issuer\": \"github-actions\",\n  \"match\": {\n    \"subject_prefix\": \"repo:acme/*\"\n  },\n  \"target\": \"svac_prod_deploy\",\n  \"token_lifetime_seconds\": 600\n}"},
+"options":[
+{"t":"Shorten the token lifetime to sixty seconds so that any borrowed token expires at once","ok":false,"why":"An unrelated workflow could still mint its own token on demand, so a shorter life does not restrict who gets one."},
+{"t":"Narrow the subject match to the deploy repository and its protected branch or environment","ok":true,"why":"The wildcard trusts every repository in the organization. Matching the exact workload limits who can act as the account."},
+{"t":"Register a separate issuer for each repository so that their tokens cannot be confused","ok":false,"why":"GitHub Actions is one issuer for all repositories. The claims in the match conditions are what tell them apart."},
+{"t":"Add an audit alert that fires whenever a token is minted from a branch other than main","ok":false,"why":"This detects misuse after the token is issued, while the rule could refuse to issue it at all."}
+],
+"takeaway":"A federation rule is an access policy, so match the exact workload, not a whole organization.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"
+},
+{
+"objective":"7.3",
+"angle":"Reused identity token fails federation exchange",
+"difficulty":"medium",
+"stem":"A custom client fetches an identity token once at startup and exchanges it for Claude API tokens. The first exchange succeeds. Later refreshes fail, and retrying does not help. The authentication history is shown. What is the fix?",
+"exhibit":{"title":"Authentication history","lang":"text","code":"10:00:02  exchange  OK      rule=fdrl_01  sa=svac_etl\n10:58:02  exchange  FAILED  reason=jti_reused\n10:58:04  exchange  FAILED  reason=jti_reused\n10:58:08  exchange  FAILED  reason=jti_reused"},
+"options":[
+{"t":"Add exponential backoff with jitter so that retries are spaced further apart","ok":false,"why":"Each retry presents the same token, so waiting longer cannot make it unused."},
+{"t":"Raise the rule's token lifetime to a day so that refreshes are needed much less often","ok":false,"why":"This postpones the failure and widens exposure, and the minted lifetime is also bounded by the identity token."},
+{"t":"Fetch a fresh identity token from the provider before each exchange","ok":true,"why":"Tokens that carry a jti claim are single-use by default, so every exchange needs a newly issued one."},
+{"t":"Fall back to a static API key whenever the exchange returns an error","ok":false,"why":"This reintroduces the long-lived secret that federation removed and hides a simple client bug."}
+],
+"takeaway":"Mint a new identity token for every exchange instead of caching one.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"
+},
+{
+"objective":"7.3",
+"angle":"Long jobs need refresh, not long-lived tokens",
+"difficulty":"medium",
+"stem":"A federated batch job runs for nine hours using an Anthropic SDK that reads a rotating projected token file. An engineer proposes setting the rule's token lifetime to 24 hours so that the token cannot expire mid-run. What should you advise?",
+"options":[
+{"t":"Keep a short lifetime, since the SDK exchanges a fresh token before the current one expires","ok":true,"why":"Refresh is automatic with the rotating file, so a short lifetime costs nothing and limits how long a stolen token works."},
+{"t":"Use 24 hours, since a job that fails after several hours of work is far more costly","ok":false,"why":"The risk it guards against is already handled by refresh, and a day-long token is much more useful to a thief."},
+{"t":"Split the job into pieces shorter than the token lifetime, and start each one separately","ok":false,"why":"This adds orchestration to solve a problem the SDK already handles for long-running processes."},
+{"t":"Fetch one token at the start, cache it in the job, and set the lifetime to nine hours","ok":false,"why":"A cached long token gives up rotation, and the job becomes fragile if the run takes longer."}
+],
+"takeaway":"Long-running work should refresh short tokens rather than hold long ones.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"
+},
+{
+"objective":"7.3",
+"angle":"A host without identity tokens still needs a key",
+"difficulty":"hard",
+"stem":"A factory-floor server runs a Claude-based inspection service. It is on premises, has no identity provider integration and cannot issue signed identity tokens; adding that would take a year. The service must launch next month. What is the sound interim design?",
+"options":[
+{"t":"Block the launch until the server can use Workload Identity Federation like other services","ok":false,"why":"Federation is preferable, but a managed, narrowly scoped key is an acceptable interim control here."},
+{"t":"Reuse the existing production key from the web platform so there is no extra secret to manage","ok":false,"why":"Sharing widens the blast radius of a leak from the factory server and blurs which system made each call."},
+{"t":"Sign in on the server with an engineer's CLI account and let the service use that login","ok":false,"why":"This ties a production service to a person and relies on a login meant for interactive work."},
+{"t":"Use a dedicated workspace key held in a secrets manager, with rotation and monitoring","ok":true,"why":"Where no identity token exists a key is the option, so limit its scope, protect it and watch its use."}
+],
+"takeaway":"When federation is impossible, contain the key: dedicated, scoped, stored well and rotated.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"
+},
+{
+"objective":"7.3",
+"angle":"Vaults are reachable by any key in the workspace",
+"difficulty":"hard",
+"stem":"A platform team stores customers' third-party tokens in Managed Agents vaults. An internal hackathon project got an API key in the same workspace as production. A reviewer asks whether that project could use customer credentials. What is the right conclusion and action?",
+"options":[
+{"t":"It could not, since vault secrets are write-only and are never returned by the API","ok":false,"why":"Secrets cannot be read back, but the key can still start sessions that use them on a customer's behalf."},
+{"t":"It could, so move the project to its own workspace and replace that key","ok":true,"why":"Vaults are workspace-scoped, so any key with access to the workspace can reference them when creating a session."},
+{"t":"It could not without the vault ID, so keep vault IDs out of shared code and documents","ok":false,"why":"An identifier is not an access control, and a key in the workspace should be assumed able to find it."},
+{"t":"It could, so add each customer's name to vault metadata and check it before every session","ok":false,"why":"Metadata helps your own mapping, but the other key holder's code would simply not perform the check."}
+],
+"takeaway":"The workspace is the trust boundary for vaults, so separate production from everything else.",
+"source":"https://platform.claude.com/docs/en/managed-agents/vaults"
+},
+{
+"objective":"7.3",
+"angle":"Vault environment credential substitutes secret at egress",
+"difficulty":"medium",
+"stem":"A Managed Agents session in a cloud sandbox must run a vendor CLI that reads its API token from an environment variable. The agent also processes untrusted files and must never be able to read the real token. What should the team use?",
+"options":[
+{"t":"An environment variable credential in a vault, which gives the sandbox a placeholder","ok":true,"why":"The real value is substituted on outbound requests, so the CLI works while nothing in the sandbox holds the secret."},
+{"t":"A system prompt that gives the agent the token and tells it to export it before running","ok":false,"why":"The token then sits in model context and session history, where a hostile file could extract it."},
+{"t":"A file uploaded to the session that contains the token and is deleted after the first run","ok":false,"why":"While it exists the agent can read it, and the value may already be in the transcript."},
+{"t":"A custom image that has the token built into the variable before the session starts","ok":false,"why":"Anything in the sandbox environment can read it, and the image now carries a secret."}
+],
+"takeaway":"Let the platform inject secrets at the network edge so the agent holds only a placeholder.",
+"source":"https://platform.claude.com/docs/en/managed-agents/vaults"
+},
+{
+"objective":"7.3",
+"angle":"Self-hosted sandboxes need their own secret substitution",
+"difficulty":"hard",
+"stem":"A bank runs Managed Agents with a self-hosted sandbox for data control. An agent needs to call a market-data CLI that expects a token in an environment variable, and the sandbox must not contain the real token. What should the bank do?",
+"options":[
+{"t":"Create a vault environment variable credential and attach it to the self-hosted session","ok":false,"why":"This works in cloud sandboxes, but environment variable credentials are not yet supported with self-hosted ones."},
+{"t":"Switch to the cloud sandbox so that the vault can substitute the token on the way out","ok":false,"why":"That would give up the data control that led the bank to self-host in the first place."},
+{"t":"Run an egress proxy that replaces a placeholder with the real token outside the sandbox","ok":true,"why":"The bank controls the sandbox network, so its own proxy gives the same property without exposing the secret."},
+{"t":"Set the real token in the self-hosted sandbox image, restricted to the agent's user","ok":false,"why":"The agent runs as that user, so it could read the token, which the requirement forbids."}
+],
+"takeaway":"With self-hosted sandboxes, secret substitution at egress is yours to provide.",
+"source":"https://platform.claude.com/docs/en/managed-agents/vaults"
+},
+{
+"objective":"7.3",
+"angle":"Keep audit logs beyond the agent's write access",
+"difficulty":"medium",
+"stem":"An agent with shell access writes its own action log to a file in its working directory. After an incident, part of the log was missing, apparently removed by the agent during \"cleanup.\" How should audit logging be redesigned?",
+"options":[
+{"t":"Tell the agent in its instructions that the log file is protected and must not be edited","ok":false,"why":"An instruction does not prevent deletion, and an injected or mistaken agent may ignore it."},
+{"t":"Emit records from the harness to an append-only store that the agent cannot modify","ok":true,"why":"The record is made outside the agent's control, so the agent can neither alter nor skip it."},
+{"t":"Have the agent write two copies of the log to two different directories for safety","ok":false,"why":"Both copies are within its reach, so a cleanup or attack can remove both."},
+{"t":"Ask the agent to summarize its actions at the end of the run and store that summary","ok":false,"why":"A self-report is not an independent record and is lost if the run ends early."}
+],
+"takeaway":"The audited party must not be able to write or erase the audit trail.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+"objective":"7.3",
+"angle":"Telemetry hides Bash commands until tool details enabled",
+"difficulty":"medium",
+"stem":"A security team collects Claude Code OpenTelemetry events in an approved, access-controlled store. Investigators need the actual shell commands, but tool events look like the one shown. What should they change?",
+"exhibit":{"title":"Exported event","lang":"json","code":"{\n  \"event\": \"tool_result\",\n  \"tool_name\": \"Bash\",\n  \"success\": \"true\",\n  \"duration_ms\": 412,\n  \"user.email\": \"lee@example.com\"\n}"},
+"options":[
+{"t":"Set OTEL_LOG_USER_PROMPTS=1, which records the text that each developer typed","ok":false,"why":"This adds prompts, which show what was asked, and does not record the commands that ran."},
+{"t":"Set OTEL_LOG_TOOL_DETAILS=1 in managed settings so tool parameters are included","ok":true,"why":"Tool parameters such as Bash commands are redacted by default, and this setting turns them on for the approved store."},
+{"t":"Shorten the log export interval so that events are sent before details are dropped","ok":false,"why":"Details are omitted by configuration, not lost in transit, so timing changes nothing."},
+{"t":"Add a metrics exporter, since counters for tool use carry the command strings","ok":false,"why":"Metrics are aggregate counts and are not a record of individual commands."}
+],
+"takeaway":"Command-level audit needs tool detail logging, enabled only where the data may be held.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"
+},
+{
+"objective":"7.3",
+"angle":"Lock telemetry destination through managed settings",
+"difficulty":"easy",
+"stem":"A company enables Claude Code telemetry by asking developers to export the OpenTelemetry variables in their shell profiles. An audit finds several machines sending nothing, and one pointing at a personal collector. What should the company do?",
+"options":[
+{"t":"Commit the exporter variables to each repository's .claude/settings.json file","ok":false,"why":"Claude Code ignores exporter variables from repository settings, so this would not take effect."},
+{"t":"Send a monthly reminder and ask developers to confirm their telemetry configuration","ok":false,"why":"Self-configuration and self-attestation are exactly what has already produced the gaps."},
+{"t":"Set the telemetry variables in managed settings distributed to all of the machines","ok":true,"why":"Managed settings take precedence and are centrally controlled, so developers cannot simply redirect the export."},
+{"t":"Add a SessionStart hook in user settings that exports the variables for each session","ok":false,"why":"Developers own their user settings and can remove the hook as easily as the profile lines."}
+],
+"takeaway":"Audit telemetry must be configured where its subjects cannot change it.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"
+},
+{
+"objective":"7.3",
+"angle":"Keyed hashes keep audit verifiable without raw values",
+"difficulty":"hard",
+"stem":"An agent looks up patients by national ID. Auditors must later confirm whether a specific patient's record was accessed and by whom. Privacy rules forbid raw IDs in the log store, which many operators can read. What should the audit record contain?",
+"options":[
+{"t":"A keyed hash of the ID, with the key held by the audit function, plus actor and action","ok":true,"why":"Auditors can hash a given ID and search for it, while operators reading the store cannot recover IDs."},
+{"t":"The raw ID, with access to the whole log store restricted to the auditors alone","ok":false,"why":"This still places raw IDs in the log store, which the privacy rule forbids, and locks out operators."},
+{"t":"The ID replaced by the word REDACTED, plus the actor, the action and the time","ok":false,"why":"This protects privacy but makes it impossible to answer whether a particular patient was accessed."},
+{"t":"A plain unsalted hash of the ID, plus the actor, the action and the time","ok":false,"why":"National IDs come from a small predictable space, so anyone can hash candidates and recover them."}
+],
+"takeaway":"Pseudonymize identifiers in a way that auditors can still match and others cannot reverse.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Carry the requester's identity behind a shared agent account",
+"difficulty":"medium",
+"stem":"Many employees invoke one team agent from chat. It files changes in an internal system under its own service account, which security wants to keep. During review, nobody can tell which employee triggered a given change. What is the best fix?",
+"options":[
+{"t":"Create a separate service account for every employee who may invoke the team agent","ok":false,"why":"This discards the single agent identity security wants to keep and multiplies accounts to manage."},
+{"t":"Have the model write the employee's name into each change description from the chat","ok":false,"why":"Model-written text can be wrong or manipulated, so it is weak evidence of who asked."},
+{"t":"Match change timestamps against chat history whenever an investigation is needed","ok":false,"why":"With concurrent requests the match is guesswork and gives no dependable link."},
+{"t":"Have the application attach the verified requester and a request ID to each change","ok":true,"why":"The agent acts as itself while the record shows on whose behalf, using identity the application verified."}
+],
+"takeaway":"Record both who acted and on whose behalf.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"
+},
+{
+"objective":"7.3",
+"angle":"Separate workspaces per environment to contain keys",
+"difficulty":"easy",
+"stem":"Developers, staging and production all use one Claude API workspace. A key from a developer's test script leaked and could reach files uploaded by production. The company wants a future leak of a development key to stay contained. What should it do?",
+"options":[
+{"t":"Give each environment its own workspace, with its own keys and limits","ok":true,"why":"A workspace-scoped key reaches only that workspace's resources, so a development leak cannot touch production."},
+{"t":"Name keys by environment so that a leaked one can be identified and revoked quickly","ok":false,"why":"Good names speed response but each key still reaches everything in the shared workspace."},
+{"t":"Keep one workspace and rotate all of its keys on a monthly schedule","ok":false,"why":"A leaked development key would still reach production resources until the next rotation."},
+{"t":"Delete production files after each use so that a leaked key finds nothing stored","ok":false,"why":"This breaks legitimate reuse and leaves limits, usage and other resources shared."}
+],
+"takeaway":"Use workspaces as isolation boundaries, not just labels.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workspaces"
+},
+{
+"objective":"7.3",
+"angle":"Do not ship API keys to browser clients",
+"difficulty":"easy",
+"stem":"A prototype web app calls the Claude API directly from the browser with the TypeScript SDK's dangerouslyAllowBrowser option and a company key in the bundle. It is about to open to the public. What should change?",
+"options":[
+{"t":"Obfuscate the bundle and split the key into several strings assembled at runtime","ok":false,"why":"The key appears in the browser's network requests whatever the bundle looks like."},
+{"t":"Call your own backend, which holds the credential and calls the Claude API","ok":true,"why":"Users never receive the credential, and the backend can authenticate them and apply limits."},
+{"t":"Keep the direct call but set a low spend limit on the workspace holding the key","ok":false,"why":"This caps cost while still handing every visitor a working credential for the workspace."},
+{"t":"Serve the app only over HTTPS so that the key cannot be intercepted in transit","ok":false,"why":"Transport security does nothing against the user, who can read the key on their own machine."}
+],
+"takeaway":"A credential in browser code is public.",
+"source":"https://platform.claude.com/docs/en/manage-claude/authentication"
+},
+{
+"objective":"7.3",
+"angle":"Offboarding must cover shared keys, not only accounts",
+"difficulty":"medium",
+"stem":"An engineer leaves a company. Their SSO account is disabled the same day. They had created a workspace key, copied it into three production services, and also used it on their laptop. Which two actions are needed? (Select TWO.)",
+"options":[
+{"t":"Replace that workspace key in the three services and then revoke it","ok":true,"why":"The copied key is a separate secret that disabling a person's login does not invalidate."},
+{"t":"Move the services to service account identities not tied to any person","ok":true,"why":"Workload identities with no copyable personal secret stop the same problem at the next departure."},
+{"t":"Rely on the disabled SSO account, which ends all access that the engineer had","ok":false,"why":"SSO removal blocks sign-in, while a copied workspace key can keep working from anywhere."},
+{"t":"Ask the engineer to confirm in writing that the laptop copy has been deleted","ok":false,"why":"A statement cannot be verified, and other copies may exist, so the key must be revoked."},
+{"t":"Archive the whole workspace so that every credential in it stops working at once","ok":false,"why":"This takes down the three production services and removes resources that are still needed."}
+],
+"takeaway":"Offboarding includes every secret a person could have copied.",
+"source":"https://platform.claude.com/docs/en/manage-claude/workspaces"
+}
+]

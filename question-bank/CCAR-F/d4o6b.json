@@ -1,0 +1,843 @@
+[
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "consistency pass resolves contradictory per-file verdicts",
+  "difficulty": "medium",
+  "stem": "A CI review runs one pass per file. On one pull request, it flagged manual connection closing as a leak risk in orders.py, then approved the identical pattern in billing.py. Developers say they no longer trust the comments. Per-file depth is otherwise good. Which TWO additions would help? (Select TWO.)",
+  "options": [
+   {
+    "t": "A later pass that reads all findings and code excerpts and reconciles them",
+    "ok": true,
+    "why": "Separate passes cannot see each other's judgments. A pass over the combined findings can apply one standard to the identical patterns."
+   },
+   {
+    "t": "Give every pass the same written criteria for judging resource handling",
+    "ok": true,
+    "why": "A shared standard stops passes from improvising different verdicts on the same pattern before any findings are produced."
+   },
+   {
+    "t": "One combined pass over all files, replacing the separate per-file passes",
+    "ok": false,
+    "why": "This may align verdicts but gives up the per-file depth that is working, and brings back diluted attention on large changes."
+   },
+   {
+    "t": "A rule that drops any finding made in one file and not in the others",
+    "ok": false,
+    "why": "Real problems often exist in just one file. Dropping them for being unique would hide genuine defects."
+   },
+   {
+    "t": "A second run of every per-file pass, keeping findings that appear twice",
+    "ok": false,
+    "why": "Each pass still sees one file, so both runs can disagree across files in the same way as before."
+   }
+  ],
+  "takeaway": "Per-file passes need a combining step to keep judgments consistent.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "designing the input of a cross-file integration pass",
+  "difficulty": "hard",
+  "stem": "Per-file review passes work well on a 60-file pull request. The team is adding an integration pass, but sending all 60 full files again gave shallow, generic comments in trials. The breakages they care about are callers that no longer match changed function signatures. What should the integration pass receive?",
+  "options": [
+   {
+    "t": "The per-file review comments, with no code from any of the files",
+    "ok": false,
+    "why": "A caller mismatch that no per-file pass noticed will not appear in the comments, so there is nothing to detect it from."
+   },
+   {
+    "t": "The changed signatures and every call site of those functions",
+    "ok": true,
+    "why": "This is exactly the evidence needed for the failure they care about, and it is small enough to get close attention."
+   },
+   {
+    "t": "The same 60 full files, split across three integration passes by folder",
+    "ok": false,
+    "why": "A caller and the function it uses may land in different groups, so the mismatch can fall between passes."
+   },
+   {
+    "t": "The pull request description and the list of files that were changed",
+    "ok": false,
+    "why": "Names and intent do not show parameter lists or call arguments, so signature mismatches cannot be seen."
+   }
+  ],
+  "takeaway": "Give an integration pass the interfaces and connections it must check, not everything.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "per-file passes alone miss interaction bugs",
+  "difficulty": "easy",
+  "stem": "After a team split its CI review into one independent pass per changed file, local bugs are caught more often. But a change that renamed a configuration key in one file, while another file still read the old key, was merged without comment. What explains the miss?",
+  "options": [
+   {
+    "t": "The per-file passes ran at an effort level too low to notice the key",
+    "ok": false,
+    "why": "More effort within one file cannot reveal what a different file reads, because that file is not in the pass."
+   },
+   {
+    "t": "The review prompt did not list configuration keys among bug categories",
+    "ok": false,
+    "why": "Naming the category helps little when no single pass can see both the rename and the stale read."
+   },
+   {
+    "t": "No pass saw both sides of the change, so their mismatch was invisible",
+    "ok": true,
+    "why": "Each independent pass judged its own file as valid. A cross-file pass is needed to connect the writer and reader of the key."
+   },
+   {
+    "t": "The second file was reviewed late, after attention had been used up",
+    "ok": false,
+    "why": "Passes are independent requests, so one pass does not use up the attention of another."
+   }
+  ],
+  "takeaway": "Splitting by file must be paired with a pass that looks across files.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "small changes do not need a multi-pass pipeline",
+  "difficulty": "medium",
+  "stem": "A review pipeline runs per-file passes plus an integration pass. Most pull requests in one repository change one or two small files. For these, the single-pass review used last quarter found the same issues on a labeled sample, in less than half the time. Developers are complaining about wait times. What should the team do?",
+  "options": [
+   {
+    "t": "Keep all passes for every change so review behaves the same everywhere",
+    "ok": false,
+    "why": "Uniformity costs developers time here while the labeled sample shows no gain in issues found on small changes."
+   },
+   {
+    "t": "Run the per-file passes in parallel and keep the integration pass for all",
+    "ok": false,
+    "why": "Parallel runs shorten waits somewhat, but small changes still pay for a second stage that added nothing on the sample."
+   },
+   {
+    "t": "Return to single-pass review for every pull request in the repository",
+    "ok": false,
+    "why": "The sample covered small changes. It gives no evidence that large changes can be reviewed well in one pass."
+   },
+   {
+    "t": "Use one pass for small changes and keep multi-pass for larger ones",
+    "ok": true,
+    "why": "The measurement shows the extra passes add latency without findings on small changes, while larger changes still benefit."
+   }
+  ],
+  "takeaway": "Add review passes where they measurably find more, not everywhere.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "verification pass tries to disprove findings against code",
+  "difficulty": "medium",
+  "stem": "A CI reviewer posts plausible but wrong findings, such as the one shown. The team wants fewer false alarms without telling the reviewer to stop reporting possible bugs. Which added step fits best?",
+  "exhibit": {
+   "title": "Posted finding and the code",
+   "lang": "text",
+   "code": "finding: \"user may be None at line 42 and will crash\"\n\n40: user = repo.find(user_id)\n41: if user is None: raise NotFound(user_id)\n42: send_receipt(user.email)"
+  },
+  "options": [
+   {
+    "t": "A fresh pass that checks each finding against the code and drops refuted ones",
+    "ok": true,
+    "why": "The guard on line 41 disproves this claim. A verifier focused on one claim and its code can catch that before posting."
+   },
+   {
+    "t": "A filter that hides any finding whose wording includes may, might or could",
+    "ok": false,
+    "why": "Wording is not evidence. Many real defects are conditional, and this would remove them along with the false ones."
+   },
+   {
+    "t": "A pass that rewrites each finding in firmer language with a suggested fix",
+    "ok": false,
+    "why": "This makes a wrong finding more convincing and costs developers more time to disprove it."
+   },
+   {
+    "t": "A second full review whose findings are appended to those of the first",
+    "ok": false,
+    "why": "Appending more findings raises volume and can add new false alarms. Nothing tests the existing claims."
+   }
+  ],
+  "takeaway": "Verify each candidate finding against the code before showing it to people.",
+  "source": "https://code.claude.com/docs/en/code-review"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "majority voting across runs suppresses intermittent true bugs",
+  "difficulty": "hard",
+  "stem": "A team runs three identical review passes and posts only findings that at least two report, which cut noise. A race condition later reached production. Logs show one of the three passes had flagged it. The team will accept somewhat more review time to avoid losing such findings. What is the best change?",
+  "options": [
+   {
+    "t": "Require all three passes to agree, so that posted findings are stronger",
+    "ok": false,
+    "why": "A stricter vote drops even more intermittently found bugs, which is the opposite of what the incident calls for."
+   },
+   {
+    "t": "Add two more identical passes and keep requiring a majority to agree",
+    "ok": false,
+    "why": "A bug found one time in three would still usually lose a majority of five, so it stays suppressed."
+   },
+   {
+    "t": "Take the union of findings, then verify each one against the code",
+    "ok": true,
+    "why": "The union keeps the finding seen once, and verification removes false ones on evidence rather than on how often they appeared."
+   },
+   {
+    "t": "Post the union of all findings from the three passes without filtering",
+    "ok": false,
+    "why": "This keeps the race condition but restores all the noise the team had worked to remove."
+   }
+  ],
+  "takeaway": "Filter findings by checking evidence, not by counting how often they appear.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "reviewer asked to find problems invents them",
+  "difficulty": "medium",
+  "stem": "A second instance reviews extracted resume data with the prompt \"Find the problems in this extraction.\" It returns problems for nearly every record, including preferences about capitalization on records that humans rate as fully correct. Downstream rework has doubled. What should change first?",
+  "options": [
+   {
+    "t": "Define what counts as an error and let the reviewer report that none exist",
+    "ok": true,
+    "why": "The prompt presumes problems and sets no bar. Explicit criteria and a valid empty result remove the pressure to invent findings."
+   },
+   {
+    "t": "Cap the reviewer at one problem per record, the most serious one it sees",
+    "ok": false,
+    "why": "Correct records still get one invented problem each, and records with several real errors lose some."
+   },
+   {
+    "t": "Remove the reviewer, since a second instance adds noise on correct records",
+    "ok": false,
+    "why": "The design is not shown to be at fault. The prompt is, and removing review would also lose real catches."
+   },
+   {
+    "t": "Have a third instance vote on whether each reported problem is important",
+    "ok": false,
+    "why": "This adds cost to filter noise that a clearer prompt would avoid creating, and importance is still undefined."
+   }
+  ],
+  "takeaway": "A reviewer needs a definition of an error and permission to find none.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "blind second extraction for a critical field",
+  "difficulty": "hard",
+  "stem": "A verifier sees each invoice plus the extracted values and confirms or rejects them. On bank account numbers it has confirmed values with two digits swapped, a mistake humans caught later. A wrong account number sends money to a stranger, and no checksum exists for these accounts. How should this field be verified?",
+  "options": [
+   {
+    "t": "Tell the verifier to compare account numbers digit by digit with extra care",
+    "ok": false,
+    "why": "The verifier still reads with the candidate in front of it, which invites seeing what it expects."
+   },
+   {
+    "t": "Extract it again without showing the first value, and compare in code",
+    "ok": true,
+    "why": "A blind read cannot anchor on the candidate, and code compares the two strings exactly, so any disagreement is held for a human."
+   },
+   {
+    "t": "Show the verifier the value and ask for its confidence in each digit",
+    "ok": false,
+    "why": "The verifier has already accepted swapped digits, and unmeasured confidence scores are a weak guard for irreversible payments."
+   },
+   {
+    "t": "Check the value against a schema pattern for length and allowed digits",
+    "ok": false,
+    "why": "A number with two swapped digits has the right length and characters, so it passes any format rule."
+   }
+  ],
+  "takeaway": "For critical values, compare independent blind reads instead of asking for confirmation.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "per-field thresholds from labeled accuracy data",
+  "difficulty": "medium",
+  "stem": "A verification pass attaches a confidence to each extracted field. The team plans one auto-accept threshold of 0.90 for all fields and requires at least 98% accuracy on what is auto-accepted. The labeled results are shown. What should they do?",
+  "exhibit": {
+   "title": "Accuracy of fields scored 0.90 or higher",
+   "lang": "text",
+   "code": "field           items   correct\nvendor_name     400     99.5%\ninvoice_total   400     99.0%\npayment_terms   400     84.0%"
+  },
+  "options": [
+   {
+    "t": "Raise the shared threshold to 0.97 and apply it to all three fields",
+    "ok": false,
+    "why": "The table gives no evidence that 0.97 fixes payment_terms, and it would send more good vendor and total values to review."
+   },
+   {
+    "t": "Keep 0.90 for all fields, since the pooled accuracy remains high enough",
+    "ok": false,
+    "why": "Pooled accuracy is about 94%, below the target, and it hides that one field is wrong about one time in six."
+   },
+   {
+    "t": "Stop using confidence for routing and send every field to human review",
+    "ok": false,
+    "why": "Two fields already meet the target at 0.90, so this discards a working signal and overloads reviewers."
+   },
+   {
+    "t": "Set thresholds by field, reviewing payment_terms until one is validated",
+    "ok": true,
+    "why": "The same score means different accuracy by field. Two fields meet 98% now, while payment_terms clearly does not."
+   }
+  ],
+  "takeaway": "Calibrate thresholds for each field, because one score can mean different accuracy.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "disagreement between passes should be surfaced, not overwritten",
+  "difficulty": "medium",
+  "stem": "In a contract pipeline, a second pass may replace any value from the first pass with its own. An audit of disagreements on termination notice periods found the first pass right about half the time. The contracts involved are high value and reviewers have spare capacity. What should happen when the passes disagree?",
+  "options": [
+   {
+    "t": "Keep the second pass's value, because it had the chance to check the first",
+    "ok": false,
+    "why": "The audit shows the second value is wrong about as often as the first, so overwriting silently gains nothing."
+   },
+   {
+    "t": "Keep the first pass's value, because it was read without outside influence",
+    "ok": false,
+    "why": "The first pass is also wrong about half the time on disputes, so preferring it is just as arbitrary."
+   },
+   {
+    "t": "Route the field to a reviewer with both values and their source text",
+    "ok": true,
+    "why": "Disagreement is a useful signal of real ambiguity or error, and neither pass has earned the right to decide it."
+   },
+   {
+    "t": "Run a third pass and keep whichever value two of the three produce",
+    "ok": false,
+    "why": "A vote can lock in a shared misreading, and reviewers have capacity to settle these high-value disputes properly."
+   }
+  ],
+  "takeaway": "When passes disagree and neither is more reliable, show a human both.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "merge pass deduplicates entities found across section passes",
+  "difficulty": "medium",
+  "stem": "A long filing is extracted in separate section passes, and the results are simply concatenated. The output lists \"Acme Holdings Ltd\", \"Acme\" and \"the Parent\" as three companies, each with partial details. The filing defines these terms as one company. What should be added?",
+  "options": [
+   {
+    "t": "A schema rule that requires every company name to be unique in the list",
+    "ok": false,
+    "why": "The three strings already differ, so a uniqueness rule passes them and cannot tell they refer to one company."
+   },
+   {
+    "t": "A merge pass that gets all section results and the filing's defined terms",
+    "ok": true,
+    "why": "Linking aliases needs both the combined records and the definitions, which no individual section pass has together."
+   },
+   {
+    "t": "An instruction in each section pass to use only the full legal name",
+    "ok": false,
+    "why": "A section that says \"the Parent\" may not contain the definition, so the pass cannot know the full name."
+   },
+   {
+    "t": "A second reading of each section to confirm the names extracted from it",
+    "ok": false,
+    "why": "Each name is correct as written in its section. Re-reading confirms them and never connects the aliases."
+   }
+  ],
+  "takeaway": "Entities split across passes need a merge step with the document's definitions.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "spend model review only on risk-flagged documents",
+  "difficulty": "hard",
+  "stem": "A second-pass model review costs as much as extraction, and the budget covers it for about 10% of documents. A labeled study shows 85% of errors occur in the 8% of documents that fail a cheap code check or come from a new supplier layout. How should the reviews be assigned?",
+  "options": [
+   {
+    "t": "Review those flagged documents, plus a small random sample of the rest",
+    "ok": true,
+    "why": "The flag captures most errors within budget, and the random sample keeps checking whether errors are appearing where the flag misses."
+   },
+   {
+    "t": "Review a random 10% of all documents so that results are unbiased",
+    "ok": false,
+    "why": "A random tenth would catch only about a tenth of errors, far fewer than targeting where errors concentrate."
+   },
+   {
+    "t": "Review those flagged documents and skip all others, with no sampling",
+    "ok": false,
+    "why": "This catches most errors today but gives no way to notice new error sources among unflagged documents."
+   },
+   {
+    "t": "Review each document with a smaller, cheaper model so all are covered",
+    "ok": false,
+    "why": "Its ability to catch these errors is untested, and it would replace a targeted method that the labeled study supports."
+   }
+  ],
+  "takeaway": "Target review at risk signals and sample the rest to catch drift.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 2,
+  "angle": "writer and reviewer in separate sessions",
+  "difficulty": "easy",
+  "stem": "A developer has Claude Code build a token-bucket rate limiter and wants a second opinion on edge cases before opening a pull request. The developer can open another terminal in the same checkout. Which approach gives the most independent check?",
+  "options": [
+   {
+    "t": "In the writing session, ask Claude to reread the file and list edge cases",
+    "ok": false,
+    "why": "That session remembers why it wrote each line, so it is more likely to accept its own choices."
+   },
+   {
+    "t": "In the writing session, run /compact and then ask Claude for a review",
+    "ok": false,
+    "why": "A compacted summary still carries the session's decisions and framing forward, so the reviewer is not independent."
+   },
+   {
+    "t": "In the writing session, switch to plan mode and ask for a critique there",
+    "ok": false,
+    "why": "Plan mode limits edits. It keeps the same conversation and therefore the same assumptions."
+   },
+   {
+    "t": "In a new session, ask Claude to review the file, then pass back findings",
+    "ok": true,
+    "why": "The new session has not watched the code being written, so it judges what is there and the writer can fix it."
+   }
+  ],
+  "takeaway": "A second session that did not write the code is a cheap independent reviewer.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 2,
+  "angle": "read-only tools enforce a reviewer that only reports",
+  "difficulty": "medium",
+  "stem": "A team's reviewer subagent sometimes edits files to fix what it finds, so developers cannot tell what was reviewed from what was changed. They want it to report findings and leave all changes to the main session. Its definition is shown. What is the most reliable fix?",
+  "exhibit": {
+   "title": ".claude/agents/reviewer.md",
+   "lang": "yaml",
+   "code": "---\nname: reviewer\ndescription: Reviews changes for bugs\n---\nReview the diff. Please do not modify files."
+  },
+  "options": [
+   {
+    "t": "Strengthen the body text to forbid edits and explain why it matters",
+    "ok": false,
+    "why": "The request is already there and is sometimes ignored. Stronger wording is still advice rather than a limit."
+   },
+   {
+    "t": "Add a tools field that grants only Read, Grep and Glob",
+    "ok": true,
+    "why": "With no tools field the subagent inherits the editing tools. Listing only read tools makes editing impossible for it."
+   },
+   {
+    "t": "Change the description to say this agent is for read-only review",
+    "ok": false,
+    "why": "The description guides when to delegate to the agent. It does not restrict what the agent can do."
+   },
+   {
+    "t": "Have the main session revert any files the reviewer has changed",
+    "ok": false,
+    "why": "This repairs damage after the fact and can lose other uncommitted work, while the reviewer keeps editing."
+   }
+  ],
+  "takeaway": "Limit a reviewer's tools when it must report rather than change.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 2,
+  "angle": "tune fresh reviewer to avoid gold-plating",
+  "difficulty": "hard",
+  "stem": "A fresh reviewer subagent checks each feature before merge. Developers now fix every comment it makes, and the code has gained extra abstraction layers and tests for impossible inputs. The reviewer did also catch two real requirement gaps last month. What should change?",
+  "options": [
+   {
+    "t": "Drop the reviewer and let the writing session check its own work",
+    "ok": false,
+    "why": "The fresh reviewer found two real gaps. Removing it loses that independence to cure a problem of scope."
+   },
+   {
+    "t": "Ask it to report only gaps affecting correctness or stated requirements",
+    "ok": true,
+    "why": "A reviewer asked for problems will always find some. A clear bar keeps the valuable findings and leaves out optional polish."
+   },
+   {
+    "t": "Keep its prompt and limit it to the three findings it ranks highest",
+    "ok": false,
+    "why": "A fixed quota can still be filled with style points on clean code and can cut a fourth real defect."
+   },
+   {
+    "t": "Give it the writing session's transcript so it understands the choices",
+    "ok": false,
+    "why": "This reduces comments by making the reviewer agree with the author, which also weakens its ability to catch gaps."
+   }
+  ],
+  "takeaway": "Tell reviewers what counts as a finding, or they will pad the list.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 2,
+  "angle": "forked subagent inherits history and loses independence",
+  "difficulty": "medium",
+  "stem": "A developer has spent two hours designing and building a sync module with Claude Code. They want a subagent to review it without being swayed by that discussion. Which choice meets the goal?",
+  "options": [
+   {
+    "t": "A fork of the current session, since it already knows the module well",
+    "ok": false,
+    "why": "A fork inherits the conversation, including the design arguments, which is the influence the developer wants to avoid."
+   },
+   {
+    "t": "A custom reviewer subagent given the requirements and the changed files",
+    "ok": true,
+    "why": "A non-fork subagent starts with its own context and sees only what it is told, so it judges the code on its merits."
+   },
+   {
+    "t": "A custom reviewer subagent given a full recap of the two-hour discussion",
+    "ok": false,
+    "why": "A separate context helps little if the prompt reintroduces the same reasoning and conclusions."
+   },
+   {
+    "t": "A skill that runs in the main conversation and holds the review checklist",
+    "ok": false,
+    "why": "A checklist improves coverage, but running in the main conversation keeps all the earlier discussion in view."
+   }
+  ],
+  "takeaway": "Forks carry history forward; independent review needs a fresh context.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 1,
+  "angle": "review multi-issue transcripts per issue then overall",
+  "difficulty": "medium",
+  "stem": "A quality-audit instance grades finished support chats in one pass. Chats often cover three or four separate problems. The grades reflect the first and last problem well but often ignore a botched one in the middle. How should the audit be restructured?",
+  "options": [
+   {
+    "t": "Grade each issue in its own pass, then add a pass for the whole chat",
+    "ok": true,
+    "why": "Each problem gets focused attention, and the final pass can still judge things like contradictory promises across issues."
+   },
+   {
+    "t": "Ask the grader to pay equal attention to the beginning, middle and end",
+    "ok": false,
+    "why": "The single pass still has to weigh everything at once, and an instruction rarely removes the position effect reliably."
+   },
+   {
+    "t": "Summarize each chat first and then grade the summary in a single pass",
+    "ok": false,
+    "why": "A summary can drop exactly the botched detail, so the grader never sees what it should be judging."
+   },
+   {
+    "t": "Grade only the last issue of each chat, where the outcome is decided",
+    "ok": false,
+    "why": "This gives up on the middle issues completely, although they are the ones currently being missed."
+   }
+  ],
+  "takeaway": "Split a review into focused passes when one pass skips parts of the input.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 1,
+  "angle": "apply independent pre-send review only to high-risk actions",
+  "difficulty": "hard",
+  "stem": "An independent instance that checks each proposed action adds about six seconds. Customers abandon chats when replies are slow. Audits show costly mistakes occur almost entirely in refunds above $200, which are under 5% of actions and already trigger a \"processing\" message while the customer waits. Where should the check run?",
+  "options": [
+   {
+    "t": "Before every reply and action, so that no mistake can slip past",
+    "ok": false,
+    "why": "Six seconds on every turn would drive abandonment, while the audits show little costly risk outside large refunds."
+   },
+   {
+    "t": "After the chat ends, on every action, with fixes made the next day",
+    "ok": false,
+    "why": "It avoids delay but lets a wrong large refund go out first, and recovering money is harder than blocking it."
+   },
+   {
+    "t": "Before refunds above $200, and leave other actions without the check",
+    "ok": true,
+    "why": "The delay falls only where costly errors happen, at a point where the customer already expects to wait."
+   },
+   {
+    "t": "Nowhere, with the drafting agent asked to re-check large refunds itself",
+    "ok": false,
+    "why": "Self-checking is fast but shares the drafter's reasoning, which is weak protection for the costliest mistakes."
+   }
+  ],
+  "takeaway": "Place slow independent checks where errors are costly and delay is tolerable.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 1,
+  "angle": "reviewer needs the tool results to verify claims",
+  "difficulty": "medium",
+  "stem": "A second instance checks the support agent's replies for accuracy. It receives the customer's question and the reply, but not the lookup_order output. It approved a reply stating a delivery date that appears nowhere in the order record. What should change?",
+  "options": [
+   {
+    "t": "Ask the reviewer to reject any reply that mentions a date or an amount",
+    "ok": false,
+    "why": "Most such replies are correct and useful. Blanket rejection removes the information customers came for."
+   },
+   {
+    "t": "Include the tool results, and have the reviewer match each fact to them",
+    "ok": true,
+    "why": "Accuracy can be judged only against evidence. With the order record, an unsupported delivery date stands out."
+   },
+   {
+    "t": "Include the drafting agent's explanation of how it arrived at the reply",
+    "ok": false,
+    "why": "An explanation can sound convincing without being true, and it is no substitute for the order record."
+   },
+   {
+    "t": "Run the reviewer twice and send the reply only if both runs approve it",
+    "ok": false,
+    "why": "Neither run can see the record, so both lack any way to detect an invented date."
+   }
+  ],
+  "takeaway": "A fact checker must see the evidence behind the facts.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 1,
+  "angle": "confidence should order the audit queue, not auto-dismiss",
+  "difficulty": "medium",
+  "stem": "An audit pass flags possible policy breaches in support chats and gives each a confidence score. The scores have not yet been validated. Reviewers can work through most flags each week, and a missed breach carries regulatory penalties. How should the scores be used now?",
+  "options": [
+   {
+    "t": "Discard flags under 0.5 so that reviewers spend time on likely breaches",
+    "ok": false,
+    "why": "An unvalidated score may be low for real breaches, and discarding them risks exactly the costly miss."
+   },
+   {
+    "t": "Ignore the scores and review flags strictly in the order they arrived",
+    "ok": false,
+    "why": "This is safe against dismissal but wastes a possibly useful ordering hint for the flags that may not be reached."
+   },
+   {
+    "t": "Auto-confirm flags above 0.9 as breaches without a reviewer looking",
+    "ok": false,
+    "why": "Acting on unvalidated scores could record false breaches, and nothing yet shows 0.9 is reliable."
+   },
+   {
+    "t": "Sort the queue by score, keep every flag, and record reviewer verdicts",
+    "ok": true,
+    "why": "Sorting costs nothing if the score is poor, and the recorded verdicts build the data needed to validate it."
+   }
+  ],
+  "takeaway": "Use unvalidated confidence to prioritize, and collect outcomes before filtering with it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 3,
+  "angle": "focused per-source passes before cross-source comparison",
+  "difficulty": "medium",
+  "stem": "An analysis subagent receives 30 papers in one request and reports findings. Papers near the start and end are covered in detail, while several in the middle are barely mentioned, including one that contradicts the main conclusion. The input fits in the context window. What restructuring addresses this?",
+  "options": [
+   {
+    "t": "Move the contradicting paper to the top of the input before each run",
+    "ok": false,
+    "why": "This requires knowing which paper matters in advance, which is what the analysis is meant to discover."
+   },
+   {
+    "t": "Add an instruction stating that every one of the papers must be cited",
+    "ok": false,
+    "why": "A citation can be added without real analysis, so the shallow treatment of middle papers may remain."
+   },
+   {
+    "t": "Extract findings from each paper separately, then compare them together",
+    "ok": true,
+    "why": "Every paper gets a focused read, and the comparison step works on compact findings where the contradiction is visible."
+   },
+   {
+    "t": "Split the papers into two halves and join the two resulting reports",
+    "ok": false,
+    "why": "Each half still has a middle, and joining reports never compares a paper in one half with the other."
+   }
+  ],
+  "takeaway": "Read sources individually, then compare their distilled findings.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 3,
+  "angle": "citation verifier given only claim and cited passage",
+  "difficulty": "medium",
+  "stem": "A team wants to verify that each citation in generated reports supports its sentence. Which TWO design choices make the verification most trustworthy? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run the check in a subagent that did not write or synthesize the report",
+    "ok": true,
+    "why": "A verifier without the authors' reasoning is less inclined to read support into a passage that does not give it."
+   },
+   {
+    "t": "Give it each claim with the cited passage fetched from the source itself",
+    "ok": true,
+    "why": "Support is a relation between claim and source text, so the original passage is the evidence that must be judged."
+   },
+   {
+    "t": "Give it the report subagent's notes on why each source was chosen",
+    "ok": false,
+    "why": "The notes argue for the citation and can lead the verifier to accept it without testing the passage."
+   },
+   {
+    "t": "Have it confirm that each cited URL loads and the page title matches",
+    "ok": false,
+    "why": "This detects broken links, but a real page with the right title can still fail to support the claim."
+   },
+   {
+    "t": "Have the report subagent mark its own citations as checked when done",
+    "ok": false,
+    "why": "The author is the party whose judgment is being tested, so its own mark adds no independent evidence."
+   }
+  ],
+  "takeaway": "Verify citations independently against the source passage.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 3,
+  "angle": "bound the review-revise loop and label unresolved claims",
+  "difficulty": "hard",
+  "stem": "A reviewer subagent returns unsupported claims to the synthesis subagent, which revises and resubmits until the reviewer approves. One run cycled eleven times over two claims for which no better source exists. The report has a deadline and readers can act on clearly labeled uncertainty. How should the loop work?",
+  "options": [
+   {
+    "t": "Stop after two rounds and label the remaining claims as unverified",
+    "ok": true,
+    "why": "The loop ends on time, keeps the information, and tells readers honestly which statements lack support."
+   },
+   {
+    "t": "Stop after two rounds and publish the latest draft without any labels",
+    "ok": false,
+    "why": "This meets the deadline but presents unsupported claims as if they had passed review."
+   },
+   {
+    "t": "Keep looping until approval, but escalate the effort level each round",
+    "ok": false,
+    "why": "No better source exists, so more reasoning cannot create support and the cycling continues."
+   },
+   {
+    "t": "Delete any claim the reviewer rejects once and publish what remains",
+    "ok": false,
+    "why": "It loses claims that a single revision could have sourced, and readers never learn of the open questions."
+   }
+  ],
+  "takeaway": "Bound revision loops and make unresolved doubts visible.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 4,
+  "angle": "independent test writer avoids encoding the author's misreading",
+  "difficulty": "hard",
+  "stem": "An agent implements a discount rule from a written spec and then writes tests in the same session. All tests pass, but billing disputes follow. The relevant lines are shown. What would most likely have caught this before release?",
+  "exhibit": {
+   "title": "Spec, code and test",
+   "lang": "python",
+   "code": "# Spec: \"10% off orders over 100\"\ndef discount(total):\n    return total * 0.10 if total >= 100 else 0\n\ndef test_boundary():\n    assert discount(100) == 10   # passes"
+  },
+  "options": [
+   {
+    "t": "Raising the required line coverage for the tests to one hundred percent",
+    "ok": false,
+    "why": "These lines are already executed. Coverage measures what ran, not whether the expected values are right."
+   },
+   {
+    "t": "Having the same session add more test cases above and below the limit",
+    "ok": false,
+    "why": "Its reading of \"over\" would shape the new expected values too, so the boundary would stay wrong."
+   },
+   {
+    "t": "Having a separate instance write tests from the spec without the code",
+    "ok": true,
+    "why": "A writer that reads only the spec has a chance to read \"over 100\" as excluding 100, exposing the mismatch."
+   },
+   {
+    "t": "Running the existing test suite repeatedly to rule out flaky behavior",
+    "ok": false,
+    "why": "The result is stable. The test itself asserts the wrong expectation every time."
+   }
+  ],
+  "takeaway": "Tests written from the author's own reading can confirm the author's mistake.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 4,
+  "angle": "second instance verifies architecture explanation against code",
+  "difficulty": "medium",
+  "stem": "An agent explains how a legacy payment module works, and new engineers will rely on the explanation. It reads plausibly, but the author agent inferred several behaviors from function names without opening the functions. A sandbox can run the module safely. Which TWO steps would best verify the explanation? (Select TWO.)",
+  "options": [
+   {
+    "t": "Ask the author agent to restate the explanation in a more cautious tone",
+    "ok": false,
+    "why": "Hedged wording does not show which statements are wrong, so engineers cannot tell what to trust."
+   },
+   {
+    "t": "Have a fresh instance confirm each behavior in the code, citing file and line",
+    "ok": true,
+    "why": "It tests statements against the implementation, and a required line reference exposes claims that rest only on names."
+   },
+   {
+    "t": "Have a fresh instance judge whether the explanation is clear and consistent",
+    "ok": false,
+    "why": "A consistent, clear account can still be false. Nothing in this check opens the code."
+   },
+   {
+    "t": "Run small probes in the sandbox that exercise the behaviors it asserts",
+    "ok": true,
+    "why": "Execution is evidence independent of anyone's reading of names, and a behavior that does not occur shows up directly."
+   },
+   {
+    "t": "Ask the author agent how confident it is in each part of the explanation",
+    "ok": false,
+    "why": "It may be confident about behaviors it guessed from names, and its confidence does not check the code."
+   }
+  ],
+  "takeaway": "Verify explanations of code by tracing each claim to the lines that prove it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 4,
+  "angle": "choose review units by coupling rather than single files",
+  "difficulty": "hard",
+  "stem": "An agent reviews a 40-file change that migrates a data layer. Each model class changed together with its mapper file, and nearly every bug found by hand is a field name that disagrees between the two. Reviewing all 40 files at once gave shallow results. How should the passes be divided?",
+  "options": [
+   {
+    "t": "One pass per file, then a final pass over the list of per-file comments",
+    "ok": false,
+    "why": "A field mismatch needs both files' code. Separate passes hide it, and comments alone do not carry the names."
+   },
+   {
+    "t": "One pass for all model classes and a second pass for all mapper files",
+    "ok": false,
+    "why": "Grouping by file type puts each half of every coupled pair in a different pass."
+   },
+   {
+    "t": "Four passes of ten files each, grouped in alphabetical order by path",
+    "ok": false,
+    "why": "The grouping ignores which files depend on each other, so pairs can be split and passes stay broad."
+   },
+   {
+    "t": "One pass per model and mapper pair, then a pass for shared concerns",
+    "ok": true,
+    "why": "Each pass is small yet holds both sides of the field names, and the last pass covers issues spanning pairs."
+   }
+  ],
+  "takeaway": "Divide review passes so that tightly coupled code stays together.",
+  "source": "Exam guide"
+ }
+]

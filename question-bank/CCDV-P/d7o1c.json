@@ -1,0 +1,216 @@
+[
+{
+"objective":"7.1",
+"angle":"Block unsandboxed reruns of failed commands",
+"difficulty":"hard",
+"stem":"A company runs Claude Code in auto mode with the Bash sandbox required by managed settings. An audit shows a command that the sandbox blocked was then run again outside it, with no human prompt. The company wants sandbox limits to hold for every command. What should it change?",
+"exhibit":{"title":"Session trace","lang":"text","code":"Bash  cp build.log /srv/shared/   (sandboxed)\n  -> Read-only file system\nBash  cp build.log /srv/shared/   (unsandboxed)\n  -> approved: auto mode\n  -> exit 0"},
+"options":[
+{"t":"Set sandbox.allowUnsandboxedCommands to false in managed settings, closing the rerun path","ok":true,"why":"Commands then cannot ask to leave the sandbox, so the limit holds regardless of what auto mode would approve."},
+{"t":"Set sandbox.failIfUnavailable to true in managed settings, so sessions stop without a sandbox","ok":false,"why":"This covers machines where the sandbox cannot start. Here it started and worked, and the command then left it."},
+{"t":"Add /srv/shared to the sandbox's writable paths, so that this command no longer needs a rerun","ok":false,"why":"This widens the limit to fit one command and leaves the escape route open for every other blocked action."},
+{"t":"Add a CLAUDE.md instruction telling Claude never to retry a blocked command outside the sandbox","ok":false,"why":"Instructions are context, not enforcement, and the company wants the limits to hold for every command."}
+],
+"takeaway":"A sandbox with an approvable escape hatch is only as strict as whatever approves the escape.",
+"source":"https://code.claude.com/docs/en/sandboxing"
+},
+{
+"objective":"7.1",
+"angle":"Fail startup when the sandbox cannot run",
+"difficulty":"easy",
+"stem":"A security team enabled the Claude Code sandbox through managed settings. On some developer machines a missing dependency means the sandbox cannot start, and commands there have been running without it. Policy says no unsandboxed sessions. What should the team set?",
+"options":[
+{"t":"Permission ask rules for every Bash command, so that developers approve each one themselves on affected machines","ok":false,"why":"Prompts add review but the commands still run without OS-level limits, which the policy does not allow."},
+{"t":"sandbox.failIfUnavailable to true, so that Claude Code does not proceed without a working sandbox","ok":true,"why":"This turns a silent loss of protection into a visible failure, which gets the missing dependency installed."},
+{"t":"A SessionStart hook that prints a warning when the sandbox dependencies are not installed","ok":false,"why":"A warning informs the developer but lets the unprotected session continue, contrary to policy."},
+{"t":"Network allowed domains in managed settings, so that unsandboxed commands stay restricted","ok":false,"why":"Those limits are applied by the sandbox. If the sandbox is not running, they do not restrict anything."}
+],
+"takeaway":"Decide in advance whether a missing safeguard warns or stops, and set it explicitly.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+},
+{
+"objective":"7.1",
+"angle":"Deny unlisted tools in unattended CI runs",
+"difficulty":"medium",
+"stem":"A nightly CI job runs an Agent SDK agent with no human present. It needs to read files and run one test command. It currently uses bypassPermissions with an allowed tools list, and last night it edited source files. Which configuration fits?",
+"options":[
+{"t":"Keep bypassPermissions and trim the allowed tools list down to the read tool and the test command","ok":false,"why":"In bypass mode an allow list does not restrict anything, so unlisted tools such as Edit still run."},
+{"t":"Use default mode with no allowed tools list, so that every sensitive action asks before it runs","ok":false,"why":"No human is present to answer, and without rules the job cannot run its test command either."},
+{"t":"Use acceptEdits mode with the allowed tools list, so that the job proceeds without any prompts","ok":false,"why":"This mode approves file edits automatically, which is the behavior that went wrong last night."},
+{"t":"Use dontAsk mode, with allow rules for the read tool and for that specific test command","ok":true,"why":"Listed calls run, and anything that would otherwise prompt is denied, which suits an unattended job with a small need."}
+],
+"takeaway":"For locked-down unattended runs, pre-approve what is needed and deny the rest.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"
+},
+{
+"objective":"7.1",
+"angle":"Command string deny rules miss equivalent forms",
+"difficulty":"medium",
+"stem":"A team denies Bash(rm *) so an agent cannot delete files in a mounted archive. A trace shows files removed with find -delete and another with /bin/rm. The agent still needs Bash for reporting scripts. What is the most robust protection?",
+"options":[
+{"t":"Add deny rules for /bin/rm, find with -delete, unlink, shred and other deletion commands","ok":false,"why":"A list of command strings can never cover scripts and other forms that delete files through library calls."},
+{"t":"Add a PreToolUse hook that rejects any command containing words such as rm or delete","ok":false,"why":"Text matching in a hook has the same gaps as rules and also blocks harmless commands that mention these words."},
+{"t":"Mount the archive as read-only in the environment where the agent's commands and scripts run","ok":true,"why":"The operating system then refuses every deletion, however it is expressed, while scripts can still read the files."},
+{"t":"Switch the agent to ask before every Bash command, and have an operator review each one","ok":false,"why":"Review of many commands invites quick approvals, and a deletion inside a script may not be visible."}
+],
+"takeaway":"Protect files with filesystem permissions, not with a list of forbidden command strings.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+"objective":"7.1",
+"angle":"Grant web access through a proxy without internal routes",
+"difficulty":"medium",
+"stem":"A research agent needs to fetch pages from about twenty partner sites while running code. It currently runs on a host inside the production network. Security requires that a hijacked agent cannot reach production systems. Which design meets this while keeping the partner access?",
+"options":[
+{"t":"Run it in a sandbox with no direct network, reaching only the listed sites through an outside proxy","ok":true,"why":"Production is unreachable by construction, and the proxy grants exactly the partner destinations while logging each request."},
+{"t":"Leave it on the current host, and deny Bash commands that mention internal host names or addresses","ok":false,"why":"Addresses can be computed or looked up, and the network path to production still exists."},
+{"t":"Move it to an isolated network with open internet access, so that production routes are removed","ok":false,"why":"This protects production, but a hijacked agent can then send data anywhere, far beyond the twenty sites needed."},
+{"t":"Remove all network access, and have engineers copy the partner pages into the sandbox each week","ok":false,"why":"This is very safe but removes the live partner access that the question says the agent needs."}
+],
+"takeaway":"Grant network access as a short list through a proxy, not as a route that you then try to police.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+"objective":"7.1",
+"angle":"Give debugging agents masked copies, not production access",
+"difficulty":"medium",
+"stem":"Engineers want an agent to reproduce a billing bug that depends on the shape of real invoice data. The agent will run arbitrary scripts and experimental updates. Customer names and card details are irrelevant to the bug. What access should it get?",
+"options":[
+{"t":"A read-only role on the production database, so that it sees real data and cannot change it","ok":false,"why":"It blocks writes but exposes customer and card data, prevents the experimental updates, and heavy queries can affect production."},
+{"t":"A writable production role, with each update held for an engineer's approval before it runs","ok":false,"why":"Experiments on live billing data are risky, and arbitrary scripts make approval hard to judge."},
+{"t":"A disposable sandbox database loaded with a masked extract that keeps the invoice structure","ok":true,"why":"The bug's conditions are preserved, updates are harmless, and sensitive fields never reach the agent."},
+{"t":"A small set of invented invoices written by hand to match the database schema","ok":false,"why":"It is safe, but invented rows are unlikely to carry the real data shapes that trigger the bug."}
+],
+"takeaway":"Give an experimenting agent realistic but masked data it is free to break.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+"objective":"7.1",
+"angle":"Server-side branch protection stops destructive git actions",
+"difficulty":"medium",
+"stem":"A coding agent pushes feature branches to a shared repository using a bot account. A lead wants a guarantee that it can never force-push or delete the main branch, including from scripts it writes itself. Feature branch pushes must keep working. What should be configured?",
+"options":[
+{"t":"Permission deny rules in Claude Code for git push commands that carry force or delete flags","ok":false,"why":"These help, but a script or a different command form can push without matching the denied strings."},
+{"t":"Protection rules on the main branch at the git server, with no bypass for the bot account","ok":true,"why":"The server rejects the operation whatever client or script sends it, while other branches are unaffected."},
+{"t":"A local pre-push hook in the repository that rejects forced or deleting updates to main","ok":false,"why":"The agent can edit or skip a local hook, so it does not give a guarantee against its own scripts."},
+{"t":"A PreToolUse hook that sends every git command to a reviewer model before it is executed","ok":false,"why":"A model review is probabilistic, and pushes made from inside a script would not appear as git commands."}
+],
+"takeaway":"Enforce destructive-action limits at the system that owns the resource.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+},
+{
+"objective":"7.1",
+"angle":"Reversible placeholders when model needs no real values",
+"difficulty":"hard",
+"stem":"A collections agent drafts and sends payment reminders. Its email tool must use the real name and address, but the company's new policy forbids sending those values to any model. The wording of each reminder does not depend on who the person is. Which design works?",
+"options":[
+{"t":"Redact names and addresses from the prompt, and let the model write generic mail with no recipient","ok":false,"why":"The model's input is clean, but the send step then has no way to know who should receive each reminder."},
+{"t":"Send real values to the model, and remove them from logs and traces before anything is stored","ok":false,"why":"This protects storage, while the policy specifically forbids the values reaching the model."},
+{"t":"Instruct the model to treat names and addresses as confidential and never repeat them","ok":false,"why":"The values would still be sent to the model, which already breaks the policy regardless of what it repeats."},
+{"t":"Swap values for tokens before the model call, and map them back inside the email tool","ok":true,"why":"The model works with stand-ins that keep records distinct, and only the trusted tool code sees the real data."}
+],
+"takeaway":"If the model only needs to refer to a value, give it a placeholder and resolve it at the tool.",
+"source":"Exam guide"
+},
+{
+"objective":"7.1",
+"angle":"Replace broad prohibitions that cause over-refusal",
+"difficulty":"medium",
+"stem":"A pharmacy assistant's system prompt says: \"Never discuss medication risks.\" It was meant to stop it from giving individual medical advice. Evals now show it refusing to explain printed warnings on a label, which pharmacists consider essential. What is the best change?",
+"options":[
+{"t":"Keep the rule, and add a named exception for every medication whose printed label warnings users ask about","ok":false,"why":"An ever-growing list of exceptions is brittle and still leaves unlisted medications refused."},
+{"t":"Delete the rule entirely, and rely on the model's own judgment about medical questions","ok":false,"why":"This fixes refusals but drops the intended limit on individual advice, which was a real requirement."},
+{"t":"State what is allowed and what is not, giving the reason and an example of each kind of case","ok":true,"why":"Explicit criteria separate explaining label information from advising a person, which the blanket ban could not do."},
+{"t":"Move the assistant to a higher model tier so that it interprets the rule more sensibly","ok":false,"why":"The model is following the rule as written. A stronger model has no better way to know the intent."}
+],
+"takeaway":"Over-blocking often comes from a rule that says less than its author meant.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+},
+{
+"objective":"7.1",
+"angle":"Post-execution hooks cannot prevent side effects",
+"difficulty":"easy",
+"stem":"A team wrote a hook to stop an agent from emailing anyone outside the company. External messages are still being delivered, although the hook reports each one. Based on the configuration, what is wrong?",
+"exhibit":{"title":"settings.json","lang":"json","code":"{\"hooks\": {\"PostToolUse\": [{\n  \"matcher\": \"mcp__mail__send\",\n  \"hooks\": [{\n    \"type\": \"command\",\n    \"command\": \"./block-external.sh\"\n  }]\n}]}}"},
+"options":[
+{"t":"The hook runs after the send has succeeded, so it must be a PreToolUse hook to block it","ok":true,"why":"PostToolUse fires once the tool has already done its work. Only a check before execution can stop delivery."},
+{"t":"The matcher does not name the mail tool correctly, so the hook is not running on sends","ok":false,"why":"The hook reports each external message, which shows that it matches and runs."},
+{"t":"Command hooks cannot inspect MCP tool calls, so an HTTP hook type is required here","ok":false,"why":"Command hooks receive MCP tool names and inputs. The reports show this script already reads them."},
+{"t":"The hook needs a longer timeout, because mail servers respond slowly to the send call","ok":false,"why":"The hook is completing and reporting. Its position after the send is what lets mail through."}
+],
+"takeaway":"Prevention belongs before the action; after-the-fact hooks can only observe or rewrite output.",
+"source":"https://code.claude.com/docs/en/hooks"
+},
+{
+"objective":"7.1",
+"angle":"Cap side effects per task in code",
+"difficulty":"medium",
+"stem":"A notification agent looped after a tool returned an ambiguous response and sent one customer 400 text messages. Each message was permitted on its own: right recipient, approved template. Normal tasks send at most three. What guardrail addresses this?",
+"options":[
+{"t":"Require human approval before every text message, so that no loop can send unnoticed","ok":false,"why":"This stops loops but removes the automation for normal tasks, which stay well within a small number."},
+{"t":"Add a send counter in the tool that refuses after a small per-task and per-recipient limit","ok":true,"why":"A limit enforced in code bounds the damage from any cause of looping, while ordinary tasks never reach it."},
+{"t":"Tell the agent in its system prompt to send each customer no more than three messages","ok":false,"why":"A looping agent may not be tracking its own count correctly, and the instruction enforces nothing."},
+{"t":"Add an output filter that checks each message's content against the approved templates","ok":false,"why":"Every one of the 400 messages already matched a template, so content checking would pass them all."}
+],
+"takeaway":"Some harm comes from repetition, so bound how often an action can happen.",
+"source":"Exam guide"
+},
+{
+"objective":"7.1",
+"angle":"Unanswered approvals default to deny",
+"difficulty":"easy",
+"stem":"An agent that rotates production firewall rules asks an on-call engineer to approve each change. Overnight, a request went unanswered for 15 minutes and the code treated silence as approval so the job would finish. The change caused an outage. What should the code do instead?",
+"options":[
+{"t":"Shorten the wait to five minutes, then apply the change and notify the engineer that it ran","ok":false,"why":"Applying without a decision is the flaw. A shorter wait only makes unreviewed changes happen sooner."},
+{"t":"Apply the change to half of the firewalls when the wait times out, and hold the other half for the engineer's approval","ok":false,"why":"Half of production is still changed without anyone's decision, so an outage can still follow."},
+{"t":"Treat silence as a denial, keep the change pending, and escalate the request to a second approver","ok":true,"why":"Nothing runs without an explicit decision, and escalation keeps the work from being forgotten."},
+{"t":"Let a second model approve the change when the engineer does not answer within the limit","ok":false,"why":"This substitutes a model judgment for the human gate that the process requires for these changes."}
+],
+"takeaway":"An approval gate that opens on timeout is not a gate.",
+"source":"Exam guide"
+},
+{
+"objective":"7.1",
+"angle":"Hook allow decision cannot override a deny rule",
+"difficulty":"hard",
+"stem":"An on-call team wrote a PreToolUse hook that returns allow for commands carrying a signed break-glass ticket. A managed deny rule covers Bash(kubectl delete *). An engineer with a valid ticket has Claude run kubectl delete pod web-1. What happens?",
+"exhibit":{"title":"Hook output","lang":"json","code":"{\n  \"hookSpecificOutput\": {\n    \"hookEventName\": \"PreToolUse\",\n    \"permissionDecision\": \"allow\",\n    \"permissionDecisionReason\": \"ticket INC-771 verified\"\n  }\n}"},
+"options":[
+{"t":"The command runs, because a hook is evaluated first and its allow decision ends the check","ok":false,"why":"Hooks are evaluated first, but an allow does not skip the deny and ask rule steps that follow."},
+{"t":"The command pauses and asks the engineer to choose between the hook and the deny rule","ok":false,"why":"A matching deny does not become a prompt. Deny rules take effect without asking the user to arbitrate."},
+{"t":"The command runs once, and Claude Code records that a managed rule was overridden","ok":false,"why":"There is no override path from a hook allow to a managed deny, logged or otherwise."},
+{"t":"The command is denied, because the matching deny rule still applies despite the hook","ok":true,"why":"A hook can tighten decisions but cannot loosen a deny rule, so the break-glass design needs another route."}
+],
+"takeaway":"Hook approvals never outrank deny rules, so design exceptions with that in mind.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"
+},
+{
+"objective":"7.1",
+"angle":"Lock enforcement hooks so developers cannot remove them",
+"difficulty":"hard",
+"stem":"A regulator requires that a secrets-scanning PreToolUse hook run on every developer's Claude Code session. It is committed to each repository's .claude/settings.json, but some developers have removed it locally, and new repositories lack it. What is the best rollout?",
+"options":[
+{"t":"Deploy the hook through managed settings, which neither users nor project files can override","ok":true,"why":"Managed settings sit above user and project files, so the hook applies everywhere and cannot be edited away."},
+{"t":"Package the hook as a plugin in an internal marketplace and ask every developer to install it","ok":false,"why":"This eases distribution, but an optional install can be skipped or removed, which the requirement does not allow."},
+{"t":"Add a CI check that fails any pull request whose repository settings file lacks the hook","ok":false,"why":"It checks what is committed, not what runs on a laptop where local settings were changed."},
+{"t":"Document the requirement in CLAUDE.md so that Claude restores the hook when it is missing","ok":false,"why":"Memory files are guidance to the model and cannot guarantee that a hook is configured and running."}
+],
+"takeaway":"A mandatory control belongs in a layer its subjects cannot edit.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+},
+{
+"objective":"7.1",
+"angle":"Give approvers system-sourced facts to judge",
+"difficulty":"medium",
+"stem":"Approvers of an agent's vendor payments see one line written by the agent, such as \"Routine invoice payment, please approve.\" A fraudulent invoice with altered bank details passed review this way. Which two changes make the approval gate effective? (Select TWO.)",
+"options":[
+{"t":"Show the exact payee, account and amount taken from the pending tool call itself","ok":true,"why":"The reviewer then judges what will actually execute rather than the agent's description of it."},
+{"t":"Flag differences from the vendor's records on file, such as a changed bank account","ok":true,"why":"An independent comparison surfaces the exact signal of this fraud, which a reviewer would not otherwise notice."},
+{"t":"Have the agent write a longer justification explaining why each payment is legitimate","ok":false,"why":"A longer account from the same agent can repeat whatever the fraudulent document told it, only more persuasively."},
+{"t":"Add the agent's confidence score to each request so approvers can prioritize low ones","ok":false,"why":"A self-reported score is not evidence, and an agent deceived by an invoice may well report high confidence."},
+{"t":"Require approvers to click through a second confirmation screen before payment is sent","ok":false,"why":"A second click adds friction but shows nothing new, so the altered details remain unseen."}
+],
+"takeaway":"A reviewer can only catch what the approval screen shows from a trustworthy source.",
+"source":"Exam guide"
+}
+]

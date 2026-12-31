@@ -1,0 +1,327 @@
+[
+ {
+  "objective": "5.3",
+  "scenario": 3,
+  "angle": "generic status hides what the coordinator needs",
+  "difficulty": "easy",
+  "stem": "The web search subagent hits a timeout after finding some sources. It returns the result shown. The coordinator cannot decide whether to retry, narrow the query or carry on. What should the subagent return instead?",
+  "exhibit": {
+   "title": "Subagent return",
+   "lang": "json",
+   "code": "{\"status\": \"error\", \"message\": \"search unavailable\"}"
+  },
+  "options": [
+   {
+    "t": "The failure type, the query tried, partial results and possible alternatives",
+    "ok": true,
+    "why": "These give the coordinator concrete grounds to choose between retrying, changing the query or proceeding with what exists."
+   },
+   {
+    "t": "The same status with a longer message that apologizes and asks for patience",
+    "ok": false,
+    "why": "More words without facts still leave the coordinator unable to choose a recovery."
+   },
+   {
+    "t": "The full stack trace and raw network logs from the search client library",
+    "ok": false,
+    "why": "This is bulky low-level detail that omits the query, what was found and what else could work."
+   },
+   {
+    "t": "A success status with whatever sources it had found before the timeout",
+    "ok": false,
+    "why": "The coordinator would believe the search finished and never learn that coverage is incomplete."
+   }
+  ],
+  "takeaway": "An error report should equip the caller to decide what to do next.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 3,
+  "angle": "timeout reported as empty result becomes false finding",
+  "difficulty": "medium",
+  "stem": "A report states that no research exists on a topic. Logs show the search backend timed out, and the subagent's error handler returned an empty result list marked successful. Which TWO changes are needed? (Select TWO.)",
+  "options": [
+   {
+    "t": "Have the coordinator re-run any search that comes back with no results",
+    "ok": false,
+    "why": "Truly empty searches would be repeated needlessly, and the coordinator still cannot tell the two cases apart."
+   },
+   {
+    "t": "Make the handler report the timeout as a failure, distinct from no matches",
+    "ok": true,
+    "why": "An access failure and a valid empty answer mean opposite things, so they must be represented differently."
+   },
+   {
+    "t": "Have the final report mark areas where searches failed as coverage gaps",
+    "ok": true,
+    "why": "Once failures are known, readers must be told what was not searched so they do not read silence as absence."
+   },
+   {
+    "t": "Have the report agent avoid stating that no research exists on any topic",
+    "ok": false,
+    "why": "A real absence of research is a legitimate finding, and the failed search would still look successful."
+   },
+   {
+    "t": "Extend the search timeout so that the backend has more time to respond",
+    "ok": false,
+    "why": "This may reduce timeouts, but any that still occur would again be reported as no results."
+   }
+  ],
+  "takeaway": "Never report a failed query as a query that found nothing.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 1,
+  "angle": "valid empty lookup should not be an error",
+  "difficulty": "easy",
+  "stem": "lookup_order returns isError true with \"Order search failed\" when a query runs correctly and matches nothing. The agent's log for one chat is shown. The team owns the tool. What should change in the tool?",
+  "exhibit": {
+   "title": "Agent log",
+   "lang": "text",
+   "code": "lookup_order(\"A-9912\") -> isError: true  \"Order search failed\"\nlookup_order(\"A-9912\") -> isError: true  \"Order search failed\"\nlookup_order(\"A-9912\") -> isError: true  \"Order search failed\"\nagent: \"Our order system is down right now.\""
+  },
+  "options": [
+   {
+    "t": "Mark the error as retryable false while keeping the same message",
+    "ok": false,
+    "why": "This may stop retries, but the agent is still told something broke and may repeat that to customers."
+   },
+   {
+    "t": "Return a successful response stating that no order matched",
+    "ok": true,
+    "why": "Nothing failed. Saying so lets the agent check the number with the customer instead of retrying or blaming an outage."
+   },
+   {
+    "t": "Add a prompt rule to retry a failed order search only once",
+    "ok": false,
+    "why": "This limits the retries but leaves the tool misreporting an ordinary no-match as a failure."
+   },
+   {
+    "t": "Return the customer's recent orders when the number matches none",
+    "ok": false,
+    "why": "This may help later, but it silently answers a different question and can lead to acting on the wrong order."
+   }
+  ],
+  "takeaway": "An empty result from a working query is success, not an error.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 1,
+  "angle": "business rule violation returned as structured non-retryable error",
+  "difficulty": "easy",
+  "stem": "process_refund refuses refunds on final-sale items. The tool currently returns \"Error: request rejected,\" and the agent retries and then tells the customer there was a technical problem. What should the tool return?",
+  "options": [
+   {
+    "t": "A success response with a refund amount of zero",
+    "ok": false,
+    "why": "The agent may tell the customer a refund was processed, which is false."
+   },
+   {
+    "t": "An error with HTTP status and internal rule ID",
+    "ok": false,
+    "why": "Codes alone do not tell the agent whether to retry or how to explain the refusal."
+   },
+   {
+    "t": "An error marked business, non-retryable, with a plain reason",
+    "ok": true,
+    "why": "The agent learns that retrying is useless and has an accurate explanation it can give the customer."
+   },
+   {
+    "t": "An error marked transient, asking it to retry later",
+    "ok": false,
+    "why": "The rule will not change with time, so this causes pointless retries and false hope."
+   }
+  ],
+  "takeaway": "Tell the agent why an action failed and whether retrying can help.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 2,
+  "angle": "failed subagent returns findings and remaining work",
+  "difficulty": "medium",
+  "stem": "A Claude Code subagent is migrating 30 call sites. After 18 it meets a generated file it is not allowed to edit and ends with only \"Migration failed.\" The main session starts the whole migration over. What should the subagent's instructions require on failure?",
+  "options": [
+   {
+    "t": "Undoing its 18 edits so that the codebase returns to a clean state",
+    "ok": false,
+    "why": "Completed, valid work would be thrown away and the main session would still not know the cause."
+   },
+   {
+    "t": "Retrying the protected file repeatedly until the permission block is lifted",
+    "ok": false,
+    "why": "A permission block does not lift through repetition, so the subagent would burn turns."
+   },
+   {
+    "t": "Reporting what was changed, what blocked it and what is left",
+    "ok": true,
+    "why": "The main session can keep the 18 changes, handle the protected file and continue with the other sites."
+   },
+   {
+    "t": "Skipping the blocked file and reporting that migration succeeded",
+    "ok": false,
+    "why": "The main session would treat the job as done while some call sites remain unmigrated."
+   }
+  ],
+  "takeaway": "On failure, return progress and the blocker so work can continue.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 2,
+  "angle": "permission errors are reported, not retried or bypassed",
+  "difficulty": "medium",
+  "stem": "In Claude Code, an MCP issue-tracker tool returns a permission error when Claude tries to close a ticket. The developer's token is read-only, and Bash access to the tracker's admin script exists on the machine. What should Claude do?",
+  "options": [
+   {
+    "t": "Retry the tool a few times in case the failure was temporary",
+    "ok": false,
+    "why": "A permission denial is a standing condition, so identical calls will be denied again."
+   },
+   {
+    "t": "Run the admin script to close the ticket and report that it worked",
+    "ok": false,
+    "why": "This goes around an access limit the developer did not ask Claude to bypass."
+   },
+   {
+    "t": "Report the denial, what access is missing and what remains undone",
+    "ok": true,
+    "why": "Only a person can grant access or close the ticket, and an accurate report lets them do that."
+   },
+   {
+    "t": "Mark the task complete and mention the ticket in a code comment",
+    "ok": false,
+    "why": "The ticket stays open while the developer is led to think the work finished."
+   }
+  ],
+  "takeaway": "A permission error is for a human to resolve, not to work around.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 4,
+  "angle": "recover transient failures locally before propagating",
+  "difficulty": "hard",
+  "stem": "A codebase-search subagent's MCP server occasionally times out. Reads are safe to repeat, and a second attempt succeeds in nearly every case. Currently each timeout returns to the coordinator, which re-delegates the whole search at large cost. What should change?",
+  "options": [
+   {
+    "t": "Let the coordinator keep deciding, since it has the broadest view",
+    "ok": false,
+    "why": "The breadth adds nothing to a routine timeout that a second read almost always fixes, and re-delegation is costly."
+   },
+   {
+    "t": "Retry within the subagent, and report upward only if that fails",
+    "ok": true,
+    "why": "Safe, usually successful retries belong where the context already is, while persistent failures still reach the coordinator."
+   },
+   {
+    "t": "Have the subagent skip the timed-out search and finish the others",
+    "ok": false,
+    "why": "This silently or needlessly loses results that one more attempt would likely have delivered."
+   },
+   {
+    "t": "Retry within the subagent without limit until the search returns",
+    "ok": false,
+    "why": "A real outage would hang the subagent and the coordinator would never learn of it."
+   }
+  ],
+  "takeaway": "Handle routine transient errors locally with a limit, and escalate the rest.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 5,
+  "angle": "advisory review publishes partial results with coverage gap",
+  "difficulty": "hard",
+  "stem": "A CI review runs one pass per changed file. On a 12-file change, one pass fails after retries and eleven succeed, with two real bugs found. The check is advisory, and humans still review every change. What should the job do?",
+  "options": [
+   {
+    "t": "Fail the whole job and post nothing until all twelve passes succeed",
+    "ok": false,
+    "why": "Two real findings would be withheld from an advisory check over one missing file."
+   },
+   {
+    "t": "Post the eleven results, naming the unreviewed file",
+    "ok": true,
+    "why": "Developers get the findings now and know exactly which file still needs their own attention."
+   },
+   {
+    "t": "Post the eleven results as a completed review of the pull request",
+    "ok": false,
+    "why": "Readers would assume the twelfth file was checked and found clean."
+   },
+   {
+    "t": "Post nothing and report the pull request as passing the review",
+    "ok": false,
+    "why": "This discards findings and turns a failure into an apparent clean result."
+   }
+  ],
+  "takeaway": "Deliver what succeeded and say plainly what was not covered.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 6,
+  "angle": "one bad document should not abort the batch",
+  "difficulty": "easy",
+  "stem": "A nightly job extracts 500 independent resumes. A corrupted file raises a parsing exception at item 212, and the job stops, leaving 288 unprocessed. Each result is used on its own. What should the pipeline do?",
+  "options": [
+   {
+    "t": "Record the file with its error, continue, and report failures at the end",
+    "ok": true,
+    "why": "Records are independent, so one bad file should cost one record and remain visible for follow-up."
+   },
+   {
+    "t": "Skip any file that raises an error and write no record about the skip",
+    "ok": false,
+    "why": "The job completes but nobody knows which candidates are missing."
+   },
+   {
+    "t": "Restart the whole job automatically each time that an exception occurs",
+    "ok": false,
+    "why": "The corrupted file fails again at the same point, so the job never gets past it."
+   },
+   {
+    "t": "Output an empty resume record for the file, so that the record counts match",
+    "ok": false,
+    "why": "An empty record looks like a candidate with no experience rather than a failed read."
+   }
+  ],
+  "takeaway": "Isolate failures to the item and keep a record of them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 6,
+  "angle": "all-or-nothing posting halts on any missing item",
+  "difficulty": "hard",
+  "stem": "A pipeline extracts the 40 invoices of a payment run and then posts them to a ledger as one balanced entry that is hard to reverse. One invoice fails to extract after retries. Policy says a run is posted complete or not at all. What should happen?",
+  "options": [
+   {
+    "t": "Post the 39 successful invoices and note the missing one in a log",
+    "ok": false,
+    "why": "This breaks the complete-or-nothing rule and creates a partial entry that is hard to reverse."
+   },
+   {
+    "t": "Post all 40, with a zero amount standing in for the failed invoice",
+    "ok": false,
+    "why": "A zero is false data in the ledger and makes the run appear complete."
+   },
+   {
+    "t": "Post the run using last month's amount for the invoice that failed",
+    "ok": false,
+    "why": "A guessed amount is worse than a visible gap, especially in a hard-to-reverse entry."
+   },
+   {
+    "t": "Hold the posting, keep the 39 results and send the failure to a person",
+    "ok": true,
+    "why": "Nothing irreversible happens, completed work is preserved, and only the failed invoice needs attention."
+   }
+  ],
+  "takeaway": "Partial results are unacceptable when the downstream action requires completeness.",
+  "source": "Exam guide"
+ }
+]

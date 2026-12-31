@@ -1,0 +1,272 @@
+[
+{
+"objective":"7.1",
+"angle":"Parameterizing team-specific values before wider rollout",
+"difficulty":"medium",
+"stem":"A pilot team's plugin has run well for two months. Its skills name that team's ticket project, its Slack channel and its repository folder paths. Three other teams with different values want it next week. The workflow steps themselves suit all of them. What should happen before wider release?",
+"options":[
+{"t":"Ask each adopting team to fork the plugin and edit the values inside its own copy","ok":false,"why":"Forks work for teams with different steps, but these steps are shared, so every fix would need repeating in four copies."},
+{"t":"Publish it unchanged and let Claude infer the correct values from each repository","ok":false,"why":"Claude may guess a wrong ticket project or channel. Values that are known should be supplied rather than inferred."},
+{"t":"Keep the shared steps and move team-specific values into per-adopter configuration","ok":true,"why":"One shared plugin keeps the common steps maintained in one place while plugin configuration or project files carry the per-team differences."},
+{"t":"Add all four teams' values to the skills and let Claude pick the matching set","ok":false,"why":"This grows context for everyone, risks picking another team's values, and needs a plugin release for every new adopter."}
+],
+"takeaway":"Separate shared workflow logic from local values before distributing a pilot.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"7.1",
+"angle":"Private marketplace authentication from a CI runner",
+"difficulty":"medium",
+"stem":"A GitHub Actions job installs a plugin from a marketplace held in a private repository owned by the platform team. The job runs in a product team's repository. The log is shown. Developers can add the same marketplace from their laptops. What should the team change?",
+"exhibit":{"title":"Job log","lang":"text","code":"Run claude plugin marketplace add acme/claude-marketplace\nCloning via git...\nfatal: could not read Username for 'https://github.com'\nenv: GH_TOKEN=(default workflow token)"},
+"options":[
+{"t":"Give the job a token that can read the marketplace repository and set up git to use it","ok":true,"why":"The default workflow token reaches only its own repository, so a cross-repository private clone needs a personal access or app token with a credential helper."},
+{"t":"Grant the default workflow token broader permissions in the workflow's permissions block","ok":false,"why":"Permission scopes apply to the workflow's own repository. They do not extend the default token to a different private repository."},
+{"t":"Add the marketplace to strictKnownMarketplaces so that the runner is allowed to clone it","ok":false,"why":"An allowlist is a policy filter on sources. It supplies no credentials, and the error here is authentication, not a policy block."},
+{"t":"Commit a developer's personal credential file into the product repository for the job","ok":false,"why":"This would make the clone work but exposes a personal credential to everyone with repository access, which is a serious leak."}
+],
+"takeaway":"CI needs its own read credential for a private marketplace in another repository.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Seeding plugins into images for runners without clone access",
+"difficulty":"hard",
+"stem":"Build runners start from a container image and have no route to any Git host at run time. The image build stage does have access. Jobs must load two plugins from the company marketplace, and versions should change only when the image is rebuilt. Which approach meets these constraints?",
+"options":[
+{"t":"Declare the marketplace in managed settings with auto-update on, so jobs fetch it at start","ok":false,"why":"This suits runners that can reach the Git host. These cannot clone at run time, and auto-update would also change versions between rebuilds."},
+{"t":"Install into a seed directory during the image build, point the runtime at it and enable both","ok":true,"why":"A seed loads plugins from the image without cloning, is read-only with auto-update off, and still needs the plugins enabled in settings."},
+{"t":"Install into a seed directory during the image build and point the runtime at that directory","ok":false,"why":"Seeding registers the marketplace and supplies the files, but seeded plugins are not enabled on their own, so jobs would load neither."},
+{"t":"Copy the plugin source into each repository and load it with the plugin directory flag","ok":false,"why":"This works offline, but versions then change with repository commits rather than image rebuilds, and every repository carries a copy."}
+],
+"takeaway":"For offline runners, seed plugins at build time and still enable them in settings.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Release channels for staged plugin updates",
+"difficulty":"medium",
+"stem":"A platform team updates its workflow plugin often. A bad release last month broke the build step for 300 developers at once. Twenty volunteers are happy to get changes early, and everyone else should receive a release only after it has proven itself. What is the best arrangement?",
+"options":[
+{"t":"Keep one marketplace with auto-update off and let each developer decide when to update","ok":false,"why":"This prevents sudden breakage, but releases never pass through a proving stage and developers end up on many different versions."},
+{"t":"Keep one marketplace and announce each release a week before pushing it to everyone","ok":false,"why":"A notice gives warning but tests nothing. The same release would still reach all 300 developers at the same moment."},
+{"t":"Ask volunteers to load the development branch with the plugin directory flag each session","ok":false,"why":"It gives early access informally, but it is easy to forget, differs from a real install and may be blocked by sideload policy."},
+{"t":"Run stable and early marketplaces pointing at different refs, assigned by user group","ok":true,"why":"Volunteers exercise each release first, and the stable ref moves only after it holds up, using the normal install and update path."}
+],
+"takeaway":"Stage plugin releases through separate channels that point at different refs.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Allowlisting a marketplace does not register it",
+"difficulty":"medium",
+"stem":"An administrator deployed managed settings containing strictKnownMarketplaces with the company repository, plus enabledPlugins naming two plugins from that marketplace. On machines that never used the marketplace, neither plugin appears, and /status shows the managed source is loaded. What is missing?",
+"options":[
+{"t":"An extraKnownMarketplaces entry that registers the company marketplace on each machine","ok":true,"why":"The allowlist only permits sources. Without a registration entry, enabled plugins point at a marketplace those machines do not know."},
+{"t":"A blockedMarketplaces entry for every other source so the allowlist can take effect","ok":false,"why":"The allowlist already restricts sources on its own. Blocking others would not register the company marketplace anywhere."},
+{"t":"A disableSideloadFlags setting so that managed plugins take priority over local ones","ok":false,"why":"This stops session-only loading from directories or URLs. It has nothing to do with fetching plugins from a marketplace."},
+{"t":"A pluginSuggestionMarketplaces entry so that the two plugins are offered to each user","ok":false,"why":"Suggestions only affect which plugins are recommended, and they require the marketplace to be registered already."}
+],
+"takeaway":"strictKnownMarketplaces permits a source; extraKnownMarketplaces registers it.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Blocking sideloaded plugins and MCP config flags",
+"difficulty":"medium",
+"stem":"A company already restricts marketplaces to its own repository. An audit finds developers still loading unreviewed plugins from local folders with the plugin directory flag, and from zip files by URL. The security team wants that path closed for developer terminals. What should be added?",
+"options":[
+{"t":"A blockedMarketplaces entry for each download site that developers have been using","ok":false,"why":"These lists match marketplace sources. A plugin loaded from a directory or URL flag comes from no marketplace, so it passes."},
+{"t":"A managed disableSideloadFlags setting that rejects those flags at startup","ok":true,"why":"The setting rejects plugin directory, plugin URL and related flags at startup, which is the path the marketplace allowlist does not cover."},
+{"t":"An empty strictKnownMarketplaces list so that no plugin source is admitted","ok":false,"why":"This would also block the approved company marketplace, and the lists still do not govern the plugin directory flag."},
+{"t":"A managed CLAUDE.md rule that forbids loading plugins the security team has not reviewed","ok":false,"why":"The flags are typed by developers at launch, before any model guidance applies, so a written rule enforces nothing."}
+],
+"takeaway":"Marketplace allowlists do not stop session-only loading; disableSideloadFlags does.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Blocking one plugin from an otherwise approved marketplace",
+"difficulty":"easy",
+"stem":"A company allows a partner marketplace because teams rely on several of its plugins. A review finds that one plugin in it sends code snippets to an external service. The others are approved and should keep working. What is the narrowest effective control?",
+"options":[
+{"t":"Remove the partner marketplace from the allowlist and reinstate it after the vendor fixes it","ok":false,"why":"This stops the risky plugin but also breaks every approved plugin that teams rely on from the same marketplace."},
+{"t":"Add the marketplace to blockedMarketplaces with a path pointing to that plugin's folder","ok":false,"why":"These lists match where a marketplace comes from, not individual entries inside it, so this does not target one plugin reliably."},
+{"t":"Email all developers asking them to disable the plugin in their own user settings","ok":false,"why":"This depends on everyone complying and can be undone at any time, so it is not an enforced control."},
+{"t":"Set that one plugin to false under the enabledPlugins key in managed settings","ok":true,"why":"A false value in managed settings blocks the plugin at every scope and hides it, while the rest of the marketplace stays available."}
+],
+"takeaway":"Block a single plugin with enabledPlugins set to false in managed settings.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Version-constraining a plugin dependency that renames tools",
+"difficulty":"medium",
+"stem":"A deployment plugin depends on a secrets plugin owned by another team. Last week the secrets team released a version that renamed an MCP tool, and the deployment plugin broke for everyone who updated. The deployment team wants patch fixes but wants to choose when to take larger changes. What should they do?",
+"options":[
+{"t":"Copy the secrets plugin's server into their own plugin and drop the dependency","ok":false,"why":"This freezes behavior but forks security-sensitive code, so the team stops receiving fixes and must maintain it themselves."},
+{"t":"Turn auto-update off for the marketplace across the whole organization","ok":false,"why":"This delays every plugin, including wanted patches, and anyone who updates manually still receives the breaking release."},
+{"t":"Declare the dependency with a version range and have its releases tagged","ok":true,"why":"A range such as a tilde constraint resolves against release tags, so patches arrive while the next minor version waits for testing."},
+{"t":"Pin the dependency to one exact version and keep it there permanently","ok":false,"why":"An exact pin prevents breakage but also blocks the patch fixes the team said it wants to keep receiving."}
+],
+"takeaway":"Constrain plugin dependencies to a tested version range backed by release tags.",
+"source":"https://code.claude.com/docs/en/plugins/dependencies"
+},
+{
+"objective":"7.1",
+"angle":"Role bundle plugin that declares dependencies",
+"difficulty":"easy",
+"stem":"A platform team wants new backend engineers to get five approved plugins with one install command. The set will grow over time, and the five plugins are maintained by different owners who release on their own schedules. Which packaging approach fits?",
+"options":[
+{"t":"A wiki page that lists five install commands for each new engineer to run in turn","ok":false,"why":"This is not one command, is easy to run partially, and each addition depends on engineers rereading the page."},
+{"t":"A bundle plugin whose manifest declares each one of the five plugins as a dependency","ok":true,"why":"Installing the bundle brings in all five, each owner keeps releasing independently, and adding a sixth is one new bundle version."},
+{"t":"One large plugin that merges the files of all five and is released by the platform team","ok":false,"why":"This gives one install, but every owner's change would wait on the platform team and the sources would diverge."},
+{"t":"A setup skill that asks Claude to fetch and copy each plugin's files into the project","ok":false,"why":"A model-driven copy is not repeatable or versioned, and it bypasses the marketplace's install and update handling."}
+],
+"takeaway":"A plugin that only declares dependencies makes a maintainable role bundle.",
+"source":"https://code.claude.com/docs/en/plugins/dependencies"
+},
+{
+"objective":"7.1",
+"angle":"Plugin MCP tool names break existing hook matchers",
+"difficulty":"hard",
+"stem":"A team's approval hook for database writes worked while the MCP server was configured in the project. They then shipped both the server and the hook in a plugin named data-ops. Writes now run without the hook firing, although the server connects and the tool works. The plugin's hook is shown. What is the cause?",
+"exhibit":{"title":"hooks/hooks.json (plugin data-ops)","lang":"json","code":"{ \"hooks\": { \"PreToolUse\": [\n  { \"matcher\": \"mcp__db__write\",\n    \"hooks\": [ { \"type\": \"command\",\n      \"command\": \"\\\"${CLAUDE_PLUGIN_ROOT}/approve.sh\\\"\" } ] }\n] } }"},
+"options":[
+{"t":"A plugin-provided server gives its tools longer names that include the plugin, so the matcher misses","ok":true,"why":"The tool is now named with the plugin and server, as mcp__plugin_data-ops_db__write, so the old matcher string no longer matches."},
+{"t":"Plugin hooks cannot act on MCP tools, so the check has to be moved back into project settings","ok":false,"why":"Plugin hooks can match the plugin's own MCP tools. They simply need the full scoped tool name in the matcher."},
+{"t":"Plugin hooks are registered when a plugin skill is first used, and no skill had been invoked","ok":false,"why":"Plugin hooks register when the session loads the plugin and fire from then on, whether or not any skill runs."},
+{"t":"The root variable is not expanded inside hook commands, so the approval script is never found","ok":false,"why":"The variable is substituted in hook commands. A missing script would also show a hook failure, not silence from the matcher."}
+],
+"takeaway":"After packaging an MCP server in a plugin, update matchers and rules to the plugin-scoped tool names.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"7.1",
+"angle":"Managed-only permission rules override plugin allowed-tools",
+"difficulty":"hard",
+"stem":"An organization sets allowManagedPermissionRulesOnly. A release plugin whose skill pre-approves its build commands worked for the author, who loaded it from a folder. Installed from the internal marketplace, which developers added by hand, its unattended runs have those commands denied. Which change restores the pre-approval while keeping the lock?",
+"options":[
+{"t":"Add the same allow rules to the project's .claude/settings.json in every adopting repository","ok":false,"why":"The managed-only lock ignores allow rules from project settings, so these entries would not take effect."},
+{"t":"Run the unattended jobs in bypassPermissions so that no command needs a pre-approval","ok":false,"why":"This removes nearly all permission checks to work around one marketplace declaration, and many organizations also lock that mode out."},
+{"t":"Declare the internal marketplace under extraKnownMarketplaces in the managed settings file","ok":true,"why":"Plugins from marketplaces declared in managed settings keep their allowed-tools pre-approval even under the managed-only rule lock."},
+{"t":"Move the build commands from the skill's frontmatter into the skill's instructions text","ok":false,"why":"Instructions can tell Claude which commands to run but grant no permission, so the calls would still be denied."}
+],
+"takeaway":"Declare trusted marketplaces in managed settings so their skills keep pre-approvals under a rule lock.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Reducing a large plugin's standing context footprint",
+"difficulty":"medium",
+"stem":"A single company plugin holds 60 skills for backend, mobile, data and support work and is enabled for everyone. Engineers say Claude has less room for code and sometimes picks another discipline's skill. Each discipline uses only its own set. Several long-winded release skills are only ever started by typing their command. Which TWO changes help without removing anything people use? (Select TWO.)",
+"options":[
+{"t":"Split the plugin by discipline and enable each part only for the people who need it","ok":true,"why":"Listings of invocable skills sit in context every turn, so enabling only relevant sets cuts standing cost and cross-discipline picks."},
+{"t":"Mark the typed-only release skills so that Claude cannot invoke them on its own","ok":true,"why":"A skill with model invocation disabled keeps its command for users but leaves its description out of the context Claude carries."},
+{"t":"Shorten the body of each release skill so that the file takes less room once loaded","ok":false,"why":"A body loads only when the skill runs. It does not explain the standing cost on every turn or the wrong picks."},
+{"t":"Replace all 60 skills with one router skill that reads the others when it is called","ok":false,"why":"This shrinks the listing but breaks the typed commands people use and leaves every discipline behind one vague description."},
+{"t":"Move everyone to a larger context window and keep the single plugin as it is","ok":false,"why":"More room does not stop Claude picking another discipline's skill, and unused descriptions are still paid for every turn."}
+],
+"takeaway":"Enable only the components people need, and hide user-only skills from model invocation.",
+"source":"https://code.claude.com/docs/en/skills"
+},
+{
+"objective":"7.1",
+"angle":"Control that survives plugin load failure in unattended runs",
+"difficulty":"hard",
+"stem":"An overnight agent gets its guard against force pushes from a PreToolUse hook inside a force-enabled plugin. One night the runner could not fetch the plugin, the job continued, and the guard was absent. The rule is absolute and needs no context to evaluate. What should the platform team do?",
+"options":[
+{"t":"Add a SessionStart hook to the same plugin that checks whether the guard is registered","ok":false,"why":"The check ships in the plugin that failed to load, so it disappears in exactly the case it is meant to detect."},
+{"t":"Keep the hook in the plugin and set the install to synchronous so the run waits for it","ok":false,"why":"Waiting helps with slow installs, but a fetch that fails still leaves the run without the plugin and its guard."},
+{"t":"Put the force-push rule in the plugin's skill instructions as well as in its hook","ok":false,"why":"The instructions also live in the missing plugin, and guidance to the model is weaker than the hook it duplicates."},
+{"t":"Put a deny rule for force pushes directly in managed settings on the runners","ok":true,"why":"A managed deny rule needs no plugin fetch and applies in every mode, so the absolute rule holds even when distribution fails."}
+],
+"takeaway":"Put non-negotiable rules in managed settings, not only inside a component that must be fetched.",
+"source":"https://code.claude.com/docs/en/permissions"
+},
+{
+"objective":"7.1",
+"angle":"Holding automatic updates for a reviewed third-party plugin",
+"difficulty":"hard",
+"stem":"A bank approved a vendor's plugin after reviewing its hooks line by line. Policy says any change to code that runs on developer machines needs a fresh review. The vendor releases often. The plugin is currently delivered from the vendor's marketplace with auto-update on. What should the bank do?",
+"options":[
+{"t":"Mirror the reviewed commit in an internal marketplace and move it forward after each review","ok":true,"why":"Developers receive only content the bank has reviewed, updates still flow through the normal mechanism, and the vendor cannot change it unannounced."},
+{"t":"Keep the vendor marketplace and ask the vendor to email release notes before every change","ok":false,"why":"Notice does not hold the change back. Auto-update would deliver new hook code before any review finished."},
+{"t":"Keep auto-update on and add a hook that records which version each session loaded","ok":false,"why":"Recording versions helps an investigation afterwards, but unreviewed code would already have run on developer machines."},
+{"t":"Keep the vendor marketplace and tell developers to leave their own update toggle turned off","ok":false,"why":"This relies on each person, and new installs or manual updates would still fetch the vendor's latest, unreviewed release."}
+],
+"takeaway":"When every change needs review, serve a pinned, reviewed copy that you advance yourself.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Persisting plugin dependencies across version updates",
+"difficulty":"medium",
+"stem":"A plugin's MCP server builds a local index of the codebase on first run and writes it inside the plugin's own folder. It works well, but after every plugin release users wait fifteen minutes while the index is rebuilt from nothing. Where should the server keep the index?",
+"options":[
+{"t":"In the folder named by CLAUDE_PLUGIN_ROOT, with the path resolved again on each start","ok":false,"why":"That is the versioned install folder itself. Each release gets a new one, which is why the index disappears now."},
+{"t":"In the directory named by CLAUDE_PLUGIN_DATA, which Claude Code keeps across updates","ok":true,"why":"The data directory is meant for state such as caches and installed packages and survives new plugin versions."},
+{"t":"In the user's project folder, committed to Git so that it is shared by the team","ok":false,"why":"A large generated index would bloat the repository and go stale, when it is per-machine cache data."},
+{"t":"In the system temporary folder, using a file name that includes the plugin's name","ok":false,"why":"The operating system may clear temporary files at any time, so rebuilds would still happen unpredictably."}
+],
+"takeaway":"Keep plugin state in the plugin data directory, not in the versioned install directory.",
+"source":"https://code.claude.com/docs/en/plugins/components"
+},
+{
+"objective":"7.1",
+"angle":"Validation passes but install fails on missing source",
+"difficulty":"medium",
+"stem":"A marketplace repository's pipeline runs claude plugin validate on every merge, and it passed. Users then report that installing the newest plugin fails with a message that the source path does not exist. The maintainer had renamed the plugin's folder. What should the pipeline add?",
+"options":[
+{"t":"A second validation run that treats every warning from the validator as a failure","ok":false,"why":"Stricter warnings help catch unknown fields, but validation does not check that a relative source directory exists."},
+{"t":"A check that each entry name in the marketplace file matches its folder name","ok":false,"why":"Entry names need to match manifest names, not folder names, and a matching name still says nothing about whether the path exists."},
+{"t":"A test that adds the marketplace and installs each plugin in a clean environment","ok":true,"why":"Some faults, including a missing relative source folder, surface only at install time, so the pipeline should exercise a real install."},
+{"t":"A step that raises each plugin's version number so users fetch the renamed folder","ok":false,"why":"A new version does not repair a source path that still points at the old folder name."}
+],
+"takeaway":"Validation and installation catch different faults, so test both before publishing.",
+"source":"https://code.claude.com/docs/en/plugins/create-marketplace"
+},
+{
+"objective":"7.1",
+"angle":"Marketplace entry name must match the manifest name",
+"difficulty":"easy",
+"stem":"A new internal plugin appears in the marketplace listing as review-tools. Its plugin.json says the name is code-review-kit, and the README tells users to install code-review-kit. Users get a message that the plugin was not found in the marketplace. What is the right fix?",
+"options":[
+{"t":"Ask users to refresh the marketplace, because their local copy of the listing is out of date","ok":false,"why":"A refresh would show the same entry name, so the manifest name would still not be found."},
+{"t":"Move the manifest to the plugin's root folder so that the installer can read its name","ok":false,"why":"The manifest belongs in the .claude-plugin folder, and its location does not change which identifier install uses."},
+{"t":"Add a version number to the manifest so that the installer can resolve the other name","ok":false,"why":"Versions choose among releases of one identifier. They do not link two different names."},
+{"t":"Make the marketplace entry name and the manifest name identical, and document that name","ok":true,"why":"Users install by the entry name while other commands use the manifest name, so keeping them identical removes the confusion."}
+],
+"takeaway":"Keep the marketplace entry name and the plugin manifest name identical.",
+"source":"https://code.claude.com/docs/en/plugins/create-marketplace"
+},
+{
+"objective":"7.1",
+"angle":"Failing CI when an expected plugin is not loaded",
+"difficulty":"easy",
+"stem":"A release pipeline relies on a plugin's review skill. Last week the plugin failed to load, Claude reviewed the change without it, and the job reported success. The team wants the job to fail whenever the plugin is absent. Which approach gives a reliable check?",
+"options":[
+{"t":"Read the loaded plugins from the init event in stream-json output and fail if it is absent","ok":true,"why":"The init event lists the plugins the session actually loaded, so a script can check it mechanically and stop the job."},
+{"t":"Ask Claude in the prompt to reply with an error message if the review skill is unavailable","ok":false,"why":"This relies on the model noticing and complying, and a text reply does not necessarily change the job's exit status."},
+{"t":"Check that the repository settings file still lists the plugin under enabledPlugins","ok":false,"why":"The setting shows intent only. The plugin was configured last week too, yet it did not load."},
+{"t":"Search the job's final answer for the skill's name before marking the run successful","ok":false,"why":"Claude can mention a skill without having run it, and can run it without naming it, so the match proves little."}
+],
+"takeaway":"Verify loaded plugins from the session's init event instead of trusting configuration or prose.",
+"source":"https://code.claude.com/docs/en/plugins/org"
+},
+{
+"objective":"7.1",
+"angle":"Server-managed settings shadow file-based plugin policy",
+"difficulty":"hard",
+"stem":"An endpoint team deploys plugin keys in managed-settings.json through device management. They worked until the identity team set an unrelated login policy in the claude.ai admin console. Now new machines get no plugins. The status output is shown. What is the best explanation and fix?",
+"exhibit":{"title":"/status on an affected machine","lang":"text","code":"Setting sources: User settings,\n  Enterprise managed settings (remote)\nSkipped sources: managed-settings.json"},
+"options":[
+{"t":"The file has a syntax error, so it was skipped; repair the JSON and redeploy it to devices","ok":false,"why":"A managed file that does not parse stops Claude Code from starting. Here it starts and reports the file as skipped."},
+{"t":"Server settings took precedence as the one managed source; move the plugin keys there or enable merging","ok":true,"why":"By default only the highest managed source that sets a policy key applies, so one remote key displaces the whole file's plugin keys."},
+{"t":"User settings override the file; lock the plugin keys by repeating them in each project's settings","ok":false,"why":"Managed sources outrank user settings. Project files would not restore a fleet policy and would not cover every repository."},
+{"t":"Remote settings merge with the file but drop arrays; restate the plugin list as individual keys","ok":false,"why":"By default the sources do not merge at all, and the status output shows the file was skipped as a whole."}
+],
+"takeaway":"By default one managed source wins, so a remote policy can silently displace a file-based one.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+}
+]

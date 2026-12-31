@@ -1,0 +1,275 @@
+[
+{
+"objective":"7.2",
+"angle":"Managed lock that prevents bypassPermissions being enabled",
+"difficulty":"easy",
+"stem":"A security lead finds that some developers start Claude Code with the flag that skips all permission checks on their work laptops. Policy says this must be impossible on company machines, whatever a repository or a user's own settings say. What should the lead deploy?",
+"options":[
+{"t":"A managed setting that sets disableBypassPermissionsMode under permissions to disable","ok":true,"why":"A managed lock removes the mode on every machine, and flags, user settings and project settings cannot turn it back on."},
+{"t":"A managed default permission mode of manual, so that sessions begin with prompting","ok":false,"why":"A default only sets the starting mode. A command-line flag can still override it for that session."},
+{"t":"A project settings rule in each repository that sets the default mode to manual","ok":false,"why":"Project settings are below command-line flags and cover only repositories that carry the file."},
+{"t":"A managed CLAUDE.md line telling developers not to skip permission checks","ok":false,"why":"A memory file is guidance for the model. It cannot stop a person from typing a launch flag."}
+],
+"takeaway":"Lock out a permission mode with the managed disable setting, not with a default.",
+"source":"https://code.claude.com/docs/en/managed-settings"
+},
+{
+"objective":"7.2",
+"angle":"Context-dependent block needs a hook, not a deny rule",
+"difficulty":"hard",
+"stem":"A team lets Claude Code push feature branches freely during long sessions. It must never push while the checked-out branch is a release branch, even when the command is a bare git push that names no branch. Developers want no added prompts on feature branches. What is the best control?",
+"options":[
+{"t":"A deny rule that matches every git push command in the project settings file","ok":false,"why":"This would hold on release branches but also blocks the feature branch pushes the team wants to run freely."},
+{"t":"An ask rule that matches every git push command, so a person confirms the branch","ok":false,"why":"A person could catch release pushes, but it prompts on each feature push, which developers want to avoid."},
+{"t":"A deny rule that matches push commands whose text contains the word release","ok":false,"why":"A bare git push carries no branch name, so the rule would not match while a release branch is checked out."},
+{"t":"A PreToolUse hook that reads the current branch and blocks pushes on release branches","ok":true,"why":"The decision depends on repository state at call time, which a script can check and a command pattern cannot."}
+],
+"takeaway":"Use a hook when a block depends on state that the command text does not show.",
+"source":"https://code.claude.com/docs/en/hooks"
+},
+{
+"objective":"7.2",
+"angle":"Read deny rules do not stop scripts opening files",
+"difficulty":"hard",
+"stem":"A project denies Claude's Read tool access to a secrets directory. During a debugging task Claude wrote and ran a short Python script that opened a file there and printed it. Claude must keep running project scripts. The team needs the files unreadable to anything Claude runs through the shell. What should they add?",
+"options":[
+{"t":"A further deny rule for the cat, head and tail commands against that directory","ok":false,"why":"Claude Code already applies read rules to common file commands. A script that opens the file itself still gets through."},
+{"t":"A PreToolUse hook that rejects any shell command whose text mentions the directory","ok":false,"why":"A script can build the path or take it from configuration, so the command text need not name the directory."},
+{"t":"Operating system sandboxing for shell commands, with reads of that directory denied","ok":true,"why":"The sandbox is enforced by the operating system on the shell and its child processes, so a script cannot open the files."},
+{"t":"A deny rule for running Python, so that no script can be used to open the files","ok":false,"why":"This stops the project scripts Claude must keep running, and other interpreters could do the same read."}
+],
+"takeaway":"Permission rules match tool calls; use the sandbox to limit what child processes can reach.",
+"source":"https://code.claude.com/docs/en/permissions"
+},
+{
+"objective":"7.2",
+"angle":"Disabling the unsandboxed retry escape path",
+"difficulty":"hard",
+"stem":"A team runs Claude Code in auto mode with the Bash sandbox on, expecting writes to stay inside the project. The transcript shows a blocked write outside the project, after which Claude reran the command unsandboxed and it succeeded. No prompt appeared. The team wants that route closed. What should they change?",
+"exhibit":{"title":"Transcript excerpt","lang":"text","code":"Bash: cp dist/agent.plist ~/Library/LaunchAgents/\n  error: Operation not permitted (sandbox)\nBash (unsandboxed): cp dist/agent.plist ~/Library/LaunchAgents/\n  ok"},
+"options":[
+{"t":"Add the folder to the sandbox's writable paths so the first attempt succeeds","ok":false,"why":"This would make the write legitimate inside the sandbox, which is the opposite of closing the route."},
+{"t":"Turn off the sandbox's auto-allow option so that sandboxed commands prompt","ok":false,"why":"Auto-allow governs approval of sandboxed commands. The retry ran unsandboxed, which auto mode can still approve."},
+{"t":"Use strict sandbox mode so that commands cannot be retried outside the sandbox","ok":true,"why":"Strict mode removes the unsandboxed retry, so a command blocked by the sandbox stays blocked."},
+{"t":"Add a CLAUDE.md instruction to stop and report whenever the sandbox blocks a command","ok":false,"why":"Claude may follow it, but the escape route stays available and nothing enforces the instruction."}
+],
+"takeaway":"A sandbox with an approvable escape hatch is not a boundary; use strict mode.",
+"source":"https://code.claude.com/docs/en/sandboxing"
+},
+{
+"objective":"7.2",
+"angle":"Bounding unattended runs by turns and budget",
+"difficulty":"easy",
+"stem":"A scheduled claude -p job that triages new issues once ran for hours in a loop on a malformed issue and used a large amount of API budget. The team wants each run to stop by itself at a known limit, without a person watching. What should they add?",
+"options":[
+{"t":"Limits on the number of turns and on spend, set with flags on the command","ok":true,"why":"Turn and budget limits are enforced by the harness, so a looping run ends at a known bound."},
+{"t":"A sentence in the prompt asking Claude to stop after a reasonable amount of work","ok":false,"why":"A looping model is poorly placed to judge what is reasonable, and nothing enforces the request."},
+{"t":"A lower effort level, so that each turn in the run consumes noticeably fewer tokens","ok":false,"why":"This reduces cost per turn but places no bound on how many turns a loop can take."},
+{"t":"A weekly review of the billing dashboard to find runs that used unusual amounts","ok":false,"why":"Review finds overspend after it happens and does not stop a run in progress."}
+],
+"takeaway":"Give every unattended run hard turn and budget limits.",
+"source":"https://code.claude.com/docs/en/cli-reference"
+},
+{
+"objective":"7.2",
+"angle":"Checking is_error rather than subtype in JSON output",
+"difficulty":"hard",
+"stem":"A release pipeline runs claude -p with JSON output and publishes the result field as release notes when the subtype is success. One release shipped notes consisting of an API error message. The output from that run is shown. What should the script check?",
+"exhibit":{"title":"Run output","lang":"json","code":"{\n  \"type\": \"result\",\n  \"subtype\": \"success\",\n  \"is_error\": true,\n  \"result\": \"API Error: rate limit reached\"\n}"},
+"options":[
+{"t":"That the result field is longer than a minimum length before publishing it","ok":false,"why":"Error messages can be long and valid notes short, so length does not separate the two reliably."},
+{"t":"That the is_error field is false before treating the result as Claude's answer","ok":true,"why":"A run ended by an API error can still report subtype success, with is_error set to true."},
+{"t":"That the result field does not contain the words API Error anywhere in it","ok":false,"why":"This catches the one message seen, misses other failures and could reject notes that mention API errors."},
+{"t":"That the subtype field is success, after retrying the run a second time","ok":false,"why":"The subtype already said success here, so a retry with the same check could publish an error again."}
+],
+"takeaway":"Gate scripts on is_error before using the result of a headless run.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"7.2",
+"angle":"Structured output may be absent from a finished run",
+"difficulty":"medium",
+"stem":"A CI gate runs claude -p with JSON output and a JSON schema, then reads structured_output.risk to decide whether to block a merge. On one change Claude declined the request, the field was missing, the script read it as empty and the merge passed. What should the script do?",
+"options":[
+{"t":"Mark every property in the schema as required so that the field is always produced","ok":false,"why":"Required properties apply to output that is produced. They cannot force output when a request is declined."},
+{"t":"Parse the plain text result for a risk word whenever the structured field is missing","ok":false,"why":"Free text is what the schema was meant to replace, and a declined answer may contain misleading words."},
+{"t":"Treat a missing structured_output field as a failure and hold the merge for review","ok":true,"why":"A run can end without valid structured output, so the gate should fail closed when the field is absent."},
+{"t":"Run the same request again until a response containing the field comes back","ok":false,"why":"A declined request is likely to be declined again, and looping adds cost without a decision."}
+],
+"takeaway":"A gate must fail closed when the expected structured output is missing.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"7.2",
+"angle":"Bare mode silently skips the team's guard hook",
+"difficulty":"hard",
+"stem":"A platform team added a PreToolUse hook to the repository that blocks edits to infrastructure files. It works on laptops, yet a CI run edited one of those files. The job command is shown, and the runner checks out the full repository. What explains this and what is the fix?",
+"exhibit":{"title":"CI step","lang":"bash","code":"claude --bare -p \"Apply the lint fixes\" \\\n  --permission-mode acceptEdits \\\n  --allowedTools \"Bash(npm run lint)\""},
+"options":[
+{"t":"acceptEdits approves edits before hooks run, so switch the job to dontAsk mode","ok":false,"why":"Hooks run before mode approvals. Changing modes would not make a skipped hook run."},
+{"t":"Project hooks need a trust prompt that CI cannot answer, so pre-trust the folder","ok":false,"why":"A headless run without bare mode executes project hooks even in untrusted folders, so trust is not the cause."},
+{"t":"The hook needs to be listed in the allowed tools, so add it to that flag","ok":false,"why":"The allowed tools list controls tool approvals. Hooks are configured in settings and are not tools."},
+{"t":"Bare mode skips hooks, so drop the bare flag for jobs that depend on the guard","ok":true,"why":"Bare mode does not run project hooks, so the guard never executed in CI."}
+],
+"takeaway":"Do not use bare mode for runs that depend on hooks.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"7.2",
+"angle":"Headless runs on untrusted forks execute repository config",
+"difficulty":"medium",
+"stem":"A workflow runs claude -p to summarize pull requests, including ones from unknown forks, after checking out the contributor's branch. The job has an API key in its environment. A reviewer worries that files in the branch could run code. The summary needs no project hooks or MCP servers. What is the best change?",
+"options":[
+{"t":"Keep the command and add a system prompt that says to ignore repository configuration","ok":false,"why":"Hooks and MCP servers are started by the harness, not by the model, so a prompt cannot stop them."},
+{"t":"Run with bare mode so that the branch's hooks, MCP servers and memory are not loaded","ok":true,"why":"Without bare mode, a headless run executes project hooks and connects project MCP servers even in an untrusted folder."},
+{"t":"Rely on the workspace trust dialog, which blocks project configuration in new folders","ok":false,"why":"A headless run shows no trust dialog, and project hooks and servers still run."},
+{"t":"Set the permission mode to plan so that nothing in the branch is able to execute","ok":false,"why":"Permission modes govern Claude's tool calls. They do not govern hooks or server processes started from configuration."}
+],
+"takeaway":"Do not let a headless run load configuration from a branch you do not trust.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"7.2",
+"angle":"Print mode stops background work after a wait cap",
+"difficulty":"medium",
+"stem":"A nightly claude -p job starts a background subagent to audit a large monorepo. It exits with code 0, but the report lacks the audit. Stderr is shown. The audit is known to take about twenty minutes and the job may run that long. What should the team change?",
+"exhibit":{"title":"Job stderr","lang":"text","code":"Waiting for background work to finish: audit subagent\nBackground tasks still running: audit subagent"},
+"options":[
+{"t":"Raise the max-turns limit so that the main agent has more turns to wait for it","ok":false,"why":"The run ended because of a time cap on background work, not because turns ran out."},
+{"t":"Fail the job whenever stderr is not empty, so the missing audit gets noticed","ok":false,"why":"This exposes the problem but the audit is still cut off every night."},
+{"t":"Raise the print-mode background wait ceiling to cover the length of the audit","ok":true,"why":"Headless runs stop background work after a default ten minutes; the ceiling variable extends that wait."},
+{"t":"Ask in the prompt for the subagent to finish quickly and skip less important folders","ok":false,"why":"This trades coverage for speed when the job is allowed to run the full twenty minutes."}
+],
+"takeaway":"Set the background wait ceiling to fit long subagent work in headless runs.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"7.2",
+"angle":"SDK hook failures allow the call unless set to block",
+"difficulty":"hard",
+"stem":"An SDK agent sends every database command through a PreToolUse callback that asks a policy service for a decision. During a service outage the callback raised an exception and the command ran. The team would rather stop work than run unchecked. What should they change?",
+"options":[
+{"t":"Catch the exception inside the callback and return an empty result so work continues","ok":false,"why":"An empty result means no opinion, which lets the call continue through the normal flow, unchecked."},
+{"t":"Move the policy check into canUseTool, which is consulted for any call still unresolved","ok":false,"why":"canUseTool is skipped for calls that a mode or allow rule approves, so some commands could bypass the check."},
+{"t":"Add a PostToolUse callback that reverses the command when the policy service is down","ok":false,"why":"The command has already run, and many database changes cannot be reliably reversed."},
+{"t":"Set the hook matcher to block on failure so that a crashed check denies the call","ok":true,"why":"By default a failing callback lets the action proceed; the on-failure block option makes the guard fail closed."}
+],
+"takeaway":"Configure safety hooks to fail closed, because hook errors otherwise let calls through.",
+"source":"https://code.claude.com/docs/en/agent-sdk/hooks"
+},
+{
+"objective":"7.2",
+"angle":"Explicit settingSources must include project rules",
+"difficulty":"medium",
+"stem":"A team's repository has deny rules in .claude/settings.json that block its production scripts in Claude Code. Its new SDK service, pointed at the same repository, ran one of those scripts. The options are shown. What is the most likely cause?",
+"exhibit":{"title":"Service options","lang":"typescript","code":"const options = {\n  cwd: repoPath,\n  settingSources: [\"user\"],\n  permissionMode: \"acceptEdits\",\n  allowedTools: [\"Bash\"]\n};"},
+"options":[
+{"t":"The setting sources omit the project, so the repository's deny rules never load","ok":true,"why":"When settingSources is set explicitly, project must be listed for the project settings file to apply."},
+{"t":"The allowed list naming Bash overrides deny rules from the project settings file","ok":false,"why":"Deny rules are evaluated before allow rules and win over them, so an allow entry could not override a loaded rule."},
+{"t":"acceptEdits mode approves shell commands ahead of the deny rules being checked","ok":false,"why":"Deny rules are checked before the permission mode, and they hold in every mode."},
+{"t":"SDK applications do not read permission rules from any settings files on disk","ok":false,"why":"The SDK does read them for the sources it is told to load, which is exactly what this option controls."}
+],
+"takeaway":"If you set settingSources, include project or its rules silently drop out.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"
+},
+{
+"objective":"7.2",
+"angle":"Capping subagent depth and total spend",
+"difficulty":"medium",
+"stem":"An SDK research agent delegates to subagents, which have begun spawning their own subagents. One query last week created dozens of agents. The team still wants the main agent to delegate in parallel, but no nesting and a firm ceiling on cost per query. Which TWO settings meet this? (Select TWO.)",
+"options":[
+{"t":"Set the maximum subagent spawn depth to one, so subagents cannot spawn more","ok":true,"why":"A depth of one keeps delegation from the main agent while stopping subagents from creating their own."},
+{"t":"Set a maximum budget in US dollars on the query, which counts subagent requests","ok":true,"why":"The budget covers the whole query including subagents, refuses new spawns at the cap and stops background ones."},
+{"t":"Remove the Agent tool from the main agent so that no delegation can take place","ok":false,"why":"This ends the parallel delegation from the main agent that the team wants to keep."},
+{"t":"Set the concurrent subagent limit to one, so agents run strictly in sequence","ok":false,"why":"It removes parallel work and still allows nested spawning over time, without any cost ceiling."},
+{"t":"Tell the subagents in their prompts to avoid delegating and to watch their costs","ok":false,"why":"Prompts may reduce nesting but enforce neither a depth limit nor a spend ceiling."}
+],
+"takeaway":"Bound agent trees with the depth limit and the query budget.",
+"source":"https://code.claude.com/docs/en/agent-sdk/subagents"
+},
+{
+"objective":"7.2",
+"angle":"Ask rules become denials in dontAsk runs",
+"difficulty":"medium",
+"stem":"A project's settings put an ask rule on the deploy command and an allow rule on all other make targets. Developers are prompted before deploys, as intended. A new CI job runs the same repository in dontAsk mode, with no hooks or mods, and its script calls make deploy. What happens?",
+"options":[
+{"t":"The deploy runs, because the broader allow rule for make targets covers it","ok":false,"why":"Ask rules are evaluated ahead of allow rules, so the narrower prompt requirement still applies."},
+{"t":"The job pauses and waits until someone approves the deploy from a terminal","ok":false,"why":"This mode never prompts. There is no waiting state for a person to answer."},
+{"t":"The deploy runs, because ask rules apply to interactive sessions and not to CI","ok":false,"why":"Ask rules apply in headless runs too. The mode decides what happens when a prompt would be needed."},
+{"t":"The deploy call is denied, because this mode turns any needed prompt into a refusal","ok":true,"why":"In dontAsk mode a call matching an ask rule is refused instead of prompting."}
+],
+"takeaway":"In dontAsk mode, anything that would prompt is denied, including ask rule matches.",
+"source":"https://code.claude.com/docs/en/permission-modes"
+},
+{
+"objective":"7.2",
+"angle":"What acceptEdits does and does not auto-approve",
+"difficulty":"easy",
+"stem":"A developer switches Claude Code to acceptEdits mode, with no extra allow rules, to iterate on a component they are reviewing. Claude edits three files and creates a folder without asking. It then tries to run npm install. What should the developer expect?",
+"options":[
+{"t":"The install runs without asking, since the mode accepts every action in the project","ok":false,"why":"The mode covers file edits and common filesystem commands, not arbitrary commands such as package installs."},
+{"t":"A permission prompt, since this mode does not cover package installation","ok":true,"why":"Edits and simple filesystem commands are approved automatically, while other shell commands still need approval."},
+{"t":"An outright refusal, since the mode blocks every shell command that it sees","ok":false,"why":"The mode does not block commands. It leaves them to the normal permission flow, which prompts here."},
+{"t":"A classifier review that runs the install if it looks safe for the project","ok":false,"why":"Classifier review belongs to auto mode. This mode asks the person for commands it does not cover."}
+],
+"takeaway":"acceptEdits covers edits and basic filesystem commands, not general shell work.",
+"source":"https://code.claude.com/docs/en/permission-modes"
+},
+{
+"objective":"7.2",
+"angle":"Stated boundaries can be lost after compaction",
+"difficulty":"medium",
+"stem":"Early in a very long auto mode session an engineer typed: do not push anything until I have reviewed it. Hours and several compactions later, Claude pushed a branch. The push was otherwise allowed by default rules. What should the engineer do to make such a boundary hold next time?",
+"options":[
+{"t":"Repeat the instruction in capital letters at the very beginning of the session","ok":false,"why":"Emphasis does not keep the message in context once compaction summarizes or removes it."},
+{"t":"Add a deny rule for push commands for as long as the restriction applies","ok":true,"why":"Stated boundaries are reread from the transcript and can drop out on compaction, while a deny rule does not."},
+{"t":"Ask Claude to confirm that it understands the boundary and will remember it","ok":false,"why":"A confirmation is also just a transcript message and can be compacted away."},
+{"t":"Lower the effort level so that the session grows slowly and compacts less often","ok":false,"why":"This may delay compaction but does not remove the risk, and it can weaken the work."}
+],
+"takeaway":"Turn a boundary that must hold into a deny rule, not a chat message.",
+"source":"https://code.claude.com/docs/en/permission-modes"
+},
+{
+"objective":"7.2",
+"angle":"Teaching auto mode about trusted internal infrastructure",
+"difficulty":"medium",
+"stem":"Developers using auto mode find that uploading build artifacts to the company's own internal storage bucket is blocked repeatedly as sending data externally. After three blocks the session falls back to prompting. The bucket is approved for this use. What should the administrator do?",
+"options":[
+{"t":"Tell developers to switch to bypassPermissions for any session that uploads builds","ok":false,"why":"This removes all screening to fix one missing fact, which is far broader than the problem."},
+{"t":"Raise the number of blocks allowed before auto mode falls back to prompting","ok":false,"why":"The thresholds cannot be changed, and the uploads would still be blocked."},
+{"t":"Configure the company bucket as trusted infrastructure in the auto mode settings","ok":true,"why":"Repeated false blocks usually mean the classifier lacks context, which trusted infrastructure settings supply."},
+{"t":"Add an allow rule for every Bash command so that uploads skip the classifier","ok":false,"why":"Blanket shell rules are dropped in auto mode, and allowing everything would defeat the screening."}
+],
+"takeaway":"Fix classifier false positives by telling it what infrastructure is trusted.",
+"source":"https://code.claude.com/docs/en/permission-modes"
+},
+{
+"objective":"7.2",
+"angle":"Writing a narrow allow rule for CI commands",
+"difficulty":"easy",
+"stem":"A headless job in dontAsk mode needs to run the test script, with varying test file arguments. The repository's package.json also defines scripts that publish packages and rotate keys. Which allow rule gives the job what it needs and no more?",
+"options":[
+{"t":"Bash(npm *), which covers the test script and any arguments it is given","ok":false,"why":"It also covers publishing and every other npm command, well beyond the job's need."},
+{"t":"Bash(npm run *), which limits approval to scripts the repository defines","ok":false,"why":"The repository's scripts include publishing and key rotation, so this approves them too."},
+{"t":"Bash, which avoids denials when the test arguments change between runs","ok":false,"why":"A bare tool rule approves any shell command at all, which removes the restriction."},
+{"t":"Bash(npm test *), which covers the test command together with whatever arguments follow","ok":true,"why":"The rule matches the test invocation with varying arguments while leaving publish and rotation scripts unapproved."}
+],
+"takeaway":"Scope allow rules to the specific command, with a wildcard only for its arguments.",
+"source":"https://code.claude.com/docs/en/permissions"
+},
+{
+"objective":"7.2",
+"angle":"canUseTool for in-app human approval of actions",
+"difficulty":"medium",
+"stem":"A support team is building a web app on the Agent SDK. Lookups should run silently. Before the agent sends any refund through a custom tool, the app must show the request to the logged-in supervisor and wait for yes or no. Which TWO choices achieve this? (Select TWO.)",
+"options":[
+{"t":"List the lookup tools in the allowed tools so they run without any approval","ok":true,"why":"Allow entries approve lookups at once, so they never interrupt the supervisor."},
+{"t":"Handle the refund tool in a canUseTool callback that awaits the supervisor","ok":true,"why":"An unlisted call that needs approval reaches the callback, which can wait for the person's decision."},
+{"t":"List the refund tool in the allowed tools and ask the model to confirm first","ok":false,"why":"An allow entry skips the callback, and a model's question is not an enforced gate."},
+{"t":"Run the app in dontAsk mode so that the refund tool waits for a supervisor","ok":false,"why":"That mode denies instead of asking, and it does not call the approval callback."},
+{"t":"Run the app in bypassPermissions and have the callback review the refunds","ok":false,"why":"In that mode calls are approved before the callback is consulted, so refunds would go through unreviewed."}
+],
+"takeaway":"Pre-approve safe tools and route the risky one to canUseTool.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"
+}
+]

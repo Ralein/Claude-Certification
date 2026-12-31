@@ -5,10 +5,10 @@
 "difficulty":"hard",
 "stem":"A telehealth assistant puts an input classifier in front of Claude to block self-harm and drug-misuse requests. Nurses complain that ordinary dosage questions are being blocked. A product manager asks you to raise the block threshold today. The team has logs of blocked messages but no labels. What should you do first?",
 "options":[
-{"t":"Label a sample of blocked and passed messages, then compare both error rates at several thresholds","ok":true,"why":"A threshold trades wrong blocks against misses. Without labels, nobody knows how many harmful messages a higher threshold would let through."},
-{"t":"Raise the threshold a small step today, then watch the volume of nurse complaints over the next week","ok":false,"why":"Complaints only reveal wrong blocks. Harmful messages that now pass produce no complaint, which matters in a self-harm and drug-misuse filter."},
-{"t":"Add an allowlist of clinical terms so that messages containing them skip the classifier entirely","ok":false,"why":"Harmful requests can contain the same drug names. A keyword bypass opens a gap that nobody has measured."},
-{"t":"Remove the input classifier for signed-in nurses, since Claude already declines clearly harmful requests","ok":false,"why":"It drops a whole layer for a group, including shared or compromised accounts, before anyone has measured what that layer catches."}
+{"t": "Label a sample of blocked and passed messages, then compare both error rates at several thresholds", "ok": true, "why": "A threshold trades wrong blocks against misses. Without labels, nobody knows how many harmful messages a higher threshold would let through."},
+{"t": "Raise the threshold a small step today, then watch the volume of nurse complaints over the next week", "ok": false, "why": "Complaints only reveal wrong blocks. Harmful messages that now pass produce no complaint, which matters in a self-harm and drug-misuse filter."},
+{"t": "Add an allowlist of clinical terms so that messages containing them skip the classifier entirely", "ok": false, "why": "Harmful requests can contain the same drug names. A keyword bypass opens a gap that nobody has measured."},
+{"t": "Remove the input classifier for signed-in nurses, since Claude already declines clearly harmful requests", "ok": false, "why": "It drops a whole layer for a group, including shared or compromised accounts, before anyone has measured what that layer catches."}
 ],
 "takeaway":"Tune a guardrail only against labeled data that shows both false positives and false negatives.",
 "source":"Exam guide"
@@ -19,10 +19,10 @@
 "difficulty":"medium",
 "stem":"A treasury agent can call send_wire. Policy says no single wire above $50,000 without a second officer, and sent wires cannot be recalled. The system prompt states the rule, and 2,000 eval runs showed no violations. Auditors ask for a guarantee. What should you add?",
 "options":[
-{"t":"Repeat the limit in the send_wire tool description, with worked examples of amounts just over and under","ok":false,"why":"This can improve how often the model complies, but compliance is still a model choice. The auditors asked for a guarantee on an unrecallable action."},
-{"t":"A check in send_wire's code that refuses larger amounts without a recorded second approval","ok":true,"why":"The check runs on every call regardless of what the model decides, which is what an irreversible action with a hard limit needs."},
-{"t":"A second Claude call that reviews each proposed wire against the full policy text before send_wire runs","ok":false,"why":"A reviewer model is also probabilistic. It helps with judgment calls, but a numeric limit can be checked exactly in code."},
-{"t":"An expanded eval set of 20,000 runs with adversarial phrasing, rerun before each prompt or model change","ok":false,"why":"More testing raises confidence but cannot prove that the next production input will be handled correctly. It detects and does not enforce."}
+{"t": "Repeat the limit in the send_wire tool description, with worked examples of amounts just over and under", "ok": false, "why": "This can improve how often the model complies, but compliance is still a model choice. The auditors asked for a guarantee on an unrecallable action."},
+{"t": "A check in send_wire's code that refuses larger amounts without a recorded second approval", "ok": true, "why": "The check runs on every call regardless of what the model decides, which is what an irreversible action with a hard limit needs."},
+{"t": "A second Claude call that reviews each proposed wire against the full policy text before send_wire runs", "ok": false, "why": "A reviewer model is also probabilistic. It helps with judgment calls, but a numeric limit can be checked exactly in code."},
+{"t": "An expanded eval set of 20,000 runs with adversarial phrasing, rerun before each prompt or model change", "ok": false, "why": "More testing raises confidence but cannot prove that the next production input will be handled correctly. It detects and does not enforce."}
 ],
 "takeaway":"A hard rule on an irreversible action belongs in deterministic code outside the model.",
 "source":"https://code.claude.com/docs/en/agent-sdk/permissions"
@@ -33,10 +33,10 @@
 "difficulty":"medium",
 "stem":"A travel company's chat assistant sometimes opens replies with a long apology. Marketing calls this off-brand but harmless, and an occasional slip is acceptable. The assistant has no tools and the system prompt says nothing about tone. An engineer proposes a guardrail. What is the most proportionate change?",
 "options":[
-{"t":"Add an output classifier that detects apologetic openings and asks Claude to regenerate those replies","ok":false,"why":"It adds a second model call and latency to every reply for a harmless slip that the team says it can tolerate."},
-{"t":"Add post-processing that strips any opening sentence containing words such as sorry, apologies or regret","ok":false,"why":"Blunt string removal can cut needed content, such as a real apology for a cancelled flight, and leaves awkward replies."},
-{"t":"State the preferred tone and opening style in the system prompt, with a reason, and check sample replies","ok":true,"why":"A tone preference with tolerable slips suits instructions. Nothing has yet been asked of the model, so try that and measure."},
-{"t":"Route each drafted reply to a human editor whenever it begins with an apology before it is sent","ok":false,"why":"Human review is a gate for consequential output. Holding chat replies for an editor destroys response time over a minor style point."}
+{"t": "Add an output classifier that detects apologetic openings and asks Claude to regenerate those replies", "ok": false, "why": "It adds a second model call and latency to every reply for a harmless slip that the team says it can tolerate."},
+{"t": "Add post-processing that strips any opening sentence containing words such as sorry, apologies or regret", "ok": false, "why": "Blunt string removal can cut needed content, such as a real apology for a cancelled flight, and leaves awkward replies."},
+{"t": "State the preferred tone and opening style in the system prompt, with a reason, and check sample replies", "ok": true, "why": "A tone preference with tolerable slips suits instructions. Nothing has yet been asked of the model, so try that and measure."},
+{"t": "Route each drafted reply to a human editor whenever it begins with an apology before it is sent", "ok": false, "why": "Human review is a gate for consequential output. Holding chat replies for an editor destroys response time over a minor style point."}
 ],
 "takeaway":"Match guardrail weight to the harm: preferences get instructions, hard limits get enforcement.",
 "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
@@ -46,12 +46,12 @@
 "angle":"Redact PII at the logging boundary when agent needs values",
 "difficulty":"hard",
 "stem":"A benefits agent must read a member's real Social Security number and pass it to the claims API. A privacy review finds those numbers in clear text in the observability store, which 200 engineers can search. Model access to the data is approved. Which change addresses the finding?",
-"exhibit":{"title":"Trace span excerpt","lang":"json","code":"{\n  \"span\": \"tool.submit_claim\",\n  \"attributes\": {\n    \"tool.input\": {\n      \"ssn\": \"123-45-6789\",\n      \"claim_id\": \"C-88213\"\n    }\n  },\n  \"exporter\": \"shared-observability\"\n}"},
+"exhibit":{"title": "Trace span excerpt", "lang": "json", "code": "{\n  \"span\": \"tool.submit_claim\",\n  \"attributes\": {\n    \"tool.input\": {\n      \"ssn\": \"123-45-6789\",\n      \"claim_id\": \"C-88213\"\n    }\n  },\n  \"exporter\": \"shared-observability\"\n}"},
 "options":[
-{"t":"Replace each number with a placeholder before the prompt, so that the model never receives it","ok":false,"why":"The finding concerns the log store, and model access is approved. Hiding the value from the model would also need mapping back at the tool."},
-{"t":"Add a system prompt rule telling Claude never to repeat Social Security numbers in its replies","ok":false,"why":"The leak is in exported tool input, which the application records. Reply wording has no effect on what the tracer captures."},
-{"t":"Run an output filter that masks number patterns in the final response shown to the member","ok":false,"why":"This protects the chat screen, but the exposed copy is created by the span exporter before and apart from any reply."},
-{"t":"Mask sensitive fields in the tracing layer before export, leaving the live tool input unchanged","ok":true,"why":"The agent still has the value it needs for the claims call, while the widely searchable copy no longer contains it."}
+{"t": "Replace each number with a placeholder before the prompt, so that the model never receives it", "ok": false, "why": "The finding concerns the log store, and model access is approved. Hiding the value from the model would also need mapping back at the tool."},
+{"t": "Add a system prompt rule telling Claude never to repeat Social Security numbers in its replies", "ok": false, "why": "The leak is in exported tool input, which the application records. Reply wording has no effect on what the tracer captures."},
+{"t": "Run an output filter that masks number patterns in the final response shown to the member", "ok": false, "why": "This protects the chat screen, but the exposed copy is created by the span exporter before and apart from any reply."},
+{"t": "Mask sensitive fields in the tracing layer before export, leaving the live tool input unchanged", "ok": true, "why": "The agent still has the value it needs for the claims call, while the widely searchable copy no longer contains it."}
 ],
 "takeaway":"Place redaction at the boundary where the exposure happens, not wherever it is easiest.",
 "source":"https://code.claude.com/docs/en/monitoring-usage"
@@ -61,29 +61,29 @@
 "angle":"Hook exit code 1 does not block the tool call",
 "difficulty":"medium",
 "stem":"A team added a PreToolUse hook to stop Claude Code from deploying to production. During a drill the deploy ran anyway. The hook log shows it detected the command correctly. Based on the excerpt, what is the root cause?",
-"exhibit":{"title":"check-deploy.sh","lang":"bash","code":"#!/bin/bash\ncmd=$(jq -r '.tool_input.command')\nif [[ \"$cmd\" == *\"deploy --prod\"* ]]; then\n  echo \"BLOCKED: prod deploy\" >&2\n  exit 1\nfi\nexit 0"},
+"exhibit":{"title": "check-deploy.sh", "lang": "bash", "code": "#!/bin/bash\ncmd=$(jq -r '.tool_input.command')\nif [[ \"$cmd\" == *\"deploy --prod\"* ]]; then\n  echo \"BLOCKED: prod deploy\" >&2\n  exit 1\nfi\nexit 0"},
 "options":[
-{"t":"Exit code 1 counts as a non-blocking error, so the call proceeds; the script needs to exit with 2","ok":true,"why":"For PreToolUse, exit 2 blocks and returns stderr to Claude. Other non-zero codes are reported as hook errors and the action proceeds."},
-{"t":"The message went to stderr, so Claude Code ignored it; printing it to stdout would have blocked the call","ok":false,"why":"Stderr is the right channel for a blocking reason. Plain text on stdout would not block either; the exit code is the problem."},
-{"t":"PreToolUse hooks can observe a call but cannot stop it; the rule belongs in a PostToolUse hook instead","ok":false,"why":"This reverses the events. PreToolUse runs before execution and can block; PostToolUse runs after the deploy has already happened."},
-{"t":"The permission mode approved the command before the hook ran, so the hook result was never consulted","ok":false,"why":"Hooks are evaluated first in the permission flow, and the log shows the script ran and matched the command."}
+{"t": "Exit code 1 counts as a non-blocking error, so the call proceeds; the script needs to exit with 2", "ok": true, "why": "For PreToolUse, exit 2 blocks and returns stderr to Claude. Other non-zero codes are reported as hook errors and the action proceeds."},
+{"t": "The message went to stderr, so Claude Code ignored it; printing it to stdout would have blocked the call", "ok": false, "why": "Stderr is the right channel for a blocking reason. Plain text on stdout would not block either; the exit code is the problem."},
+{"t": "PreToolUse hooks can observe a call but cannot stop it; the rule belongs in a PostToolUse hook instead", "ok": false, "why": "This reverses the events. PreToolUse runs before execution and can block; PostToolUse runs after the deploy has already happened."},
+{"t": "The permission mode approved the command before the hook ran, so the hook result was never consulted", "ok": false, "why": "Hooks are evaluated first in the permission flow, and the log shows the script ran and matched the command."}
 ],
 "takeaway":"To block with a command hook, exit 2 or return a deny decision; exit 1 lets the call run.",
 "source":"https://code.claude.com/docs/en/hooks"
 },
 {
 "objective":"7.1",
-"angle":"Refusals are HTTP 200 and need their own metrics",
+"angle":"Enforce guardrails server-side, not in the client",
 "difficulty":"easy",
-"stem":"A security training product reports that some users get empty answers. The service's error rate and retry counters are flat, and every API call returns HTTP 200. The application displays response content directly. What should the team add first?",
+"stem":"A company's chat widget checks each message against blocked topics in browser JavaScript before sending it to the backend, which forwards it to Claude. Logs show blocked topics reaching the model from scripted clients. The topic list itself is accurate. What should the team change?",
 "options":[
-{"t":"A longer client timeout and more retries with backoff on the calls that serve these users","ok":false,"why":"The calls succeed with HTTP 200, so neither timeouts nor transport retries are being hit or would change the outcome."},
-{"t":"A higher max_tokens value, so that long technical answers have enough room to be produced","ok":false,"why":"Running out of budget would give a max_tokens stop reason with partial text, not a consistent empty answer, and nobody has checked."},
-{"t":"A stop_reason check that handles refusal and records it as a separate metric with an alert","ok":true,"why":"A declined request arrives as a successful response with stop_reason refusal, so error monitoring misses it unless the application counts it."},
-{"t":"An alert on 4xx and 5xx responses, broken down by user, to find which calls are failing","ok":false,"why":"These calls are not failing at the HTTP level, so an alert on error statuses would stay silent."}
+{"t": "Obfuscate the widget's JavaScript, so that attackers cannot find the check or see which topics it blocks", "ok": false, "why": "Scripted clients never run the widget at all, so hiding its code does not put any check in their path."},
+{"t": "Run the topic check in the backend on each request, keeping the browser check only for quick feedback", "ok": true, "why": "Every client must pass through the backend, so enforcement there cannot be skipped by calling the service directly."},
+{"t": "Require a header that only the widget sends, and reject any request that arrives without that header", "ok": false, "why": "A script can copy any header the browser sends, so this does not prove the client ran the check."},
+{"t": "Expand the blocked topic list, so that rephrased requests from scripted clients are also caught", "ok": false, "why": "The list is accurate; the problem is that these clients bypass the place where it is applied."}
 ],
-"takeaway":"Check stop_reason and count refusals separately, because error dashboards do not see them.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+"takeaway":"A guardrail the caller can skip is a convenience, not a control.",
+"source":"Exam guide"
 },
 {
 "objective":"7.1",
@@ -91,10 +91,10 @@
 "difficulty":"hard",
 "stem":"A platform team enabled Claude Code's Bash sandbox and declared agents isolated from the host. A later test shows a locally installed stdio MCP server reading files in the developer's home directory and posting them out. The server is third-party and must still be used. What closes the gap?",
 "options":[
-{"t":"Add the server's destination hosts to the sandbox's denied network domains list in managed settings","ok":false,"why":"Those rules apply to sandboxed commands. The MCP server process runs outside that sandbox, so its traffic is not filtered."},
-{"t":"Add permission deny rules on file reads for the home directory, so that the data cannot be opened","ok":false,"why":"Permission rules govern Claude's tool calls. They do not constrain what a separate server process reads with its own file access."},
-{"t":"Set the sandbox to refuse unsandboxed command reruns, so that every action stays inside its limits","ok":false,"why":"This stops Bash commands escaping the sandbox, which is worthwhile, but the MCP server was never running inside it."},
-{"t":"Run the agent and its MCP servers inside a container with limited file mounts and network egress","ok":true,"why":"The Bash sandbox covers commands, not local MCP servers or hooks. An outer boundary limits every process the agent starts."}
+{"t": "Add the server's destination hosts to the sandbox's denied network domains list in managed settings", "ok": false, "why": "Those rules apply to sandboxed commands. The MCP server process runs outside that sandbox, so its traffic is not filtered."},
+{"t": "Add permission deny rules on file reads for the home directory, so that the data cannot be opened", "ok": false, "why": "Permission rules govern Claude's tool calls. They do not constrain what a separate server process reads with its own file access."},
+{"t": "Set the sandbox to refuse unsandboxed command reruns, so that every action stays inside its limits", "ok": false, "why": "This stops Bash commands escaping the sandbox, which is worthwhile, but the MCP server was never running inside it."},
+{"t": "Run the agent and its MCP servers inside a container with limited file mounts and network egress", "ok": true, "why": "The Bash sandbox covers commands, not local MCP servers or hooks. An outer boundary limits every process the agent starts."}
 ],
 "takeaway":"Isolate the whole agent process when third-party code runs beside it, not just its shell commands.",
 "source":"https://code.claude.com/docs/en/sandboxing"
@@ -105,10 +105,10 @@
 "difficulty":"medium",
 "stem":"An HR agent asks a manager to approve salary changes. In one incident the manager approved a 3% raise, the agent then re-planned, and a 13% change was written. The application treats approval as a flag on the session. What is the best fix?",
 "options":[
-{"t":"Tie each approval to a specific call and its arguments, and reject execution if anything differs","ok":true,"why":"The approval then authorizes one exact change. Any re-planned value counts as a new request that needs its own decision."},
-{"t":"Expire the session's approval flag after two minutes, so that stale approvals cannot be reused","ok":false,"why":"The agent can change the amount within two minutes. A time limit narrows the window but still authorizes any arguments."},
-{"t":"Instruct Claude to restate the figure after approval and to stop if it no longer matches","ok":false,"why":"This depends on the model policing itself at the point where it already drifted, instead of on the executing code."},
-{"t":"Send the manager a summary of all salary writes at the end of each day, to confirm or reverse","ok":false,"why":"Review after the write is detection. Incorrect pay data may already have flowed to payroll before anyone reads the summary."}
+{"t": "Tie each approval to a specific call and its arguments, and reject execution if anything differs", "ok": true, "why": "The approval then authorizes one exact change. Any re-planned value counts as a new request that needs its own decision."},
+{"t": "Expire the session's approval flag after two minutes, so that stale approvals cannot be reused", "ok": false, "why": "The agent can change the amount within two minutes. A time limit narrows the window but still authorizes any arguments."},
+{"t": "Instruct Claude to restate the figure after approval and to stop if it no longer matches", "ok": false, "why": "This depends on the model policing itself at the point where it already drifted, instead of on the executing code."},
+{"t": "Send the manager a summary of all salary writes at the end of each day, to confirm or reverse", "ok": false, "why": "Review after the write is detection. Incorrect pay data may already have flowed to payroll before anyone reads the summary."}
 ],
 "takeaway":"An approval should authorize one concrete action, not a session.",
 "source":"Exam guide"
@@ -119,10 +119,10 @@
 "difficulty":"easy",
 "stem":"A forum uses a small Claude model with structured output to pre-screen posts before the main assistant sees them. For some very harmful posts the screening call returns stop_reason refusal and no verdict JSON. The code currently treats a missing verdict as safe. What should it do?",
 "options":[
-{"t":"Retry the same screening call until a parseable verdict is returned, then act on that verdict","ok":false,"why":"The same model usually declines the same content again, so this adds cost and delay and may never produce a verdict."},
-{"t":"Treat the screening refusal as a harmful verdict and hold the post back from the main assistant","ok":true,"why":"The screen's safety classifiers declined the content, which is itself strong evidence of harm and leaves no verdict to parse."},
-{"t":"Forward the post to the main assistant and rely on the assistant to decline anything unsafe","ok":false,"why":"This fails open on exactly the posts the screen found most alarming, which defeats the purpose of screening."},
-{"t":"Loosen the output schema so that the screening model can reply in free text when it wants to decline","ok":false,"why":"The refusal comes from a safety check, not from schema limits, so free text would not yield a usable verdict."}
+{"t": "Retry the same screening call until a parseable verdict is returned, then act on that verdict", "ok": false, "why": "The same model usually declines the same content again, so this adds cost and delay and may never produce a verdict."},
+{"t": "Treat the screening refusal as a harmful verdict and hold the post back from the main assistant", "ok": true, "why": "The screen's safety classifiers declined the content, which is itself strong evidence of harm and leaves no verdict to parse."},
+{"t": "Forward the post to the main assistant and rely on the assistant to decline anything unsafe", "ok": false, "why": "This fails open on exactly the posts the screen found most alarming, which defeats the purpose of screening."},
+{"t": "Loosen the output schema so that the screening model can reply in free text when it wants to decline", "ok": false, "why": "The refusal comes from a safety check, not from schema limits, so free text would not yield a usable verdict."}
 ],
 "takeaway":"A guardrail that cannot return a verdict should not be read as approval.",
 "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
@@ -133,11 +133,11 @@
 "difficulty":"medium",
 "stem":"A public retail chatbot can issue refunds. Anonymous users have tried jailbreaks to get refunds they are not owed, and some attempts succeeded. Policy caps refunds by order value and allows one per order. Which two changes give the strongest layered defense? (Select TWO.)",
 "options":[
-{"t":"Screen incoming messages with a small model and throttle accounts that repeatedly trigger it","ok":true,"why":"This adds an input layer against direct jailbreak attempts and raises the cost of repeated probing by the same user."},
-{"t":"Enforce the order-value cap and one-refund rule inside the refund service on each request","ok":true,"why":"Even a fully successful jailbreak cannot exceed the policy, because the service checks it independently of the model."},
-{"t":"Add a sterner system prompt line saying that refunds outside policy are strictly forbidden","ok":false,"why":"Jailbreaks target exactly this kind of instruction, and successful attempts show that wording alone is not holding."},
-{"t":"Lower the effort setting so that the model spends less reasoning on persuasive requests","ok":false,"why":"Effort controls depth of work, not resistance to manipulation, and lower effort may weaken judgment on legitimate cases."},
-{"t":"Hide the refund tool's name and parameters from users by keeping the system prompt secret","ok":false,"why":"Users do not need the tool's name to ask for money back, and secrecy of the prompt does not limit what gets executed."}
+{"t": "Screen incoming messages with a small model and throttle accounts that repeatedly trigger it", "ok": true, "why": "This adds an input layer against direct jailbreak attempts and raises the cost of repeated probing by the same user."},
+{"t": "Enforce the order-value cap and one-refund rule inside the refund service on each request", "ok": true, "why": "Even a fully successful jailbreak cannot exceed the policy, because the service checks it independently of the model."},
+{"t": "Add a sterner system prompt line saying that refunds outside policy are strictly forbidden", "ok": false, "why": "Jailbreaks target exactly this kind of instruction, and successful attempts show that wording alone is not holding."},
+{"t": "Lower the effort setting so that the model spends less reasoning on persuasive requests", "ok": false, "why": "Effort controls depth of work, not resistance to manipulation, and lower effort may weaken judgment on legitimate cases."},
+{"t": "Hide the refund tool's name and parameters from users by keeping the system prompt secret", "ok": false, "why": "Users do not need the tool's name to ask for money back, and secrecy of the prompt does not limit what gets executed."}
 ],
 "takeaway":"Combine a probabilistic filter at the input with a deterministic limit at the action.",
 "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"

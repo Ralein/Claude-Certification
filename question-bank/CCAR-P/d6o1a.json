@@ -1,0 +1,113 @@
+[
+{"objective":"6.1","angle":"Identical-output promise replaced with measurable consistency criteria","difficulty":"easy",
+"stem":"A draft SLA for a Claude-based policy assistant states: \"The same question will always produce word-for-word the same answer.\" The client's actual worry, in discovery notes, is that two agents might tell customers different refund terms. What should the architect propose?",
+"options":[
+{"t":"Commit to identical wording by fixing the sampling settings and pinning the model","ok":false,"why":"Neither setting guarantees identical outputs from a model, so this keeps a promise the architecture cannot keep."},
+{"t":"Commit to consistent refund terms, measured on a test set with a set pass rate","ok":true,"why":"The real need is consistent facts. That can be tested and reported, while wording may vary without harm."},
+{"t":"Commit to identical answers by caching each response and replaying it","ok":false,"why":"Replay works for exact repeats only. Customers phrase questions many ways, and new phrasings still generate fresh text."},
+{"t":"Remove any consistency clause, since generated text cannot be predicted","ok":false,"why":"The client has a legitimate, testable need. Dropping it leaves the refund-terms risk unaddressed and unmeasured."}
+],
+"takeaway":"Turn determinism promises into measurable consistency of what actually matters.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"},
+
+{"objective":"6.1","angle":"Hundred percent extraction accuracy clause needs target plus review","difficulty":"medium",
+"stem":"A logistics client's requirement reads: \"The system shall extract customs codes from shipping documents with 100% accuracy.\" A wrong code causes fines. The pilot results on 1,000 documents are shown. What is the best resolution?",
+"exhibit":{"title":"Pilot results","lang":"text","code":"document_type   share   code_accuracy\ntyped           80%     99.1%\nhandwritten     20%     88.6%\nall             100%    97.0%"},
+"options":[
+{"t":"Accept the clause and require Claude to double-check every code before output","ok":false,"why":"A self-check can catch some errors, but it cannot support a 100% contractual promise, especially on handwriting."},
+{"t":"Accept the clause after moving extraction to the highest-capability model tier","ok":false,"why":"A stronger tier may raise the measured figure. No model justifies guaranteeing zero errors on handwritten input."},
+{"t":"State a measured target and route low-evidence or high-fine codes to people","ok":true,"why":"It replaces an impossible guarantee with a tested figure and adds a control where errors are costly."},
+{"t":"Restate the clause as 97% accuracy and let the fines fall on the client","ok":false,"why":"A bare pilot number ignores the fine risk and offers no control for the errors it admits will happen."}
+],
+"takeaway":"Replace absolute accuracy with a measured target and a control for the remainder.",
+"source":"Exam guide"},
+
+{"objective":"6.1","angle":"Trace shows sequential tool loop cannot meet latency SLA","difficulty":"medium",
+"stem":"A draft SLA promises answers within 3 seconds at the 95th percentile for an order-status assistant. A typical prototype trace is shown. The three lookups need only the order ID, which is in the user's message. Which response resolves the conflict while keeping the same answer content?",
+"exhibit":{"title":"Typical request trace","lang":"text","code":"0.0s  model turn 1  -> call get_order      (0.9s)\n0.9s  tool get_order                        (0.6s)\n1.5s  model turn 2  -> call get_shipment   (0.9s)\n2.4s  tool get_shipment                     (0.7s)\n3.1s  model turn 3  -> call get_payment    (0.9s)\n4.0s  tool get_payment                      (0.5s)\n4.5s  model turn 4  -> final answer         (1.2s)\n5.7s  done"},
+"options":[
+{"t":"Fetch all three records in code at once, then answer in one model call","ok":true,"why":"The lookups depend only on the order ID, so code can run them together and drop three model turns, leaving about 2 seconds."},
+{"t":"Raise the SLA to 6 seconds at the 95th percentile and keep the design","ok":false,"why":"This may be needed if no design fits, but here independent lookups make the target reachable. A 95th percentile would also exceed this typical case."},
+{"t":"Cache the system prompt and tool definitions to shorten each model turn","ok":false,"why":"Caching trims some input processing. With four model turns and 1.8 seconds of serial tools, it is unlikely to close 2.7 seconds."},
+{"t":"Split the three lookups across three subagents that each return a summary","ok":false,"why":"Subagents add model calls and handoffs of their own, which increases latency for lookups that need no reasoning."}
+],
+"takeaway":"When calls are independent and known in advance, orchestrate them in code.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"},
+
+{"objective":"6.1","angle":"Batch processing cannot back a guaranteed one-hour turnaround","difficulty":"medium",
+"stem":"A proposal uses the Message Batches API to summarize claim files at half price. The draft SLA guarantees each summary within one hour of upload, with penalties. In the pilot, every batch finished in under 40 minutes. What should the architect tell the client?",
+"options":[
+{"t":"Keep batches, since pilot timing sits well inside the one-hour guarantee","ok":false,"why":"A pilot shows typical behavior, not a guarantee. Batches carry no latency SLA and may run until they expire."},
+{"t":"Keep batches but submit smaller ones so that each one completes sooner","ok":false,"why":"Smaller batches may often finish quickly, yet no batch size comes with a completion-time commitment."},
+{"t":"Keep batches and resubmit any batch that is unfinished at 45 minutes","ok":false,"why":"A resubmitted batch has no guarantee either, and 15 minutes is no assurance it will finish."},
+{"t":"Use synchronous calls for penalized summaries, or drop the hard guarantee","ok":true,"why":"Most batches finish within an hour, but processing can take up to 24 hours, so a penalized one-hour promise cannot rest on it."}
+],
+"takeaway":"Never back a hard deadline with a service that promises none.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.1","angle":"No-hallucination promise reframed around verifiable citations","difficulty":"hard",
+"stem":"Discovery notes for a legal research tool record the partner saying, \"It must never cite a case that does not exist. Summaries can be imperfect, since lawyers read the cases.\" The design lets Claude write citations from its own knowledge plus search. Which change best makes the stated requirement supportable?",
+"options":[
+{"t":"Add a prompt rule to cite only cases that Claude is confident are real","ok":false,"why":"Confidence instructions reduce invented citations but cannot support a \"never\". Nothing checks the output."},
+{"t":"Check every citation in code against the case database before display","ok":true,"why":"Existence is checkable deterministically. Unverified citations can be blocked, which supports the one absolute requirement the partner stated."},
+{"t":"Run a second model to judge whether each summary and citation is sound","ok":false,"why":"A model judge can miss a plausible fake. It suits summary quality, which the partner said may be imperfect."},
+{"t":"Require a lawyer to approve every answer before anyone else may see it","ok":false,"why":"Lawyers already read the cases. Full pre-approval adds heavy delay when a lookup can settle existence exactly."}
+],
+"takeaway":"Where a claim can be checked in code, enforce it there instead of promising model behavior.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"6.1","angle":"Zero retention promise conflicts with Batch and Files usage","difficulty":"hard",
+"stem":"A draft contract promises that customer documents are handled under zero data retention. The design uploads each document through the Files API and processes it overnight with the Message Batches API. The client states that retention is non-negotiable and that next-morning results are a preference. What should change?",
+"options":[
+{"t":"Delete each uploaded file and batch result as soon as the output is saved","ok":false,"why":"Prompt deletion shortens retention but does not make these features ZDR eligible, so the contract wording stays false."},
+{"t":"Keep the design and describe the batch storage period in the contract","ok":false,"why":"Disclosure is honest, but the client said zero retention is non-negotiable, so a stored-data design does not satisfy it."},
+{"t":"Send documents inline to the Messages API under a ZDR arrangement instead","ok":true,"why":"The Files and Batch APIs are not ZDR eligible. Inline requests under an arrangement meet the firm requirement, giving up batch pricing."},
+{"t":"Keep Files uploads for reuse and move only the processing off batches","ok":false,"why":"The Files API also stores documents and is not ZDR eligible, so removing batches alone leaves the breach."}
+],
+"takeaway":"Check each feature's retention eligibility before promising zero data retention.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/batch-processing"},
+
+{"objective":"6.1","angle":"EU-only inference promise unmet by first-party inference geo","difficulty":"medium",
+"stem":"A German client's requirement says model inference must run only inside the EU. The proposal calls the Claude API directly and states that \"the region will be pinned per request.\" No EU-capable surface has been evaluated. What is the correct action?",
+"options":[
+{"t":"Set inference_geo to \"global\" and rely on routing to prefer European sites","ok":false,"why":"Global permits inference in any available geography. It cannot evidence an EU-only requirement."},
+{"t":"Set the workspace geo to hold stored data and treat inference as covered","ok":false,"why":"Workspace geo concerns storage at rest and endpoint processing. It does not pin where model inference runs."},
+{"t":"Evaluate a cloud surface with EU inference, and hold the clause until then","ok":true,"why":"The Claude API's inference_geo offers global or US, not EU. Another surface must be verified before the commitment is made."},
+{"t":"Set inference_geo to \"us\" and add contract terms that cover the transfer","ok":false,"why":"The requirement is that inference runs in the EU. Contract terms do not move where the computation happens."}
+],
+"takeaway":"Verify the surface can pin the required geography before writing it into a contract.",
+"source":"https://platform.claude.com/docs/en/manage-claude/data-residency"},
+
+{"objective":"6.1","angle":"Monetary limit made enforceable outside the model","difficulty":"easy",
+"stem":"A requirement states: \"The agent can never issue a refund above $200 without a manager.\" The current design puts this sentence in the system prompt and gives the agent a general refund tool. Testers have not yet seen a violation. What change makes the commitment supportable?",
+"options":[
+{"t":"Enforce the limit in the refund tool and require manager approval above it","ok":true,"why":"A code check holds regardless of what the model decides, which is what a \"never\" commitment needs."},
+{"t":"Repeat the limit in the tool description and give two worked examples","ok":false,"why":"Better guidance lowers the violation rate, but the model can still send a larger amount and the tool would accept it."},
+{"t":"Run a thousand more adversarial tests and report that none exceeded it","ok":false,"why":"Testing raises confidence but cannot show that no future conversation will produce a violation."},
+{"t":"Review refund logs each day and reverse any payment that was over $200","ok":false,"why":"Detection after the fact allows the refund to happen, which the requirement rules out."}
+],
+"takeaway":"Absolute action limits belong in code, not in instructions.",
+"source":"https://code.claude.com/docs/en/agent-sdk/permissions"},
+
+{"objective":"6.1","angle":"Unlimited concurrency promise ignores account rate limits","difficulty":"medium",
+"stem":"A sales draft promises a retail client \"no throttling at any traffic level, including holiday peaks.\" The design calls the API from one organization with standard limits. Peak traffic is forecast at several times the pilot's, with unpredictable spikes. What should the architect do first?",
+"options":[
+{"t":"Add retries with backoff so that throttled requests succeed a little later","ok":false,"why":"Retries smooth brief bursts but delay requests, and cannot serve sustained demand above the limit."},
+{"t":"Replace the promise with a stated peak volume, checked against actual limits","ok":true,"why":"Limits on requests and tokens are finite. A quantified capacity, verified or raised in advance, is something that can be honored."},
+{"t":"Route overflow to the Batch API so that no incoming request is refused","ok":false,"why":"Batches have no latency guarantee, so shoppers waiting for answers would be effectively unserved."},
+{"t":"Cache the system prompt so that the account can never reach its limits","ok":false,"why":"Caching can raise effective input throughput, but requests and output tokens are still limited."}
+],
+"takeaway":"Commit to a stated, verified capacity, never to unlimited throughput.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+
+{"objective":"6.1","angle":"Ambiguous real-time requirement needs clarification before design change","difficulty":"hard",
+"stem":"Discovery notes say fraud alerts must be explained by Claude in \"real time\". Engineering estimates a full explanation takes about 8 seconds and proposes a smaller model tier to cut it. The notes do not say who reads the explanation or what waits on it. What should the architect do first?",
+"options":[
+{"t":"Adopt the smaller tier and compare explanation quality on past fraud alerts","ok":false,"why":"This trades quality for a speed target nobody has defined. Eight seconds may already be fine."},
+{"t":"Stream the explanation so that the first words appear within a second","ok":false,"why":"Streaming helps a person who is reading. It does nothing if a transaction hold waits for the complete result."},
+{"t":"Ask who or what waits on the explanation, and how long that wait can be","ok":true,"why":"\"Real time\" could mean milliseconds for blocking a payment or minutes for an analyst. The answer decides the design."},
+{"t":"Write \"within 10 seconds\" into the SLA so the current design is covered","ok":false,"why":"Picking a number to fit the build may miss the real need and only defers the disagreement."}
+],
+"takeaway":"Pin down what a vague timing word means before redesigning for it.",
+"source":"Exam guide"}
+]

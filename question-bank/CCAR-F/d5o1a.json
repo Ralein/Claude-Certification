@@ -1,0 +1,327 @@
+[
+ {
+  "objective": "5.1",
+  "scenario": 1,
+  "angle": "case facts block survives progressive summarization",
+  "difficulty": "easy",
+  "stem": "A support agent summarizes older turns to save context. After summarizing, a long chat that had agreed on \"a $84.50 refund by Friday the 14th\" now reads \"the customer and agent discussed a refund.\" The agent then asks the customer what amount they were expecting. What is the best fix?",
+  "options": [
+   {
+    "t": "Keep amounts, dates and order IDs in a facts block sent with every request",
+    "ok": true,
+    "why": "A structured block kept outside the summarized history carries exact values forward however often older turns are condensed."
+   },
+   {
+    "t": "Summarize less often, so that each summary covers a greater number of turns",
+    "ok": false,
+    "why": "This delays the loss but the values are still condensed when summarization runs, and large summaries can drop even more."
+   },
+   {
+    "t": "Tell the agent to apologize and ask the customer to confirm lost details",
+    "ok": false,
+    "why": "This handles the symptom politely but makes customers repeat facts the system had already been told."
+   },
+   {
+    "t": "Move to a model with a larger window and keep the same summarizing step",
+    "ok": false,
+    "why": "The loss comes from how turns are summarized. A bigger window does not restore values the summary removed."
+   }
+  ],
+  "takeaway": "Keep exact transactional facts outside the text that gets summarized.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 1,
+  "angle": "trim verbose lookup results before they accumulate",
+  "difficulty": "easy",
+  "stem": "Return chats often involve several orders, and after a few lookups the agent starts mixing up details between them. The exhibit shows part of one lookup_order result, which has about 60 fields in total. The backend team cannot change its API this quarter. What should you do?",
+  "exhibit": {
+   "title": "lookup_order result (excerpt)",
+   "lang": "json",
+   "code": "{\"order_id\": \"A-2291\", \"status\": \"delivered\",\n \"delivered_on\": \"2026-11-02\", \"total\": 84.50,\n \"wh_bin_code\": \"R7-114-C\", \"pick_wave\": 3,\n \"audit_created_by\": \"svc_etl\", \"audit_row_ver\": 17,\n \"carrier_manifest_ref\": \"MF-99812\", ... }"
+  },
+  "options": [
+   {
+    "t": "Tell the agent in its system prompt to ignore fields unrelated to returns",
+    "ok": false,
+    "why": "The unused fields still occupy context on every later request and still compete with the values that matter."
+   },
+   {
+    "t": "Trim each result to the return-relevant fields before adding it to history",
+    "ok": true,
+    "why": "The tool layer can filter without backend changes, so irrelevant data never accumulates and the needed values stand out."
+   },
+   {
+    "t": "Keep full results, and summarize the whole conversation after each lookup",
+    "ok": false,
+    "why": "Repeated summarizing is costly and risks blurring the exact order values that the agent already confuses."
+   },
+   {
+    "t": "Limit the agent to a single order lookup in each customer conversation",
+    "ok": false,
+    "why": "Customers with several orders could not be served, which solves clutter by removing needed capability."
+   }
+  ],
+  "takeaway": "Filter tool output at the source of the context, not after it piles up.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 2,
+  "angle": "compaction with instructions on what to preserve",
+  "difficulty": "medium",
+  "stem": "A developer is halfway through a long Claude Code refactor. After earlier automatic compactions, Claude forgot which three modules had already been migrated and which approach was rejected. The context is filling again and the work must continue in this session. Which TWO actions help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "Run /clear and describe the refactoring task again from the start",
+    "ok": false,
+    "why": "This empties everything, including the migration progress and rejected approach the developer wants to keep."
+   },
+   {
+    "t": "Have Claude record status and rejected approaches in a file in the repo",
+    "ok": true,
+    "why": "A file on disk keeps the exact record whatever later summaries drop, and Claude can read it again when needed."
+   },
+   {
+    "t": "Wait for automatic compaction and correct Claude if details are lost",
+    "ok": false,
+    "why": "This repeats what already failed and relies on the developer noticing each omission after it causes harm."
+   },
+   {
+    "t": "Run /compact with instructions to keep migration status and decisions",
+    "ok": true,
+    "why": "A focused compaction lets the developer state what the summary must retain, rather than leaving the choice to the automatic pass."
+   },
+   {
+    "t": "Paste the three migrated module files back in so Claude can see them",
+    "ok": false,
+    "why": "This fills context faster and shows file contents, not which approach was rejected or why."
+   }
+  ],
+  "takeaway": "Compact on your own terms and say what must survive.",
+  "source": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 2,
+  "angle": "persistent rules belong in project CLAUDE.md, not chat",
+  "difficulty": "hard",
+  "stem": "At the start of each session a developer types that public functions must keep backward-compatible signatures. The rule applies to every task in this repository and to all teammates. After compaction, Claude has twice broken it. What is the best fix?",
+  "options": [
+   {
+    "t": "Run /compact early each time, naming the rule in its instructions",
+    "ok": false,
+    "why": "This protects one session if remembered, but does nothing for new sessions or for teammates who never type it."
+   },
+   {
+    "t": "Repeat the rule in chat whenever the context has just been compacted",
+    "ok": false,
+    "why": "It depends on noticing each compaction and on every teammate doing the same by hand."
+   },
+   {
+    "t": "Add the rule to a path-scoped rules file that matches one source folder",
+    "ok": false,
+    "why": "Path-scoped rules load only for matching files and the rule applies across the repository."
+   },
+   {
+    "t": "Put the rule in the project-root CLAUDE.md and commit the file",
+    "ok": true,
+    "why": "The root CLAUDE.md is reloaded after compaction and shared through version control, covering every session and teammate."
+   }
+  ],
+  "takeaway": "Standing instructions belong in CLAUDE.md, not in conversation history.",
+  "source": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 3,
+  "angle": "counter position effects with summary first and headers",
+  "difficulty": "medium",
+  "stem": "The synthesis subagent receives the results of eight searches as one continuous block, about 60,000 tokens. Its reports reflect the first two and the last one well and often omit major findings from the middle. All eight are relevant. What change is most appropriate?",
+  "options": [
+   {
+    "t": "Put a key-findings summary first and give each result a clear header",
+    "ok": true,
+    "why": "Important points sit where they are read reliably, and headers make each middle section distinct and easy to locate."
+   },
+   {
+    "t": "Shuffle the order of the eight results before each synthesis request",
+    "ok": false,
+    "why": "This changes which findings get omitted between runs, but each run still loses some from the middle."
+   },
+   {
+    "t": "Drop the four weakest results so that the input becomes much shorter",
+    "ok": false,
+    "why": "All eight are relevant, so cutting half loses real content to work around a layout problem."
+   },
+   {
+    "t": "Raise the output limit so the synthesis subagent can write more",
+    "ok": false,
+    "why": "The omissions come from how input is attended to. Nothing suggests the report was cut off."
+   }
+  ],
+  "takeaway": "Lead with key findings and mark sections so middle content is not lost.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 3,
+  "angle": "upstream agent returns structured facts, not reasoning prose",
+  "difficulty": "medium",
+  "stem": "The document analysis subagent returns long narratives that include its reading process and whole quoted pages. With five such returns, the synthesis subagent's context is nearly full and its quality falls. Synthesis needs the findings and where each came from. What should change?",
+  "options": [
+   {
+    "t": "Have the coordinator summarize each narrative before passing it on",
+    "ok": false,
+    "why": "The bulk is still produced and read, and an extra summarizing step can lose the source locations synthesis needs."
+   },
+   {
+    "t": "Cut each return to its first 2,000 tokens before synthesis reads it",
+    "ok": false,
+    "why": "A blind cut may remove the conclusions, which often come after the description of the reading process."
+   },
+   {
+    "t": "Ask analysis for structured findings with citations and relevance",
+    "ok": true,
+    "why": "The producer knows what is important, so compact structured output keeps facts and sources while leaving reasoning out."
+   },
+   {
+    "t": "Give the synthesis subagent the original documents and skip analysis",
+    "ok": false,
+    "why": "The source documents are far larger than the narratives, so the context problem becomes worse."
+   }
+  ],
+  "takeaway": "Fix bloated handoffs at the producer with a structured, compact format.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 4,
+  "angle": "stateless API requires full history on each call",
+  "difficulty": "easy",
+  "stem": "A developer builds a codebase assistant directly on the Messages API. It answers the first question well. On the follow-up, \"now show where that function is called,\" it asks which function. The application sends only the newest user message with the system prompt. What is the fix?",
+  "options": [
+   {
+    "t": "Add a system prompt line telling the model to remember earlier turns",
+    "ok": false,
+    "why": "The model has no access to turns that are not in the request, whatever the system prompt says."
+   },
+   {
+    "t": "Send the prior user and assistant turns along with each new request",
+    "ok": true,
+    "why": "The API keeps no conversation state, so the application must supply the history for the reference to resolve."
+   },
+   {
+    "t": "Send earlier user questions too, leaving out the assistant replies",
+    "ok": false,
+    "why": "The function being referred to was named in an assistant reply, so dropping replies can still leave the reference unresolved."
+   },
+   {
+    "t": "Ask users to name the function fully in each follow-up question",
+    "ok": false,
+    "why": "This works around the fault and still loses every other detail from earlier in the conversation."
+   }
+  ],
+  "takeaway": "The Messages API is stateless, so your application carries the history.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 5,
+  "angle": "place long review material before instructions and question",
+  "difficulty": "medium",
+  "stem": "A CI job builds one prompt as review criteria, then the question, then 70,000 tokens of changed files. Comments often drift from the criteria, especially on a large diff. All the content is needed and cannot be shortened. Which change is the best first try?",
+  "options": [
+   {
+    "t": "Put the files first in tagged blocks, then the criteria and question",
+    "ok": true,
+    "why": "Placing long material at the top and the query at the end generally improves results on long inputs, at no extra cost."
+   },
+   {
+    "t": "Repeat the full criteria block after every changed file in the prompt",
+    "ok": false,
+    "why": "This bloats an already long input many times over when a simple reordering has not been tried."
+   },
+   {
+    "t": "Summarize each changed file and review the summaries with criteria",
+    "ok": false,
+    "why": "Summaries drop the exact code a review must inspect, and the stem rules out shortening the content."
+   },
+   {
+    "t": "Move the job to a larger-window model and keep the current ordering",
+    "ok": false,
+    "why": "The prompt already fits. Capacity is not the reason the criteria are being followed loosely."
+   }
+  ],
+  "takeaway": "With long inputs, put documents first and the question last.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 6,
+  "angle": "extract relevant quotes first from a long document",
+  "difficulty": "medium",
+  "stem": "An extractor pulls termination and liability terms from 150-page agreements in one request. The document fits in context, but answers sometimes blend boilerplate from unrelated schedules into the terms. Which prompt change most directly addresses this?",
+  "options": [
+   {
+    "t": "Ask for the terms twice and keep only values that appear both times",
+    "ok": false,
+    "why": "Both attempts read the same mix of material, so the same blending can occur and agree."
+   },
+   {
+    "t": "Make every field in the output schema required so none can be skipped",
+    "ok": false,
+    "why": "Required fields force an answer for each term and do nothing to keep unrelated text out of it."
+   },
+   {
+    "t": "Cut the agreement to its first fifty pages before sending the request",
+    "ok": false,
+    "why": "Terms can appear later, including in schedules, so a fixed cut loses needed text."
+   },
+   {
+    "t": "Ask it to quote the relevant clauses first and extract from those",
+    "ok": true,
+    "why": "Pulling the governing passages out first focuses the extraction on them and makes a wrong source visible."
+   }
+  ],
+  "takeaway": "For long documents, gather the relevant quotes before answering from them.",
+  "source": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "objective": "5.1",
+  "scenario": 6,
+  "angle": "running record of current values across amendments",
+  "difficulty": "hard",
+  "stem": "An agent processes a contract and its nine amendments one at a time, too much to hold together, and summarizes older turns as it goes. The exhibit compares a late summary with the source documents. Terms that no amendment touched also disappear at times. What design fixes this?",
+  "exhibit": {
+   "title": "Summary versus sources",
+   "lang": "text",
+   "code": "base contract:  payment due in 30 days; late fee 1.5%\namendment 4:    payment due in 45 days\nsummary at a9:  \"payment timing was 30 days, later revised\""
+  },
+  "options": [
+   {
+    "t": "Summarize older turns less aggressively so more detail is retained",
+    "ok": false,
+    "why": "More prose still leaves old and new values mixed, with nothing marking which one is in force."
+   },
+   {
+    "t": "Process the amendments from newest to oldest and stop at the first hit",
+    "ok": false,
+    "why": "An amendment may change only part of a term, and stopping early can miss fields set elsewhere."
+   },
+   {
+    "t": "Keep a structured table of current terms with the source of each value",
+    "ok": true,
+    "why": "Each amendment updates specific entries, untouched terms persist exactly, and the source shows why a value is current."
+   },
+   {
+    "t": "Extract each document on its own and let the last output replace all",
+    "ok": false,
+    "why": "An amendment usually mentions few terms, so replacing everything discards the unchanged ones."
+   }
+  ],
+  "takeaway": "Track evolving values as structured state, not as summarized narrative.",
+  "source": "Exam guide"
+ }
+]

@@ -1,0 +1,114 @@
+[
+{"objective":"5.6","scenario":3,"angle":"subagent reports both conflicting values for coordinator","difficulty":"medium",
+"stem":"The document analysis subagent finds that two reputable industry reports give 12% and 19% for the same adoption rate. Its task is to extract figures for a later synthesis. It cannot tell from the documents which is right. What should it return?",
+"options":[
+{"t":"Stop the analysis and ask the coordinator to choose a figure before it goes on","ok":false,"why":"The subagent can finish its extraction. Halting blocks all other work over a point the coordinator can settle later."},
+{"t":"Both figures with their sources and a conflict flag, and finish the analysis","ok":true,"why":"Nothing is lost, the work continues, and the coordinator can decide how to reconcile with wider knowledge."},
+{"t":"The figure from the report that appears to be more authoritative, with its citation","ok":false,"why":"This silently discards a credible value on a judgment the documents do not support."},
+{"t":"A midpoint of about 15.5%, noting that it is derived from the two reports","ok":false,"why":"No source reports that number, and the two may measure different populations."}
+],
+"takeaway":"Pass conflicts upward intact, with attribution.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":3,"angle":"require dates so change over time isn't contradiction","difficulty":"hard",
+"stem":"A research report states that sources \"disagree sharply\" about the number of electric buses in a city. The findings the synthesis agent received are shown. What should be changed in the pipeline?",
+"exhibit":{"title":"Findings passed to synthesis","lang":"json","code":"[\n {\"claim\": \"The city runs 120 electric buses\", \"source\": \"transit-overview.pdf\"},\n {\"claim\": \"The city runs 410 electric buses\", \"source\": \"city-news-article\"}\n]\n\n// transit-overview.pdf, page 1: \"Data as of 2022\"\n// city-news-article, byline: 2026"},
+"options":[
+{"t":"Have the synthesis agent prefer the news article whenever two figures differ","ok":false,"why":"News is not always newer or better. Without dates the agent cannot tell which case it is facing."},
+{"t":"Require every finding to carry the date it was published or the date its data was collected","ok":true,"why":"With dates the synthesis agent can read the gap as growth over four years, not as a dispute."},
+{"t":"Have the synthesis agent drop figures that differ by more than a factor of two","ok":false,"why":"This removes a real trend from the report and could discard the more current figure."},
+{"t":"Have the search agent return just one source for each numeric question it is given","ok":false,"why":"It hides disagreement and history instead of explaining them, and may keep the stale number."}
+],
+"takeaway":"Undated figures turn change over time into false contradictions.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":1,"angle":"handoff separates customer claims from system records","difficulty":"easy",
+"stem":"The agent hands a billing dispute to a human. Its draft says, \"Customer was charged twice and was promised a credit.\" The double charge appears in the billing records. The promised credit comes only from the customer's message, and no record of it exists. How should the summary be written?",
+"options":[
+{"t":"State both points as facts, since the customer has been accurate about the double charge","ok":false,"why":"One confirmed point does not verify another, and the human might grant a credit that was never offered."},
+{"t":"Leave out the promised credit, because the records do not show that it was ever made","ok":false,"why":"The claim matters to the customer and to the case. The human needs to know it was raised."},
+{"t":"Attribute each point: double charge per billing records, credit per customer, unverified","ok":true,"why":"The human sees what is established and what still needs checking, and by whom it was asserted."},
+{"t":"Attach the full conversation and records so the human can sort out which is which","ok":false,"why":"This pushes the work of separating claims onto the reader and defeats the purpose of a summary."}
+],
+"takeaway":"Say who says what, and whether it has been verified.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":1,"angle":"report conflicting system statuses with their timestamps","difficulty":"hard",
+"stem":"A customer asks where a parcel is and wants no changes made. The two tool results are shown. No policy says which system is authoritative. What should the agent tell the customer?",
+"exhibit":{"title": "Tool results", "lang": "json", "code": "lookup_order  -> {\"status\": \"delivered\",\n                  \"updated\": \"Mon 09:00\"}\ncarrier_track -> {\"status\": \"in_transit_delayed\",\n                  \"updated\": \"Mon 16:00\"}"},
+"options":[
+{"t":"That the parcel was delivered, because the order system is the company's own record","ok":false,"why":"Ownership does not make the older entry right, and the customer may stop expecting a parcel that is still moving."},
+{"t":"That the parcel is in transit, because the more recent update replaces the older one","ok":false,"why":"A later timestamp is a clue but not proof, and presenting it alone hides a recorded delivery."},
+{"t":"What each system shows and when, that they conflict, and how it will be checked","ok":true,"why":"It is accurate about what is known, lets the customer check for the parcel and gives a next step."},
+{"t":"That the status is unavailable for the moment and they should ask again tomorrow","ok":false,"why":"The agent does have information, and withholding it leaves the customer with no way to act."}
+],
+"takeaway":"When systems disagree, report both with times instead of picking silently.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":2,"angle":"generated docs mark inferred behavior separately","difficulty":"medium",
+"stem":"Claude Code documents an undocumented scheduling module. Some statements come straight from the code, such as retry counts. Others are guesses about why a 37-second delay exists. New hires will treat the document as authoritative. What should the instructions require?",
+"options":[
+{"t":"Leave out anything about purpose, so the document holds just what the code states","ok":false,"why":"Reasonable hypotheses help new readers. Removing them loses value that labeling would have preserved."},
+{"t":"Write all statements in the same confident style so that the document reads cleanly","ok":false,"why":"Readers could not tell a guess about intent from a fact read from the code."},
+{"t":"Add one opening note that parts of the document may contain assumptions by Claude","ok":false,"why":"A blanket note does not say which statements are guesses, so each one is equally suspect."},
+{"t":"Cite file and line for behavior read from the code, and label each explanation as inference","ok":true,"why":"Readers can verify the facts and know which explanations still need confirmation."}
+],
+"takeaway":"Separate what was read from what was inferred, statement by statement.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":2,"angle":"surface conflict between README and code","difficulty":"medium",
+"stem":"Asked how long API tokens last, Claude Code finds that the README says 24 hours while the code sets a 1-hour default that an environment variable can override. Production configuration is not in the repository. The developer is about to write client retry logic. What is the best answer?",
+"options":[
+{"t":"Report both, note the override and unknown production value, and say what to check","ok":true,"why":"The developer learns of the mismatch, why the repository cannot settle it and where the answer is."},
+{"t":"Answer 1 hour, since the code is what actually runs and the README is likely stale","ok":false,"why":"The code gives a default that production may override, so this states more than is known."},
+{"t":"Answer 24 hours, since the README is the documented contract for client authors","ok":false,"why":"The code contradicts it, and building on the longer value could break clients after an hour."},
+{"t":"Update the README to say 1 hour and then answer from the corrected documentation","ok":false,"why":"This edits a file without being asked and may replace one unverified statement with another."}
+],
+"takeaway":"When repository sources disagree, show the disagreement and its limits.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":4,"angle":"attribute codebase answer claims to files and lines","difficulty":"easy",
+"stem":"Engineers ask a developer agent how legacy features work. They say answers sound plausible but checking one takes as long as investigating from scratch. The agent does read the relevant code before answering. What should be added to its instructions?",
+"options":[
+{"t":"Ask it to end each answer with a rating of how confident it is in the whole explanation","ok":false,"why":"A rating gives no way to verify any particular statement and may be high for a wrong one."},
+{"t":"Ask it to give, for each main claim, the file path and line range that support it","ok":true,"why":"An engineer can jump to the evidence and confirm or reject a claim in moments."},
+{"t":"Ask it to paste the full text of every file it opened at the end of each answer","ok":false,"why":"The evidence is buried in bulk, and nothing connects a particular claim to particular lines."},
+{"t":"Ask it to list the names of the tools it called while preparing the explanation","ok":false,"why":"A tool list shows activity, not which code supports which statement."}
+],
+"takeaway":"Claim-level citations make answers cheap to verify.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"5.6","scenario":5,"angle":"review finding cites the rule it enforces","difficulty":"medium",
+"stem":"A CI review flags code as violating team conventions. Developers often reply, \"Where is that rule?\" Some flags turn out to be general best practices that the team never adopted. The team's conventions are in CLAUDE.md and `.claude/rules/`. What should each finding include? (Select TWO.)",
+"options":[
+{"t":"The rule file and quoted rule text on which the convention finding rests","ok":true,"why":"Developers can check the source, and a finding with no rule to quote is exposed as unsupported."},
+{"t":"A longer explanation of why the recommended practice is good software design","ok":false,"why":"Persuasive reasoning does not show the team adopted the rule, which is the developers' question."},
+{"t":"A label separating team rules from the reviewer's own general suggestions","ok":true,"why":"Best practices can still be offered without being presented as the team's own requirements."},
+{"t":"A link to the complete CLAUDE.md file so that developers can search it themselves","ok":false,"why":"It leaves developers to hunt for a rule that may not exist and ties no finding to a passage."},
+{"t":"The model's confidence that the changed code violates the convention in question","ok":false,"why":"Confidence says nothing about where the rule comes from or whether it exists."}
+],
+"takeaway":"A finding should show its authority: the rule, or that it is only a suggestion.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":6,"angle":"merged records keep per-value source document","difficulty":"medium",
+"stem":"An extraction system builds one supplier record from a contract, an amendment and several emails. An analyst finds a payment term of 45 days and cannot tell where it came from, so every disputed value means rereading all the files. What should the schema provide?",
+"options":[
+{"t":"A list on each record naming every document that was processed to build it","ok":false,"why":"It shows what was read but not which document supplied the 45-day term."},
+{"t":"A source document and supporting excerpt stored alongside each extracted value","ok":true,"why":"Each value can be traced and checked directly, which is what disputes require."},
+{"t":"A free-text notes field where the model summarizes how it assembled the record","ok":false,"why":"A narrative may omit values and cannot be relied on to map each one to a source."},
+{"t":"A confidence score on each value showing how sure the model is about the reading","ok":false,"why":"A score helps route review but does not say where the value was found."}
+],
+"takeaway":"Carry provenance per value, not per record.",
+"source":"Exam guide"},
+
+{"objective":"5.6","scenario":6,"angle":"preserve measurement basis so figures compare correctly","difficulty":"hard",
+"stem":"Extracted annual reports feed a comparison table. One firm appears to have double another's revenue. The source text shows one reports gross bookings and the other net revenue. The schema has `revenue`, `year` and `source_doc`. The documents and numbers were read correctly. What is the best fix?",
+"options":[
+{"t":"Add a retry that re-extracts revenue when two firms differ by a large factor","ok":false,"why":"The numbers were read correctly, so another attempt would return the same values."},
+{"t":"Instruct the model to convert all gross figures into net revenue during extraction","ok":false,"why":"The documents may not give what is needed to convert, which invites invented adjustments."},
+{"t":"Add a field for the revenue basis as stated, and compare only matching bases","ok":true,"why":"The distinction survives extraction, and the table stops treating different measures as equal."},
+{"t":"Add a second source document field so each revenue figure can be cross-checked","ok":false,"why":"The source is already recorded. What is lost is what the number measures."}
+],
+"takeaway":"A figure without its definition can be attributed yet still misleading.",
+"source":"Exam guide"}
+]

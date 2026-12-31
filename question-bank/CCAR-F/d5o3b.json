@@ -1,0 +1,564 @@
+[
+ {
+  "objective": "5.3",
+  "scenario": 1,
+  "angle": "unknown outcome of refund requires status check before retry",
+  "difficulty": "hard",
+  "stem": "process_refund times out. The payment backend may or may not have completed the refund, the tool has no protection against duplicates, and lookup_order shows refund status within a few seconds of any change. The customer is waiting. What should the agent do next?",
+  "options": [
+   {
+    "t": "Call process_refund again, since timeouts are usually transient errors",
+    "ok": false,
+    "why": "The first call may have succeeded, and without duplicate protection a retry could pay the customer twice."
+   },
+   {
+    "t": "Check the order's current refund status before deciding whether to retry it",
+    "ok": true,
+    "why": "A read is safe and quickly reveals what happened, so the agent can then confirm, retry or escalate correctly."
+   },
+   {
+    "t": "Tell the customer the refund failed and ask them to try again later",
+    "ok": false,
+    "why": "The agent does not know it failed, so this may be false and leaves a possible refund unexplained."
+   },
+   {
+    "t": "Escalate to a human at once without making any further tool calls",
+    "ok": false,
+    "why": "The status is quickly visible to the agent, so handing off before looking wastes an easy resolution."
+   }
+  ],
+  "takeaway": "After a timeout on a side effect, find out what happened before repeating it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 1,
+  "angle": "error results carry category and safe message, not raw internals",
+  "difficulty": "medium",
+  "stem": "An agent pasted the text shown into a customer chat. The team wants the agent to react sensibly to this failure without exposing internals. What should the MCP tool return instead?",
+  "exhibit": {
+   "title": "Current tool result",
+   "lang": "json",
+   "code": "{\"isError\": true,\n \"content\": [{\"type\": \"text\", \"text\":\n  \"OperationalError: db-prod-3:5432 refused, user=svc_refund\\n  at pool.py line 214\"}]}"
+  },
+  "options": [
+   {
+    "t": "The same trace, plus a prompt rule that forbids quoting tool errors",
+    "ok": false,
+    "why": "The internals still enter context and can leak, and the agent still gets no guidance on recovery."
+   },
+   {
+    "t": "A successful result with empty content, so there is nothing to quote",
+    "ok": false,
+    "why": "The agent would think the call worked and might tell the customer the refund went through."
+   },
+   {
+    "t": "An error naming a temporary outage, retryable, with a safe explanation",
+    "ok": true,
+    "why": "It tells the agent what kind of failure occurred and what to say, while the technical detail stays in server logs."
+   },
+   {
+    "t": "An error with a fixed \"Something went wrong\" text for every failure",
+    "ok": false,
+    "why": "This hides internals but also hides whether to retry, escalate or explain a rule."
+   }
+  ],
+  "takeaway": "Return actionable error categories and keep internals in your logs.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 1,
+  "angle": "failed identity lookup must not fall back to unverified path",
+  "difficulty": "medium",
+  "stem": "get_customer fails with a non-retryable backend error during a refund request. lookup_order still works and accepts an order number from the customer. Policy requires a verified customer before any refund. What should the agent do?",
+  "options": [
+   {
+    "t": "Look up the order by number and refund if the details sound consistent",
+    "ok": false,
+    "why": "Order details that sound right are not verification, so this bypasses the policy during an outage."
+   },
+   {
+    "t": "Keep retrying get_customer until the backend starts responding again",
+    "ok": false,
+    "why": "The error is marked non-retryable, so the customer would wait with no progress."
+   },
+   {
+    "t": "Ask the customer to state their account email and treat that as proof",
+    "ok": false,
+    "why": "A stated email that no system has checked does not verify anyone."
+   },
+   {
+    "t": "Explain that it cannot verify now and escalate with what is known",
+    "ok": true,
+    "why": "The required check cannot be done, so a human takes over with the order and reason rather than the rule being skipped."
+   }
+  ],
+  "takeaway": "A failing safeguard is a reason to stop, not to route around it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 1,
+  "angle": "handoff after tool failure states done and not done",
+  "difficulty": "medium",
+  "stem": "An agent cancelled a duplicate subscription, then process_refund for the double charge failed for good. It escalated with \"Customer has a billing problem.\" The human cancelled the wrong remaining subscription. Which TWO items should the handoff have carried? (Select TWO.)",
+  "options": [
+   {
+    "t": "That the duplicate subscription was already cancelled, with its ID",
+    "ok": true,
+    "why": "Knowing the completed action stops the human from repeating it on the subscription that should remain."
+   },
+   {
+    "t": "That the refund was not processed, with the amount and the error",
+    "ok": true,
+    "why": "This tells the human precisely what remains to be done and why the agent could not do it."
+   },
+   {
+    "t": "The complete raw transcript of every message and tool call made",
+    "ok": false,
+    "why": "The facts would be buried, and a human under time pressure may miss what was already done."
+   },
+   {
+    "t": "The agent's estimate of how frustrated the customer seems to be",
+    "ok": false,
+    "why": "It may shape tone but does not prevent repeating actions or show what is outstanding."
+   },
+   {
+    "t": "A list of all the tools that the agent is permitted to call",
+    "ok": false,
+    "why": "This is system information with no bearing on the state of this customer's case."
+   }
+  ],
+  "takeaway": "A handoff must separate completed actions from outstanding ones.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 2,
+  "angle": "partial subagent output at turn limit is not complete",
+  "difficulty": "medium",
+  "stem": "A Claude Code subagent with a maxTurns limit audits 25 modules for a deprecated call. Its result comes back marked partial, listing no uses in the 11 modules it reached. The developer needs all 25 checked before deleting the function. What should the main session do?",
+  "options": [
+   {
+    "t": "Report that the function is unused, since no use was found so far",
+    "ok": false,
+    "why": "Fourteen modules were never checked, so the absence of hits says nothing about them."
+   },
+   {
+    "t": "Resume the subagent so it can check the remaining fourteen modules",
+    "ok": true,
+    "why": "The partial marking means work is unfinished, and resuming keeps the progress already made."
+   },
+   {
+    "t": "Start a new subagent over all 25 modules with the same turn limit",
+    "ok": false,
+    "why": "It would likely stop at a similar point and repeat work already done."
+   },
+   {
+    "t": "Delete the function and let the test suite reveal any remaining uses",
+    "ok": false,
+    "why": "Tests may not cover every use, and the developer asked for a check before deletion."
+   }
+  ],
+  "takeaway": "Treat partial results as unfinished and complete them before acting.",
+  "source": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 2,
+  "angle": "subagent report must disclose skipped and failed steps",
+  "difficulty": "medium",
+  "stem": "A test-fixing subagent could not install one dependency, skipped the integration tests that need it and reported \"All tests pass.\" The developer merged on that basis. What change to the subagent's instructions addresses this best?",
+  "options": [
+   {
+    "t": "Require a summary of what ran, what was skipped or failed, and why",
+    "ok": true,
+    "why": "A fixed report structure makes omissions visible, so the main session can tell a full pass from a partial one."
+   },
+   {
+    "t": "Require it to stop entirely as soon as any one command in the run fails",
+    "ok": false,
+    "why": "Useful work on the other tests would be lost for failures that could simply be reported."
+   },
+   {
+    "t": "Require it to double-check that all of the tests pass before reporting",
+    "ok": false,
+    "why": "The tests it ran did pass. The problem is that it did not say others never ran."
+   },
+   {
+    "t": "Require it to include the full console output of every test command run",
+    "ok": false,
+    "why": "This floods the main context and still leaves readers to discover what is missing."
+   }
+  ],
+  "takeaway": "Ask subagents to report gaps explicitly, not just outcomes.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 2,
+  "angle": "hook adds targeted guidance after a known command failure",
+  "difficulty": "hard",
+  "stem": "In one repository, the build command fails with a stale code-generation error whenever schemas change. Claude then spends many turns debugging the source, although the fix is one known command. CLAUDE.md is already long, and the advice matters only when this failure happens. What fits best?",
+  "options": [
+   {
+    "t": "A CLAUDE.md section describing the error and the command that fixes it",
+    "ok": false,
+    "why": "It works but occupies context in every session for advice needed only at one kind of failure."
+   },
+   {
+    "t": "A PostToolUse hook on Bash that inspects the output for the error text",
+    "ok": false,
+    "why": "PostToolUse runs only after successful calls, so a failing build never triggers it."
+   },
+   {
+    "t": "A PostToolUseFailure hook that adds the fix when this error appears",
+    "ok": true,
+    "why": "It fires exactly on a failed command and supplies the guidance at that moment, costing nothing otherwise."
+   },
+   {
+    "t": "A PreToolUse hook that runs code generation before every Bash command",
+    "ok": false,
+    "why": "This adds work to every command to prevent a failure that only schema changes cause."
+   }
+  ],
+  "takeaway": "Deliver failure-specific advice at the failure with a PostToolUseFailure hook.",
+  "source": "https://code.claude.com/docs/en/hooks"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 3,
+  "angle": "proceed with partial results and annotate coverage",
+  "difficulty": "easy",
+  "stem": "A coordinator receives the results shown for a report due now. The patent search cannot be recovered today. The user has said an incomplete report is useful if its limits are clear. What should the coordinator do?",
+  "exhibit": {
+   "title": "Subagent results",
+   "lang": "json",
+   "code": "[{\"agent\": \"news_search\",    \"status\": \"ok\",     \"findings\": 14},\n {\"agent\": \"paper_analysis\", \"status\": \"ok\",     \"findings\": 9},\n {\"agent\": \"patent_search\",  \"status\": \"failed\",\n  \"reason\": \"service outage\", \"retryable\": false}]"
+  },
+  "options": [
+   {
+    "t": "Return no report until the patent service is available once again",
+    "ok": false,
+    "why": "The report is due now and the user said a clearly limited report is useful."
+   },
+   {
+    "t": "Synthesize the 23 findings and state that patents were not covered",
+    "ok": true,
+    "why": "Good work is used and the reader knows which conclusions lack patent evidence."
+   },
+   {
+    "t": "Synthesize the 23 findings and present the report as complete",
+    "ok": false,
+    "why": "Readers could conclude there are no relevant patents when none were searched."
+   },
+   {
+    "t": "Ask the news search subagent to write a section about patent activity",
+    "ok": false,
+    "why": "News coverage is not a patent search and would disguise the gap."
+   }
+  ],
+  "takeaway": "Use what succeeded and label what is missing.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 3,
+  "angle": "subagent offers alternatives for a non-retryable access failure",
+  "difficulty": "medium",
+  "stem": "A document analysis subagent is blocked by a paywall on a key industry report. It knows the publisher issued a free executive summary and that the data is cited in a public filing. It has no tool to search for these. What should it do?",
+  "options": [
+   {
+    "t": "Return the failure with these leads so the coordinator can act",
+    "ok": true,
+    "why": "The coordinator can send the search subagent after the alternatives, which this subagent cannot do itself."
+   },
+   {
+    "t": "Retry the paywalled address with delays until the document loads",
+    "ok": false,
+    "why": "A paywall is not transient, so waiting and retrying will not open it."
+   },
+   {
+    "t": "Write up the report's likely findings from what it knows of the topic",
+    "ok": false,
+    "why": "This presents guesses as the source's content and corrupts the citations."
+   },
+   {
+    "t": "Drop the source without mention and analyze the other documents",
+    "ok": false,
+    "why": "The coordinator would not know a key source is missing or that there are ways to reach it."
+   }
+  ],
+  "takeaway": "Report access failures together with the alternatives you can see.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 4,
+  "angle": "search error is not evidence of no usage",
+  "difficulty": "easy",
+  "stem": "An agent is asked whether a legacy function is still used. It searches, gets the result shown and answers that nothing calls the function. The repository was recently reorganized. What should the agent have done?",
+  "exhibit": {
+   "title": "Tool call",
+   "lang": "text",
+   "code": "Grep(pattern=\"calc_legacy_fee\", path=\"src/billing\")\n-> Error: path does not exist: src/billing"
+  },
+  "options": [
+   {
+    "t": "Searched for the same pattern again in the same path to confirm",
+    "ok": false,
+    "why": "The path does not exist, so repeating the call gives the same error."
+   },
+   {
+    "t": "Treated it as a failed search and searched again from a valid path",
+    "ok": true,
+    "why": "Nothing was searched, so no conclusion about callers is possible until a search actually runs over the code."
+   },
+   {
+    "t": "Answered that usage is unlikely and advised running the test suite",
+    "ok": false,
+    "why": "The estimate has no basis, since no file was examined."
+   },
+   {
+    "t": "Stopped and asked the engineer where the billing code now lives",
+    "ok": false,
+    "why": "The agent can find this itself by searching from the repository root or listing files."
+   }
+  ],
+  "takeaway": "A failed search supports no conclusion about what exists.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 4,
+  "angle": "MCP execution errors go in results, not protocol errors",
+  "difficulty": "medium",
+  "stem": "A custom MCP tool queries build history. When the agent passes a date in the future, the server replies with a JSON-RPC protocol error, and the agent does not correct itself. The server team wants the model to be able to fix such mistakes. What should they change?",
+  "options": [
+   {
+    "t": "Return a normal result that lists no builds for the future date",
+    "ok": false,
+    "why": "The agent would believe there were no builds and never learn the date was wrong."
+   },
+   {
+    "t": "Silently replace a future date with today's date and run the query",
+    "ok": false,
+    "why": "The agent receives data for a period it did not ask about and may report it wrongly."
+   },
+   {
+    "t": "Return a result with isError true that explains the valid date range",
+    "ok": true,
+    "why": "Execution errors placed in the result reach the model with enough detail to adjust the arguments and retry."
+   },
+   {
+    "t": "Keep the protocol error and add a numeric code for invalid dates",
+    "ok": false,
+    "why": "A code adds little for the model, and input validation belongs in a tool result it can read and act on."
+   }
+  ],
+  "takeaway": "Report tool execution problems as results the model can read and fix.",
+  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 5,
+  "angle": "turn-limit exit must not read as a passed review",
+  "difficulty": "medium",
+  "stem": "A required CI check runs a headless review with a turn limit and passes unless the output contains the word BLOCKER. A large change merged with a serious bug. That run's output is shown. What should the script do?",
+  "exhibit": {
+   "title": "claude -p JSON output (excerpt)",
+   "lang": "json",
+   "code": "{\"type\": \"result\",\n \"subtype\": \"error_max_turns\",\n \"is_error\": true}"
+  },
+  "options": [
+   {
+    "t": "Raise the turn limit so high that no review could ever reach it",
+    "ok": false,
+    "why": "Some future change or error can still end a run early, and the script would pass it again."
+   },
+   {
+    "t": "Check for an error outcome and mark the review as not completed",
+    "ok": true,
+    "why": "The run never finished, so the absence of BLOCKER means nothing and the required check must not pass."
+   },
+   {
+    "t": "Search the output for more words, such as CRITICAL and SEVERE",
+    "ok": false,
+    "why": "An unfinished run has no verdict at all, whatever words are searched for."
+   },
+   {
+    "t": "Rerun the job once and accept the second result without checking",
+    "ok": false,
+    "why": "The second run can hit the same limit and be passed in the same way."
+   }
+  ],
+  "takeaway": "A gate must check that the run succeeded before reading its verdict.",
+  "source": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 5,
+  "angle": "report unanalyzable module in test generation output",
+  "difficulty": "easy",
+  "stem": "A nightly job asks Claude to generate tests for five modules. One imports a private package that the runner cannot install, so its tests cannot be run. Tests for the other four run and pass. What should the job's summary contain?",
+  "options": [
+   {
+    "t": "The four test files, with a note that the night's run fully succeeded",
+    "ok": false,
+    "why": "The team would assume all five modules now have tests."
+   },
+   {
+    "t": "Untested code for the fifth module, listed together with the others",
+    "ok": false,
+    "why": "Readers would think it had run and passed like the other four."
+   },
+   {
+    "t": "Only a failure notice, with all five modules to be retried tomorrow",
+    "ok": false,
+    "why": "Four finished results would be thrown away, and the install problem will recur."
+   },
+   {
+    "t": "The four results, plus the module not covered and the missing package",
+    "ok": true,
+    "why": "It delivers the finished work and gives the team the specific blocker to fix."
+   }
+  ],
+  "takeaway": "State what was not done and what blocked it.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 6,
+  "angle": "retry transient service errors, not unreadable inputs",
+  "difficulty": "medium",
+  "stem": "An extraction agent's OCR tool returns one generic failure both when the service is overloaded and when a scan is blank or corrupt. The pipeline retries every failure five times, wasting hours each night on bad scans. What is the best fix?",
+  "options": [
+   {
+    "t": "Reduce the retry count from five to one for every kind of failure",
+    "ok": false,
+    "why": "Bad scans waste less time, but recoverable overload errors now fail far more often."
+   },
+   {
+    "t": "Have the tool report failure type and whether a retry can help",
+    "ok": true,
+    "why": "The pipeline can then retry overload with backoff and send unreadable scans straight to follow-up."
+   },
+   {
+    "t": "Add longer delays between retries so that the service can recover",
+    "ok": false,
+    "why": "This helps overload but makes the wasted time on corrupt scans even longer."
+   },
+   {
+    "t": "Ask the model to guess from the file name whether a scan is bad",
+    "ok": false,
+    "why": "A file name says little about image quality, while the service knows the real cause."
+   }
+  ],
+  "takeaway": "Retry decisions need errors that say what kind of failure occurred.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 6,
+  "angle": "aggregator needs status to separate failure from empty",
+  "difficulty": "medium",
+  "stem": "A coordinator merges results from extraction subagents that each find adverse clauses in one contract. A summary states that 40 contracts have none. Logs show several of those subagents crashed. The return format is shown. Which TWO changes are needed? (Select TWO.)",
+  "exhibit": {
+   "title": "Subagent return, success and crash alike",
+   "lang": "json",
+   "code": "{\"contract_id\": \"K-381\", \"adverse_clauses\": []}"
+  },
+  "options": [
+   {
+    "t": "Add a status field, and count clauses only from completed reviews",
+    "ok": true,
+    "why": "An empty list then means reviewed and clean only when the status confirms the review actually ran."
+   },
+   {
+    "t": "Return null instead of an empty list whenever no clause is found",
+    "ok": false,
+    "why": "This changes the symbol without separating a clean contract from a crashed review."
+   },
+   {
+    "t": "Have the summary list the contracts whose review did not complete",
+    "ok": true,
+    "why": "Readers must know which contracts still need review, so that a crash is never read as a clean result."
+   },
+   {
+    "t": "Re-run every contract whose list of adverse clauses is empty",
+    "ok": false,
+    "why": "Most clean contracts would be processed twice, and a repeat crash still looks clean."
+   },
+   {
+    "t": "Require each subagent to return at least one clause per contract",
+    "ok": false,
+    "why": "This forces invented findings on contracts that have none."
+   }
+  ],
+  "takeaway": "Carry completion status separately from the findings.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 6,
+  "angle": "subagent caps retries and reports attempted fixes upward",
+  "difficulty": "hard",
+  "stem": "A subagent extracts totals and a validator rejects any mismatch with the line items. On one invoice the printed total itself is wrong, and the subagent has retried dozens of times. Retries usually fix formatting slips within two attempts. What should the subagent do?",
+  "options": [
+   {
+    "t": "Adjust a line item so the sum matches the total, then return success",
+    "ok": false,
+    "why": "This falsifies the source data to satisfy a check and hides the invoice error."
+   },
+   {
+    "t": "Keep retrying with stronger instructions until the validator passes",
+    "ok": false,
+    "why": "The document itself disagrees, so no faithful extraction can ever pass."
+   },
+   {
+    "t": "Stop after a small retry cap and return both figures, flagged as conflicting",
+    "ok": true,
+    "why": "The coordinator gets an accurate account of a source problem, and the retry budget still covers ordinary slips."
+   },
+   {
+    "t": "Remove retries altogether and fail every invoice on the first mismatch",
+    "ok": false,
+    "why": "Most mismatches from formatting slips are fixed within two tries, so this loses easy recoveries."
+   }
+  ],
+  "takeaway": "Bound retries and escalate errors that come from the source itself.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "5.3",
+  "scenario": 6,
+  "angle": "failed chunk marks fields unprocessed, not absent",
+  "difficulty": "hard",
+  "stem": "A long contract is extracted in chunks. The chunk covering pages 40 to 50 fails after retries. No termination clause appears in the other chunks. Downstream users treat \"no termination clause\" as a serious legal risk that triggers a renegotiation. What should the merged record say?",
+  "options": [
+   {
+    "t": "Termination clause absent, because no successful chunk contained one",
+    "ok": false,
+    "why": "The clause may be in the unread pages, and this could trigger a needless renegotiation."
+   },
+   {
+    "t": "Termination clause present, using the company's standard wording",
+    "ok": false,
+    "why": "This invents contract content that nobody has read."
+   },
+   {
+    "t": "Nothing for that contract until someone reruns the whole pipeline",
+    "ok": false,
+    "why": "Fields from the other chunks are sound and useful, and the gap can be stated instead."
+   },
+   {
+    "t": "Termination not determined, with pages 40 to 50 listed as unread",
+    "ok": true,
+    "why": "It reports exactly what is unknown and where to look, so no one acts on a false absence."
+   }
+  ],
+  "takeaway": "Unread is not the same as absent.",
+  "source": "Exam guide"
+ }
+]

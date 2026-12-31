@@ -1,0 +1,575 @@
+[
+{
+ "objective": "5.4",
+ "scenario": 2,
+ "angle": "nested CLAUDE.md is absent after compaction until reloaded",
+ "difficulty": "medium",
+ "stem": "A developer has worked in `services/billing/` for an hour, where a subdirectory CLAUDE.md says to use a fixed-point money type. The session then compacts automatically. The next request is a design question that involves reading no files, and Claude proposes floating-point amounts. What most likely explains this?",
+ "options": [
+  {
+   "t": "Compaction also drops the project-root CLAUDE.md, so every instruction file must be pasted in again",
+   "ok": false,
+   "why": "The project-root CLAUDE.md is re-read from disk after compaction. The behavior here concerns a file in a subdirectory."
+  },
+  {
+   "t": "The nested file was summarized with the history and reloads when Claude next works with files there",
+   "ok": true,
+   "why": "Subdirectory CLAUDE.md files load on demand, so compaction can fold them away, and no billing file has been read since."
+  },
+  {
+   "t": "The nested file has a lower priority than the summary, which therefore overrides what it says",
+   "ok": false,
+   "why": "Instruction files and summaries are not ranked that way. The nested instructions are simply not in context at the moment."
+  },
+  {
+   "t": "Subdirectory CLAUDE.md files apply only to edits, so design questions never make use of them",
+   "ok": false,
+   "why": "A loaded file is context for any request. It is not limited to edit operations."
+  }
+ ],
+ "takeaway": "Rules that must survive compaction belong in the project-root CLAUDE.md or unscoped rules.",
+ "source": "https://code.claude.com/docs/en/context-window"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 2,
+ "angle": "inspect context breakdown before choosing a remedy",
+ "difficulty": "medium",
+ "stem": "A developer's new session on a large codebase compacts after only a few file reads. A teammate suggests splitting the exploration across subagents. The developer ran `/context` and got the breakdown shown. What should the developer do first?",
+ "exhibit": {
+  "title": "/context summary",
+  "lang": "text",
+  "code": "Window: 200k\n  System prompt and tools      18k\n  CLAUDE.md and imports       121k\n  Skill descriptions            3k\n  Conversation and file reads  31k\n  Free                         27k"
+ },
+ "options": [
+  {
+   "t": "Delegate file exploration to subagents so that fewer file reads reach the main window",
+   "ok": false,
+   "why": "File reads are only 31k here. Subagents would leave the 121k of instruction files loaded in the main session."
+  },
+  {
+   "t": "Run `/compact` at the start of each session so that the loaded material is condensed early",
+   "ok": false,
+   "why": "Compaction summarizes conversation history, while CLAUDE.md content is reloaded from disk in full afterwards."
+  },
+  {
+   "t": "Cut the CLAUDE.md files down and move area-specific material into path-scoped rules",
+   "ok": true,
+   "why": "Instruction files take most of the window. Path-scoped rules load only when matching files are used."
+  },
+  {
+   "t": "Split the large CLAUDE.md into several files that it pulls in using `@path` imports",
+   "ok": false,
+   "why": "Imported files load together with the file that imports them, so this reorganizes the text without reducing context."
+  }
+ ],
+ "takeaway": "Measure what fills the window before picking a way to shrink it.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 2,
+ "angle": "shared durable home for confirmed architecture findings",
+ "difficulty": "hard",
+ "stem": "After a day of exploration, a developer has confirmed how the event pipeline orders and retries messages. Claude's notes sit in a temporary scratchpad. Six teammates will change this pipeline over the next months, on their own machines, and keep re-deriving these facts. Where should the findings go?",
+ "options": [
+  {
+   "t": "In Claude Code's auto memory, so that Claude recalls them in the developer's later sessions",
+   "ok": false,
+   "why": "Auto memory is stored on the developer's machine. The teammates working on their own machines would not receive it."
+  },
+  {
+   "t": "In the developer's `CLAUDE.local.md`, so that they load at the start of each project session",
+   "ok": false,
+   "why": "That file is personal to one developer for this project. It helps them but none of the six teammates."
+  },
+  {
+   "t": "In the existing scratchpad file, with a chat message telling teammates where it can be found",
+   "ok": false,
+   "why": "A temporary file on one machine is not shared or versioned, and teammates would not have it when they need it."
+  },
+  {
+   "t": "In a committed architecture document that the project CLAUDE.md points to for pipeline work",
+   "ok": true,
+   "why": "Version control puts it on every machine, review keeps it accurate, and the pointer lets Claude read it when relevant."
+  }
+ ],
+ "takeaway": "Scratchpads serve one investigation; knowledge a team reuses belongs in the repository.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 3,
+ "angle": "mark manifest done only after output is durable",
+ "difficulty": "medium",
+ "stem": "A research system resumes from a manifest after crashes. After one restart, the final report lacked the analysis of a module even though the manifest listed it as complete. The relevant log and manifest entry are shown. What is the best fix?",
+ "exhibit": {
+  "title": "Log and manifest",
+  "lang": "text",
+  "code": "10:41:02 auth-analyzer  manifest: status=complete\n10:41:02 auth-analyzer  writing findings/auth.json ...\n10:41:03 host           process terminated\n10:52:10 coordinator    loaded manifest, skipping 'auth'\n\nfindings/auth.json: 0 bytes\nmanifest: {\"auth\": {\"status\": \"complete\"}}"
+ },
+ "options": [
+  {
+   "t": "Write and verify the findings file first, and mark the module complete after that",
+   "ok": true,
+   "why": "A crash between the steps then leaves the module pending, so it is redone instead of being silently skipped."
+  },
+  {
+   "t": "Have the coordinator rerun every module after a restart, whatever the manifest says",
+   "ok": false,
+   "why": "This would recover the module but throws away the reason for keeping a manifest, repeating all the finished work."
+  },
+  {
+   "t": "Have the report writer note that the auth module is missing whenever its file is empty",
+   "ok": false,
+   "why": "Flagging the gap is honest, but the analysis is still lost although the system could simply have redone it."
+  },
+  {
+   "t": "Keep the findings in the coordinator's context as well as writing them to the file",
+   "ok": false,
+   "why": "A process termination clears the coordinator's context too, so this adds no protection against the same crash."
+  }
+ ],
+ "takeaway": "A checkpoint may claim completion only after the result it points to exists.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 3,
+ "angle": "checkpoint records source version to detect stale findings",
+ "difficulty": "medium",
+ "stem": "A code research run is paused on Friday and resumed on Monday from its manifest. Over the weekend the team merged changes into about 5% of the analyzed modules. The report must describe the current code, and a full rerun takes hours. What should the checkpoint design do?",
+ "options": [
+  {
+   "t": "Discard the Friday manifest and analyze the whole repository again from the beginning",
+   "ok": false,
+   "why": "This gives current results but repeats work on the roughly 95% of modules that did not change."
+  },
+  {
+   "t": "Reuse all Friday findings and add a note that the report reflects the code as of Friday",
+   "ok": false,
+   "why": "A dated note is honest, but the requirement is a description of the current code, which this does not give."
+  },
+  {
+   "t": "Record the commit analyzed for each module and redo those that changed since then",
+   "ok": true,
+   "why": "Comparing against version control pinpoints stale findings, so only affected modules are analyzed again."
+  },
+  {
+   "t": "Ask each resumed subagent to judge whether its earlier findings still seem to be accurate",
+   "ok": false,
+   "why": "An agent cannot tell that code changed by reflecting on old findings. It needs a comparison with the repository."
+  }
+ ],
+ "takeaway": "Store what each finding was derived from, so staleness can be detected.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 3,
+ "angle": "parallel agents overwrite a shared scratchpad file",
+ "difficulty": "medium",
+ "stem": "Six subagents explore different areas of a repository in parallel and share `notes.md`. The final file is often missing entire areas, although every subagent reported success. A trace excerpt is shown. What is the best change?",
+ "exhibit": {
+  "title": "Subagent trace",
+  "lang": "text",
+  "code": "14:02:10 api-agent    Read  notes.md (3 sections)\n14:02:11 db-agent     Read  notes.md (3 sections)\n14:02:40 api-agent    Write notes.md (3 sections + API)\n14:02:52 db-agent     Write notes.md (3 sections + DB)"
+ },
+ "options": [
+  {
+   "t": "Instruct each subagent to reread `notes.md` right before writing its own findings back",
+   "ok": false,
+   "why": "This narrows the window for collisions but two agents can still read the same version and then overwrite each other."
+  },
+  {
+   "t": "Run the six subagents one at a time so that no two of them write during the same period",
+   "ok": false,
+   "why": "It stops the overwrites but gives up all parallelism, although the areas are independent of one another."
+  },
+  {
+   "t": "Have the coordinator ask any subagent whose section is missing to explore its area again",
+   "ok": false,
+   "why": "Rework treats the symptom. The repeated write can overwrite another section in exactly the same way."
+  },
+  {
+   "t": "Give each subagent its own findings file and have the coordinator merge them afterwards",
+   "ok": true,
+   "why": "No two writers share a file, so nothing is overwritten and the parallel exploration is kept."
+  }
+ ],
+ "takeaway": "In parallel work, give each writer its own output and merge in one place.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 3,
+ "angle": "index plus topic files for a large scratchpad",
+ "difficulty": "hard",
+ "stem": "A multi-day study of a large codebase keeps all findings in one scratchpad, now about 60,000 tokens. Agents load the whole file before each question, and most questions concern a single subsystem. The team must keep every detail. What is the best change?",
+ "options": [
+  {
+   "t": "Summarize the file down to a few pages and delete the longer original version",
+   "ok": false,
+   "why": "This shrinks the load but loses details that the team requires to be kept."
+  },
+  {
+   "t": "Keep detail in one file per subsystem and a short index that says where to look",
+   "ok": true,
+   "why": "Nothing is lost, and an agent loads the small index and then just the subsystem its question concerns."
+  },
+  {
+   "t": "Move the scratchpad into the project CLAUDE.md so it loads in every session",
+   "ok": false,
+   "why": "That places the full 60,000 tokens in context every time, including for questions that need a small part."
+  },
+  {
+   "t": "Move to a larger context window so the single file takes a much smaller share",
+   "ok": false,
+   "why": "Each question would still carry the whole file, with its cost and distraction, when one subsystem is relevant."
+  }
+ ],
+ "takeaway": "Keep detail on disk and load it selectively through a short index.",
+ "source": "https://code.claude.com/docs/en/memory"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 4,
+ "angle": "read in main session when those files will be edited",
+ "difficulty": "hard",
+ "stem": "An engineer asks the agent to fix a race condition in a session cache. The cause lies in the interaction of three short files that have already been identified, and the agent will edit all three. The context window is nearly empty. How should the agent study them?",
+ "options": [
+  {
+   "t": "Spawn a subagent to read the files and return a summary of how they interact",
+   "ok": false,
+   "why": "A summary drops the line-level detail a race fix depends on, and the agent would have to read the files again to edit."
+  },
+  {
+   "t": "Spawn one subagent per file and combine the three summaries in the main session",
+   "ok": false,
+   "why": "The fault lies between the files. Three separate readers would each miss the interaction and return only fragments."
+  },
+  {
+   "t": "Read the three files directly in the main session and reason about them together",
+   "ok": true,
+   "why": "The files are few, short and needed verbatim for the edit, and there is ample room to hold them."
+  },
+  {
+   "t": "Grep the three files for lock and async keywords and read just the matching lines",
+   "ok": false,
+   "why": "Timing faults often hide in lines without those keywords. With short files and free context, reading them whole is safer."
+  }
+ ],
+ "takeaway": "Subagents isolate bulk output; code you must edit precisely belongs in your own context.",
+ "source": "https://code.claude.com/docs/en/sub-agents"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 4,
+ "angle": "verify old scratchpad claims after code has changed",
+ "difficulty": "easy",
+ "stem": "An agent starts a new session and loads a scratchpad stating that `AuthGate.check()` is called only by the web router. The notes are three weeks old, and a teammate mentions a recent refactor. The engineer now wants to change the method's signature. What should the agent do first?",
+ "options": [
+  {
+   "t": "Search the current code for callers of `check()` and correct the note if needed",
+   "ok": true,
+   "why": "A signature change breaks any missed caller, and a search is a cheap way to confirm a claim that may be stale."
+  },
+  {
+   "t": "Change the signature, updating the web router that the notes name as the caller",
+   "ok": false,
+   "why": "This trusts a three-week-old claim after a known refactor, so a new caller could be left broken."
+  },
+  {
+   "t": "Delete the scratchpad and explore the whole authentication system again from nothing",
+   "ok": false,
+   "why": "Much of the file may still be right. Only the claim the change depends on needs checking now."
+  },
+  {
+   "t": "Ask the teammate to describe from memory which files now call the method",
+   "ok": false,
+   "why": "Recollection may be incomplete. The repository gives an exact answer with a single search."
+  }
+ ],
+ "takeaway": "Treat saved notes as leads; confirm the ones an edit depends on.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 5,
+ "angle": "keep noise out and seed CI exploration with changes",
+ "difficulty": "hard",
+ "stem": "A CI review job explores a large repository. Its searches often open files under `vendor/` and `generated/`, which reviewers never comment on. It also spends many early calls working out what the pull request touched, and some runs compact before finishing. Which changes help? (Select TWO.)",
+ "options": [
+  {
+   "t": "Add permission deny rules for reading those two folders in the job's settings",
+   "ok": true,
+   "why": "Claude Code applies deny rules to its file reading and search tools, so this does not depend on the model's choices."
+  },
+  {
+   "t": "Pass the list of changed files in the prompt so exploration starts from them",
+   "ok": true,
+   "why": "The pipeline already knows what changed, so a short list saves the discovery calls and their output."
+  },
+  {
+   "t": "Put the full contents of every changed file and its imports in the prompt",
+   "ok": false,
+   "why": "This removes discovery but loads far more code than a review may need, adding to the pressure on the window."
+  },
+  {
+   "t": "Raise the job's turn limit so that there is room left to finish the review",
+   "ok": false,
+   "why": "More turns do not reduce what fills the window, and the job would cost more while reading the same noise."
+  },
+  {
+   "t": "Move the review to a larger tier so that it chooses its searches more wisely",
+   "ok": false,
+   "why": "A stronger model may search somewhat better, but nothing stops it from opening those folders, and each run costs more."
+  }
+ ],
+ "takeaway": "In CI, block content that is never needed and hand over what the pipeline already knows.",
+ "source": "https://code.claude.com/docs/en/permissions"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 5,
+ "angle": "persist findings so a turn-limited run can continue",
+ "difficulty": "medium",
+ "stem": "A nightly job maps test coverage gaps across a large repository with `claude -p` and a turn limit. Some nights it stops at the limit and leaves no output, and the next run starts from zero in a fresh container. The team cannot raise the limit. What should change?",
+ "options": [
+  {
+   "t": "Instruct Claude to work faster and to print its report before the turn limit arrives",
+   "ok": false,
+   "why": "Claude may not finish in time whatever it is asked, and a single report at the end still risks losing everything."
+  },
+  {
+   "t": "Have each run append results per module to a stored file that the next run reads first",
+   "ok": true,
+   "why": "Partial work survives the limit and the fresh container, so successive runs cover the remaining modules."
+  },
+  {
+   "t": "Add `--continue` to the command so that each night picks up the earlier conversation",
+   "ok": false,
+   "why": "A fresh container holds no earlier session, and a long resumed history would also crowd the window."
+  },
+  {
+   "t": "Run `/compact` partway through each run so that more of the work fits under the limit",
+   "ok": false,
+   "why": "The limit counts turns, not context size, and compaction does nothing to keep results after the container ends."
+  }
+ ],
+ "takeaway": "Save incremental results outside the container when a run may stop early.",
+ "source": "https://code.claude.com/docs/en/headless"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 6,
+ "angle": "profile a large corpus with code, not by reading",
+ "difficulty": "medium",
+ "stem": "Before redesigning a schema, an engineer asks Claude Code which fields appear, and how often, across 8,000 extracted JSON records in the repository. Claude has started reading the files one by one and the context is filling fast. What is the best approach?",
+ "options": [
+  {
+   "t": "Write and run a script that counts fields and types, then read a few unusual records",
+   "ok": true,
+   "why": "Code computes exact counts over all records, and only a small table and a few examples enter the context."
+  },
+  {
+   "t": "Split the records among twenty subagents that read them and report the fields seen",
+   "ok": false,
+   "why": "This spends large amounts of context on reading and yields approximate tallies that are hard to merge."
+  },
+  {
+   "t": "Read a sample of 50 records and assume the field frequencies hold for the whole set",
+   "ok": false,
+   "why": "A sample is cheap but can miss rare fields, and exact counts over all records are easy to obtain."
+  },
+  {
+   "t": "Keep reading in the main session and run `/compact` with a focus on the field counts",
+   "ok": false,
+   "why": "Counts carried through repeated summaries are likely to drift, and reading 8,000 files remains very slow."
+  }
+ ],
+ "takeaway": "For aggregate questions over many files, run code and read the result.",
+ "source": "https://code.claude.com/docs/en/best-practices"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 6,
+ "angle": "SessionStart compact hook re-injects current run state",
+ "difficulty": "hard",
+ "stem": "During long sessions that migrate extraction schemas, a script tracks which document types are migrated, and its output changes through the day. After compaction Claude sometimes redoes a migrated type. The team wants the current status in context after every compaction without anyone asking. Which change achieves this?",
+ "options": [
+  {
+   "t": "Add the status list to CLAUDE.md and ask developers to edit it after each migrated type",
+   "ok": false,
+   "why": "The file does reload after compaction, but hand edits fall behind a status that changes through the day."
+  },
+  {
+   "t": "Add compaction guidance to CLAUDE.md saying that the list of migrated types must be kept",
+   "ok": false,
+   "why": "This makes the summary more likely to keep an earlier list, but it does not fetch the script's current output."
+  },
+  {
+   "t": "Add a `PreCompact` hook that writes the script's output to a file just before compacting",
+   "ok": false,
+   "why": "Saving a file does not put it into context. Claude would still have to decide to read it."
+  },
+  {
+   "t": "Add a `SessionStart` hook matching `compact` that runs the script and prints the status",
+   "ok": true,
+   "why": "The hook runs after compaction and its output is added to the new context, so the status is current and automatic."
+  }
+ ],
+ "takeaway": "Use a SessionStart compact hook to re-inject live state after compaction.",
+ "source": "https://code.claude.com/docs/en/context-window"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 6,
+ "angle": "PreCompact hook archives full history before summarizing",
+ "difficulty": "medium",
+ "stem": "Auditors require the exact exchanges that led to each change in an extraction pipeline, including turns later removed from context by compaction. The team is satisfied with how Claude behaves after compaction and wants no change there. Which addition fits?",
+ "options": [
+  {
+   "t": "Compaction instructions in CLAUDE.md asking that every exchange be preserved word for word",
+   "ok": false,
+   "why": "A summary is not a verbatim record, and pushing it to keep everything would change behavior the team likes."
+  },
+  {
+   "t": "A `PreCompact` hook that copies the transcript to the audit store before each compaction",
+   "ok": true,
+   "why": "It captures the full history at the moment before it is condensed, without altering what Claude sees afterwards."
+  },
+  {
+   "t": "A scratchpad in which Claude records its reasons for each change that it makes to the code",
+   "ok": false,
+   "why": "Notes written by the model are its own account, not the exact exchanges that the auditors require."
+  },
+  {
+   "t": "A `SessionStart` hook matching `compact` that saves the newly written summary to the audit store",
+   "ok": false,
+   "why": "It runs after compaction and concerns the condensed context, while auditors need the turns as they were."
+  }
+ ],
+ "takeaway": "Archive before compaction when the exact history must be kept.",
+ "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 6,
+ "angle": "interrupted item is unfinished and safe to rerun",
+ "difficulty": "easy",
+ "stem": "An agent converts parser modules one at a time and records each in a manifest as pending, in progress or complete. After a crash, one module is marked in progress and its new file is half written. The original module is untouched. What should the resumed run do?",
+ "options": [
+  {
+   "t": "Mark the module complete, since a new file exists for it on disk",
+   "ok": false,
+   "why": "A half-written file is not a finished conversion, and marking it complete would leave broken code in place."
+  },
+  {
+   "t": "Restart the conversion of every module so that all of them are consistent",
+   "ok": false,
+   "why": "The completed modules are recorded and intact, so repeating them wastes work without fixing anything."
+  },
+  {
+   "t": "Treat it as unfinished and convert it again from the untouched original",
+   "ok": true,
+   "why": "In progress means no verified result. Redoing from the intact source safely replaces the partial file."
+  },
+  {
+   "t": "Append the missing part to the half-written file without rereading the original",
+   "ok": false,
+   "why": "Without the source, the agent cannot know what is missing or whether the written half is correct."
+  }
+ ],
+ "takeaway": "Anything not marked complete is redone from a clean source.",
+ "source": "Exam guide"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 1,
+ "angle": "narrow a flood of search matches before reading",
+ "difficulty": "easy",
+ "stem": "While exploring the support backend to add a tool, Claude ran the search shown. The engineer only needs to know where the refund status values are defined. What should Claude do next?",
+ "exhibit": {
+  "title": "Search call and result",
+  "lang": "text",
+  "code": "Grep(pattern: \"status\", output_mode: \"content\")\n-> 4,812 matching lines in 633 files\n   logs/fixtures/http_200.json: \"status\": 200\n   web/ui/badge.tsx: const status = props.status\n   ... output truncated"
+ },
+ "options": [
+  {
+   "t": "Read the matching files in order until the refund status definition turns up",
+   "ok": false,
+   "why": "Reading through hundreds of files would fill the window with unrelated uses of a very common word."
+  },
+  {
+   "t": "Search again for a refund status type or constant and list just the matching files",
+   "ok": true,
+   "why": "A more specific pattern with a compact output finds candidates cheaply, and then one or two files can be read."
+  },
+  {
+   "t": "Run `/compact` to clear the large result, then repeat the same search on the code",
+   "ok": false,
+   "why": "The same broad pattern would produce the same flood again. The query is what needs to change."
+  },
+  {
+   "t": "Hand the full list of 633 files to subagents and have each inspect a share of them",
+   "ok": false,
+   "why": "This spends a lot of effort on noise that a sharper search would remove at once."
+  }
+ ],
+ "takeaway": "Search narrowly and list files first, then read what matters.",
+ "source": "https://code.claude.com/docs/en/tools-reference"
+},
+
+{
+ "objective": "5.4",
+ "scenario": 1,
+ "angle": "tool result clearing needs findings saved elsewhere",
+ "difficulty": "hard",
+ "stem": "An exploration agent built directly on the Messages API investigates a support codebase over hundreds of tool calls. The API's tool result clearing removes older file contents. Late in runs the agent rereads the same files to recover facts it had found. Which changes address this? (Select TWO.)",
+ "options": [
+  {
+   "t": "Give the agent a memory tool or notes file and have it record findings as it goes",
+   "ok": true,
+   "why": "Conclusions then persist after the raw file contents are cleared, so they can be looked up instead of rediscovered."
+  },
+  {
+   "t": "Turn off clearing so that each file the agent has read stays in its context",
+   "ok": false,
+   "why": "The window would soon fill with raw contents over hundreds of calls, which is the problem clearing solves."
+  },
+  {
+   "t": "Tell the agent in its system prompt to remember what each file contained",
+   "ok": false,
+   "why": "Instructions cannot make cleared content reappear. The facts need to be written somewhere that persists."
+  },
+  {
+   "t": "Serve the few core files through a separate tool and exclude it from clearing",
+   "ok": true,
+   "why": "The clearing settings can exempt named tools, so the files needed throughout the run stay while other results go."
+  },
+  {
+   "t": "Clear tool results more aggressively so that the window holds only the latest read",
+   "ok": false,
+   "why": "Removing results sooner leaves even less to work from and would increase the rereading."
+  }
+ ],
+ "takeaway": "Clearing raw results is safe when the conclusions drawn from them are saved first.",
+ "source": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+}
+]

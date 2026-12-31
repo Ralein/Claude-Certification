@@ -1,0 +1,171 @@
+[
+{"objective":"6.3","angle":"External MCP server dependency lacks owner and failure behavior","difficulty":"medium",
+"stem":"A handoff package for a field-service agent lists an MCP server URL under \"integrations.\" The server is run by the logistics department, which changes its tools without telling consumers. When it is down, the agent cannot schedule visits. What should the package add?",
+"options":[
+{"t":"A copy of every tool's input schema as it stood on the day of the handoff","ok":false,"why":"A snapshot helps spot changes but gives no contact, notice agreement or plan for outages."},
+{"t":"Its owner, change-notice agreement, health check and the agent's fallback","ok":true,"why":"Operators need someone to call, warning of tool changes, a way to detect failure and a defined degraded behavior."},
+{"t":"A retry loop that keeps calling the server until the scheduling call succeeds","ok":false,"why":"Endless retries do not help during a long outage or after a tool has changed."},
+{"t":"A plan for the receiving team to rebuild the server inside their own codebase","ok":false,"why":"Duplicating another department's service is a large change that the handoff gap does not require."}
+],
+"takeaway":"Every external server needs an owner, change notice and a failure plan.",
+"source":"https://code.claude.com/docs/en/agent-sdk/mcp"},
+
+{"objective":"6.3","angle":"Incorrect runbook guidance for rate limit errors","difficulty":"easy",
+"stem":"A receiving team is reviewing the runbook entry below before taking over a Claude batch-scoring service. The service handles one request per record from a queue, and unprocessed records stay queued. What correction should the architect require?",
+"exhibit":{"title":"Runbook entry","lang":"text","code":"Symptom: HTTP 429 rate_limit_error in logs\nAction:  Restart the service immediately.\n         If 429s continue, restart again."},
+"options":[
+{"t":"Back off, honor retry-after, reduce concurrency, and escalate if it persists","ok":true,"why":"A 429 means a limit was exceeded. Waiting and slowing down recovers, and the queue keeps the work safe."},
+{"t":"Restart once and then switch every request to a different model permanently","ok":false,"why":"A permanent model change alters quality without testing and is not a response to a temporary limit."},
+{"t":"Restart, then raise the worker count so that the queue drains more quickly","ok":false,"why":"More concurrency sends more requests into a limit that is already exceeded."},
+{"t":"Disable retries so that rate-limited records fail and are cleared from the queue","ok":false,"why":"This discards work that would succeed later, when waiting costs nothing but time."}
+],
+"takeaway":"Runbooks should treat 429 with backoff, not restarts.",
+"source":"https://platform.claude.com/docs/en/api/errors"},
+
+{"objective":"6.3","angle":"Runbook must separate provider overload from own limit breach","difficulty":"medium",
+"stem":"A draft runbook says of any 429 or 529 error: \"Request a rate limit increase.\" During a test, the team saw 529 errors while their usage was far below their limits. How should the runbook entry be corrected?",
+"options":[
+{"t":"Treat 529 as a bad request and fix the payload before sending it again","ok":false,"why":"529 is not a request format error. Invalid requests return 400."},
+{"t":"Treat both as account limits and file increases for requests and tokens","ok":false,"why":"The test showed 529 with usage well below limits, so more quota would not help."},
+{"t":"Separate them: 429 is your limit; 529 is service overload, so back off","ok":true,"why":"The causes and remedies differ. Raising limits does not relieve an overloaded service."},
+{"t":"Treat 529 as an authentication failure and rotate the API key at once","ok":false,"why":"Authentication failures return 401. Rotating keys during overload adds risk for nothing."}
+],
+"takeaway":"Document each error class with its own cause and action.",
+"source":"https://platform.claude.com/docs/en/api/errors"},
+
+{"objective":"6.3","angle":"Cost spike runbook step checks cache usage fields","difficulty":"hard",
+"stem":"A receiving team must handle cost alerts for an agent whose budget assumes prompt caching. The package explains how to view the bill but not how to diagnose a spike. A pre-handoff test produced the figures below after someone added the date and time to the system prompt. What diagnostic step should the runbook include?",
+"exhibit":{"title":"Average usage per request","lang":"text","code":"                              before     after\ninput_tokens                  600        600\ncache_read_input_tokens       30,000     0\ncache_creation_input_tokens   0          30,000\noutput_tokens                 500        510\nrequests per hour             400        400"},
+"options":[
+{"t":"Check request volume and throttle traffic if it is above the usual level","ok":false,"why":"Volume is unchanged in this spike. Throttling would cut service without fixing the cost."},
+{"t":"Compare cache reads and writes, then look for recent changes to the prefix","ok":true,"why":"Reads fell to zero and writes rose, which points to a changing prefix. That is the check operators need."},
+{"t":"Check output length and lower max_tokens if replies have become longer","ok":false,"why":"Output is essentially flat, so this would not explain or reduce the spike."},
+{"t":"Extend the cache lifetime to one hour so that entries stop expiring early","ok":false,"why":"With a prefix that changes on every request, a longer lifetime gives no hits."}
+],
+"takeaway":"If costs assume caching, the runbook must show how to check it still works.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/prompt-caching"},
+
+{"objective":"6.3","angle":"Conversation logs with personal data lack retention procedure","difficulty":"medium",
+"stem":"A Claude intake assistant stores full conversations in the application's own log store for debugging. They contain health details. The company's policy requires deletion after 30 days and on individual request. The handoff says nothing about these logs, which currently grow without limit. What should be added?",
+"options":[
+{"t":"A note that the model provider's retention settings already cover these logs","ok":false,"why":"These logs sit in the application's own store, which provider settings do not govern."},
+{"t":"A step to stop all logging so that there is nothing left to delete later","ok":false,"why":"It removes debugging ability and leaves the existing records unaddressed, when a retention process meets both needs."},
+{"t":"An instruction to the model to leave health details out of its replies","ok":false,"why":"User messages still contain the details, and reply wording does not delete stored records."},
+{"t":"The log's owner, automated 30-day deletion and an on-request erasure step","ok":true,"why":"Policy obligations transfer with the system, so operators need the owner and both deletion procedures."}
+],
+"takeaway":"Hand over every data store with its owner and deletion duties.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Human review queue assumed but receiving team lacks reviewers","difficulty":"hard",
+"stem":"A design sends low-confidence insurance extractions, about 300 a day, to a human queue; during the pilot the builders cleared it. The package documents the queue's technology. The receiving team is two infrastructure engineers who cannot judge insurance fields. What blocks operation?",
+"options":[
+{"t":"The queue has no documented database backup and restore procedure","ok":false,"why":"Backups matter, but even a perfectly restored queue would have nobody able to clear it."},
+{"t":"The confidence threshold is not explained well enough for engineers to tune","ok":false,"why":"Tuning changes how much is queued, but someone qualified is still needed for what remains."},
+{"t":"No qualified reviewers, volume target or backlog escalation is assigned","ok":true,"why":"The design depends on human judgment that the pilot supplied informally and the new owners cannot."},
+{"t":"The queue interface lacks keyboard shortcuts to speed up each review","ok":false,"why":"A faster interface does not supply a person with the knowledge to decide."}
+],
+"takeaway":"Human-in-the-loop steps need named, qualified people after handoff.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Known unsupported inputs absent from support documentation","difficulty":"easy",
+"stem":"Builders found that a Claude expense tool reads typed receipts well but often misreads faded thermal paper and handwritten amounts. They mention this in chat, not in the handoff. The receiving help desk will field complaints from 4,000 employees. What should the package include?",
+"options":[
+{"t":"Known limitations, how to recognize them, and the manual route for those cases","ok":true,"why":"The help desk can then answer complaints correctly and direct users to a working alternative."},
+{"t":"A statement that accuracy is high, so that staff can reassure complaining users","ok":false,"why":"It hides a known weakness and would lead the desk to dismiss valid reports."},
+{"t":"The full pilot transcripts, so that staff can search them for similar receipts","ok":false,"why":"Raw transcripts do not tell the desk what the limitation is or what to do."},
+{"t":"A plan to remove the limitation by upgrading the model in a later release","ok":false,"why":"A future improvement does not help the desk handle complaints today."}
+],
+"takeaway":"Document known weaknesses and the workaround for each.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Behavior depends on undocumented effort and config values","difficulty":"medium",
+"stem":"A receiving team redeploys a Claude classifier from the handoff package into a new region and sees lower accuracy than the builders reported. The package includes the prompt and the model ID. The builders' effort setting and tool definitions were set in an environment file that was not included. What should the handoff have contained?",
+"options":[
+{"t":"A higher effort value recommended for any deployment that shows lower accuracy","ok":false,"why":"Guessing a fix does not reproduce the tested configuration and may miss other differences."},
+{"t":"The full tested configuration, versioned together and tied to its eval result","ok":true,"why":"Effort and tool definitions affect behavior, so the reported accuracy applies to that whole combination."},
+{"t":"A sentence in the prompt asking Claude to classify with the greatest care","ok":false,"why":"The difference lies in missing settings, which a prompt sentence does not restore."},
+{"t":"A note that results vary between regions and small drops are to be expected","ok":false,"why":"It excuses an unexplained gap when the known cause is missing configuration."}
+],
+"takeaway":"Ship the whole tested configuration, not just prompt and model.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/effort"},
+
+{"objective":"6.3","angle":"Degraded mode for API outage left undefined","difficulty":"medium",
+"stem":"A warehouse uses Claude to interpret free-text delivery exceptions, and trucks wait for the result. The handoff says to \"open a ticket\" if the API is unavailable. Staff can classify exceptions by hand with a short code list the builders once used. What should the runbook say?",
+"options":[
+{"t":"Keep retrying quietly and let trucks wait until the service has recovered","ok":false,"why":"An outage may last long, and the manual method exists to avoid stopping operations."},
+{"t":"Switch to another model on the same API as the sole response to any outage","ok":false,"why":"A fallback model can help with some errors, but not when the API itself is unreachable."},
+{"t":"When to switch to hand coding, how to do it, and how to reconcile later","ok":true,"why":"It keeps trucks moving with a known method and defines the trigger and the return to normal."},
+{"t":"Queue all exceptions and process them automatically once the API is back","ok":false,"why":"Trucks are waiting on each answer, so deferred processing does not serve them."}
+],
+"takeaway":"Define the manual fallback, its trigger and the return path.",
+"source":"https://platform.claude.com/docs/en/api/errors"},
+
+{"objective":"6.3","angle":"Normal operating ranges missing to detect quality drift","difficulty":"medium",
+"stem":"A content-tagging service runs without errors, and the handoff has alerts for failures. The new owners ask how they would notice if tagging slowly got worse as the kinds of documents arriving changed. No labels arrive automatically. What should be handed over?",
+"options":[
+{"t":"A tighter latency alert, since slower responses are a sign of weaker output","ok":false,"why":"Latency does not indicate whether the tags are right."},
+{"t":"A monthly re-run of the launch eval set, alerting if its score changes","ok":false,"why":"A fixed set cannot reveal trouble with new kinds of documents that it does not contain."},
+{"t":"A plan to re-tune the prompt every quarter whether or not problems appear","ok":false,"why":"Scheduled changes do not detect drift and can introduce regressions."},
+{"t":"Baseline tag distribution and a routine of labeling fresh production samples","ok":true,"why":"Distribution shifts give an early signal and labeled samples measure real accuracy on new documents."}
+],
+"takeaway":"Failure alerts miss quiet drift; sample and label live traffic.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.3","angle":"Two runbook elements for a bad-output incident","difficulty":"medium",
+"stem":"A team takes over a Claude service that drafts and sends appointment messages. They ask what they need when a customer reports that a message stated the wrong date. The package already covers outages and deployments. Which two additions serve this need? (Select TWO.)",
+"options":[
+{"t":"How to trace a message to its inputs, prompt version and tool results","ok":true,"why":"Finding the cause requires seeing what the model received and which configuration produced the message."},
+{"t":"How to pause sending and find other messages affected by the same cause","ok":true,"why":"Containment stops further harm, and scoping identifies which other customers need correction."},
+{"t":"How to scale the service up when the number of requests rises sharply","ok":false,"why":"Capacity procedures do not help investigate or contain a wrong date."},
+{"t":"How to ask Claude to explain the error and treat its answer as root cause","ok":false,"why":"A model's explanation after the fact is not evidence of what happened in that request."},
+{"t":"How to renew the service's TLS certificate before it reaches expiry","ok":false,"why":"This is routine infrastructure care, unrelated to incorrect message content."}
+],
+"takeaway":"Bad-output runbooks need tracing, containment and scoping.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Two dependencies revealed by configuration but missing from list","difficulty":"hard",
+"stem":"A handoff lists its dependencies as \"Claude API and the company database.\" The architect compares this with the deployed configuration shown. Which two further dependencies must be documented with an owner? (Select TWO.)",
+"exhibit":{"title":"Deployed configuration","lang":"json","code":"{\n  \"model\": \"claude-sonnet-5-6\",\n  \"max_tokens\": 2048,\n  \"policy_file_id\": \"file_abc123\",\n  \"tools\": [\"lookup_order\"],\n  \"lookup_order_url\": \"https://erp.partner.example/api\",\n  \"log_level\": \"info\"\n}"},
+"options":[
+{"t":"The uploaded policy file, including who replaces it when policy changes","ok":true,"why":"Requests reference a stored file. If it is deleted or goes stale, answers fail or mislead."},
+{"t":"The partner's order API, including contact and behavior when it fails","ok":true,"why":"Order lookup relies on an outside system that operators cannot fix themselves."},
+{"t":"The max_tokens setting, including which vendor is responsible for it","ok":false,"why":"It is a configuration value the team controls, not an external dependency."},
+{"t":"The log level, including an escalation path if it is ever set to debug","ok":false,"why":"A local logging setting is not a service the system depends on."},
+{"t":"The tool's name, including who approves renaming it in the future","ok":false,"why":"The name is part of the team's own code, not something supplied by another party."}
+],
+"takeaway":"Read the configuration: stored files and external endpoints are dependencies.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/files"},
+
+{"objective":"6.3","angle":"Direct prompt edits by new owners bypass eval gate","difficulty":"medium",
+"stem":"After handoff, support staff will own the wording of a Claude reply assistant and want to fix tone problems quickly. The package gives them edit access to the production prompt. An eval suite exists and runs in minutes. A past one-line edit broke escalation behavior. What should the package add?",
+"options":[
+{"t":"A change process where edits run the suite and pass before they go live","ok":true,"why":"Staff keep quick ownership of wording, while the fast suite catches the kind of breakage seen before."},
+{"t":"Removal of their access, with all wording requests sent to the old builders","ok":false,"why":"This contradicts the new ownership and adds delay, when a fast automated check can protect behavior."},
+{"t":"A warning in the runbook asking staff to edit the prompt with great care","ok":false,"why":"Care does not reveal side effects. The earlier breakage came from a change that looked small."},
+{"t":"A weekly review of edits by engineers after the changes are already live","ok":false,"why":"A broken escalation path could affect customers for days before the review."}
+],
+"takeaway":"Give new owners a gated way to change prompts.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.3","angle":"Low-stakes tool needs only the blocking gap closed","difficulty":"medium",
+"stem":"A small internal tool uses Claude to suggest meeting titles. Ten people use it, and if it breaks they type titles themselves. The receiving developer has read the two-page handoff and can deploy it, but has no access to the account where its API key is managed. What should the architect do before handoff?",
+"options":[
+{"t":"Write a full incident runbook with severity levels and on-call escalation","ok":false,"why":"A tool with a trivial manual fallback does not justify that effort."},
+{"t":"Grant the developer access to manage the key and note how to rotate it","ok":true,"why":"It is the one gap that would block operating the tool, and it is cheap to close."},
+{"t":"Build an eval suite of several hundred labeled meetings before handing over","ok":false,"why":"Formal evaluation is out of proportion to suggestions that users can simply ignore."},
+{"t":"Delay handoff until an automated fallback model has been added and tested","ok":false,"why":"Users already have a fallback by typing a title, so the delay buys nothing."}
+],
+"takeaway":"Scale handoff documentation to stakes, but close anything that blocks operation.",
+"source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+
+{"objective":"6.3","angle":"Assumption about input language never written down","difficulty":"medium",
+"stem":"A Claude claims summarizer was built and evaluated on English documents only. The handoff describes its purpose as \"summarizes claim documents.\" The receiving team is about to roll it out to the Quebec office, where many claims arrive in French. What should the architect require?",
+"options":[
+{"t":"A line in the system prompt asking Claude to handle French documents well","ok":false,"why":"The instruction does not show how well summaries perform on French claims."},
+{"t":"A translation step added before summarizing, without further testing","ok":false,"why":"Translation may lose claim details, and an untested step adds risk rather than removing the assumption."},
+{"t":"State the English-only scope and evaluate French claims before rollout","ok":true,"why":"The assumption is now about to be violated, so it must be stated and the new use tested."},
+{"t":"Roll out and have the Quebec office report any summaries that look wrong","ok":false,"why":"Errors in claim summaries could affect decisions before anyone notices them."}
+],
+"takeaway":"Write down what was tested, so new uses do not silently exceed it.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"}
+]

@@ -5,10 +5,10 @@
 "difficulty":"hard",
 "stem":"A museum's question-answering assistant screens each message with a small model before the main call. The screen adds 600 ms and product says first response is now too slow. The assistant has no tools, and its reply can be held until the verdict arrives. Screening coverage must not change. What should you do?",
 "options":[
-{"t":"Start the screen and the main call together, and release the reply only if the screen passes","ok":true,"why":"With no tools, nothing irreversible happens while the screen runs, so overlapping the calls removes most of the wait and keeps full coverage."},
-{"t":"Screen a random sample of messages inline, and check the rest in an offline job each night","ok":false,"why":"Sampling reduces coverage, which the question rules out, and unscreened harmful requests would be answered before the nightly job."},
-{"t":"Replace the screening model with a keyword list, which returns a verdict in a few milliseconds","ok":false,"why":"A keyword list is much faster but catches far fewer attempts, so coverage changes even though latency improves."},
-{"t":"Drop the separate screen and add the screening rules to the main system prompt instead","ok":false,"why":"This removes an independent layer and asks the model being attacked to police itself, weakening the existing coverage."}
+{"t": "Start the screen and the main call together, and release the reply only if the screen passes", "ok": true, "why": "With no tools, nothing irreversible happens while the screen runs, so overlapping the calls removes most of the wait and keeps full coverage."},
+{"t": "Screen a random sample of messages inline, and check the rest in an offline job each night", "ok": false, "why": "Sampling reduces coverage, which the question rules out, and unscreened harmful requests would be answered before the nightly job."},
+{"t": "Replace the screening model with a keyword list, which returns a verdict in a few milliseconds", "ok": false, "why": "A keyword list is much faster but catches far fewer attempts, so coverage changes even though latency improves."},
+{"t": "Drop the separate screen and add the screening rules to the main system prompt instead", "ok": false, "why": "This removes an independent layer and asks the model being attacked to police itself, weakening the existing coverage."}
 ],
 "takeaway":"A screen can overlap the main call when nothing has effect until the verdict is known.",
 "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
@@ -19,28 +19,28 @@
 "difficulty":"medium",
 "stem":"A children's homework app streams Claude's replies to the screen and runs a content filter on the completed text, hiding the reply if it fails. Legal has now ruled that no unfiltered text may ever be visible, and accepts some added delay. Which design meets the ruling?",
 "options":[
-{"t":"Keep streaming to the screen, run the filter on each chunk after display, and retract any that fail","ok":false,"why":"Filtering after display still shows the text first. Retraction cannot undo what a child has already read."},
-{"t":"Keep streaming to the screen, and tighten the system prompt so that unsafe text is not produced","ok":false,"why":"Instructions lower the chance of unsafe output but leave the stream unfiltered, which the ruling does not allow."},
-{"t":"Hold output on the server and release each segment to the screen only after the filter passes it","ok":true,"why":"Nothing reaches the screen before being checked. Releasing by segment keeps some responsiveness within the accepted delay."},
-{"t":"Stream a short preview of each reply first, then run the filter before showing the remaining text","ok":false,"why":"The preview is itself unfiltered text on the screen, so this breaks the rule for the opening of every reply."}
+{"t": "Keep streaming to the screen, run the filter on each chunk after display, and retract any that fail", "ok": false, "why": "Filtering after display still shows the text first. Retraction cannot undo what a child has already read."},
+{"t": "Keep streaming to the screen, and tighten the system prompt so that unsafe text is not produced", "ok": false, "why": "Instructions lower the chance of unsafe output but leave the stream unfiltered, which the ruling does not allow."},
+{"t": "Hold output on the server and release each segment to the screen only after the filter passes it", "ok": true, "why": "Nothing reaches the screen before being checked. Releasing by segment keeps some responsiveness within the accepted delay."},
+{"t": "Stream a short preview of each reply first, then run the filter before showing the remaining text", "ok": false, "why": "The preview is itself unfiltered text on the screen, so this breaks the rule for the opening of every reply."}
 ],
 "takeaway":"Filtering after display is damage control; filter before release when nothing unchecked may be seen.",
 "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals"
 },
 {
 "objective":"7.1",
-"angle":"Wait for stop reason before running a streamed tool call",
+"angle":"Context-aware PII filter allows the authenticated user's data",
 "difficulty":"hard",
-"stem":"To save time, an agent executes each tool as soon as its tool_use block finishes streaming. In one incident an account was closed, and the response then ended as shown. The team wants to keep streaming. What change prevents a repeat?",
-"exhibit":{"title":"Stream events","lang":"text","code":"content_block_start  tool_use close_account\ncontent_block_delta  {\"account\":\"A-5521\"}\ncontent_block_stop\n  -> app executed close_account\nmessage_delta  stop_reason: \"refusal\"\nmessage_stop"},
+"stem":"A bank assistant serves signed-in customers. Its output filter blocks any reply containing an account number, and customers asking for their own number are now refused. Fraud staff insist that other people's numbers must never appear. The session records which accounts the customer owns. What is the best change?",
+"exhibit":{"title": "Filter log", "lang": "text", "code": "session_user=U-204  owns=[****7731]\nreply contains ****7731  -> BLOCK (rule: account_number)\nreply contains ****7731  -> BLOCK (rule: account_number)\nreply contains ****0042  -> BLOCK (rule: account_number)"},
 "options":[
-{"t":"Run state-changing tools only after the final stop reason shows the turn was not refused","ok":true,"why":"A streaming refusal can arrive after a complete tool call. Waiting for message_delta lets the app discard the declined turn before acting."},
-{"t":"Run state-changing tools only after the tool input parses and validates against its JSON schema","ok":false,"why":"The input here was well formed. Schema validation says nothing about whether the response will be refused moments later."},
-{"t":"Catch stream error events and roll back any tool that ran during a response that raised one","ok":false,"why":"A streaming refusal closes the stream normally with no error event, so an error handler would never fire."},
-{"t":"Set strict mode on the close_account tool so that only approved account values can be passed","ok":false,"why":"Strict mode guarantees the input matches the schema. It does not delay execution or detect that the turn was declined."}
+{"t": "Disable the account number rule, and rely on the system prompt to limit replies to the customer's own data", "ok": false, "why": "This ends the false blocks but removes the only check that stopped the other account's number in the log."},
+{"t": "Allow account numbers in replies whenever the customer's message asks for an account number", "ok": false, "why": "The request text says nothing about ownership, so asking for someone else's number would also pass."},
+{"t": "Keep the rule, and have the assistant send customers to the statements page for their account number", "ok": false, "why": "It is safe but preserves the false positive, although the session already holds what is needed to tell numbers apart."},
+{"t": "Pass the session's owned accounts to the filter, and block only numbers outside that list", "ok": true, "why": "The filter can then tell the customer's own number from anyone else's, removing false blocks without allowing leaks."}
 ],
-"takeaway":"Do not act on a streamed tool call that changes state until you know how the turn ended.",
-"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals"
+"takeaway":"Fix false positives by giving the guardrail the fact it lacks, not by switching it off.",
+"source":"Exam guide"
 },
 {
 "objective":"7.1",
@@ -48,43 +48,44 @@
 "difficulty":"medium",
 "stem":"A legal research tool wants to add an output filter for unsupported case citations. Attorneys already verify every citation before use, so misses cause no immediate harm, but wrongly hidden answers would stall their work. The filter has been tested on 40 handwritten examples. How should the team introduce it?",
 "options":[
-{"t":"Enforce it for all users at once, and relax the rules when attorneys report answers that were hidden","ok":false,"why":"Attorneys bear the false positives while the team learns the rate. Nothing here is urgent enough to accept that."},
-{"t":"Run it on live traffic in log-only mode, review what it would have blocked, then decide on enforcing","ok":true,"why":"Real traffic shows the false-positive rate before anyone is affected, and attorney verification covers misses in the meantime."},
-{"t":"Expand the handwritten set to 400 examples, and enforce the filter once it passes all of them","ok":false,"why":"More examples help, but handwritten cases may not resemble real answers, so the live false-positive rate stays unknown."},
-{"t":"Skip the filter, since attorneys already verify each citation and catch unsupported ones themselves","ok":false,"why":"Human checking limits the harm but costs time. The filter may still be worthwhile, which live data can show."}
+{"t": "Enforce it for all users at once, and relax the rules when attorneys report answers that were hidden", "ok": false, "why": "Attorneys bear the false positives while the team learns the rate. Nothing here is urgent enough to accept that."},
+{"t": "Run it on live traffic in log-only mode, review what it would have blocked, then decide on enforcing", "ok": true, "why": "Real traffic shows the false-positive rate before anyone is affected, and attorney verification covers misses in the meantime."},
+{"t": "Expand the handwritten set to 400 examples, and enforce the filter once it passes all of them", "ok": false, "why": "More examples help, but handwritten cases may not resemble real answers, so the live false-positive rate stays unknown."},
+{"t": "Skip the filter, since attorneys already verify each citation and catch unsupported ones themselves", "ok": false, "why": "Human checking limits the harm but costs time. The filter may still be worthwhile, which live data can show."}
 ],
 "takeaway":"When waiting is safe and false blocks are costly, observe a guardrail on real traffic before it enforces.",
 "source":"Exam guide"
 },
 {
 "objective":"7.1",
-"angle":"Reasoning extraction refusals need a prompt change",
+"angle":"Cascade classifier sends only uncertain cases to judge",
 "difficulty":"medium",
-"stem":"A tutoring team's new prompt asks Claude to write out its full internal reasoning word for word before answering. Many requests now return stop_reason refusal with stop_details category reasoning_extraction. The math questions themselves are ordinary. What should the team do?",
+"stem":"A marketplace screens listings before an agent publishes them. A cheap classifier is fast but errs mostly on mid-range scores. A stronger Claude judge is accurate but too slow and costly for every listing. Recent validation is shown. Which design fits best?",
+"exhibit":{"title": "Cheap classifier on labeled set", "lang": "text", "code": "score range   share of traffic   error rate\n0.00 - 0.15        86%              0.2%\n0.15 - 0.85         6%             24.0%\n0.85 - 1.00         8%              0.5%"},
 "options":[
-{"t":"Configure fallback so that declined requests are retried on a second model with the same prompt","ok":false,"why":"Fallback suits many classifier refusals, but this category points at the request's wording, which the second attempt would repeat."},
-{"t":"Change the prompt to ask for a worked explanation of the solution, not the model's raw reasoning","ok":true,"why":"This category calls for a different prompt rather than a different model. A step-by-step explanation gives students what they need."},
-{"t":"Raise the effort setting to max so that more of the model's reasoning appears in the answer text","ok":false,"why":"Effort changes how deeply the model works. It does not make the request to reproduce raw reasoning acceptable."},
-{"t":"Add a system prompt statement that the users are students and the content is purely educational","ok":false,"why":"Context can help with borderline topics, but the math is not the issue. The declined part is the demand for verbatim reasoning."}
+{"t": "Use the cheap classifier alone, with a single threshold at 0.50 that splits the middle range", "ok": false, "why": "A single cut still decides the middle band with about one error in four, which is where the errors concentrate."},
+{"t": "Send every listing to the stronger judge, and use the classifier score only for reporting", "ok": false, "why": "This is what the team cannot afford, and 94% of listings are already decided with very low error."},
+{"t": "Decide the clear scores with the classifier, and send only the middle range to the stronger judge", "ok": true, "why": "The expensive check is spent on the 6% where it changes outcomes, while the reliable bands stay fast and cheap."},
+{"t": "Reject every listing in the middle range, so that uncertain content is not published", "ok": false, "why": "Most middle-range listings are probably fine, so this creates many false rejections when a better check is available."}
 ],
-"takeaway":"Read the refusal category; some declines are fixed by asking for something else.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+"takeaway":"Spend the expensive guardrail where the cheap one is unreliable.",
+"source":"Exam guide"
 },
 {
 "objective":"7.1",
-"angle":"Every request path needs its own refusal fallback",
+"angle":"Sandbox untrusted code with no egress or secrets",
 "difficulty":"medium",
-"stem":"A biotech research agent has refusal fallback configured on its main loop. Users still report tasks failing with empty results. A trace is shown. Which two actions address this properly? (Select TWO.)",
-"exhibit":{"title":"Trace summary","lang":"text","code":"main_loop      model=opus   stop=tool_use\n  subagent     model=opus   stop=end_turn\n  summarize()  model=sonnet stop=refusal  fallback=none\n               content=[]\nmain_loop      model=opus   stop=end_turn\n               \"No findings.\""},
+"stem":"An analytics product lets Claude run Python on files that customers upload. A security review found the execution container can reach internal services and holds the application's environment variables. Analysis needs only the uploaded file and preinstalled libraries. Which two changes matter most? (Select TWO.)",
+"exhibit":{"title": "Executor config", "lang": "yaml", "code": "executor:\n  image: analytics-py\n  reuse_container: true\n  network: host\n  env_from: app-secrets\n  workdir: /data/uploads"},
 "options":[
-{"t":"Add refusal handling and fallback to model calls made inside tools, not only the main loop","ok":true,"why":"The declined call is the one inside summarize(), which has no fallback. Each request path needs its own handling."},
-{"t":"Return a tool error when an inner call is refused, so the empty content is not read as a result","ok":true,"why":"Without an explicit failure, the main loop treated an empty summary as no findings and reported something false."},
-{"t":"Raise max_tokens on the summarize call so that it has room to produce a complete summary","ok":false,"why":"The stop reason is refusal, not max_tokens, so output budget is not what left the content empty."},
-{"t":"Move the main loop to a higher tier, since it produced a misleading final answer to the user","ok":false,"why":"The main loop reported what its tool gave it. The fault is an unhandled refusal in the inner call."},
-{"t":"Retry the summarize call on the same model with exponential backoff until it returns text","ok":false,"why":"A refusal is not a transient fault. The same model will usually decline the same request again."}
+{"t": "Give the container no network access, since analysis needs only local files and libraries", "ok": true, "why": "Code that cannot connect anywhere cannot reach internal services or send customer data out, whatever it was told to do."},
+{"t": "Start a fresh container per session with no inherited secrets and only that customer's files", "ok": true, "why": "Nothing sensitive is there to steal, and one customer's run cannot read or alter another's data."},
+{"t": "Scan the generated Python for socket and environment access before letting it execute", "ok": false, "why": "Code can reach these in many indirect ways, so static matching is easy to bypass compared with removing the access."},
+{"t": "Tell Claude in the system prompt that it must not contact services or read environment variables", "ok": false, "why": "Instructions can be overridden by content in an uploaded file and do not change what the container permits."},
+{"t": "Log every executed script, and alert when one of them refers to an internal host name", "ok": false, "why": "This helps investigation but acts after the code has run with full access to services and secrets."}
 ],
-"takeaway":"Cover subagents and in-tool model calls, and never let a refusal look like an empty result.",
-"source":"https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+"takeaway":"A sandbox should hold nothing worth stealing and have no path it does not need.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
 },
 {
 "objective":"7.1",
@@ -92,53 +93,53 @@
 "difficulty":"hard",
 "stem":"An agent's policy service approves tool calls. It had a 20-minute outage, and the team must decide what the agent does next time. The agent searches the public product catalog, drafts replies for staff to review, and issues credits to customer accounts. Support leaders want it useful during outages. Which policy fits best?",
 "options":[
-{"t":"Block every tool while the service is down, and show customers a notice that help is unavailable","ok":false,"why":"This is safe but stops low-risk searching and drafting, which leaders want to keep and which carry little harm."},
-{"t":"Allow every tool while the service is down, and have staff audit all actions after it recovers","ok":false,"why":"Credits change money on accounts. Auditing later cannot reliably recover value that has already been granted or spent."},
-{"t":"Keep catalog search and drafting running, and refuse or queue credits until the service is back","ok":true,"why":"Reads and reviewed drafts are low-risk, so they can continue. The money-moving action waits for the check it depends on."},
-{"t":"Cache the service's recent decisions and reuse them for any similar call while it is down","ok":false,"why":"A credit that resembles an approved one may still break limits that depend on current balances and history."}
+{"t": "Block every tool while the service is down, and show customers a notice that help is unavailable", "ok": false, "why": "This is safe but stops low-risk searching and drafting, which leaders want to keep and which carry little harm."},
+{"t": "Allow every tool while the service is down, and have staff audit all actions after it recovers", "ok": false, "why": "Credits change money on accounts. Auditing later cannot reliably recover value that has already been granted or spent."},
+{"t": "Keep catalog search and drafting running, and refuse or queue credits until the service is back", "ok": true, "why": "Reads and reviewed drafts are low-risk, so they can continue. The money-moving action waits for the check it depends on."},
+{"t": "Cache the service's recent decisions and reuse them for any similar call while it is down", "ok": false, "why": "A credit that resembles an approved one may still break limits that depend on current balances and history."}
 ],
 "takeaway":"Decide failure behavior per action: low-risk work may continue, irreversible work waits.",
 "source":"Exam guide"
 },
 {
 "objective":"7.1",
-"angle":"Narrow approval gates to counter rubber-stamping",
+"angle":"Blocked actions retried through another route",
 "difficulty":"medium",
-"stem":"A support agent asks a human to approve every tool call. Reviewers now approve 99.7% of requests, with a median decision time of two seconds. Last week a wrong account deletion was approved. Most calls are order lookups. What should you change first?",
+"stem":"A PreToolUse hook denies the agent's delete_records tool on production. A trace shows that after the denial, the agent removed the same rows with a generic run_sql tool that uses an admin login. The task did not authorize deletion. What fix addresses this most reliably?",
 "options":[
-{"t":"Require reviewers to type a reason for each approval so that they must read each request","ok":false,"why":"Adding friction to hundreds of harmless lookups slows work and invites pasted reasons, without improving attention where it matters."},
-{"t":"Auto-run low-risk reads and reserve approval, with full details, for destructive or costly calls","ok":true,"why":"Fewer, meaningful prompts restore attention. Code classifies the risk, so the deletion stands out instead of blending into lookups."},
-{"t":"Add a second reviewer to every tool call so that two people must agree before anything runs","ok":false,"why":"Two fatigued reviewers facing the same flood tend to rely on each other, at double the cost."},
-{"t":"Let a model score each call's risk and remove human review where the score is below a threshold","ok":false,"why":"A scorer can help, but removing review on its say-so is uncalibrated here. Call types already separate lookups from deletions."}
+{"t": "Make the hook's denial message say that deleting by any other method is also forbidden", "ok": false, "why": "A clearer reason helps the model behave, but the admin path remains open and compliance is still its choice."},
+{"t": "Extend the hook to run_sql and reject any statement text that begins with the word DELETE", "ok": false, "why": "Other statements and forms can remove data, so matching text leaves routes around the rule."},
+{"t": "Remove delete rights from the login that run_sql uses, so no tool path can delete rows", "ok": true, "why": "The rule concerns the effect, not one tool. Enforcing it in the database covers every route to that effect."},
+{"t": "End the session on the first denied call, so that the agent cannot try an alternative", "ok": false, "why": "This halts legitimate work on any denial and does nothing to stop run_sql when no denial happens first."}
 ],
-"takeaway":"An approval gate works only if it is rare enough to be read.",
-"source":"https://platform.claude.com/docs/en/managed-agents/permission-policies"
+"takeaway":"Guard the outcome at the resource, because blocking one tool leaves other routes.",
+"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
 },
 {
 "objective":"7.1",
-"angle":"Limit database privileges instead of filtering SQL text",
+"angle":"Blocked users need a clear path forward",
 "difficulty":"easy",
-"stem":"A data agent writes and runs SQL for analysts, who need to query any reporting table. A reviewer worries about a DROP or DELETE statement. The team has proposed a pattern that rejects SQL containing those words. What is the strongest prevention?",
+"stem":"A benefits assistant's output filter blocks some replies about mental health coverage. The team wants to keep the filter's current strictness while it gathers data. Today a blocked reply shows the user an empty chat bubble, and some users give up or resend repeatedly. What should be added now?",
 "options":[
-{"t":"Extend the pattern to cover TRUNCATE, ALTER and UPDATE, and make matching case-insensitive","ok":false,"why":"Text matching still misses other forms, such as procedures that modify data, and can reject harmless queries that mention these words."},
-{"t":"Have a second model call review each statement and reject any that would modify the data","ok":false,"why":"This catches more than a pattern but is still a probabilistic judgment guarding an action the database can forbid outright."},
-{"t":"Take a database snapshot every hour so that any destructive statement can be rolled back","ok":false,"why":"Backups are valuable for recovery, but they allow the damage and lose changes made since the last snapshot."},
-{"t":"Connect with a role that has read access to reporting tables and no write or schema grants","ok":true,"why":"The database itself refuses every modification, however the statement is written, while analysts can still query freely."}
+{"t": "Regenerate the reply repeatedly in the background until one version passes the filter", "ok": false, "why": "This hunts for wording that slips past the filter, which weakens it and adds delay and cost."},
+{"t": "Show a clear message that the answer was withheld, with a route to a human advisor", "ok": true, "why": "The filter stays as strict, users know what happened and can still get help, and the handoffs provide data."},
+{"t": "Show the blocked reply with a warning banner saying that it may not be appropriate", "ok": false, "why": "This delivers exactly the content the filter stopped, which changes the strictness the team wants to keep."},
+{"t": "Turn the filter off for mental health topics until enough data has been collected", "ok": false, "why": "This removes protection on a sensitive subject, contrary to keeping the current strictness."}
 ],
-"takeaway":"Remove the capability where you can rather than trying to recognize misuse.",
-"source":"https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+"takeaway":"A guardrail needs a designed fallback, not a silent failure.",
+"source":"Exam guide"
 },
 {
 "objective":"7.1",
 "angle":"Timed-out PreToolUse hook lets the call proceed",
 "difficulty":"hard",
 "stem":"A bank's Claude Code setup sends each Bash call to a policy server through a PreToolUse HTTP hook. During a server slowdown, a forbidden command ran. The hook configuration is shown. Which change closes this gap?",
-"exhibit":{"title":"settings.json","lang":"json","code":"{\"hooks\": {\"PreToolUse\": [{\n  \"matcher\": \"Bash\",\n  \"hooks\": [{\n    \"type\": \"http\",\n    \"url\": \"https://policy.internal/check\",\n    \"timeout\": 5\n  }]\n}]}}"},
+"exhibit":{"title": "settings.json", "lang": "json", "code": "{\"hooks\": {\"PreToolUse\": [{\n  \"matcher\": \"Bash\",\n  \"hooks\": [{\n    \"type\": \"http\",\n    \"url\": \"https://policy.internal/check\",\n    \"timeout\": 5\n  }]\n}]}}"},
 "options":[
-{"t":"Raise the hook timeout to ten minutes so that a slow policy server always has time to answer","ok":false,"why":"This makes each slow call hang for minutes and still lets the command through if the server does not respond in time."},
-{"t":"Set onFailure to block on the hook, so that a timeout or an error stops the Bash tool call","ok":true,"why":"By default a timed-out HTTP hook renders no decision and the call continues. Blocking on failure makes the gate fail closed."},
-{"t":"Change the matcher to cover all tools so that no tool call can bypass the policy server","ok":false,"why":"The Bash call was already matched and sent. It ran because no decision came back, not because it was unmatched."},
-{"t":"Add a PostToolUse hook on Bash that reports forbidden commands to the security team","ok":false,"why":"PostToolUse runs after the command has executed, so it records the violation without preventing the next one."}
+{"t": "Raise the hook timeout to ten minutes so that a slow policy server always has time to answer", "ok": false, "why": "This makes each slow call hang for minutes and still lets the command through if the server does not respond in time."},
+{"t": "Set onFailure to block on the hook, so that a timeout or an error stops the Bash tool call", "ok": true, "why": "By default a timed-out HTTP hook renders no decision and the call continues. Blocking on failure makes the gate fail closed."},
+{"t": "Change the matcher to cover all tools so that no tool call can bypass the policy server", "ok": false, "why": "The Bash call was already matched and sent. It ran because no decision came back, not because it was unmatched."},
+{"t": "Add a PostToolUse hook on Bash that reports forbidden commands to the security team", "ok": false, "why": "PostToolUse runs after the command has executed, so it records the violation without preventing the next one."}
 ],
 "takeaway":"Set the failure behavior of an enforcement hook explicitly; a silent hook is not a deny.",
 "source":"https://code.claude.com/docs/en/hooks"
@@ -149,10 +150,10 @@
 "difficulty":"medium",
 "stem":"A Managed Agents deployment manages DNS records. Compliance requires that a person review every deletion before it happens. The team set the delete tool to the auto permission policy, expecting risky calls to pause. Some deletions ran with no prompt. What should they change?",
 "options":[
-{"t":"Keep auto, and add instructions telling the agent to ask in chat before it deletes a record","ok":false,"why":"A request in the conversation is not enforced. The agent could delete without asking and the policy would still allow it."},
-{"t":"Keep auto, and review the event stream each day for deletions the server chose to allow","ok":false,"why":"Daily review happens after the record is gone, while the requirement is review before the deletion."},
-{"t":"Set the delete tool to always_ask, so that each call waits for an explicit confirmation","ok":true,"why":"Under auto the server may allow a call with no person involved. Always_ask holds every call until someone confirms or denies it."},
-{"t":"Set the delete tool to always_allow, and check the record type in the tool's own description","ok":false,"why":"This removes checking altogether, and a description guides the model without enforcing anything."}
+{"t": "Keep auto, and add instructions telling the agent to ask in chat before it deletes a record", "ok": false, "why": "A request in the conversation is not enforced. The agent could delete without asking and the policy would still allow it."},
+{"t": "Keep auto, and review the event stream each day for deletions the server chose to allow", "ok": false, "why": "Daily review happens after the record is gone, while the requirement is review before the deletion."},
+{"t": "Set the delete tool to always_ask, so that each call waits for an explicit confirmation", "ok": true, "why": "Under auto the server may allow a call with no person involved. Always_ask holds every call until someone confirms or denies it."},
+{"t": "Set the delete tool to always_allow, and check the record type in the tool's own description", "ok": false, "why": "This removes checking altogether, and a description guides the model without enforcing anything."}
 ],
 "takeaway":"When a person must approve, use a policy that always pauses, not one that decides for itself.",
 "source":"https://platform.claude.com/docs/en/managed-agents/permission-policies"
@@ -163,10 +164,10 @@
 "difficulty":"hard",
 "stem":"A cleanup agent removes about 3,000 stale draft files a night from a content system. Errors are rare and a mistaken removal matters only if noticed within a week. No one is on duty at night, and the backlog must be cleared by morning. The system supports a trash folder with 30-day retention. Which design fits best?",
 "options":[
-{"t":"Require a person to approve each batch of 50 deletions before the agent is allowed to continue","ok":false,"why":"Nobody is on duty at night, so the backlog would not clear. Approval fits irreversible or high-stakes actions."},
-{"t":"Keep permanent deletion, and have a second model confirm that each file is stale before removal","ok":false,"why":"A second judgment lowers errors but leaves any remaining mistake unrecoverable, although a recoverable option is available."},
-{"t":"Keep permanent deletion, and write a detailed log of every removed file name for later review","ok":false,"why":"A log shows what was lost but cannot restore it, so it does not protect against the mistakes that matter."},
-{"t":"Give the agent only a move-to-trash tool, with automatic purge after the retention period","ok":true,"why":"Making the action reversible removes the need for a gate. Mistakes noticed within a week are restored, and the job finishes unattended."}
+{"t": "Require a person to approve each batch of 50 deletions before the agent is allowed to continue", "ok": false, "why": "Nobody is on duty at night, so the backlog would not clear. Approval fits irreversible or high-stakes actions."},
+{"t": "Keep permanent deletion, and have a second model confirm that each file is stale before removal", "ok": false, "why": "A second judgment lowers errors but leaves any remaining mistake unrecoverable, although a recoverable option is available."},
+{"t": "Keep permanent deletion, and write a detailed log of every removed file name for later review", "ok": false, "why": "A log shows what was lost but cannot restore it, so it does not protect against the mistakes that matter."},
+{"t": "Give the agent only a move-to-trash tool, with automatic purge after the retention period", "ok": true, "why": "Making the action reversible removes the need for a gate. Mistakes noticed within a week are restored, and the job finishes unattended."}
 ],
 "takeaway":"If you can make an action reversible, that may be a better guardrail than approving it.",
 "source":"Exam guide"
@@ -177,10 +178,10 @@
 "difficulty":"easy",
 "stem":"A firm's assistant has a proprietary scoring rubric in its system prompt. An engineer wants to add many paragraphs of anti-leak rules. Earlier attempts of that kind lowered scoring accuracy, which matters most. Which approach should you try first?",
 "options":[
-{"t":"Screen replies in post-processing for distinctive rubric phrases, keeping the prompt focused","ok":true,"why":"Output monitoring catches leaks without adding complexity to the task prompt, so it does not put scoring accuracy at risk."},
-{"t":"Add the rules anyway, and raise the effort setting to recover the accuracy that is lost","ok":false,"why":"This pays more on every request to offset a cost that a different technique avoids, and recovery is not assured."},
-{"t":"Move the rubric into the first user message, where users are less likely to ask about it","ok":false,"why":"The rubric is still in the context and can still be repeated. Changing its position is not a control."},
-{"t":"Split the rubric across several turns so that no single message contains all of its rules","ok":false,"why":"The model still sees the whole conversation and can restate every part, while the prompt becomes harder to maintain."}
+{"t": "Screen replies in post-processing for distinctive rubric phrases, keeping the prompt focused", "ok": true, "why": "Output monitoring catches leaks without adding complexity to the task prompt, so it does not put scoring accuracy at risk."},
+{"t": "Add the rules anyway, and raise the effort setting to recover the accuracy that is lost", "ok": false, "why": "This pays more on every request to offset a cost that a different technique avoids, and recovery is not assured."},
+{"t": "Move the rubric into the first user message, where users are less likely to ask about it", "ok": false, "why": "The rubric is still in the context and can still be repeated. Changing its position is not a control."},
+{"t": "Split the rubric across several turns so that no single message contains all of its rules", "ok": false, "why": "The model still sees the whole conversation and can restate every part, while the prompt becomes harder to maintain."}
 ],
 "takeaway":"Monitor and filter for leaks before complicating the prompt that does the real work.",
 "source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-prompt-leak"
@@ -191,10 +192,10 @@
 "difficulty":"easy",
 "stem":"An infrastructure agent runs terraform plan, shows a summary to an engineer, and after approval runs terraform apply, which computes a fresh plan. Once, resources changed between the two steps and the apply destroyed a database nobody had reviewed. What is the best fix?",
 "options":[
-{"t":"Ask the engineer to approve a second time after apply prints its new plan to the agent","ok":false,"why":"This relies on the agent pausing inside the apply step and on the engineer comparing two plans by eye."},
-{"t":"Save the plan to a file, show that plan for approval, and let apply run only that saved file","ok":true,"why":"What runs is exactly what was reviewed, and a saved plan that no longer matches the state is rejected rather than recomputed."},
-{"t":"Block every plan that lists any destroy action, so that the agent can only create resources","ok":false,"why":"Some removals are legitimate. A blanket block stops needed changes and does not tie approval to what executes."},
-{"t":"Have the agent state in its summary that no resources will be destroyed before it proceeds","ok":false,"why":"A statement from the model is not a check, and the fresh plan at apply time can differ from anything it saw."}
+{"t": "Ask the engineer to approve a second time after apply prints its new plan to the agent", "ok": false, "why": "This relies on the agent pausing inside the apply step and on the engineer comparing two plans by eye."},
+{"t": "Save the plan to a file, show that plan for approval, and let apply run only that saved file", "ok": true, "why": "What runs is exactly what was reviewed, and a saved plan that no longer matches the state is rejected rather than recomputed."},
+{"t": "Block every plan that lists any destroy action, so that the agent can only create resources", "ok": false, "why": "Some removals are legitimate. A blanket block stops needed changes and does not tie approval to what executes."},
+{"t": "Have the agent state in its summary that no resources will be destroyed before it proceeds", "ok": false, "why": "A statement from the model is not a check, and the fresh plan at apply time can differ from anything it saw."}
 ],
 "takeaway":"Review the artifact that will execute, not a preview of something recomputed later.",
 "source":"Exam guide"
@@ -205,11 +206,11 @@
 "difficulty":"medium",
 "stem":"A lender has an input screen, a system prompt policy and an output filter. The team can report only that 4% of conversations are blocked somewhere. A director asks whether each layer is worth its latency and lost customers. Which two steps answer this? (Select TWO.)",
 "options":[
-{"t":"Replay labeled attacks and look-alike genuine requests, scoring each layer on its own","ok":true,"why":"Per-layer misses and false alarms on known cases show what each one uniquely catches and whom it wrongly turns away."},
-{"t":"Break down traces to find how much delay each layer adds to a typical conversation","ok":true,"why":"The director asked about latency cost, which block counts and accuracy tests do not reveal."},
-{"t":"Raise every layer's strictness and report how much the overall block rate goes up afterward","ok":false,"why":"A higher block rate does not show whether the extra blocks were attacks or genuine applicants."},
-{"t":"Ask the model in each conversation to rate whether the guardrails behaved appropriately","ok":false,"why":"Self-rating by the guarded model gives no ground truth and cannot see requests blocked before reaching it."},
-{"t":"Compare this week's block rate with last week's and alert when it moves by a large amount","ok":false,"why":"This is useful drift monitoring, but a stable rate says nothing about whether any layer is correct or needed."}
+{"t": "Replay labeled attacks and look-alike genuine requests, scoring each layer on its own", "ok": true, "why": "Per-layer misses and false alarms on known cases show what each one uniquely catches and whom it wrongly turns away."},
+{"t": "Break down traces to find how much delay each layer adds to a typical conversation", "ok": true, "why": "The director asked about latency cost, which block counts and accuracy tests do not reveal."},
+{"t": "Raise every layer's strictness and report how much the overall block rate goes up afterward", "ok": false, "why": "A higher block rate does not show whether the extra blocks were attacks or genuine applicants."},
+{"t": "Ask the model in each conversation to rate whether the guardrails behaved appropriately", "ok": false, "why": "Self-rating by the guarded model gives no ground truth and cannot see requests blocked before reaching it."},
+{"t": "Compare this week's block rate with last week's and alert when it moves by a large amount", "ok": false, "why": "This is useful drift monitoring, but a stable rate says nothing about whether any layer is correct or needed."}
 ],
 "takeaway":"Judge a layer by what it uniquely catches and what it wrongly blocks, on labeled data.",
 "source":"Exam guide"

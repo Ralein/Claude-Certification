@@ -1,0 +1,113 @@
+[
+{"objective":"6.3","angle":"Prompt rollback procedure missing from handoff runbook","difficulty":"easy",
+"stem":"An operations team is receiving a Claude ticket-routing service. The runbook says how to deploy a new system prompt but not what to do if routing quality drops afterward. Prompts are edited in place in a single configuration file. What should the handoff add?",
+"options":[
+{"t":"Versioned prompts, a documented rollback step and the signal that triggers it","ok":true,"why":"The receiving team needs to restore the last good version quickly and to know when to do so."},
+{"t":"A guide explaining prompt writing principles so operators can repair bad prompts","ok":false,"why":"Rewriting a prompt during an incident is slow and risky when restoring a known version is possible."},
+{"t":"A contact for the original developer, who can fix any prompt problem on request","ok":false,"why":"Operations cannot depend on one person's availability to recover from a bad change."},
+{"t":"A rule that the system prompt is frozen and may never be changed after handoff","ok":false,"why":"Requirements change, and freezing avoids the question of how to recover from a change."}
+],
+"takeaway":"Every change procedure needs a matching way back.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Shared organization rate limits undocumented as a dependency","difficulty":"medium",
+"stem":"A handoff package for a customer chat service lists its own traffic forecast and retry logic. In testing it never saw 429 errors. The account is shared: a data team runs large jobs on the same model class in the same workspace, on no fixed schedule. What is missing?",
+"options":[
+{"t":"A higher retry count so that chat requests eventually succeed during their jobs","ok":false,"why":"Retrying harder lengthens customer waits and adds load while the shared limit is exhausted."},
+{"t":"The shared limit, the other consumer, and how to detect and handle contention","ok":true,"why":"Chat can be starved by a job the operators do not know about. They need the dependency, the signals and the owner."},
+{"t":"The data team's full job code, so that chat operators can debug their failures","ok":false,"why":"Operators need to know who consumes capacity, not to maintain another team's code."},
+{"t":"A note that testing produced no 429 errors, so capacity is sufficient","ok":false,"why":"Tests run without the other jobs say nothing about behavior when both run together."}
+],
+"takeaway":"List every consumer that shares your limits.",
+"source":"https://platform.claude.com/docs/en/api/rate-limits"},
+
+{"objective":"6.3","angle":"Personal API key dependency before developer departs","difficulty":"easy",
+"stem":"During handoff review, the architect finds that the production service authenticates with an API key created under the lead developer's individual setup and stored in his notes. He moves to another company in two weeks. Everything currently works. What should be done before handoff is accepted?",
+"options":[
+{"t":"Record the key value in the runbook so operators can use it after he leaves","ok":false,"why":"Putting a secret in a document spreads it and keeps the service tied to a departing person's credential."},
+{"t":"Wait, since the service works, and replace the key if it ever stops working","ok":false,"why":"This turns a known, dated risk into a possible outage with nobody prepared."},
+{"t":"Issue a team-owned credential in a secret store and document its rotation","ok":true,"why":"It removes the dependency on one person and gives operators a controlled way to manage the secret."},
+{"t":"Ask the developer to stay reachable by phone for key problems after leaving","ok":false,"why":"A former employee should not control a production credential, and his availability cannot be relied on."}
+],
+"takeaway":"Production credentials belong to the organization, with a rotation procedure.",
+"source":"https://platform.claude.com/docs/en/manage-claude/api-keys"},
+
+{"objective":"6.3","angle":"No eval baseline to judge future changes","difficulty":"medium",
+"stem":"A receiving team will own a Claude summarizer and expects to change prompts and migrate models over the next year. The package includes architecture diagrams, deployment scripts and a runbook. The builders judged quality by reading outputs as they went. What gap matters most?",
+"options":[
+{"t":"A description of each model tier's strengths to guide the next migration","ok":false,"why":"General tier descriptions do not tell the team whether this summarizer still works after a change."},
+{"t":"A longer architecture document that explains why each component was chosen","ok":false,"why":"Useful context, but it gives no way to detect that a change made summaries worse."},
+{"t":"A log of the builders' opinions about which outputs they considered good","ok":false,"why":"Informal opinions cannot be rerun or scored consistently by a new team."},
+{"t":"A runnable eval set with its pass criteria and the current baseline scores","ok":true,"why":"Without it, every prompt or model change is unverifiable, and the builders' judgment leaves with them."}
+],
+"takeaway":"Hand over the means to measure, not only the system.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"6.3","angle":"Alerts listed without thresholds or operator actions","difficulty":"medium",
+"stem":"A handoff package includes the monitoring section shown. The on-call team has never operated an LLM system, and will be paged for this service from Monday. Which addition matters most?",
+"exhibit":{"title":"Monitoring section","lang":"text","code":"Alerts enabled:\n  - error_rate\n  - latency\n  - token_usage\n  - refusal_rate\nDashboard: see team wiki"},
+"options":[
+{"t":"More metrics, including cache hit rate and average response length per hour","ok":false,"why":"Extra signals add noise when the team cannot yet act on the four it has."},
+{"t":"For each alert, its threshold, likely causes, first actions and escalation","ok":true,"why":"A page is useful only if the responder knows what counts as abnormal and what to do."},
+{"t":"A glossary of LLM terms so the on-call team understands each metric name","ok":false,"why":"Definitions help learning but do not tell a responder what to do at 3 a.m."},
+{"t":"Removal of the refusal alert, since refusals are safety behavior, not errors","ok":false,"why":"A jump in refusals can signal a prompt change or misuse and is worth responding to."}
+],
+"takeaway":"An alert without a threshold and an action is not operable.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Index refresh run manually from developer laptop","difficulty":"hard",
+"stem":"A policy assistant answers from a search index. The handoff lists the index as a dependency with its endpoint and access roles. Questioning reveals that the developer re-runs an ingestion script from her laptop whenever she hears that policies changed. She stays in the company but moves to other work. What must be closed?",
+"options":[
+{"t":"Add her name to the runbook as the person to ask when answers look outdated","ok":false,"why":"This keeps the hidden manual process, relies on someone noticing, and ties it to a reassigned person."},
+{"t":"Document a capacity plan for the index as the policy library keeps growing","ok":false,"why":"Capacity is worth planning, but it does not ensure that changed policies ever reach the index."},
+{"t":"Give ingestion an owned, scheduled or triggered job with failure alerting","ok":true,"why":"Answer freshness depends on a step nobody in operations owns or can see fail. It must become part of the system."},
+{"t":"Tell users to check the source policy for anything that changed recently","ok":false,"why":"Users may not know what changed, and the assistant would still state outdated policy."}
+],
+"takeaway":"Find the manual steps that live in someone's head and make them owned processes.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Model deprecation notices need a named owner","difficulty":"medium",
+"stem":"A handoff records the exact model ID in use and states that it is pinned. The receiving team assumes pinning means nothing further is needed. The builders' project mailbox, which gets the account's vendor notices, closes when the project ends. What should the handoff add?",
+"options":[
+{"t":"An owner for retirement notices and a migration procedure using the evals","ok":true,"why":"Pinned IDs are eventually retired. Someone must receive notice and know how to move safely."},
+{"t":"A switch to an alias so that the service upgrades itself when models change","ok":false,"why":"Unplanned upgrades change behavior without testing, and current dateless IDs are fixed snapshots anyway."},
+{"t":"A statement that the pinned ID guarantees behavior for the service's lifetime","ok":false,"why":"It confirms the team's mistaken belief. Every model ID has its own retirement schedule."},
+{"t":"A yearly reminder to try the newest model and switch if outputs look better","ok":false,"why":"A yearly look may miss a retirement date, and visual judgment is not a migration test."}
+],
+"takeaway":"Pinning delays change; someone still has to watch for retirement.",
+"source":"https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"},
+
+{"objective":"6.3","angle":"Runbook ignores stop_reason so truncated outputs pass silently","difficulty":"hard",
+"stem":"A service generates insurance letters and mails them automatically. The handoff's failure section covers HTTP errors and timeouts. A sample log from testing is shown, and that letter was mailed without any alert. What should the handoff specify?",
+"exhibit":{"title":"Request log","lang":"json","code":"{\n  \"http_status\": 200,\n  \"stop_reason\": \"max_tokens\",\n  \"output_tokens\": 1024,\n  \"action\": \"letter_queued_for_mail\"\n}"},
+"options":[
+{"t":"A retry with backoff for any letter whose request took unusually long","ok":false,"why":"Duration does not show truncation. This response completed with HTTP 200."},
+{"t":"A larger max_tokens value, noted as removing the need to check outputs","ok":false,"why":"A higher limit makes truncation rarer, but a long letter can still hit it and be mailed incomplete."},
+{"t":"A weekly review of mailed letters to find any that end in mid-sentence","ok":false,"why":"By then the incomplete letters have reached customers."},
+{"t":"Holding any reply that did not end normally, with a stated handling path","ok":true,"why":"HTTP success hid a truncated letter. Checking stop_reason and routing exceptions closes the gap."}
+],
+"takeaway":"HTTP 200 is not completion: the runbook must cover stop reasons.",
+"source":"https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"},
+
+{"objective":"6.3","angle":"Kill switch and authority for harmful output missing","difficulty":"medium",
+"stem":"A public-facing benefits assistant is being handed to a support operations team. The runbook covers outages well. It does not say what to do if the assistant starts giving harmful advice while staying up. Disabling it currently needs a code deploy by the builders. What is the most important addition?",
+"options":[
+{"t":"A form where users report harmful answers for the builders' monthly review","ok":false,"why":"Feedback is useful, but a monthly cycle leaves harmful advice live for weeks."},
+{"t":"A switch operators can use to disable it, with who may decide and a fallback","ok":true,"why":"The receiving team needs the means and authority to stop harm quickly, and users need another route."},
+{"t":"A stronger system prompt that lists more topics the assistant must avoid","ok":false,"why":"Prevention helps but does not give operators a way to respond when harm is already happening."},
+{"t":"A second uptime monitor so that problems with the service are seen sooner","ok":false,"why":"The service stays up in this scenario, so availability monitoring would report that all is well."}
+],
+"takeaway":"Operators need a fast, authorized way to turn a misbehaving system off.",
+"source":"Exam guide"},
+
+{"objective":"6.3","angle":"Verify completeness by having receivers run scenarios unaided","difficulty":"hard",
+"stem":"An architect has a 60-page handoff package that builders and managers have both approved. The receiving operations team says it \"looks thorough\" but has not yet operated any part of it. Go-live is in two weeks. What is the best way to find blocking gaps?",
+"options":[
+{"t":"Ask the builders to reread the package and add anything they think is missing","ok":false,"why":"Authors tend not to see what they assume, which is exactly where the gaps are."},
+{"t":"Ask an LLM to compare the package against a generic operations checklist","ok":false,"why":"It can flag missing headings but cannot show that these operators can act on this system."},
+{"t":"Have operators run failure drills from the package alone, then fix what stops them","ok":true,"why":"Doing the tasks without help exposes missing access, steps and assumptions before they matter."},
+{"t":"Ask the receiving team to read it again and sign that it is complete","ok":false,"why":"A signature records approval, not the ability to carry out the procedures."}
+],
+"takeaway":"A handoff is complete when the receivers can do the work from it.",
+"source":"Exam guide"}
+]

@@ -1,0 +1,145 @@
+[
+{
+"objective":"8.1",
+"angle":"Picking which engineering task suits parallel agents",
+"difficulty":"easy",
+"stem":"A platform team wants to try parallel Claude Code agents, each in its own worktree. The lead has four candidate tasks for this week and wants the one most likely to finish faster with parallel agents and to merge cleanly. Which task should the lead choose?",
+"options":[
+{"t":"Upgrading the logging call in 30 services that each have their own folder and test suite","ok":true,"why":"The units share no files and each can be verified alone, so agents can work at the same time and merge independently."},
+{"t":"Redesigning the core data model that every service imports and then updating its callers","ok":false,"why":"Every caller depends on the new model, so parallel agents would guess at a design that is not settled yet."},
+{"t":"Chasing one intermittent crash by following a chain of logs from the gateway to the database","ok":false,"why":"Each clue decides the next step. This is one sequential line of reasoning, with little to split among writing agents."},
+{"t":"Tuning a single slow query function until the benchmark for that function meets its target","ok":false,"why":"All attempts edit the same function and build on earlier results, so extra agents would collide or repeat each other."}
+],
+"takeaway":"Fan out work that splits into units with separate files and separate checks.",
+"source":"https://code.claude.com/docs/en/agent-teams"
+},
+{
+"objective":"8.1",
+"angle":"Worktree base branch omits the developer's unpushed commits",
+"difficulty":"medium",
+"stem":"A developer committed a new `PaymentClient` interface locally but has not pushed it. They then asked Claude to adapt six adapters using subagents with `isolation: worktree`. Every subagent reported that `PaymentClient` does not exist and some invented their own version. What should the developer change?",
+"exhibit":{"title":"Developer's checkout","lang":"text","code":"$ git status\nOn branch feature/payments\nYour branch is ahead of 'origin/main' by 2 commits.\n  a41f9c2 add PaymentClient interface\n  7be0d13 add PaymentClient fake\n\n$ cat .claude/settings.json\n{ \"model\": \"sonnet\" }"},
+"options":[
+{"t":"Add the interface file to `.worktreeinclude` so that each new worktree receives a copy","ok":false,"why":"That file copies gitignored files. A committed source file is tracked, so it is never copied this way."},
+{"t":"Set `worktree.baseRef` to `\"head\"` so that subagent worktrees branch from the local commits","ok":true,"why":"By default worktrees branch from the remote default branch. Branching from local HEAD carries the two unpushed commits."},
+{"t":"Paste the whole interface into each subagent prompt so that all six code against one definition","ok":false,"why":"They would share a shape, but the file and fake would still be missing from their checkouts, so builds and tests fail."},
+{"t":"Remove worktree isolation so that all six subagents edit the developer's own checkout directly","ok":false,"why":"They would see the commits, but six writers in one checkout can overwrite or disturb each other's work."}
+],
+"takeaway":"Worktrees start from the remote default branch unless `worktree.baseRef` is set to `head`.",
+"source":"https://code.claude.com/docs/en/worktrees"
+},
+{
+"objective":"8.1",
+"angle":"Gitignored config files missing from fresh agent worktrees",
+"difficulty":"easy",
+"stem":"A team runs parallel agents with `claude --worktree`. In the main checkout all tests pass. In every new worktree, integration tests fail at startup because `.env.test` cannot be found. The file is listed in `.gitignore` because it holds local test settings. What is the best fix?",
+"options":[
+{"t":"Remove `.env.test` from `.gitignore` and commit it so every checkout has it","ok":false,"why":"This would work mechanically, but it puts local settings and possible secrets into repository history."},
+{"t":"Tell each agent in its prompt to recreate `.env.test` from the README steps","ok":false,"why":"Agents may guess values or produce different files. A deterministic copy is available and costs nothing per run."},
+{"t":"List `.env.test` in a `.worktreeinclude` file at the root of the project","ok":true,"why":"Gitignored files that match `.worktreeinclude` are copied into each worktree Claude Code creates, without being committed."},
+{"t":"Set `worktree.baseRef` to `\"head\"` so worktrees start from the local state","ok":false,"why":"This changes which commit a worktree starts from. Ignored files are not part of any commit."}
+],
+"takeaway":"A worktree is a fresh checkout; copy needed gitignored files with `.worktreeinclude`.",
+"source":"https://code.claude.com/docs/en/worktrees"
+},
+{
+"objective":"8.1",
+"angle":"Worktrees isolate files but not shared test databases",
+"difficulty":"hard",
+"stem":"Eight agents each work in their own worktree on separate modules. Tests pass when any one agent runs alone, but fail at random when several run at once. Failures show rows appearing or vanishing mid-test. Every worktree's `.env` points at the same local Postgres database. The team must keep all eight running concurrently. What should they do?",
+"options":[
+{"t":"Make the agents take turns running tests behind a shared lock on the single database","ok":false,"why":"It stops the interference but queues all eight on one resource. Creating separate databases keeps them truly concurrent."},
+{"t":"Have each agent rerun a failed test up to three times before it reports the failure","ok":false,"why":"Retries hide real defects and do nothing about eight test runs still writing into the same tables."},
+{"t":"Split the modules differently so that no two agents own code that touches the same table","ok":false,"why":"Fixtures and cleanup steps can still collide, and reshaping ownership around tables may not be possible at all."},
+{"t":"Give each worktree its own database, created at setup and named in that worktree's config","ok":true,"why":"The interference comes from shared state outside git. Separate databases remove it while all eight agents keep running."}
+],
+"takeaway":"Worktrees separate files only; databases, ports and caches need their own isolation.",
+"source":"https://code.claude.com/docs/en/worktrees"
+},
+{
+"objective":"8.1",
+"angle":"Landing a shared prerequisite refactor before fanning out",
+"difficulty":"medium",
+"stem":"A team plans to move 20 screens to a new navigation library, one agent per screen. Every screen needs a new shared `Router` wrapper that does not exist yet, and its API is still undecided. A lead engineer wants to start all 20 agents today to save time. What is the best plan?",
+"options":[
+{"t":"Build and merge the wrapper with one agent first, then start the 20 screen agents from that commit","ok":true,"why":"Every unit depends on the wrapper. Settling it once gives all 20 agents the same real code to build against."},
+{"t":"Start all 20 now and let each agent write the wrapper it needs, then reconcile them at merge time","ok":false,"why":"This produces up to 20 incompatible wrappers, and reconciling them means reworking most screens."},
+{"t":"Start all 20 now with a shared task list on which the agents agree the wrapper's API as they go along","ok":false,"why":"Screens written while the API is moving must be revisited. Twenty participants also make agreement slow and costly."},
+{"t":"Run the 20 screens one after another so that each agent can extend the wrapper left by the last","ok":false,"why":"It avoids conflicts but gives up parallelism, although only the wrapper itself has to be done first."}
+],
+"takeaway":"Serialize the shared foundation, then parallelize the work that depends on it.",
+"source":"Exam guide"
+},
+{
+"objective":"8.1",
+"angle":"Integrating parallel branches incrementally instead of all at once",
+"difficulty":"medium",
+"stem":"A fleet produces about 25 branches a day from the same base commit. The team merges them all in one batch each evening. Conflicts now take two engineers most of the next morning, and when the build breaks nobody can tell which branch caused it. Which change addresses both problems best?",
+"options":[
+{"t":"Keep the evening batch but ask one larger-model agent to resolve every conflict in it","ok":false,"why":"This may shorten conflict work, but a broken build would still arrive as one batch of 25 suspects."},
+{"t":"Merge branches one at a time through a queue that rebases each onto main and runs tests","ok":true,"why":"Each branch meets current main soon after it finishes, so conflicts stay small and a failure names its branch."},
+{"t":"Freeze main during the day so that every agent keeps working from an identical base commit","ok":false,"why":"An identical base does not stop agents diverging from each other; it only delays discovering the collisions."},
+{"t":"Cut the fleet to about ten branches a day so that the evening batch stays manageable","ok":false,"why":"It reduces the pain by discarding throughput, and attributing a failure among ten branches still takes work."}
+],
+"takeaway":"Integrate finished branches continuously and test each against current main.",
+"source":"Exam guide"
+},
+{
+"objective":"8.1",
+"angle":"Clean git merge hides a semantic conflict",
+"difficulty":"medium",
+"stem":"Two agents worked in separate worktrees. Both branches passed their tests and merged into main with no git conflicts. Main now fails to build. The team lead asks what to add to the pipeline so this is caught before main breaks again. What should you recommend?",
+"exhibit":{"title":"Build output after merge","lang":"text","code":"agent-a: renamed formatDate() -> formatDateISO() and updated all callers\nagent-b: added reports/export.ts calling formatDate()\n\nmerge agent-a: ok (no conflicts)\nmerge agent-b: ok (no conflicts)\n\nerror TS2304: Cannot find name 'formatDate'\n  --> reports/export.ts:14"},
+"options":[
+{"t":"Require each agent to run the full test suite inside its own worktree before finishing","ok":false,"why":"Agent B's worktree still contained the old function, so its full suite would have passed there."},
+{"t":"Assign each agent its own set of files so that two branches never edit the same one","ok":false,"why":"The two branches already touched different files. The break comes from one depending on a name the other changed."},
+{"t":"Run the build and tests on the combined result of each branch and current main before merging","ok":true,"why":"Only the combined tree contains both the rename and the new caller, so only a check there can fail."},
+{"t":"Turn on stricter conflict detection so that git stops whenever nearby lines have changed","ok":false,"why":"The conflict is between a definition and a caller in separate files, which line-based merging cannot see."}
+],
+"takeaway":"No git conflict does not mean no conflict; verify the merged tree.",
+"source":"Exam guide"
+},
+{
+"objective":"8.1",
+"angle":"Pilot a few units before fanning out widely",
+"difficulty":"hard",
+"stem":"An orchestrator has split a test-framework migration into 60 independent units with a written brief. Nobody on the team has tried this brief on this codebase. Each unit costs real money, produces a pull request a person must review, and there is no deadline this week. What should the team do next?",
+"options":[
+{"t":"Launch all 60 at once, then fix the brief and rerun whichever units come back wrong","ok":false,"why":"A flaw in an untested brief would be repeated 60 times, spending money and reviewer time, with no deadline to justify it."},
+{"t":"Spend the week refining the brief with the whole team until it covers each edge case they can think of","ok":false,"why":"Desk review cannot reveal how agents actually read the brief on this code. A small run shows that quickly."},
+{"t":"Migrate everything with one long-running session so that lessons carry from unit to unit","ok":false,"why":"It learns as it goes, but context grows across 60 units and gives up safe parallelism that independence allows."},
+{"t":"Run three or four varied units first, review them closely, then revise the brief and scale","ok":true,"why":"The brief is untested and time is available, so a small representative run exposes flaws cheaply before they multiply."}
+],
+"takeaway":"Prove the brief on a few representative units before multiplying it.",
+"source":"https://code.claude.com/docs/en/agent-teams"
+},
+{
+"objective":"8.1",
+"angle":"Competing-hypothesis agents to overcome anchoring in debugging",
+"difficulty":"medium",
+"stem":"A production memory leak has three plausible causes: a cache, a connection pool and an event listener. A single Claude session investigated twice and both times settled on the cache early, yet the cache fix did not help. The team can afford extra tokens. How should they organize the next investigation?",
+"options":[
+{"t":"Start one agent per hypothesis and have them swap evidence to disprove each other","ok":true,"why":"Separate contexts avoid one theory shaping the whole search, and active challenge tests each explanation before it is accepted."},
+{"t":"Run the same single-session prompt three more times and take whichever cause comes up most","ok":false,"why":"Each run tends to anchor on the same attractive cause, so a majority vote can repeat the mistake."},
+{"t":"Ask one session to list all three causes first and then check them strictly in that order","ok":false,"why":"A list helps, but evidence read for the first theory still colors how the later ones are judged."},
+{"t":"Split the repository into three folders and give one agent each folder to scan for leaks","ok":false,"why":"The hypotheses cross folders, so an agent limited to one may never see the whole path of a leak."}
+],
+"takeaway":"When one agent anchors, investigate rival theories in separate contexts that challenge each other.",
+"source":"https://code.claude.com/docs/en/agent-teams"
+},
+{
+"objective":"8.1",
+"angle":"Worker reports must give integration-relevant evidence",
+"difficulty":"hard",
+"stem":"An orchestrator merges the work of 12 parallel agents. It reads only each agent's final report, which is currently free text such as \"Done, everything works\". Integration has failed twice: one agent had never run the tests, and another quietly changed a shared function signature. Which two report requirements would most directly prevent these failures? (Select TWO.)",
+"options":[
+{"t":"The exact test command run, with its pass and fail counts and any tests skipped","ok":true,"why":"This turns a claim into checkable evidence, so an agent that never ran tests cannot pass as verified."},
+{"t":"Every change to a shared interface or to files outside the assigned unit","ok":true,"why":"The orchestrator cannot see the agent's work, so it needs cross-unit changes declared before merging."},
+{"t":"The full conversation transcript, so the orchestrator can read every step taken","ok":false,"why":"Twelve transcripts would flood the orchestrator's context and bury the two facts it needs."},
+{"t":"A confidence score from 1 to 10 that the agent assigns to its own finished work","ok":false,"why":"Self-rated confidence is not evidence; the agent that skipped tests could still report a high score."},
+{"t":"A plain-language summary of the design reasoning behind the chosen approach","ok":false,"why":"It helps a human reviewer understand intent, but reveals neither an untested change nor an altered signature."}
+],
+"takeaway":"Ask workers for verifiable results and declared cross-boundary changes, not assurances.",
+"source":"https://code.claude.com/docs/en/sub-agents"
+}
+]

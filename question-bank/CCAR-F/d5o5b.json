@@ -1,0 +1,194 @@
+[
+{"objective":"5.5","scenario":1,"angle":"cut review in stages with monitoring","difficulty":"easy",
+"stem":"Labeled evaluation shows the agent's address-change handling is accurate enough to stop reviewing every case. Today 100% are reviewed, and a mistake can send a parcel to the wrong place. How should the team reduce the review?",
+"options":[
+{"t":"Lower the share reviewed in steps, while tracking the error rate on the cases still sampled","ok":true,"why":"Live traffic may differ from the evaluation, and staged reduction reveals that while the exposure is still limited."},
+{"t":"Stop reviewing these cases at once, since the labeled evaluation met the accuracy bar","ok":false,"why":"An offline result may not hold on live traffic, and with no checks a gap would surface through customer harm."},
+{"t":"Keep reviewing every case for another year so that the sample of evidence becomes larger","ok":false,"why":"The team already has evidence that meets its bar. Full review indefinitely spends effort that could cover weaker areas."},
+{"t":"Replace human review with a prompt asking the agent to double-check each address change","ok":false,"why":"Self-checking may help accuracy but gives the team no independent measure once humans stop looking."}
+],
+"takeaway":"Remove review gradually and keep measuring as you do.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":1,"angle":"recheck confidence thresholds after a model upgrade","difficulty":"medium",
+"stem":"The agent escalates a proposed refund when its confidence is under 0.8, a cutoff chosen from labeled cases last spring. The team is moving to a newer model that scores better on its evaluation suite. What should happen to the cutoff?",
+"options":[
+{"t":"Keep 0.8, since a more accurate model can only make the same cutoff safer","ok":false,"why":"Accuracy and the meaning of a score can change separately; a new model may report 0.8 on much weaker cases."},
+{"t":"Lower it to 0.7 so that the stronger model's ability reduces the number of escalations","ok":false,"why":"The size of any safe reduction is unknown until the new scores are compared with labeled outcomes."},
+{"t":"Re-run the labeled cases on the new model and set the cutoff from those results","ok":true,"why":"Confidence values are model-specific in practice, so the threshold must be derived from the new model's own behavior."},
+{"t":"Raise it to 0.95 for the first month as a precaution and then return it to 0.8","ok":false,"why":"A temporary guess measures nothing and returns to a number that was never validated for the new model."}
+],
+"takeaway":"A threshold belongs to the model and prompt it was measured on.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.5","scenario":1,"angle":"capture reviewer corrections as structured evaluation data","difficulty":"medium",
+"stem":"Reviewers approve or rewrite the agent's proposed dispute resolutions. Rewrites are frequent, but only the final text is saved, so each month nobody can say what the agent gets wrong or whether a prompt change helped. Which changes help most? (Select TWO.)",
+"options":[
+{"t":"Record a reason code and the agent's original proposal with each reviewer rewrite","ok":true,"why":"Pairs of proposal and correction, grouped by reason, show which kinds of error happen and how often."},
+{"t":"Ask reviewers to write a long free-text essay about each case that they handle","ok":false,"why":"This costs much reviewer time and produces text that is hard to count or compare across months."},
+{"t":"Add corrected cases to a test set and run it on each proposed prompt change","ok":true,"why":"Past mistakes become a repeatable check, so the effect of a change is measured before release."},
+{"t":"Paste last month's rewritten answers into the system prompt as fixed replies","ok":false,"why":"Old answers depend on their own case details and would bloat the prompt without showing whether errors fell."},
+{"t":"Count the number of rewrites each month and report the total as the quality measure","ok":false,"why":"A total moves with case volume and mix, and it does not say what went wrong."}
+],
+"takeaway":"Save what was wrong and why, then reuse it as a test.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.5","scenario":1,"angle":"pre-send review by verifiable risk, not customer tone","difficulty":"medium",
+"stem":"A team can review 10% of the agent's proposed actions before they execute. It now picks conversations where the customer sounds angry. Audits show the costly errors are mostly calm requests for large refunds outside the return window. What should drive the selection?",
+"options":[
+{"t":"A better sentiment classifier that detects mild frustration as well as open anger","ok":false,"why":"The costly cases are calm, so measuring tone more finely still looks at the wrong signal."},
+{"t":"The length of the conversation, since long exchanges suggest that a case is complex","ok":false,"why":"Nothing in the audit links length to the errors, and a short request for a large refund would be missed."},
+{"t":"A uniform random 10% of actions, so that no kind of case is favored over another","ok":false,"why":"Random sampling suits measurement, but here the goal is to stop known costly errors before execution."},
+{"t":"Facts about the action, such as the refund amount and whether the return window has passed","ok":true,"why":"These are checkable from records and match where the audits found the costly errors."}
+],
+"takeaway":"Choose review signals that the error data supports.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":2,"angle":"check accuracy per change category before auto-merging","difficulty":"medium",
+"stem":"A team wants to let Claude's changes merge without human review and cites the sample of reviewed changes shown. What should it approve?",
+"exhibit":{"title":"Sample of 400 reviewed changes","lang":"text","code":"category            changes   accepted unchanged\ndependency bumps        220   98%\ndocs and comments       150   97%\nschema migrations        10   60%\nauth logic               20   70%\n------------------------------------------\nall                     400   96%"},
+"options":[
+{"t":"Auto-merge every category, because the overall acceptance rate is 96%","ok":false,"why":"The total is dominated by easy categories and would let weak auth and migration changes merge unseen."},
+{"t":"Auto-merge dependency bumps and docs, and keep review for the other two","ok":true,"why":"The two large categories have strong records, while migrations and auth do not and have few samples."},
+{"t":"Auto-merge nothing until every category reaches the same acceptance rate","ok":false,"why":"This withholds a supported gain in the large categories because of small ones that can stay reviewed."},
+{"t":"Auto-merge changes under 20 lines, whichever of the four categories they are in","ok":false,"why":"Size was not measured here, and a short edit to auth logic can be serious."}
+],
+"takeaway":"Grant autonomy per category, based on that category's own record.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":2,"angle":"fix reviewer disagreement before using labels","difficulty":"hard",
+"stem":"A team wants to measure how often Claude's review comments are right. Two engineers labeled the same 100 comments and disagreed on 34, mostly on whether style suggestions count as correct. The team plans to set thresholds from these labels next. What should they do first?",
+"options":[
+{"t":"Agree a written definition of a correct comment and relabel the disputed ones","ok":true,"why":"Thresholds built on inconsistent labels would reflect who labeled, so the standard has to be settled first."},
+{"t":"Label 1,000 more comments so that the disagreements average out in the total","ok":false,"why":"A systematic difference in definition does not cancel with volume; it is carried into the larger set."},
+{"t":"Use the labels of the more senior engineer and discard those of the other one","ok":false,"why":"This hides the ambiguity, and the team would still not know what standard the measured accuracy represents."},
+{"t":"Have Claude judge the 34 disputed comments and take its verdict as the label","ok":false,"why":"The system being measured would decide its own ground truth on exactly the unclear cases."}
+],
+"takeaway":"Ground truth needs a shared definition before it can calibrate anything.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"},
+
+{"objective":"5.5","scenario":2,"angle":"blind labeling to avoid anchoring on model confidence","difficulty":"medium",
+"stem":"Engineers grade Claude's code review findings to check whether its confidence scores are meaningful. The grading screen shows each score beside the finding, and graders agree with high-scored findings almost every time, including some later shown to be wrong. What should change in the calibration sample?",
+"options":[
+{"t":"Show only findings scored above 0.8 so graders can concentrate on the important ones","ok":false,"why":"Without low-scored findings there is nothing to compare, so calibration cannot be measured."},
+{"t":"Ask graders to be more skeptical of findings that carry a high confidence score","ok":false,"why":"The score is still visible, and pushing graders the other way introduces a different bias."},
+{"t":"Hide the scores from graders and attach them only after labels are recorded","ok":true,"why":"Labels then depend on the code itself, so they give an independent check of what the scores mean."},
+{"t":"Display the score more prominently together with Claude's reasoning for it","ok":false,"why":"A persuasive explanation beside the number would strengthen the anchoring the team is seeing."}
+],
+"takeaway":"Do not show graders the signal you are trying to validate.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":2,"angle":"pick threshold meeting error target within reviewer capacity","difficulty":"hard",
+"stem":"Claude scores each generated change, and changes under the cutoff go to human review. The team requires an error rate below 2% among auto-merged changes and can review at most 35% of changes. Which cutoff should they use?",
+"exhibit":{"title":"Labeled validation results","lang":"text","code":"cutoff   sent to review   errors among auto-merged\n0.60          8%                 6.1%\n0.75         19%                 3.4%\n0.85         31%                 1.6%\n0.95         62%                 0.5%"},
+"options":[
+{"t":"0.95, because it gives the lowest error rate among the changes merged automatically","ok":false,"why":"It sends 62% to review, well over the 35% the team can handle, so the queue would not be cleared."},
+{"t":"0.75, because it keeps the review load light while still catching a good share of errors","ok":false,"why":"Its 3.4% error rate breaks the requirement of under 2%, despite the comfortable review load."},
+{"t":"0.60, then add a second model pass over the auto-merged changes to remove errors","ok":false,"why":"The table gives no evidence that a second pass would bring 6.1% under 2%, and it is unmeasured."},
+{"t":"0.85, which meets the error target while keeping the review share within what the team can handle","ok":true,"why":"It is the listed cutoff that satisfies both limits, at 1.6% errors and 31% reviewed."}
+],
+"takeaway":"Choose thresholds from measured trade-offs against explicit limits.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":3,"angle":"claim-level confidence directs checking within reports","difficulty":"easy",
+"stem":"Analysts review research reports before clients see them. Each report carries one label, \"confidence: medium\", and analysts either skim it or recheck every sentence. A report mixes well-sourced facts with a few estimates from single blog posts. What should the system output?",
+"options":[
+{"t":"A numeric report score from 0 to 100 in place of the word label now used","ok":false,"why":"A finer single number still does not tell the analyst which statements are the doubtful ones."},
+{"t":"Confidence and supporting sources for each claim, with weak ones highlighted","ok":true,"why":"Analysts can go straight to the thinly supported estimates and see what each rests on."},
+{"t":"A closing paragraph saying that some estimates in the report may be uncertain","ok":false,"why":"A general caveat applies to everything and nothing, so the analyst still has to search for the weak parts."},
+{"t":"A second report from another agent run, so analysts can compare the two in full","ok":false,"why":"Comparing two long reports adds work and two runs may share the same weak source."}
+],
+"takeaway":"Attach uncertainty to the specific claim it concerns.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":3,"angle":"small stratum cannot support an accuracy claim","difficulty":"medium",
+"stem":"A team reports claim accuracy by source type before dropping review for any type scoring 95% or more. News has 600 labeled claims at 96%. Patent filings have 8 labeled claims, all correct, and the lead wants to drop review for them too. What should the team do?",
+"options":[
+{"t":"Drop review for patent claims, since 100% is higher than the 95% requirement","ok":false,"why":"Eight correct claims are compatible with a much lower true accuracy, so the figure proves little."},
+{"t":"Pool patent claims with news claims and apply the combined figure to both types","ok":false,"why":"The news claims would swamp the eight patent ones and hide how patents actually perform."},
+{"t":"Keep reviewing patent claims and label more until the estimate is meaningful","ok":true,"why":"The sample is too small to support a decision, and continued review supplies the labels needed."},
+{"t":"Assume patents behave like news because both are written in formal language","ok":false,"why":"Similar style does not show similar error rates; patent claims have their own structure and pitfalls."}
+],
+"takeaway":"A perfect score on a handful of items is not evidence of reliability.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":3,"angle":"replace uninformative self-confidence with verifiable signals","difficulty":"hard",
+"stem":"A research system sends claims to review when the synthesis agent's confidence is low. A labeled check produced the results shown, and reviewer time cannot grow. What should the team change?",
+"exhibit":{"title":"Labeled check of 500 claims","lang":"text","code":"agent confidence   claims   wrong\nhigh                 340     11%\nmedium               110     12%\nlow                   50     10%\n\nclaims with a quote found in the cited source:   wrong 3%\nclaims with no matching quote:                   wrong 41%"},
+"options":[
+{"t":"Raise the confidence cutoff so that medium-scored claims are reviewed as well","ok":false,"why":"Medium and high have nearly the same error rate, so this adds work without finding errors more efficiently."},
+{"t":"Ask the synthesis agent to think harder about each score before reporting it","ok":false,"why":"The scores currently carry almost no information, and nothing shows that more effort would change that."},
+{"t":"Review a random sample of claims in place of using any signal to choose them","ok":false,"why":"Random review ignores a signal that separates 41% errors from 3%, wasting limited reviewer time."},
+{"t":"Route claims on whether a supporting quote is found in the cited source","ok":true,"why":"The quote check separates good from bad claims strongly, so the same reviewer time finds far more errors."}
+],
+"takeaway":"Route on the signals that predict errors in your own data.",
+"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"},
+
+{"objective":"5.5","scenario":3,"angle":"new source type gets full review until measured","difficulty":"medium",
+"stem":"Claim types from web pages and PDFs have validated accuracy, and only low-confidence ones are reviewed. Next week the system starts using auto-generated podcast transcripts, which contain misheard names and numbers. No podcast claims have been labeled. How should they be handled at launch?",
+"options":[
+{"t":"Review podcast-based claims in full at first and measure accuracy from those reviews","ok":true,"why":"There is no evidence for this source yet, and early review produces the labels needed to relax it."},
+{"t":"Apply the web page threshold, since both sources are text by the time Claude reads them","ok":false,"why":"Transcription errors give this source a different failure pattern that the web threshold never saw."},
+{"t":"Apply a stricter threshold than for web pages and review the claims that fall under it","ok":false,"why":"A confident claim built on a misheard number would still pass, and no one knows what the cutoff achieves."},
+{"t":"Label podcast claims as low reliability in reports and publish them without review","ok":false,"why":"A label warns readers but lets wrong names and numbers through and yields no accuracy data."}
+],
+"takeaway":"New input types start with review until their accuracy is known.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":4,"angle":"full review is right for low-volume irreversible actions","difficulty":"hard",
+"stem":"A developer agent proposes scripts that delete unused cloud resources, about six a week. Deleted data cannot be restored. Its confidence scores have looked sensible so far, and reviewing one script takes ten minutes. A manager proposes reviewing just a sample. What is the best policy?",
+"options":[
+{"t":"Review a stratified sample each month and use it to track the error rate over time","ok":false,"why":"Sampling measures error but lets unreviewed scripts run, and one bad deletion here cannot be undone."},
+{"t":"Keep reviewing every script, since the volume is tiny and mistakes are permanent","ok":true,"why":"About an hour a week buys protection against irreversible loss, so the saving from sampling is not worth it."},
+{"t":"Review scripts with confidence under a threshold chosen from the history so far","ok":false,"why":"A few weeks of six scripts is too little to validate a threshold, and confident mistakes would execute."},
+{"t":"Have a second agent review each script and involve a person when the two disagree","ok":false,"why":"Both agents can share a blind spot, and the human time saved is small compared with the risk."}
+],
+"takeaway":"When actions are rare and irreversible, review them all.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":4,"angle":"missing tests raise the need for human review","difficulty":"medium",
+"stem":"A developer agent refactors modules in a legacy system. Some modules have thorough tests; others have none, and their behavior is known mainly to two long-tenured engineers. The agent reports high confidence for both kinds. Where should those engineers spend their limited review time?",
+"options":[
+{"t":"On tested modules, since their test results give the engineers something concrete to check","ok":false,"why":"Tests already provide an independent check there, so engineer time adds less than where no check exists."},
+{"t":"Evenly across both kinds, because the agent reports equal confidence in each of them","ok":false,"why":"Equal self-reported confidence does not mean equal verification; one group has no independent check."},
+{"t":"On the untested modules, where nothing else would reveal that the behavior had changed","ok":true,"why":"Human knowledge is the main safeguard there, while tests can catch many regressions elsewhere."},
+{"t":"On whichever modules have the longest diffs, since large changes carry more risk","ok":false,"why":"Size matters somewhat, but a small unverified change to unknown behavior can do more damage."}
+],
+"takeaway":"Send people where automated verification cannot reach.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":5,"angle":"disable a noisy high-confidence finding category while fixing","difficulty":"medium",
+"stem":"A CI review's \"error handling\" findings are dismissed 70% of the time, although most are scored as high confidence. Developers have started ignoring all review comments, including accurate security findings. Fixing the prompt will take two weeks. What should the team do now?",
+"options":[
+{"t":"Keep posting every category and ask developers to read the comments more carefully","ok":false,"why":"The noise is the cause of the lost trust, and a request does not reduce it."},
+{"t":"Raise the confidence threshold for posting findings in every category equally","ok":false,"why":"The noisy findings already score high, so they would still pass while some good findings get cut."},
+{"t":"Pause the whole review until the error handling prompt has been rewritten and tested","ok":false,"why":"This removes the accurate security findings for two weeks to solve a problem in one category."},
+{"t":"Turn off error handling comments for now while keeping the accurate categories","ok":true,"why":"It removes the main source of noise at once and protects trust in findings that are reliable."}
+],
+"takeaway":"Silence the unreliable category while improving it, and keep the reliable ones.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":6,"angle":"sample high-confidence output to catch novel errors","difficulty":"hard",
+"stem":"Invoices scoring above 0.9 skip review. A supplier changed its layout, and for six weeks the system confidently read the tax line as the total. Downstream finance found it. Which measures would have caught this sooner? (Select TWO.)",
+"options":[
+{"t":"Review a random sample of high-confidence invoices from each supplier every week","ok":true,"why":"Sampling what normally skips review is how confident, unexpected errors become visible."},
+{"t":"Check that subtotal plus tax equals the extracted total on every invoice","ok":true,"why":"An arithmetic rule independent of the model's confidence flags a tax line read as the total."},
+{"t":"Raise the confidence cutoff from 0.9 to 0.95 so that more invoices are reviewed","ok":false,"why":"The wrong values were extracted confidently, so a higher cutoff may well let them through too."},
+{"t":"Review every invoice that scores below the cutoff twice instead of once","ok":false,"why":"The affected invoices scored above the cutoff, so extra care below it would not reach them."},
+{"t":"Re-run last year's labeled validation set each week and watch the accuracy","ok":false,"why":"That set predates the new layout, so its score stays the same while live accuracy falls."}
+],
+"takeaway":"High confidence still needs independent checks and ongoing sampling.",
+"source":"Exam guide"},
+
+{"objective":"5.5","scenario":6,"angle":"order review queue by uncertainty and downstream impact","difficulty":"easy",
+"stem":"Reviewers can clear only one of the two queued items before the payment run. Both fields were extracted with low confidence. Which should they take first?",
+"exhibit":{"title":"Review queue","lang":"text","code":"id   field              confidence   used for\nA    vendor fax number     0.41      contact list, rarely read\nB    bank account no.      0.58      payment sent today"},
+"options":[
+{"t":"Item A, because its confidence score is the lowest of the two queued items","ok":false,"why":"It is more doubtful, but a wrong fax number in a rarely used list causes little harm."},
+{"t":"Whichever arrived first, so that the queue is processed fairly and in order","ok":false,"why":"Arrival order ignores both the doubt and the consequences while time before payment is limited."},
+{"t":"Item B, because a wrong value there would send today's payment to the wrong account","ok":true,"why":"Both are uncertain, and the account number carries immediate and serious consequences if wrong."},
+{"t":"Neither; raise both scores by re-running the extraction until they pass","ok":false,"why":"Repeating until a score passes hides doubt and does not verify either value."}
+],
+"takeaway":"Prioritize review by both how likely and how costly an error is.",
+"source":"Exam guide"}
+]

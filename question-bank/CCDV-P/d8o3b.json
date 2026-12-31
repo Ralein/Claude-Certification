@@ -1,0 +1,246 @@
+[
+{
+"objective":"8.3",
+"angle":"Deduplicating redelivered incident events before acting",
+"difficulty":"medium",
+"stem":"An event-driven responder starts an agent for each incident webhook. The alerting system redelivers a webhook when it gets no quick acknowledgment. Last week two agents worked the same incident and both restarted the same worker pool. What is the best fix?",
+"exhibit":{"title":"Dispatcher log","lang":"text","code":"02:14:05 recv incident=INC-881 delivery=1 -> start agent A\n02:14:35 recv incident=INC-881 delivery=2 -> start agent B\n02:16:10 agent A: restart pool ingest\n02:16:44 agent B: restart pool ingest"},
+"options":[
+{"t":"Tell each agent to check chat and stop if another agent seems to be working already","ok":false,"why":"Two agents starting seconds apart can both look before either posts, so this race remains."},
+{"t":"Have the dispatcher record the incident ID and start no agent for one it has seen","ok":true,"why":"A check on a stable event key at dispatch makes redelivery harmless regardless of agent behavior."},
+{"t":"Remove the restart tool so that neither agent can disturb the worker pool again","ok":false,"why":"It prevents this symptom but removes a useful response and still runs duplicate agents."},
+{"t":"Ask the alerting vendor to stop redelivering webhooks that were not acknowledged","ok":false,"why":"Redelivery protects against lost incidents, so the receiving dispatcher should be built to tolerate repeats instead."}
+],
+"takeaway":"Assume events arrive more than once and deduplicate on a stable key.",
+"source":"Exam guide"
+},
+{
+"objective":"8.3",
+"angle":"Dropped repository events need a reconciliation sweep",
+"difficulty":"hard",
+"stem":"A cloud task uses a GitHub trigger to run a required security triage on every new pull request. During a monorepo-wide dependency bump, hundreds of pull requests opened within an hour, and many were never triaged. Triage may be delayed by a few hours, but none may be skipped. What should the team add?",
+"options":[
+{"t":"A second GitHub trigger on the same event, so each pull request has two chances","ok":false,"why":"Both deliveries count against hourly caps, so doubling events does nothing for those beyond the limit."},
+{"t":"A scheduled sweep that finds pull requests lacking a triage result and processes them","ok":true,"why":"Events over the hourly cap are dropped, so a periodic reconciliation catches gaps within the allowed delay."},
+{"t":"A sentence in the task prompt asking it to triage any pull requests it may have missed","ok":false,"why":"This helps only if a later event starts a run, and it states no reliable way or time to check."},
+{"t":"A wait of one hour before the next bulk change, so that the limit window has reset","ok":false,"why":"It reduces bursts the team controls, but other bursts would still drop events silently."}
+],
+"takeaway":"Where events can be dropped and none may be skipped, reconcile periodically.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"Correlating an alert storm before triggering agents",
+"difficulty":"medium",
+"stem":"A monitoring system calls a cloud task's API trigger once per firing alert. During a database outage it produced the pattern below, and the calls that would have carried the root alert were rejected. One root cause set off every alert. What should change?",
+"exhibit":{"title":"Trigger log, 10 minutes","lang":"text","code":"02:00:01 fire \"orders-api 5xx\"        ok\n02:00:02 fire \"cart-api 5xx\"          ok\n02:00:04 fire \"search latency\"        ok\n... 27 more dependent-service alerts  ok\n02:01:10 fire \"db-primary down\"       rejected: hourly limit\n02:01:12 ... 60 more                  rejected: hourly limit"},
+"options":[
+{"t":"Create one task per service, so that each service has its own hourly allowance","ok":false,"why":"It spreads limits but starts dozens of agents investigating one outage, and account limits still apply."},
+{"t":"Retry each rejected call every few seconds until the trigger finally accepts it","ok":false,"why":"The call fails until the window resets, so tight retries only add noise during the incident."},
+{"t":"Group related alerts upstream and fire once per incident with the alerts attached","ok":true,"why":"One investigation receives the whole picture, including the database alert, and stays well inside limits."},
+{"t":"Fire only for alerts from customer-facing services, ignoring infrastructure alerts","ok":false,"why":"This would exclude the database alert, which is the root cause in this storm."}
+],
+"takeaway":"Trigger agents per incident, not per alert.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"Hook alerting a human when approval is pending",
+"difficulty":"easy",
+"stem":"A developer starts a long refactor in Claude Code and switches to other work. Twice they returned after an hour to find Claude had been waiting on a permission prompt the whole time. They want to keep approving those actions but learn about them promptly. What should they configure?",
+"options":[
+{"t":"A `Stop` hook that sends a desktop message whenever Claude finishes responding","ok":false,"why":"This fires at the end of a turn, not while a turn is paused waiting for approval."},
+{"t":"A broad allow rule for shell commands, so that no prompt interrupts the work","ok":false,"why":"It removes the approvals that the developer said they want to keep giving."},
+{"t":"A `PreToolUse` hook that messages the developer before every single tool call","ok":false,"why":"Most calls need no approval, so the flood of messages would soon be ignored."},
+{"t":"A `Notification` hook on `permission_prompt` that sends them a message","ok":true,"why":"It fires when Claude needs approval, so the developer hears of real waits and nothing changes about permissions."}
+],
+"takeaway":"Use the notification hook to surface waits that need a person.",
+"source":"https://code.claude.com/docs/en/hooks"
+},
+{
+"objective":"8.3",
+"angle":"Signal choice when a supervisor stops headless runs",
+"difficulty":"medium",
+"stem":"A job runner enforces a time window by sending SIGTERM to `claude -p` runs that are still active. Its logs for those runs contain no result, and the next job cannot tell what the interrupted turn did. The runner wants the turn ended properly before the process stops. What should it do?",
+"options":[
+{"t":"Send SIGKILL, so that the process ends at once and cannot leave partial work","ok":false,"why":"An immediate kill gives no chance to record anything, making the problem worse."},
+{"t":"Send SIGINT first, then stop the process if it has not exited in a grace period","ok":true,"why":"SIGINT ends the turn, whereas SIGTERM leaves the turn in progress unfinished with no result recorded."},
+{"t":"Send SIGTERM twice in a row, so that the second signal flushes the pending result","ok":false,"why":"SIGTERM exits without finishing the turn; repeating it does not produce a result."},
+{"t":"Lower `--max-turns` until every run reliably finishes well inside the time window","ok":false,"why":"This may reduce interruptions but cuts off useful work and does not govern how a stop behaves."}
+],
+"takeaway":"Interrupt a headless run to end its turn before terminating it.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"8.3",
+"angle":"Deferring a tool call for approval hours later",
+"difficulty":"hard",
+"stem":"A service runs `claude -p` to prepare releases. Before the publish command, a release manager must approve, often the next day. The service cannot keep a process alive that long, and the approved command must continue the same session without redoing preparation. What design fits?",
+"options":[
+{"t":"A `PreToolUse` hook that returns `defer`, then a resume of the session after approval","ok":true,"why":"The run ends with the pending call saved, the service waits without a process, and resuming evaluates that call again."},
+{"t":"A `PreToolUse` hook that blocks while it polls the approval system until a reply","ok":false,"why":"The process must stay alive for a day, which the service cannot do."},
+{"t":"A `PreToolUse` hook that returns `deny`, then a fresh run after approval arrives","ok":false,"why":"A fresh run repeats the preparation and may not produce the same command that was approved."},
+{"t":"A `--permission-mode dontAsk` run, with publish added to the allow list in advance","ok":false,"why":"This lets the run publish immediately, without the release manager ever approving that particular release."}
+],
+"takeaway":"For long approval waits, defer the call and resume the session.",
+"source":"https://code.claude.com/docs/en/hooks"
+},
+{
+"objective":"8.3",
+"angle":"Headless runs stop waiting on long background subagents",
+"difficulty":"medium",
+"stem":"A nightly `claude -p` job asks Claude to run a security scan in a background subagent and include the findings. On large repositories the job exits successfully, but the findings are missing. The scan takes about 25 minutes. Based on stderr, what should the team change?",
+"exhibit":{"title":"Job output","lang":"text","code":"stdout: \"Scan started. I will report when it completes.\"\nstderr: Background tasks still running ... stopping:\n        security-scan (subagent)\nexit code: 0"},
+"options":[
+{"t":"Raise `--max-turns` so the main agent has more turns left to wait for the scan","ok":false,"why":"The run was not stopped by a turn limit; background waiting hit its time ceiling."},
+{"t":"Run the job with `--bare` so that startup is faster and the scan finishes in time","ok":false,"why":"Bare mode disables background subagents and trims startup, not a 25-minute scan."},
+{"t":"Treat exit code 0 as incomplete and start the whole job again until it finishes","ok":false,"why":"The next run hits the same ceiling, so repeated attempts would not yield findings."},
+{"t":"Raise the background wait ceiling with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`","ok":true,"why":"By default background work is stopped after ten minutes, which a 25-minute scan exceeds."}
+],
+"takeaway":"Exit code 0 can hide abandoned background work; size the wait ceiling.",
+"source":"https://code.claude.com/docs/en/headless"
+},
+{
+"objective":"8.3",
+"angle":"Preventing overlapping scheduled agent runs on one branch",
+"difficulty":"medium",
+"stem":"A GitHub Actions workflow runs Claude every 30 minutes to fix lint errors and push to one bot branch. Some runs now take 50 minutes. Overlapping runs make duplicate fixes and reject each other's pushes. Each run already reads the branch's latest state at start. What is the best change?",
+"options":[
+{"t":"Give each run its own new branch, so that no two pushes can ever be rejected","ok":false,"why":"Overlapping runs would still fix the same errors and now pile up duplicate branches."},
+{"t":"Set a concurrency group on the workflow so that only one run is active at a time","ok":true,"why":"Serializing runs removes both duplicate work and push races, and each run starts from current state."},
+{"t":"Tell Claude to force-push its result, so that whichever run is newest always wins","ok":false,"why":"Force pushing can erase another run's commits and still wastes the duplicated work."},
+{"t":"Set a 25-minute job timeout, so that each run ends before the next begins","ok":false,"why":"Runs needing 50 minutes would be killed halfway, leaving work unfinished every time."}
+],
+"takeaway":"Serialize recurring agents that write to the same place.",
+"source":"https://code.claude.com/docs/en/github-actions"
+},
+{
+"objective":"8.3",
+"angle":"Team automation should not depend on a personal identity",
+"difficulty":"medium",
+"stem":"A team's release-notes automation is a cloud scheduled task that one engineer created. It posts to Slack and opens pull requests under that engineer's name. Audit staff object, and the job must survive staff changes under a team-controlled identity. What should the team do?",
+"options":[
+{"t":"Share the engineer's account login with the team so anyone can maintain the task","ok":false,"why":"Shared personal credentials make auditing worse and still break when the person leaves."},
+{"t":"Keep the task and add a line in each post saying that it was written by automation","ok":false,"why":"The label informs readers but actions still run as, and depend on, one individual."},
+{"t":"Move the job into the team's CI, running with a repository app and team-held secrets","ok":true,"why":"Cloud tasks belong to an individual account; CI with a team-controlled identity is owned and auditable by the team."},
+{"t":"Have every team member create the same task, so that one remains if someone leaves","ok":false,"why":"This duplicates posts and pull requests and still attributes each to a person."}
+],
+"takeaway":"Cloud scheduled tasks act as their owner; team duties need a team identity.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"Rotating a leaked trigger token to stop abuse",
+"difficulty":"easy",
+"stem":"A developer finds that the bearer token for a cloud task's API trigger was printed in a public build log. Unknown runs are starting with strange text. The deployment pipeline still needs to call the task. What should the developer do first?",
+"options":[
+{"t":"Regenerate the trigger token and store the new one in the pipeline's secret store","ok":true,"why":"Regenerating invalidates the old token immediately, stopping outside calls while the pipeline can keep working."},
+{"t":"Edit the saved prompt to say that runs should ignore suspicious payload text","ok":false,"why":"Outsiders could still start runs and consume usage, and prompt wording is not access control."},
+{"t":"Delete the public build log so that nobody else is able to copy the old token","ok":false,"why":"Worth doing, but whoever already copied the token can continue to use it."},
+{"t":"Remove every connector from the task so that unknown runs cannot do harm","ok":false,"why":"This limits damage but breaks legitimate runs and leaves outsiders able to start sessions."}
+],
+"takeaway":"Revoke a leaked credential first, then clean up.",
+"source":"https://code.claude.com/docs/en/routines"
+},
+{
+"objective":"8.3",
+"angle":"Stop and escalate when attempts show no progress",
+"difficulty":"medium",
+"stem":"An unattended agent fixes a red build. In one run it applied a change, saw the identical error, and repeated minor variants for 90 minutes until its turn limit. The error was an expired signing certificate that the agent has no access to renew. What rule should be added to its operating design?",
+"options":[
+{"t":"Double the turn limit so the agent has room to try a wider range of fixes","ok":false,"why":"No code change renews a certificate it cannot access, so more turns only cost more."},
+{"t":"After a few attempts with the same error, stop and escalate with the evidence","ok":true,"why":"An unchanged error shows the approach is not working, and a person with access needs to act soon."},
+{"t":"After a single failed attempt of any kind, stop and hand the broken build to a person","ok":false,"why":"Many builds need two or three iterations, so this would give up on fixable failures."},
+{"t":"Revert the latest commit automatically whenever the first fix does not work","ok":false,"why":"An expired certificate is not caused by the latest commit, so reverting discards good work."}
+],
+"takeaway":"Detect lack of progress and hand off early.",
+"source":"Exam guide"
+},
+{
+"objective":"8.3",
+"angle":"Fallback when an escalation goes unacknowledged",
+"difficulty":"hard",
+"stem":"An agent supervising a gradual rollout finds rising errors at 10% traffic and pages on-call for a decision, since it may not roll back. It may pause the rollout, which holds traffic at 10% safely. The page was not acknowledged, and the rollout would advance to 50% in ten minutes. What should the design do?",
+"options":[
+{"t":"Roll back to the previous version, since the unanswered page implies approval","ok":false,"why":"Silence is not approval, and rollback is outside the authority the agent was given."},
+{"t":"Keep paging the same engineer and leave the rollout schedule as it is","ok":false,"why":"Traffic would reach 50% with rising errors while the agent waits on one person."},
+{"t":"Pause the rollout, page a secondary contact and keep reporting the state","ok":true,"why":"Pausing is permitted and safe, limits exposure and widens the search for someone who can decide."},
+{"t":"Let the rollout continue and record the errors in a report for the morning","ok":false,"why":"This exposes five times as many users although a safe holding action is available."}
+],
+"takeaway":"Without an answer, take the safe permitted action and escalate further.",
+"source":"Exam guide"
+},
+{
+"objective":"8.3",
+"angle":"Budget-limit result must be handled as incomplete",
+"difficulty":"medium",
+"stem":"An Agent SDK service runs unattended code upgrades with `max_budget_usd` set. A dashboard marks a job done whenever a `ResultMessage` arrives, and users found half-upgraded modules marked done. The spend limits must stay in place. What should the service change?",
+"exhibit":{"title":"Handler and a sample result","lang":"python","code":"async for msg in query(prompt=task, options=opts):\n    if isinstance(msg, ResultMessage):\n        mark_done(job_id)\n\n# sample from the failed job\nResultMessage(subtype=\"error_max_budget_usd\",\n              is_error=True, total_cost_usd=5.04,\n              session_id=\"b7c1\")"},
+"options":[
+{"t":"Remove the budget cap, so that no job can be stopped before it has finished","ok":false,"why":"The cap protects against runaway spend. The fault is that hitting it is read as success."},
+{"t":"Raise the cap high enough that the sampled job would have completed within it","ok":false,"why":"A larger job would hit the new cap and be marked done in the same way."},
+{"t":"Compare `total_cost_usd` with the cap and mark done when spend stayed below it","ok":false,"why":"Runs can fail for other reasons while under budget, so cost is not the success signal."},
+{"t":"Mark done only on a success result, and flag other subtypes for resume or review","ok":true,"why":"A result message also reports limits and errors, so the subtype decides whether the work finished."}
+],
+"takeaway":"Check the result subtype before treating an agent run as complete.",
+"source":"https://code.claude.com/docs/en/agent-sdk/agent-loop"
+},
+{
+"objective":"8.3",
+"angle":"File checkpointing does not undo shell command changes",
+"difficulty":"hard",
+"stem":"A team lets an unattended agent modify a build server's workspace. Its rollback plan is the Agent SDK's file checkpointing, calling `rewindFiles()` if checks fail. The agent's work includes running code generators and `sed` through Bash. What is the main flaw in this plan?",
+"options":[
+{"t":"Changes made by Bash commands are not tracked, so a rewind can leave them in place","ok":true,"why":"Checkpointing follows the file editing tools, so generator and `sed` output needs another rollback, such as git."},
+{"t":"Checkpoints are kept only for interactive sessions, so an unattended run records none","ok":false,"why":"The feature is an SDK capability for programmatic use; the gap is which changes it tracks."},
+{"t":"Rewinding also removes the conversation, so the agent cannot explain what went wrong","ok":false,"why":"Rewinding files restores file state; it is not the same as erasing the conversation history."},
+{"t":"Rewinding works on one file per run, so a multi-file change cannot be restored at all","ok":false,"why":"A rewind restores tracked files to a checkpoint and is not limited to a single file."}
+],
+"takeaway":"Do not rely on file checkpoints for changes made through the shell.",
+"source":"https://code.claude.com/docs/en/agent-sdk/file-checkpointing"
+},
+{
+"objective":"8.3",
+"angle":"Securing a CI responder triggered by untrusted comments",
+"difficulty":"hard",
+"stem":"A public repository wants Claude in GitHub Actions to respond when a build fails or someone asks for help in a comment. The job holds an API key and can push. Maintainers worry that a stranger could steer it. Which two settings or choices reduce that risk most? (Select TWO.)",
+"options":[
+{"t":"Keep the default check that the triggering user has write access to the repository","ok":true,"why":"It stops people without write access from starting a run through comments."},
+{"t":"Grant the workflow only the permissions this job needs, not broad write access","ok":true,"why":"If hostile text does reach the agent, narrow permissions limit what it can change."},
+{"t":"Add outside contributors to `allowed_non_write_users` so that requests are visible","ok":false,"why":"This widens who can steer the job, the opposite of the maintainers' goal."},
+{"t":"Put the API key in the workflow file so reviewers can see how it is being used","ok":false,"why":"Committing an API key to a public repository exposes it to everyone, which makes things far worse."},
+{"t":"Add a line to `CLAUDE.md` asking Claude to trust only polite, relevant requests","ok":false,"why":"Politeness is no sign of trust, and instructions are not an access control."}
+],
+"takeaway":"Limit who can trigger an agent and what its token can do.",
+"source":"https://code.claude.com/docs/en/github-actions"
+},
+{
+"objective":"8.3",
+"angle":"Deciding which agent events should page a person",
+"difficulty":"medium",
+"stem":"An overnight agent sends a page for every step it takes. On-call engineers have muted the channel, and last night missed a real request. The agent may retry flaky builds itself but needs a person for anything involving production data. Which two events should page someone at night? (Select TWO.)",
+"options":[
+{"t":"The agent needs approval to run a repair script against production records","ok":true,"why":"It cannot proceed without a person, and the action affects production data."},
+{"t":"The agent has stopped after repeated failures and a release is blocked by it","ok":true,"why":"Automation is out of options and a time-sensitive outcome depends on someone acting."},
+{"t":"The agent retried a flaky build once and the second attempt passed cleanly","ok":false,"why":"This was within its authority and resolved itself, so a log entry is enough."},
+{"t":"The agent began reading the failing job's logs to look for the likely cause","ok":false,"why":"Routine progress needs no decision and is the noise that got the channel muted."},
+{"t":"The agent finished a scheduled documentation update with all checks passing","ok":false,"why":"A successful routine update needs no decision, so it belongs in a log or morning summary."}
+],
+"takeaway":"Page when a person must act; log everything else.",
+"source":"Exam guide"
+},
+{
+"objective":"8.3",
+"angle":"Trimming default connectors on an unattended task",
+"difficulty":"easy",
+"stem":"A developer creates a nightly cloud scheduled task that only triages new issues in one tracker. Their account also has connectors for email, a production database console and a payment system. A reviewer asks what to check before enabling the task. What should the developer do?",
+"options":[
+{"t":"Leave all connectors, since the prompt mentions only the issue tracker by name","ok":false,"why":"The prompt does not restrict tools; an included connector can be used, including for writes."},
+{"t":"Remove the connectors the task does not need, keeping the issue tracker","ok":true,"why":"Connected connectors are included by default, so trimming them enforces least privilege for an unattended run."},
+{"t":"Keep all connectors and tell the prompt that the others are strictly read-only","ok":false,"why":"A sentence in a prompt does not change what the connectors are able to do."},
+{"t":"Keep all connectors and read the run history each morning for surprises","ok":false,"why":"Review after the fact cannot undo a write to a payment system or database."}
+],
+"takeaway":"Give a scheduled task only the connectors its job needs.",
+"source":"https://code.claude.com/docs/en/routines"
+}
+]

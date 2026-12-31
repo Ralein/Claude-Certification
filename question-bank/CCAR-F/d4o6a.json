@@ -1,144 +1,327 @@
 [
-{
-"objective":"4.6","scenario":5,
-"angle":"generating session is a weak reviewer of its own code",
-"difficulty":"easy",
-"stem":"A pipeline job asks Claude Code to write a retry helper and then, in the same session, to review it. The review passes. A day later a human finds that the helper retries non-idempotent payment calls, an assumption Claude stated while writing it. Which change to the job is most likely to catch this kind of flaw?",
-"options":[
-{"t":"Run the review in a new session that receives the code and requirements","ok":true,"why":"A fresh instance has not absorbed the generator's assumption, so it is more likely to question whether retrying a payment call is safe."},
-{"t":"Add a line to the review prompt asking Claude to be highly critical of itself","ok":false,"why":"The same conversation still holds the reasoning that justified the retry, so a stern instruction has limited power to make Claude doubt it."},
-{"t":"Turn up the effort level so the review step in that session reasons longer","ok":false,"why":"More reasoning starts from the same context and assumption. It can rationalize the earlier choice as easily as it can challenge it."},
-{"t":"Ask for the review twice in the session and merge the two sets of findings","ok":false,"why":"Both passes share the history where the assumption was accepted, so they are likely to share the same blind spot."}
-],
-"takeaway":"Review generated code with an instance that did not write it.",
-"source":"https://code.claude.com/docs/en/best-practices"
-},
-{
-"objective":"4.6","scenario":6,
-"angle":"extraction self-check confirms its own earlier misreading",
-"difficulty":"medium",
-"stem":"An extractor reads lease agreements. After each extraction, a follow-up turn in the same conversation asks Claude to double-check the fields. It has confirmed 'renewal_date' as the signing anniversary on leases where renewal actually runs from the move-in date. The schema and source documents are sound. What is the best change?",
-"options":[
-{"t":"Make the follow-up turn require a written justification for every field","ok":false,"why":"A justification written in the same conversation tends to restate the first reading, which makes the wrong date look better supported."},
-{"t":"Verify in a separate request that gets the lease, field definitions and values","ok":true,"why":"Without the first pass's reasoning, the checker has to read the renewal clause afresh and compare it with the value."},
-{"t":"Make renewal_date a stricter date type so that the wrong values are rejected","ok":false,"why":"The wrong values are well-formed dates. Schema constraints check shape and cannot tell which clause a date came from."},
-{"t":"Retry the extraction whenever the follow-up turn disagrees with the first","ok":false,"why":"The follow-up turn has been agreeing with the wrong value, so a retry triggered by disagreement would rarely fire."}
-],
-"takeaway":"A verifier should see the source and the values, not the reasoning that produced them.",
-"source":"Exam guide"
-},
-{
-"objective":"4.6","scenario":2,
-"angle":"what context to hand an independent code reviewer",
-"difficulty":"medium",
-"stem":"A team added a second Claude instance to review code from their main session. To give it context, they paste in the whole generation transcript, including why each design choice was made. The reviewer now approves nearly everything, including two known gaps against the ticket. What should the reviewer receive instead?",
-"options":[
-{"t":"The diff alone, with no ticket, so nothing biases the reading","ok":false,"why":"Without the requirements the reviewer cannot tell that something asked for in the ticket is missing, which is the failure seen."},
-{"t":"The transcript plus an instruction to distrust the stated reasons","ok":false,"why":"The persuasive reasoning is still in context. An instruction to discount it is weaker than leaving it out."},
-{"t":"A summary of the design choices written by the generating session","ok":false,"why":"This is shorter but still carries the author's framing, and the author will not summarize the gaps it failed to notice."},
-{"t":"The diff, the ticket requirements and access to the surrounding code","ok":true,"why":"The reviewer can judge the change against what was asked and how the code behaves, without inheriting the author's justifications."}
-],
-"takeaway":"Give a reviewer the requirements and the artifact, not the author's arguments.",
-"source":"https://code.claude.com/docs/en/best-practices"
-},
-{
-"objective":"4.6","scenario":5,
-"angle":"split large PR review into per-file and integration passes",
-"difficulty":"medium",
-"stem":"A CI review sends a 14-file pull request to Claude in one request. Comments on the first files are detailed, later files get one-line remarks, and an obvious unchecked null in the eleventh file is missed. The whole diff fits well within the context window. How should the review be restructured?",
-"options":[
-{"t":"Move to a model with a larger context window and keep the single pass","ok":false,"why":"The diff already fits. The problem is uneven attention across many files in one pass, not running out of room."},
-{"t":"Tell the reviewer to give each of the fourteen files equal depth of comment","ok":false,"why":"An instruction does not reduce how much one pass must attend to, so depth is likely to stay uneven."},
-{"t":"Review each file in its own pass, then add a pass for cross-file issues","ok":true,"why":"Each file gets focused attention, and the separate integration pass covers interactions that per-file passes cannot see."},
-{"t":"Run the same single-pass review three times and keep the union of comments","ok":false,"why":"Each run has the same crowded input. It costs three times as much and still does not guarantee late files get real scrutiny."}
-],
-"takeaway":"Uneven depth in a big review calls for focused passes, not a bigger window.",
-"source":"Exam guide"
-},
-{
-"objective":"4.6","scenario":6,
-"angle":"add reconciliation pass when per-section checks cannot see totals",
-"difficulty":"hard",
-"stem":"A purchase packet is extracted one section at a time, and each section passes its own checks. Finance later finds packets where the line items do not add up to the contract total. The log shows one packet. Each value was read correctly from its page. What should the pipeline add?",
-"exhibit":{"title":"Per-section results","lang":"json","code":"{\"section\":\"cover (p1)\",\"contract_total\":48000,\"check\":\"pass\"}\n{\"section\":\"schedule A (p4)\",\"line_sum\":30000,\"check\":\"pass\"}\n{\"section\":\"schedule B (p9)\",\"line_sum\":12500,\"check\":\"pass\"}"},
-"options":[
-{"t":"A second independent reading of each section, compared with the first","ok":false,"why":"The values were read correctly. Reading each page again would agree and still never compare figures that live on different pages."},
-{"t":"A final pass over all section results that reconciles sums with the total","ok":true,"why":"The mismatch of 48,000 against 42,500 exists only across sections, so a step that sees all the results is needed to detect it."},
-{"t":"A retry for each section, telling the model that the totals must balance","ok":false,"why":"A single section cannot know the other sums, and pressure to balance could push the model to alter correctly read values."},
-{"t":"A stricter schema that makes contract_total a required number in every section","ok":false,"why":"Requiring the field on pages that lack it invites invented values and performs no comparison between pages."}
-],
-"takeaway":"Checks that span sections need a pass that sees all sections.",
-"source":"Exam guide"
-},
-{
-"objective":"4.6","scenario":1,
-"angle":"independent reviewer needs the policy criteria to judge a draft",
-"difficulty":"medium",
-"stem":"Before a support agent sends a refund decision letter, a second Claude instance reviews it. The reviewer gets only the draft letter and is asked whether it is accurate and appropriate. It passes letters that promise refunds outside the return window. The reviewer is already separate from the drafting agent. What is the most important fix?",
-"options":[
-{"t":"Give the reviewer the full chat with the drafting agent, including its reasoning","ok":false,"why":"This hands over the drafter's justifications, which weakens independence, and still may not include the policy the letter must satisfy."},
-{"t":"Ask the reviewer to rate its confidence and hold letters that score low","ok":false,"why":"A reviewer without the policy cannot know a promise breaks it, so it is likely to be confident and wrong."},
-{"t":"Give the reviewer the return policy and order facts to check the draft against","ok":true,"why":"Independence helps only if the reviewer can judge correctness. The window rule and order date let it verify the promise."},
-{"t":"Add a third instance that reviews the reviewer's verdict before sending","ok":false,"why":"Another instance with the same thin input has the same gap. More layers do not supply the missing criteria."}
-],
-"takeaway":"An independent reviewer still needs the criteria and facts to review against.",
-"source":"Exam guide"
-},
-{
-"objective":"4.6","scenario":3,
-"angle":"verify report claims against cited sources, not synthesis notes",
-"difficulty":"medium",
-"stem":"In a research system, a verification step checks the final report against the synthesis subagent's notes. A reader later finds a wrong figure in a report that had passed. The trace below follows that one claim. How should the verification step be changed?",
-"exhibit":{"title":"One claim, three stages","lang":"text","code":"cited paper, p6:   \"output rose 14% in the pilot group\"\nsynthesis notes:   \"pilot productivity gain: 40% [paper]\"\nfinal report:      \"The study found a 40% gain [paper].\"\nverifier result:   SUPPORTED"},
-"options":[
-{"t":"Have the synthesis subagent re-read its notes before the report is written","ok":false,"why":"The notes already contain the error. Re-reading them confirms 40% and involves neither independence nor the source."},
-{"t":"Run the current check with a second verifier and require that both verifiers agree","ok":false,"why":"Both verifiers would compare the report with the same wrong notes, so their agreement says nothing about the paper."},
-{"t":"Ask the report subagent to mark any figures it is uncertain about","ok":false,"why":"The report subagent copied a clear figure from the notes, so it has no reason to flag it as uncertain."},
-{"t":"Have a fresh verifier compare each claim with the passage in the cited source","ok":true,"why":"The error entered between source and notes. Only checking against the original passage can expose it."}
-],
-"takeaway":"Verify against the original evidence, not against an intermediate summary.",
-"source":"Exam guide"
-},
-{
-"objective":"4.6","scenario":4,
-"angle":"higher effort cannot replace an unanchored reviewer",
-"difficulty":"hard",
-"stem":"A developer agent writes a parser for a legacy file format and reviews it in the same session, already at a high effort level. Both times the review accepts that records are newline-delimited, an assumption made early on. Some legacy files use fixed-width records. The developer can afford one more request. Which use of it is most promising?",
-"options":[
-{"t":"Ask a new instance, given the code and sample files, to find where parsing breaks","ok":true,"why":"It starts without the early assumption and has real files to test it against, which is what the two earlier reviews lacked."},
-{"t":"Repeat the review in the current session at the maximum effort level","ok":false,"why":"Effort was already high and the assumption sits in the session context, so deeper reasoning is likely to build on it again."},
-{"t":"Ask the current session to list its assumptions and then re-verify each one","ok":false,"why":"This can surface some assumptions, but the same session tends to judge ones it has twice accepted as settled."},
-{"t":"Ask the current session to write more unit tests for the parser it produced","ok":false,"why":"Tests written under the newline assumption will use newline-delimited data and pass, adding false reassurance."}
-],
-"takeaway":"When a session is anchored, a fresh instance beats more thinking in the same one.",
-"source":"Exam guide"
-},
-{
-"objective":"4.6","scenario":6,
-"angle":"calibrate self-reported confidence before routing verification findings",
-"difficulty":"hard",
-"stem":"A verification pass over extracted insurance claims now returns each suspected error with a self-reported confidence from 0 to 1. The team wants to auto-correct findings above 0.9 and send the rest to reviewers. Nobody has compared these scores with actual outcomes, and 600 human-labeled claims are available. What should happen first?",
-"options":[
-{"t":"Auto-correct above 0.9 and watch customer complaints for signs of bad fixes","ok":false,"why":"Complaints arrive late and catch a fraction of errors, while wrong corrections to claims would already be in effect."},
-{"t":"Run the pass on the labeled claims and measure accuracy at each score range","ok":true,"why":"The labels show whether 0.9 actually means nearly always right, which is what the routing threshold must rest on."},
-{"t":"Raise the auto-correct bar to 0.99 to leave a wider margin for safety","ok":false,"why":"A stricter number is still a guess. Without measurement, 0.99 may be no more reliable than 0.9."},
-{"t":"Add a third pass that scores the confidence of the verification pass","ok":false,"why":"This stacks one unmeasured score on another and still never compares either with what reviewers know to be true."}
-],
-"takeaway":"Set confidence thresholds from labeled outcomes, never from the score's face value.",
-"source":"Exam guide"
-},
-{
-"objective":"4.6","scenario":6,
-"angle":"deterministic check beats a model reviewer for arithmetic",
-"difficulty":"medium",
-"stem":"A team extracts single-page receipts into line items and a total. The only errors seen in audits are misread digits, which make the items disagree with the printed total. An engineer proposes a second Claude instance to review every receipt. Volume is high and both values are already in the output. What is the best approach?",
-"options":[
-{"t":"Add the second instance, since a fresh reader is better than self-review","ok":false,"why":"A fresh reader helps with judgment, but here it adds a model call per receipt to do a sum that code does exactly."},
-{"t":"Ask the extractor to verify the arithmetic itself before it answers","ok":false,"why":"This may help sometimes, but the extractor can repeat its misread digit and report that the sum agrees."},
-{"t":"Sum the items in code and send mismatches for re-reading or human review","ok":true,"why":"The only failure mode is detectable by exact arithmetic, which is cheap, repeatable and catches the disagreement every time."},
-{"t":"Add the second instance for a random sample and track how often it disagrees","ok":false,"why":"Sampling leaves most mismatched receipts undetected, although every one of them could be found by a free comparison."}
-],
-"takeaway":"Do not use a model reviewer for what a few lines of code can check.",
-"source":"Exam guide"
-}
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "generating session is a weak reviewer of its own code",
+  "difficulty": "easy",
+  "stem": "A pipeline job asks Claude Code to write a retry helper and then, in the same session, to review it. The review passes. A day later a human finds that the helper retries non-idempotent payment calls, an assumption Claude stated while writing it. Which change to the job is most likely to catch this kind of flaw?",
+  "options": [
+   {
+    "t": "Run the review in a new session that receives the code and requirements",
+    "ok": true,
+    "why": "A fresh instance has not absorbed the generator's assumption, so it is more likely to question whether retrying a payment call is safe."
+   },
+   {
+    "t": "Add a line to the review prompt asking Claude to be highly critical of itself",
+    "ok": false,
+    "why": "The same conversation still holds the reasoning that justified the retry, so a stern instruction has limited power to make Claude doubt it."
+   },
+   {
+    "t": "Turn up the effort level so the review step in that session reasons longer",
+    "ok": false,
+    "why": "More reasoning starts from the same context and assumption. It can rationalize the earlier choice as easily as it can challenge it."
+   },
+   {
+    "t": "Ask for the review twice in the session and merge the two sets of findings",
+    "ok": false,
+    "why": "Both passes share the history where the assumption was accepted, so they are likely to share the same blind spot."
+   }
+  ],
+  "takeaway": "Review generated code with an instance that did not write it.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "extraction self-check confirms its own earlier misreading",
+  "difficulty": "medium",
+  "stem": "An extractor reads lease agreements. After each extraction, a follow-up turn in the same conversation asks Claude to double-check the fields. It has confirmed 'renewal_date' as the signing anniversary on leases where renewal actually runs from the move-in date. The schema and source documents are sound. What is the best change?",
+  "options": [
+   {
+    "t": "Make the follow-up turn require a written justification for every field",
+    "ok": false,
+    "why": "A justification written in the same conversation tends to restate the first reading, which makes the wrong date look better supported."
+   },
+   {
+    "t": "Verify in a separate request that gets the lease, field definitions and values",
+    "ok": true,
+    "why": "Without the first pass's reasoning, the checker has to read the renewal clause afresh and compare it with the value."
+   },
+   {
+    "t": "Make renewal_date a stricter date type so that the wrong values are rejected",
+    "ok": false,
+    "why": "The wrong values are well-formed dates. Schema constraints check shape and cannot tell which clause a date came from."
+   },
+   {
+    "t": "Retry the extraction whenever the follow-up turn disagrees with the first",
+    "ok": false,
+    "why": "The follow-up turn has been agreeing with the wrong value, so a retry triggered by disagreement would rarely fire."
+   }
+  ],
+  "takeaway": "A verifier should see the source and the values, not the reasoning that produced them.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 2,
+  "angle": "what context to hand an independent code reviewer",
+  "difficulty": "medium",
+  "stem": "A team added a second Claude instance to review code from their main session. To give it context, they paste in the whole generation transcript, including why each design choice was made. The reviewer now approves nearly everything, including two known gaps against the ticket. What should the reviewer receive instead?",
+  "options": [
+   {
+    "t": "The diff alone, with no ticket, so nothing biases the reading",
+    "ok": false,
+    "why": "Without the requirements the reviewer cannot tell that something asked for in the ticket is missing, which is the failure seen."
+   },
+   {
+    "t": "The transcript plus an instruction to distrust the stated reasons",
+    "ok": false,
+    "why": "The persuasive reasoning is still in context. An instruction to discount it is weaker than leaving it out."
+   },
+   {
+    "t": "A summary of the design choices written by the generating session",
+    "ok": false,
+    "why": "This is shorter but still carries the author's framing, and the author will not summarize the gaps it failed to notice."
+   },
+   {
+    "t": "The diff, the ticket requirements and access to the surrounding code",
+    "ok": true,
+    "why": "The reviewer can judge the change against what was asked and how the code behaves, without inheriting the author's justifications."
+   }
+  ],
+  "takeaway": "Give a reviewer the requirements and the artifact, not the author's arguments.",
+  "source": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 5,
+  "angle": "split large PR review into per-file and integration passes",
+  "difficulty": "easy",
+  "stem": "A CI review sends a 14-file pull request to Claude in one request. Comments on the first files are detailed, later files get one-line remarks, and an obvious unchecked null in the eleventh file is missed. The whole diff fits well within the context window. How should the review be restructured?",
+  "options": [
+   {
+    "t": "Move to a model with a larger context window and keep the single pass",
+    "ok": false,
+    "why": "The diff already fits. The problem is uneven attention across many files in one pass, not running out of room."
+   },
+   {
+    "t": "Tell the reviewer to give each of the fourteen files equal depth of comment",
+    "ok": false,
+    "why": "An instruction does not reduce how much one pass must attend to, so depth is likely to stay uneven."
+   },
+   {
+    "t": "Review each file in its own pass, then add a pass for cross-file issues",
+    "ok": true,
+    "why": "Each file gets focused attention, and the separate integration pass covers interactions that per-file passes cannot see."
+   },
+   {
+    "t": "Run the same single-pass review three times and keep the union of comments",
+    "ok": false,
+    "why": "Each run has the same crowded input. It costs three times as much and still does not guarantee late files get real scrutiny."
+   }
+  ],
+  "takeaway": "Uneven depth in a big review calls for focused passes, not a bigger window.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "add reconciliation pass when per-section checks cannot see totals",
+  "difficulty": "hard",
+  "stem": "A purchase packet is extracted one section at a time, and each section passes its own checks. Finance later finds packets where the line items do not add up to the contract total. The log shows one packet. Each value was read correctly from its page. What should the pipeline add?",
+  "exhibit": {
+   "title": "Per-section results",
+   "lang": "json",
+   "code": "{\"section\":\"cover (p1)\",\"contract_total\":48000,\"check\":\"pass\"}\n{\"section\":\"schedule A (p4)\",\"line_sum\":30000,\"check\":\"pass\"}\n{\"section\":\"schedule B (p9)\",\"line_sum\":12500,\"check\":\"pass\"}"
+  },
+  "options": [
+   {
+    "t": "A second independent reading of each section, compared with the first",
+    "ok": false,
+    "why": "The values were read correctly. Reading each page again would agree and still never compare figures that live on different pages."
+   },
+   {
+    "t": "A final pass over all section results that reconciles sums with the total",
+    "ok": true,
+    "why": "The mismatch of 48,000 against 42,500 exists only across sections, so a step that sees all the results is needed to detect it."
+   },
+   {
+    "t": "A retry for each section, telling the model that the totals must balance",
+    "ok": false,
+    "why": "A single section cannot know the other sums, and pressure to balance could push the model to alter correctly read values."
+   },
+   {
+    "t": "A stricter schema that makes contract_total a required number in every section",
+    "ok": false,
+    "why": "Requiring the field on pages that lack it invites invented values and performs no comparison between pages."
+   }
+  ],
+  "takeaway": "Checks that span sections need a pass that sees all sections.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 1,
+  "angle": "independent reviewer needs the policy criteria to judge a draft",
+  "difficulty": "medium",
+  "stem": "Before a support agent sends a refund decision letter, a second Claude instance reviews it. The reviewer gets only the draft letter and is asked whether it is accurate and appropriate. It passes letters that promise refunds outside the return window. The reviewer is already separate from the drafting agent. Which TWO changes would help most? (Select TWO.)",
+  "options": [
+   {
+    "t": "Give the reviewer the full chat with the drafting agent, including its reasoning",
+    "ok": false,
+    "why": "This hands over the drafter's justifications, which weakens independence, and still may not include the policy the letter must satisfy."
+   },
+   {
+    "t": "Ask the reviewer to rate its confidence and hold letters that score low",
+    "ok": false,
+    "why": "A reviewer without the policy cannot know a promise breaks it, so it is likely to be confident and wrong."
+   },
+   {
+    "t": "Give the reviewer the return policy and order facts to check the draft against",
+    "ok": true,
+    "why": "Independence helps only if the reviewer can judge correctness. The window rule and order date let it verify the promise."
+   },
+   {
+    "t": "Add a code check that holds refund promises on orders past the window",
+    "ok": true,
+    "why": "The window is date arithmetic, so code enforces that rule exactly, whatever any model reviewer concludes about a particular letter."
+   },
+   {
+    "t": "Add a third instance that reviews the reviewer's verdict before sending",
+    "ok": false,
+    "why": "Another instance with the same thin input has the same gap. More layers do not supply the missing criteria."
+   }
+  ],
+  "takeaway": "An independent reviewer still needs the criteria and facts to review against.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 3,
+  "angle": "verify report claims against cited sources, not synthesis notes",
+  "difficulty": "medium",
+  "stem": "In a research system, a verification step checks the final report against the synthesis subagent's notes. A reader later finds a wrong figure in a report that had passed. The trace below follows that one claim. How should the verification step be changed?",
+  "exhibit": {
+   "title": "One claim, three stages",
+   "lang": "text",
+   "code": "cited paper, p6:   \"output rose 14% in the pilot group\"\nsynthesis notes:   \"pilot productivity gain: 40% [paper]\"\nfinal report:      \"The study found a 40% gain [paper].\"\nverifier result:   SUPPORTED"
+  },
+  "options": [
+   {
+    "t": "Have the synthesis subagent re-read its notes before the report is written",
+    "ok": false,
+    "why": "The notes already contain the error. Re-reading them confirms 40% and involves neither independence nor the source."
+   },
+   {
+    "t": "Run the current check with a second verifier and require that both verifiers agree",
+    "ok": false,
+    "why": "Both verifiers would compare the report with the same wrong notes, so their agreement says nothing about the paper."
+   },
+   {
+    "t": "Ask the report subagent to mark any figures it is uncertain about",
+    "ok": false,
+    "why": "The report subagent copied a clear figure from the notes, so it has no reason to flag it as uncertain."
+   },
+   {
+    "t": "Have a fresh verifier compare each claim with the passage in the cited source",
+    "ok": true,
+    "why": "The error entered between source and notes. Only checking against the original passage can expose it."
+   }
+  ],
+  "takeaway": "Verify against the original evidence, not against an intermediate summary.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 4,
+  "angle": "higher effort cannot replace an unanchored reviewer",
+  "difficulty": "hard",
+  "stem": "A developer agent writes a parser for a legacy file format and reviews it in the same session, already at a high effort level. Both times the review accepts that records are newline-delimited, an assumption made early on. Some legacy files use fixed-width records. The developer can afford one more request. Which use of it is most promising?",
+  "options": [
+   {
+    "t": "Ask a new instance, given the code and sample files, to find where parsing breaks",
+    "ok": true,
+    "why": "It starts without the early assumption and has real files to test it against, which is what the two earlier reviews lacked."
+   },
+   {
+    "t": "Repeat the review in the current session at the maximum effort level",
+    "ok": false,
+    "why": "Effort was already high and the assumption sits in the session context, so deeper reasoning is likely to build on it again."
+   },
+   {
+    "t": "Ask the current session to list its assumptions and then re-verify each one",
+    "ok": false,
+    "why": "This can surface some assumptions, but the same session tends to judge ones it has twice accepted as settled."
+   },
+   {
+    "t": "Ask the current session to write more unit tests for the parser it produced",
+    "ok": false,
+    "why": "Tests written under the newline assumption will use newline-delimited data and pass, adding false reassurance."
+   }
+  ],
+  "takeaway": "When a session is anchored, a fresh instance beats more thinking in the same one.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "calibrate self-reported confidence before routing verification findings",
+  "difficulty": "hard",
+  "stem": "A verification pass over extracted insurance claims now returns each suspected error with a self-reported confidence from 0 to 1. The team wants to auto-correct findings above 0.9 and send the rest to reviewers. Nobody has compared these scores with actual outcomes, and 600 human-labeled claims are available. What should happen first?",
+  "options": [
+   {
+    "t": "Auto-correct above 0.9 and watch customer complaints for signs of bad fixes",
+    "ok": false,
+    "why": "Complaints arrive late and catch a fraction of errors, while wrong corrections to claims would already be in effect."
+   },
+   {
+    "t": "Run the pass on the labeled claims and measure accuracy at each score range",
+    "ok": true,
+    "why": "The labels show whether 0.9 actually means nearly always right, which is what the routing threshold must rest on."
+   },
+   {
+    "t": "Raise the auto-correct bar to 0.99 to leave a wider margin for safety",
+    "ok": false,
+    "why": "A stricter number is still a guess. Without measurement, 0.99 may be no more reliable than 0.9."
+   },
+   {
+    "t": "Add a third pass that scores the confidence of the verification pass",
+    "ok": false,
+    "why": "This stacks one unmeasured score on another and still never compares either with what reviewers know to be true."
+   }
+  ],
+  "takeaway": "Set confidence thresholds from labeled outcomes, never from the score's face value.",
+  "source": "Exam guide"
+ },
+ {
+  "objective": "4.6",
+  "scenario": 6,
+  "angle": "deterministic check beats a model reviewer for arithmetic",
+  "difficulty": "medium",
+  "stem": "A team extracts single-page receipts into line items and a total. The only errors seen in audits are misread digits, which make the items disagree with the printed total. An engineer proposes a second Claude instance to review every receipt. Volume is high and both values are already in the output. What is the best approach?",
+  "options": [
+   {
+    "t": "Add the second instance, since a fresh reader is better than self-review",
+    "ok": false,
+    "why": "A fresh reader helps with judgment, but here it adds a model call per receipt to do a sum that code does exactly."
+   },
+   {
+    "t": "Ask the extractor to verify the arithmetic itself before it answers",
+    "ok": false,
+    "why": "This may help sometimes, but the extractor can repeat its misread digit and report that the sum agrees."
+   },
+   {
+    "t": "Sum the items in code and send mismatches for re-reading or human review",
+    "ok": true,
+    "why": "The only failure mode is detectable by exact arithmetic, which is cheap, repeatable and catches the disagreement every time."
+   },
+   {
+    "t": "Add the second instance for a random sample and track how often it disagrees",
+    "ok": false,
+    "why": "Sampling leaves most mismatched receipts undetected, although every one of them could be found by a free comparison."
+   }
+  ],
+  "takeaway": "Do not use a model reviewer for what a few lines of code can check.",
+  "source": "Exam guide"
+ }
 ]

@@ -1,0 +1,145 @@
+[
+{
+"objective":"8.2",
+"angle":"Introduce AI review in shadow mode before blocking",
+"difficulty":"easy",
+"stem":"An engineering director wants a new Claude-based reviewer to block merges from Monday, because human reviewers cannot keep up. Nobody has yet measured how its findings compare with those of the team's reviewers on this codebase. What should the developer in charge recommend?",
+"options":[
+{"t":"Block merges from Monday and let authors override any finding they believe is wrong","ok":false,"why":"An unmeasured gate with easy override teaches people to click past it, and yields biased data on its accuracy."},
+{"t":"Run it in shadow mode, logging findings without blocking, and compare them with human review","ok":true,"why":"Shadow mode measures accuracy on real changes without risking delivery, giving a basis for any later gate."},
+{"t":"Block merges from Monday only for the findings the reviewer itself marks as most severe","ok":false,"why":"Its severity labels are as untested as its findings, so this still gates on unknown accuracy."},
+{"t":"Delay the reviewer until the vendor publishes accuracy figures for languages like the team's","ok":false,"why":"General figures say little about this codebase and these conventions. The team can measure that itself now."}
+],
+"takeaway":"Measure a new reviewer on live changes before giving it authority to block.",
+"source":"Exam guide"
+},
+{
+"objective":"8.2",
+"angle":"Which shadow-mode measures justify trusting a reviewer",
+"difficulty":"medium",
+"stem":"An AI reviewer has run in shadow mode on 400 pull requests. The team will decide whether it may gate merges. A dashboard shows it posted 1,900 comments and that authors reacted positively to many. Which analysis should the team request before deciding?",
+"options":[
+{"t":"Average comments per pull request, compared with the average that human reviewers leave","ok":false,"why":"Comment volume does not show whether findings are correct or whether serious defects were caught."},
+{"t":"Median time from opening a pull request to the first AI comment, against the human median","ok":false,"why":"Speed is a clear benefit of automation, but a fast reviewer can still be wrong or miss defects."},
+{"t":"Share of authors who say in a survey that they would like to keep the reviewer","ok":false,"why":"Satisfaction matters for adoption, yet it cannot show how often blocking defects slip past."},
+{"t":"Precision and miss rate by severity and category, against adjudicated human labels","ok":true,"why":"A gate causes harm through false blocks and missed defects, and these measures show both where it matters."}
+],
+"takeaway":"Gate decisions need precision and misses by severity, not volume or sentiment.",
+"source":"Exam guide"
+},
+{
+"objective":"8.2",
+"angle":"AI-only findings need adjudication before counting as false",
+"difficulty":"hard",
+"stem":"In a shadow run, an AI reviewer flagged 60 high-severity issues that the human reviewers never mentioned. Engineers know the human reviews are often rushed, about two minutes per change. A manager proposes scoring all 60 as false positives, since humans are the ground truth. What should the team do?",
+"options":[
+{"t":"Accept the scoring, because the gate must match what the team's reviewers would do","ok":false,"why":"This would fit a careful, reliable reference, but these reviews are known to be rushed and may miss real defects."},
+{"t":"Score all 60 as true positives, since the model reads the code more thoroughly than rushed humans","ok":false,"why":"Thorough reading does not make a finding correct. Each claim still has to be checked."},
+{"t":"Have senior engineers adjudicate the 60, then score each on whether the defect is real","ok":true,"why":"The reference labels are weak, so disagreements must be settled by careful inspection before precision means anything."},
+{"t":"Exclude the 60 from scoring and compute precision on the findings both sides raised","ok":false,"why":"Dropping every disagreement removes all possible false positives and makes precision look perfect."}
+],
+"takeaway":"When the human reference is weak, adjudicate disagreements instead of assuming either side.",
+"source":"Exam guide"
+},
+{
+"objective":"8.2",
+"angle":"Gate only categories where the reviewer has proven accuracy",
+"difficulty":"hard",
+"stem":"After calibration, an AI reviewer is right on 96% of its hardcoded-secret and SQL injection findings, and on 55% of its design and maintainability findings. Both groups contain real issues people want to hear about. Leadership wants some automatic blocking this quarter. What rollout should the developer propose?",
+"options":[
+{"t":"Block on the security findings and post design findings as non-blocking comments","ok":true,"why":"Authority follows measured accuracy: the reliable group gates, while the noisy group still informs reviewers."},
+{"t":"Block on both groups, but let a second human approval lift any block on request","ok":false,"why":"Design findings would wrongly block often, spending scarce review time on overrides and eroding trust."},
+{"t":"Block on the security findings and switch the design findings off until they improve","ok":false,"why":"This discards feedback the team wants. Advisory comments cost little compared with false blocks."},
+{"t":"Keep both groups advisory until the combined accuracy of the reviewer passes 90%","ok":false,"why":"A combined figure hides that one group is already reliable enough to meet leadership's goal safely."}
+],
+"takeaway":"Promote finding categories to blocking one at a time, on their own evidence.",
+"source":"Exam guide"
+},
+{
+"objective":"8.2",
+"angle":"Managed Code Review comments but does not block",
+"difficulty":"medium",
+"stem":"A team enabled Claude's managed Code Review on a repository and assumed it now protects `main`. A pull request with an Important finding about data loss was merged by its author an hour later. The review had posted the inline comment before the merge. What explains this?",
+"options":[
+{"t":"The review ran on the diff without executing the code, so its finding carried no weight","ok":false,"why":"It does review without running code, but that has no bearing on whether GitHub allows a merge."},
+{"t":"A review by itself neither approves nor blocks, so a merge rule must act on its result","ok":true,"why":"Findings are comments and a check run. Blocking needs an approval policy or required check that the team configures."},
+{"t":"The review level was set too low, so the finding was recorded without any blocking power","ok":false,"why":"Review level changes how thorough and costly a review is, not whether merging is allowed."},
+{"t":"The author's write access to the repository caused the review to skip its blocking step","ok":false,"why":"The review has no blocking step to skip. Author permissions do not change how findings are posted."}
+],
+"takeaway":"AI review informs a pull request; branch or approval rules decide what may merge.",
+"source":"https://code.claude.com/docs/en/code-review"
+},
+{
+"objective":"8.2",
+"angle":"Tuning review noise through repository review guidance",
+"difficulty":"easy",
+"stem":"Developers complain that automated Claude reviews repeatedly flag import ordering and naming in generated protobuf files, which a formatter and code generator already control. The useful correctness findings get lost among them. They still want automatic reviews. What is the most direct fix?",
+"options":[
+{"t":"Raise the review level for the repository so that each review is more careful","ok":false,"why":"A deeper review costs more and looks harder; it does not tell the reviewer which files or topics to skip."},
+{"t":"Ask developers to resolve the unwanted comments so that the reviewer learns from it","ok":false,"why":"Resolving threads clears the page but is not a reliable way to change what later reviews flag."},
+{"t":"Switch automatic reviews off and request one by comment for important changes","ok":false,"why":"This reduces noise by reducing coverage, and the requested reviews would still flag the same things."},
+{"t":"Add a `REVIEW.md` saying to skip generated files and formatter-owned style","ok":true,"why":"Repository review guidance changes what gets flagged, which removes the known noise at its source."}
+],
+"takeaway":"Tell the reviewer what not to flag in `REVIEW.md`.",
+"source":"https://code.claude.com/docs/en/code-review"
+},
+{
+"objective":"8.2",
+"angle":"Review guidance is read from base, not the PR",
+"difficulty":"medium",
+"stem":"A developer opened one pull request that both adds a rule to `REVIEW.md` telling Claude's Code Review to ignore leftover debug prints and adds new code containing them. The review still flagged the prints. The developer asks whether the rule file is broken. What is the right explanation?",
+"exhibit":{"title":"Pull request files","lang":"diff","code":"+++ b/REVIEW.md\n+ Do not report debug print statements.\n\n+++ b/src/sync/worker.py\n+ print(\"batch size\", n)\n+ print(\"retrying\")\n\nreview findings: 2 (both about debug prints)"},
+"options":[
+{"t":"The rule applies once it is on the base branch, not from the pull request's own changes","ok":true,"why":"Review instructions come from the base or default branch, so a change cannot rewrite the rules that judge it."},
+{"t":"The rule needs a path pattern so that the reviewer knows it covers the Python files","ok":false,"why":"The instruction is global as written. It was not in force because it only exists in this pull request."},
+{"t":"The rule belongs in `CLAUDE.md`, because `REVIEW.md` cannot tell the reviewer to skip things","ok":false,"why":"`REVIEW.md` is exactly for tuning what a review flags, including what to leave out."},
+{"t":"The review started before the diff was complete, so a second push would apply the rule","ok":false,"why":"Another push would still take `REVIEW.md` from the base branch, which does not yet contain the rule."}
+],
+"takeaway":"Changes to review rules take effect after they merge, not within the same pull request.",
+"source":"https://code.claude.com/docs/en/code-review"
+},
+{
+"objective":"8.2",
+"angle":"Smaller agent changes when review is the bottleneck",
+"difficulty":"medium",
+"stem":"Coding agents now open pull requests averaging 1,800 changed lines that mix refactoring with new behavior. Reviewers take days and admit they skim. Tests and automated review already run on each one, and the number of reviewers will not change. Which change would most improve the quality of human review?",
+"options":[
+{"t":"Require two human approvals on every pull request so each change gets a second look","ok":false,"why":"It doubles the reading load on the same people, which makes skimming more likely."},
+{"t":"Instruct agents to deliver small single-purpose pull requests, with refactors separate","ok":true,"why":"Reviewers can actually follow a focused change, and mechanical refactors can be checked differently from new behavior."},
+{"t":"Have each agent write a longer description explaining every file that it changed","ok":false,"why":"Context helps, but 1,800 mixed lines still need reading, and the long text adds to it."},
+{"t":"Add a second AI reviewer so that humans can rely on two automated opinions","ok":false,"why":"It may find more issues, yet encourages skimming further and leaves the diff just as hard to judge."}
+],
+"takeaway":"When review is scarce, make each change small enough to review properly.",
+"source":"Exam guide"
+},
+{
+"objective":"8.2",
+"angle":"Approval telemetry reveals rubber-stamp oversight",
+"difficulty":"medium",
+"stem":"A company's policy says every agent-authored change is approved by a human, and an audit reports 100% compliance. Production defects from agent changes are rising. A developer pulls the approval data below. No other review gate exists. What conclusion should the developer draw?",
+"exhibit":{"title":"Last 30 days, agent-authored PRs","lang":"text","code":"approved PRs:                    312\nmedian diff size (lines):        640\nmedian time open -> approve:     95 s\nPRs with any human comment:      4 (1.3%)\napprovals by one reviewer:       241 (77%)\nescaped defects traced to PRs:   19"},
+"options":[
+{"t":"The policy is working, since each change has a named approver on record","ok":false,"why":"A recorded click satisfies the audit but does not show that anyone examined 640 lines."},
+{"t":"The agents have become unreliable, so their model should be changed first","ok":false,"why":"The data describe the review step. They do not show that agent output quality has changed."},
+{"t":"Oversight is nominal, so review load and what approval requires need redesign","ok":true,"why":"Seconds per large diff, almost no comments and one dominant approver show approval without real inspection."},
+{"t":"The main reviewer is unusually efficient, so others should copy that approach","ok":false,"why":"At this speed the diff cannot be read, and the escaped defects suggest it was not."}
+],
+"takeaway":"Measure whether oversight happens, not only whether an approval exists.",
+"source":"Exam guide"
+},
+{
+"objective":"8.2",
+"angle":"Layering deterministic gates and risk-routed human review",
+"difficulty":"hard",
+"stem":"Agents produce far more pull requests than a team can read closely. Many fail to compile or break lint rules, and reviewers waste time pointing this out. Meanwhile a few changes to payment authorization got the same quick glance as typo fixes. Which two changes address these problems? (Select TWO.)",
+"options":[
+{"t":"Require build, type, lint and test checks to pass before review is requested","ok":true,"why":"Machines catch these failures reliably, so no reviewer time is spent on changes that cannot work."},
+{"t":"Route changes touching sensitive paths to a required owner for close review","ok":true,"why":"Human attention goes where a mistake costs most, instead of being spread evenly."},
+{"t":"Ask reviewers to spend at least ten minutes on each pull request they approve","ok":false,"why":"A time quota cannot be met at this volume and gives typos the same budget as payments."},
+{"t":"Have the authoring agent state in each description that it reviewed its own work","ok":false,"why":"A self-assertion verifies nothing and shares whatever blind spots produced the change."},
+{"t":"Rotate reviewers daily so that each engineer sees the whole codebase over time","ok":false,"why":"It spreads knowledge, but neither filters broken changes nor deepens review of risky ones."}
+],
+"takeaway":"Let machines reject what machines can judge, and spend human depth on high-risk changes.",
+"source":"Exam guide"
+}
+]

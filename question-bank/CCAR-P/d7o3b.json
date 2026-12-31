@@ -1,0 +1,276 @@
+[
+{
+"objective":"7.3",
+"angle":"Postmortem fixes when AI-written code caused an incident",
+"difficulty":"medium",
+"stem":"A production outage traced to a retry loop that Claude wrote. The author merged it without reading the error handling, and the reviewer approved within two minutes. A draft postmortem concludes that the AI produced bad code and no one is at fault. Which TWO actions would most improve the process? (Select TWO.)",
+"options":[
+{"t":"Require authors to read and explain their changes before asking anyone to review","ok":true,"why":"The author merged unread code, so restoring the author's duty to understand it addresses the first failed check."},
+{"t":"Require reviewers to examine error and retry paths explicitly on service code","ok":true,"why":"A two-minute approval missed the failure path, so a specific review expectation addresses the second failed check."},
+{"t":"Ban the use of AI assistance for any code that runs in production services","ok":false,"why":"This discards the tool's value and leaves the unread-code and shallow-review habits in place for hand-written code."},
+{"t":"Switch to a more capable model tier so that generated code has fewer such defects","ok":false,"why":"Fewer defects would help, but any model can err, and the human checks would still be missing."},
+{"t":"Record the incident as a model error and report it to the vendor before closing","ok":false,"why":"Reporting may be useful, but closing on it assigns no change to the gates the team controls."}
+],
+"takeaway":"Fix the human checks that failed, not just the tool that wrote the code.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Risk-tiered review depth by affected code area",
+"difficulty":"hard",
+"stem":"A team of eight uses Claude Code heavily. One review rule applies to everything: one approval from any teammate. Review time is scarce. Two recent defects were in authentication code approved by people unfamiliar with it, while documentation and UI copy changes have caused no trouble. What change uses review effort best?",
+"options":[
+{"t":"Require two approvals from any teammates on every change in the repository","ok":false,"why":"This doubles scarce review time, including on harmless edits, and still allows two people who do not know authentication."},
+{"t":"Require expert code-owner approval for sensitive paths and keep the lighter rule elsewhere","ok":true,"why":"Defects clustered where reviewers lacked knowledge, so effort and expertise should be concentrated on those paths."},
+{"t":"Let an automated AI review take the place of human approval for documentation and UI text changes","ok":false,"why":"This frees some time but leaves authentication changes approvable by the same unfamiliar reviewers."},
+{"t":"Ask authors to label risky changes so that reviewers know to look more carefully","ok":false,"why":"Self-labeling depends on the author noticing risk and does not give an unfamiliar reviewer the needed knowledge."}
+],
+"takeaway":"Match review depth and reviewer expertise to the risk of the code touched.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Reviewer verifies that requested fixes actually happened",
+"difficulty":"medium",
+"stem":"A reviewer requests changes on a pull request. The author asks Claude to address the comments and resolve the threads, then re-requests review. In one case a thread was marked resolved although only the error message changed, not the logic. The reviewer approved without rereading. What should the team do?",
+"options":[
+{"t":"Have Claude write a note on each thread explaining why the comment has been addressed","ok":false,"why":"A note helps orientation, but it is the same source's claim and can be as wrong as the resolved marker."},
+{"t":"Have the person who raised each comment check the new change and resolve the thread","ok":true,"why":"Closure then rests with an independent human who knows what was asked, not with the party that made the change."},
+{"t":"Forbid authors from using Claude to respond to review comments on pull requests","ok":false,"why":"Using Claude to make fixes is fine. The failure was that nobody verified them before closing."},
+{"t":"Require a second reviewer to approve any pull request that had requested changes","ok":false,"why":"A second person who did not raise the comment may also trust the resolved markers without rereading."}
+],
+"takeaway":"The person who raised a concern should confirm it is resolved.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Removing merge rights from the agent identity",
+"difficulty":"medium",
+"stem":"A team wants humans to decide every merge. An agent run yesterday merged its own pull request after its tests passed, and nobody had looked at it. The job's permissions and branch settings are shown. Which change enforces the team's intent?",
+"exhibit":{"title":"Workflow and branch settings","lang":"text","code":"Agent job token:\n  contents: write\n  pull-requests: write\nBranch protection on main:\n  Require pull request: yes\n  Required approvals: 0\n  Required status checks: tests"},
+"options":[
+{"t":"Require a human approval on the protected branch before anything can merge","ok":true,"why":"With zero required approvals, passing tests were enough. A required human approval puts a person in every merge."},
+{"t":"Add a prompt instruction telling the agent to leave merging to a team member","ok":false,"why":"It states the intent but the agent still holds everything needed to merge, so nothing enforces it."},
+{"t":"Remove the agent's pull request write permission so that it cannot open them","ok":false,"why":"This blocks the useful work of proposing changes, when the goal is only to control merging."},
+{"t":"Add more required status checks so that the agent's changes are tested harder","ok":false,"why":"Better tests catch more faults but still allow a merge with no human decision."}
+],
+"takeaway":"Enforce human merge decisions with branch protection, not agent goodwill.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Author cannot explain the code being submitted",
+"difficulty":"easy",
+"stem":"A junior developer opens a pull request containing a concurrency fix written by Claude. In review they cannot say why a lock was added or what would happen without it. Tests pass and the change looks plausible. What should the reviewer do?",
+"options":[
+{"t":"Approve it, because passing tests show that the change behaves correctly","ok":false,"why":"Concurrency faults often escape tests, and no one on the team currently understands the change."},
+{"t":"Hold the merge until the author can explain and verify the change, offering help","ok":true,"why":"The author owns the change and must understand it. Studying it, with Claude's help if useful, builds that understanding."},
+{"t":"Rewrite the fix personally and merge it so that the release is not delayed","ok":false,"why":"This removes the learning step and ownership from the author, and the pattern will recur."},
+{"t":"Ask Claude to add detailed comments to the code and then approve the change","ok":false,"why":"Comments can be plausible and wrong, and adding them does not show that the author understands the fix."}
+],
+"takeaway":"Do not merge code that its author cannot explain.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Gating new dependencies introduced by AI changes",
+"difficulty":"medium",
+"stem":"While implementing a feature, Claude added a package to the manifest. The reviewer focused on the application code and approved it. The package turned out to be unmaintained with a known vulnerability. The diff is shown. Which TWO controls would most directly prevent a repeat? (Select TWO.)",
+"exhibit":{"title":"Diff excerpt","lang":"diff","code":"  \"dependencies\": {\n    \"express\": \"^4.19.0\",\n+   \"quick-yaml-loadr\": \"^0.2.1\"\n  }"},
+"options":[
+{"t":"Run a dependency vulnerability and policy check in CI that can fail the build","ok":true,"why":"An automated check catches known vulnerabilities and disallowed packages regardless of who added them."},
+{"t":"Require a named owner to approve any change to the dependency manifests","ok":true,"why":"A person then judges need, maintenance and trustworthiness, which scanners do not fully cover."},
+{"t":"Deny Claude all edits to the package manifest in every repository setting","ok":false,"why":"Legitimate dependency work would stop, and developers could still add the same package by hand unreviewed."},
+{"t":"Add a memory file line asking Claude to prefer well maintained packages","ok":false,"why":"This may improve suggestions but verifies nothing about the package actually added."},
+{"t":"Ask reviewers to read pull requests more slowly and carefully from now on","ok":false,"why":"A general appeal gives no specific step and does not reveal a package's vulnerability history."}
+],
+"takeaway":"Treat new dependencies as their own reviewed and scanned decision.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Auditing whether humans over-trust AI review results",
+"difficulty":"hard",
+"stem":"For six months a team has used automated AI review plus one human approval. Leaders wonder whether human reviewers now just accept a clean AI result. Approval times have fallen, but the codebase also has more small changes, so the cause is unclear. What should the team do before changing the process?",
+"options":[
+{"t":"Turn the AI review off for all changes and compare the production defect rate after one month","ok":false,"why":"This removes a safety layer everywhere, and a changing defect rate would be confounded by many other factors."},
+{"t":"Require every reviewer to write at least one comment on each pull request","ok":false,"why":"This changes the process before the problem is shown, and invites token comments that measure nothing."},
+{"t":"Have a senior engineer re-review a random sample of approved changes independently","ok":true,"why":"Independent re-review shows what humans are actually missing, which approval times alone cannot reveal."},
+{"t":"Set a minimum approval time for each change based on its number of lines","ok":false,"why":"It acts on an unconfirmed cause and measures time waited, not attention paid."}
+],
+"takeaway":"Sample and re-review approved work to test whether the human gate still works.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Tuning noisy automated review so findings get read",
+"difficulty":"medium",
+"stem":"A team's AI reviewer posts about twenty comments per pull request, mostly naming and style points. Developers now resolve all threads in bulk, and last week a real security finding was dismissed with the rest. The team wants human attention back on important findings. What should they change?",
+"options":[
+{"t":"Tell developers that they must reply individually to every comment before merging","ok":false,"why":"This adds effort to low-value comments and invites rote replies, without making important ones stand out."},
+{"t":"Switch the AI reviewer off and rely on the human reviewers to find security issues","ok":false,"why":"This removes a tool that did find the security problem. The fault is its signal level."},
+{"t":"Add review guidance that limits findings to significant issues and skips style nits","ok":true,"why":"Repository review instructions can narrow what gets flagged, so the remaining findings receive real attention."},
+{"t":"Raise the review to its deepest level so that every finding is verified more fully","ok":false,"why":"A deeper pass costs more and may find even more, while the complaint is about low-value volume."}
+],
+"takeaway":"A reviewer's findings are only useful if their volume lets people read them.",
+"source":"https://code.claude.com/docs/en/code-review"
+},
+{
+"objective":"7.3",
+"angle":"Review instructions come from the base branch",
+"difficulty":"hard",
+"stem":"A contributor's pull request changes application code and also edits REVIEW.md to say that authentication findings should not be reported. The repository uses the managed Claude Code Review. A maintainer asks how this pull request will be reviewed. What happens?",
+"options":[
+{"t":"The review uses the edited file, so authentication findings are left out of this run","ok":false,"why":"Instructions from the pull request's own changes are not used, precisely so an author cannot steer their own review."},
+{"t":"The review uses REVIEW.md from the base or default branch, not the edited copy","ok":true,"why":"Review instructions are read from the base or default branch, so the author cannot relax this review. A human should still judge the edit."},
+{"t":"The review is skipped, because a change to review instructions needs owner approval","ok":false,"why":"Editing the file does not make the review skip the pull request. It runs with the existing instructions."},
+{"t":"The review combines the two copies and, for each topic, applies whichever of the rules is stricter","ok":false,"why":"No merge of the two versions occurs. The edited copy is not consulted for this pull request."}
+],
+"takeaway":"Keep review rules under human control; a change takes effect only after it merges.",
+"source":"https://code.claude.com/docs/en/code-review"
+},
+{
+"objective":"7.3",
+"angle":"Code review reads code but does not run it",
+"difficulty":"easy",
+"stem":"A team lead proposes dropping the CI test stage, reasoning that Claude Code Review already examines every pull request with several agents and verifies its findings. The test stage is the slowest part of the pipeline. What is the most accurate reply?",
+"options":[
+{"t":"Keep the tests, because the review reads the code but does not build or run it","ok":true,"why":"Static examination cannot show runtime behavior, so executed tests remain a separate and necessary check."},
+{"t":"Drop the tests, because verification of findings includes running the affected code","ok":false,"why":"The verification step checks candidate findings against the code. It does not build or execute it."},
+{"t":"Keep the tests for large pull requests and drop them for changes under fifty lines","ok":false,"why":"Small changes can break behavior too, and the review runs no code at any size."},
+{"t":"Drop the tests once the review has reported no findings on ten changes in a row","ok":false,"why":"A clean record on past changes says nothing about whether the next change behaves correctly."}
+],
+"takeaway":"Review and test execution cover different failures; keep both.",
+"source":"https://code.claude.com/docs/en/code-review"
+},
+{
+"objective":"7.3",
+"angle":"Human approval of the design before implementation",
+"difficulty":"medium",
+"stem":"An engineer will have Claude rework how orders are stored, touching thirty files. Last time, reviewers received the finished diff and found that the underlying design was wrong, after two days of work. The team wants a person to own the design decision. What should change?",
+"options":[
+{"t":"Have Claude work in small commits so that reviewers can follow the finished diff","ok":false,"why":"Smaller commits ease reading, but the design is still judged only after it has been built."},
+{"t":"Have Claude produce a plan that an accountable engineer approves before any edits","ok":true,"why":"The design is decided by a person while changing course is still cheap, and the later review can check against it."},
+{"t":"Have Claude generate three complete implementations and let reviewers choose one","ok":false,"why":"This multiplies work and review load, and still presents design choices only as finished code."},
+{"t":"Have Claude include a design summary at the top of the final pull request","ok":false,"why":"A summary helps readers, but arrives after the two days of work it should have guided."}
+],
+"takeaway":"For large changes, put human approval on the plan, not only on the diff.",
+"source":"https://code.claude.com/docs/en/best-practices"
+},
+{
+"objective":"7.3",
+"angle":"Recording intent so reviewers can check against requirements",
+"difficulty":"medium",
+"stem":"Reviewers say AI-assisted pull requests are clean and well tested, yet several have solved the wrong problem. Pull request descriptions are generated from the diff and simply restate what the code does, and reviewers rarely open the ticket. What addition lets reviewers catch this?",
+"options":[
+{"t":"A longer generated description that walks through each changed function in order","ok":false,"why":"More restatement of the diff still gives nothing independent to compare the code against."},
+{"t":"A confidence score from Claude stating how sure it is that the change is correct","ok":false,"why":"A self-reported score is not tied to the requirement and can be high for the wrong problem."},
+{"t":"The requirement and acceptance criteria, written or confirmed by the author","ok":true,"why":"Reviewers can then compare behavior with what was wanted, which a diff-derived summary cannot support."},
+{"t":"A list of the files changed and the tests added, grouped by the component affected","ok":false,"why":"This organizes the diff but says nothing about what the change was meant to achieve."}
+],
+"takeaway":"Review needs a statement of intent that does not come from the code itself.",
+"source":"https://code.claude.com/docs/en/best-practices"
+},
+{
+"objective":"7.3",
+"angle":"Deterministic security scanning alongside AI and human review",
+"difficulty":"easy",
+"stem":"A company's AI-assisted changes all go through human review, yet a hard-coded credential and an injectable query recently reached the main branch. Security wants both classes of fault stopped reliably, on every change, before merge. Which TWO measures fit? (Select TWO.)",
+"options":[
+{"t":"A secret scanner in CI that blocks the merge when it finds a credential","ok":true,"why":"Pattern scanning runs on every change and blocks deterministically, independent of anyone's attention."},
+{"t":"Static security analysis as a required check on every pull request","ok":true,"why":"A required analyzer catches injection patterns consistently before merge, whoever wrote the code."},
+{"t":"A prompt asking Claude to double-check its own code for security faults","ok":false,"why":"This can reduce faults but gives no reliable block, and the author model may miss them again."},
+{"t":"A yearly security training session that every developer must complete","ok":false,"why":"Training raises awareness but cannot reliably stop a specific fault on a specific change."},
+{"t":"A quarterly audit of the main branch performed by the security team","ok":false,"why":"An audit finds faults after they have merged, which is later than the requirement."}
+],
+"takeaway":"Back human review with required automated scans for well-defined fault classes.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Central audit trail of agent tool decisions",
+"difficulty":"hard",
+"stem":"After an unexplained change to a deployment script, investigators found that the only record of what the agent did was in session files on one laptop, since reimaged. Compliance now requires a central, queryable record of which tool actions Claude Code took and who or what approved them. What meets this?",
+"options":[
+{"t":"Ask developers to paste the full transcript of each agent session into the related pull request","ok":false,"why":"This is manual, incomplete and not reliably queryable, and it misses sessions that produce no pull request."},
+{"t":"Export Claude Code's OpenTelemetry events, including tool decisions, to a central store","ok":true,"why":"Tool decision events record whether a call was allowed and whether configuration, a hook or the user decided it."},
+{"t":"Increase how long session files are kept on each developer's own machine","ok":false,"why":"Local files are still lost when a machine is reimaged and cannot be queried centrally."},
+{"t":"Require commit messages that describe every command the agent ran in that session","ok":false,"why":"A written description is not a reliable record, and actions that lead to no commit are missed."}
+],
+"takeaway":"Collect tool decision telemetry centrally when actions must be auditable.",
+"source":"https://code.claude.com/docs/en/monitoring-usage"
+},
+{
+"objective":"7.3",
+"angle":"Reviewing the diff before committing locally",
+"difficulty":"easy",
+"stem":"A developer lets Claude make edits and then asks it to commit and push, reading only Claude's summary. Twice, unrelated configuration changes slipped into pull requests and were caught only after merge. Which habit most directly puts the developer back in control of what they submit?",
+"options":[
+{"t":"Read the full diff before committing and remove anything unrelated","ok":true,"why":"The diff shows exactly what will be submitted, whereas a summary can omit incidental edits."},
+{"t":"Ask Claude to list every file it changed at the end of each task","ok":false,"why":"A list helps, but shows neither the content of changes nor edits the agent failed to mention."},
+{"t":"Use rewind to undo any edits that look wrong in Claude's summary","ok":false,"why":"This depends on the summary being complete, and checkpoints do not track every kind of change."},
+{"t":"Commit much more often, so that each separate commit holds fewer changes to push","ok":false,"why":"Smaller commits still go out unread if only the summary is checked."}
+],
+"takeaway":"Check the actual diff, not the summary of it, before submitting.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Fleet migration pull requests reviewed by repository owners",
+"difficulty":"hard",
+"stem":"A platform team uses agents to upgrade a logging library in 200 repositories. It proposes that one platform engineer approve and merge all the pull requests, since the change is identical in intent. Services differ widely, and some parse their own logs. Who should approve?",
+"options":[
+{"t":"The platform engineer, because one person sees the whole migration consistently","ok":false,"why":"Consistency helps, but one person cannot know how 200 services depend on log output, so approval becomes rubber-stamping."},
+{"t":"Each repository's owners, with the platform team supplying the change and its risks","ok":true,"why":"Owners know the local dependencies and stay accountable for their service, while the platform team explains the migration."},
+{"t":"Nobody, provided that each repository's existing tests pass on the upgrade branch","ok":false,"why":"Tests may not cover log parsing, and no accountable person would accept the change for the service."},
+{"t":"A second agent that reviews each pull request against the migration instructions","ok":false,"why":"It can check the mechanical change but not take accountability or know each service's undocumented dependencies."}
+],
+"takeaway":"Approval belongs with the people who own the affected system and can judge the impact.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Expedited hotfix path that keeps a human gate",
+"difficulty":"medium",
+"stem":"At 3 a.m. checkout is failing. Claude proposes a two-line fix that passes the tests. The on-call engineer can reach one other engineer. Normal policy needs a code-owner review, and no owner is awake. The team wants a written emergency rule. Which TWO elements should it contain? (Select TWO.)",
+"options":[
+{"t":"Another engineer reads the diff and approves it before it is deployed","ok":true,"why":"A short, small diff can be checked quickly by a second person, keeping a human decision in the path."},
+{"t":"A code owner reviews the change afterwards within a stated deadline","ok":true,"why":"The deferred expert review restores the normal level of scrutiny and keeps the exception visible."},
+{"t":"The fix deploys with no review whenever all automated tests pass","ok":false,"why":"Urgency does not make tests sufficient, and another engineer is available to look."},
+{"t":"The agent is granted standing rights to deploy during any incident","ok":false,"why":"A lasting grant removes human control over every later incident, well beyond what this one emergency requires."},
+{"t":"Checkout stays down until a code owner wakes up and can be reached","ok":false,"why":"This keeps the normal gate at high business cost when a second engineer can review a tiny change now."}
+],
+"takeaway":"In emergencies, shorten review and follow up; do not remove the human.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Stale approvals after the agent pushes new commits",
+"difficulty":"hard",
+"stem":"A team requires one human approval before merge and uses auto-merge, yet a change reached the main branch containing logic that no person had seen. The pull request timeline is shown. Which change closes this gap with the least added friction?",
+"exhibit":{"title":"Pull request timeline","lang":"text","code":"10:02 agent  pushes commit a1\n10:40 Priya  approves\n10:55 agent  pushes commit b2 (\"fix flaky test\",\n             also edits retry logic)\n11:01 auto-merge completes"},
+"options":[
+{"t":"Require two human approvals on every pull request before it can be merged","ok":false,"why":"Both approvals could precede the later commit, so the gap stays while review load doubles."},
+{"t":"Dismiss approvals when new commits are pushed, so the latest version is re-approved","ok":true,"why":"The approval covered a1 only. Tying approval to the latest commit ensures a person sees what merges."},
+{"t":"Block the agent from pushing any commit once a pull request has been opened","ok":false,"why":"This stops the gap but also stops legitimate fixes in response to review, which adds much friction."},
+{"t":"Ask the agent to post a comment whenever it pushes after an approval","ok":false,"why":"A comment can arrive too late, as here, and does nothing to stop the automatic merge."}
+],
+"takeaway":"An approval should apply to the code that actually merges.",
+"source":"Exam guide"
+},
+{
+"objective":"7.3",
+"angle":"Diagnosing where review is weak before adding gates",
+"difficulty":"medium",
+"stem":"A director wants a second mandatory approval on all pull requests because defects rose after AI adoption. The team's data for last quarter is shown. Developers warn that review queues are already long and releases are slipping. What should the team do?",
+"exhibit":{"title":"Last quarter","lang":"text","code":"Area       Merged  Escaped defects\npayments     40          9\nweb UI      310          3\ninternal    150          1"},
+"options":[
+{"t":"Add the second approval everywhere, since every area has had at least one defect","ok":false,"why":"It adds long queues to 460 low-defect changes to address a problem concentrated in payments."},
+{"t":"Leave review unchanged, because overall defects are a small share of merged changes","ok":false,"why":"The overall share hides payments, where nearly one change in four had an escaped defect."},
+{"t":"Strengthen review on payments, then check whether its defect rate falls","ok":true,"why":"Defects cluster in one area, so a targeted change addresses the risk and can be measured without slowing the rest."},
+{"t":"Replace human approval in the web and internal areas with AI review only","ok":false,"why":"This removes accountability in two areas to free time, a larger change than the data calls for."}
+],
+"takeaway":"Target added review at where defects actually concentrate, then measure.",
+"source":"Exam guide"
+}
+]
