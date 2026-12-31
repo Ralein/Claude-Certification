@@ -27,6 +27,7 @@ export function checkFile(m) {
     const all = x.stem + x.takeaway + x.options.map((o) => o.t + o.why).join(" ");
     if (/\b[Oo]ptions? [A-E]\b|\b(all|none|both) of the above\b/i.test(all)) bad("refers to option letters/above");
     if (/lorem|TODO|as an ai/i.test(all)) bad("placeholder text");
+    if (!/\?\s*(\(Select TWO\.\))?\s*$/.test(x.stem) && !x.stem.slice(-260).includes("?")) bad("stem never asks a question");
     const w = words(x.stem); if (w < 18 || w > 150) bad(`stem is ${w} words`);
     if (x.exhibit) { exh++; if (!x.exhibit.code || !x.exhibit.title) bad("exhibit needs title and code"); else if (x.exhibit.code.split("\n").length > 24) bad("exhibit too long"); }
     if (two) multi++;

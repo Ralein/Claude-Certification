@@ -1,6 +1,7 @@
 [
 {"objective":"5.4","scenario":4,"angle":"generic answers signal degraded context in long exploration","difficulty":"medium",
-"stem":"After three hours mapping a legacy billing system, the agent's answers have changed. Early on it named `InvoiceReconciler` and its two callers. Now, asked about the same flow, it says such services \"typically use a repository layer\". The work will continue for several more hours. What is the best change?",
+"stem":"After three hours mapping a legacy billing system, the agent's answers have changed, as the excerpt shows. The work will continue for several more hours. What is the best change?",
+"exhibit":{"title": "Session excerpt", "lang": "text", "code": "[hour 1] User: Who calls the reconciliation logic?\nAgent: InvoiceReconciler, called by NightlyClose and RefundPoster.\n\n[hour 3] User: Who calls the reconciliation logic?\nAgent: Services like this typically use a repository layer,\n       so the callers are likely controllers or scheduled jobs."},
 "options":[
 {"t":"Switch to a more capable tier with higher effort so it can reason over the full session history","ok":false,"why":"Stronger reasoning does not bring back details that are buried in a crowded window. The same long session would keep growing for hours."},
 {"t":"Keep a findings file of classes, paths and callers, then continue from it in a trimmed context","ok":true,"why":"The specifics survive outside the window, and a smaller context lets the agent work from them instead of from general knowledge."},
@@ -16,7 +17,7 @@
 {"t":"Run `/clear` and describe the refactor again from memory","ok":false,"why":"Clearing discards the interface decisions, which exist only in this conversation. A description from memory is likely to lose some of them."},
 {"t":"Keep working and let automatic compaction run when the window fills","ok":false,"why":"It would summarize eventually, but without guidance on what matters. The developer knows now which decisions must be kept."},
 {"t":"Run `/compact` with a focus on the interface decisions and open items","ok":true,"why":"Compaction drops the verbose output while the focus instruction tells the summary to keep exactly what the next step depends on."},
-{"t":"Move the next step to a subagent so it starts with an empty context","ok":false,"why":"A subagent does not see this conversation, so it would not know the agreed interface, and the main window stays full."}
+{"t":"Move the next step to a subagent so that it starts with an empty context","ok":false,"why":"A subagent does not see this conversation, so it would not know the agreed interface, and the main window stays full."}
 ],
 "takeaway":"Mid-task with a full window, compact and say what must survive.",
 "source":"https://code.claude.com/docs/en/costs"},
@@ -27,7 +28,7 @@
 {"t":"Run `/compact` with a focus on the upload fix so that its history stays available","ok":false,"why":"A focused summary of the upload bug still carries material the documentation task does not need, and compacting is itself a request."},
 {"t":"Continue in the same session, since the loaded code gives Claude a feel for the project","ok":false,"why":"The traces and reads concern another service. They crowd the window and are sent again with each new message."},
 {"t":"Ask Claude to disregard the earlier debugging work and attend to the reporting API","ok":false,"why":"The request leaves every trace and file read in the window. It only adds one more instruction on top of them."},
-{"t":"Run `/clear` and start the documentation task in a fresh context","ok":true,"why":"Nothing from the debugging is needed, the fix is committed and conventions reload from CLAUDE.md, so a clean context is free and best."}
+{"t":"Run `/clear` first, then begin the documentation task in a completely fresh context","ok":true,"why":"Nothing from the debugging is needed, the fix is committed and conventions reload from CLAUDE.md, so a clean context is free and best."}
 ],
 "takeaway":"Clear between unrelated tasks; compact when the same work continues.",
 "source":"https://code.claude.com/docs/en/costs"},
@@ -47,7 +48,7 @@
 "stem":"A run analyzing a very large code repository uses a coordinator and eight analysis subagents for about two hours. The host sometimes restarts mid-run. Today the whole run then starts over, because progress exists only in agent contexts. The team wants a restart to redo only unfinished work. Which design is best?",
 "options":[
 {"t":"Save the coordinator's conversation transcript and have each subagent redo its work when the coordinator asks","ok":false,"why":"The coordinator transcript holds only what subagents had returned. Work in progress inside them is lost and repeated in full."},
-{"t":"Have each agent export structured state to a known location, tracked in a manifest the coordinator loads on restart","ok":true,"why":"The manifest shows what is done, partial or pending, and saved findings can be injected into new agent prompts, so only the gaps run."},
+{"t":"Have agents export structured state to a known place, listed in a manifest loaded on restart","ok":true,"why":"The manifest shows what is done, partial or pending, and saved findings can be injected into new agent prompts, so only the gaps run."},
 {"t":"Have each subagent keep running notes in its own context and report a full summary when it finishes","ok":false,"why":"Notes held in a context window disappear with the process. An agent interrupted before finishing reports nothing at all."},
 {"t":"Split the run into eight separate sessions and restart whichever of them did not return a final report","ok":false,"why":"This limits the loss to whole units, but a subagent nearly finished is still redone, and completed findings are not recorded anywhere shared."}
 ],
@@ -70,14 +71,15 @@
 "options":[
 {"t":"Paste each file you open into the scratchpad so that nothing seen is ever lost","ok":false,"why":"Loading such a file later would refill the window with raw source, which defeats the purpose of keeping compact notes."},
 {"t":"Write the scratchpad once at the end, when the whole investigation is complete","ok":false,"why":"Compaction can happen long before the end, and by then earlier specifics may already be gone from context."},
-{"t":"Write a longer narrative of each step you took, in the order that you took it","ok":false,"why":"A diary of actions is long and buries conclusions. A later session needs facts it can look up."},
-{"t":"Record each finding with its file path, symbol, conclusion and what is still unverified","ok":true,"why":"These are the specifics that vanish from a compacted context, in a form a later session can act on and check."}
+{"t":"Write a longer narrative of each step you took, in the exact order you took it","ok":false,"why":"A diary of actions is long and buries conclusions. A later session needs facts it can look up."},
+{"t":"Record each finding with file path, symbol, conclusion and open points","ok":true,"why":"These are the specifics that vanish from a compacted context, in a form a later session can act on and check."}
 ],
 "takeaway":"Scratchpad notes should hold precise, checkable findings, not impressions.",
 "source":"Exam guide"},
 
 {"objective":"5.4","scenario":5,"angle":"filter verbose test output before it enters context","difficulty":"medium",
-"stem":"A CI job asks Claude Code to diagnose failing tests in a large repository. The test command prints about 30,000 lines, mostly passing results and deprecation warnings, and the job often loses track of the earliest failures. Each failure is marked `FAIL` followed by its traceback. What is the best change?",
+"stem":"A CI job asks Claude Code to diagnose failing tests in a large repository. The job often loses track of the earliest failures. An excerpt of one run's output is shown. What is the best change?",
+"exhibit":{"title": "Test output excerpt", "lang": "text", "code": "PASS tests/cart/add_item.spec (41 ms)\nDeprecationWarning: legacy clock is deprecated\nDeprecationWarning: legacy clock is deprecated\nFAIL tests/tax/rounding.spec\n  AssertionError: expected 10.02, got 10.01\n    at roundTax (src/tax/round.js:18)\nPASS tests/cart/remove_item.spec (12 ms)\n... 30,000 lines in total, mostly PASS and warnings"},
 "options":[
 {"t":"Run the tests through a script that passes Claude only the failures, their tracebacks and totals","ok":true,"why":"The irrelevant lines never reach the window, and the failure markers make the filter reliable and cheap."},
 {"t":"Ask Claude in the prompt to skip passing results and warnings and attend only to failures","ok":false,"why":"The 30,000 lines are still loaded into context. The instruction changes attention, not the volume that crowds out failures."},
@@ -88,10 +90,10 @@
 "source":"https://code.claude.com/docs/en/costs"},
 
 {"objective":"5.4","scenario":1,"angle":"make compaction preserve named items via CLAUDE.md","difficulty":"hard",
-"stem":"A team uses long Claude Code sessions to trace defects in their support agent's code. After automatic compaction, the summary often drops the failing ticket IDs and reproduction commands, though it keeps the general story. It happens to every developer, at unpredictable times. Which fix fits best? ",
+"stem":"A team uses long Claude Code sessions to trace defects in their support agent's code. After automatic compaction, the summary often drops the failing ticket IDs and reproduction commands, though it keeps the general story. It happens to every developer, at unpredictable times. Which fix fits best?",
 "options":[
 {"t":"Ask developers to run `/compact` with a focus instruction before the window fills","ok":false,"why":"A focus works when someone runs it in time. Compaction here is automatic and unpredictable, and every developer would have to remember."},
-{"t":"Add a section to the project CLAUDE.md saying which details compaction summaries must keep","ok":true,"why":"The compactor reads CLAUDE.md, so the shared file steers every automatic and manual summary for the whole team."},
+{"t":"Add a section to the shared project CLAUDE.md on what compaction summaries must keep","ok":true,"why":"The compactor reads CLAUDE.md, so the shared file steers every automatic and manual summary for the whole team."},
 {"t":"Have each developer state at session start that ticket IDs and commands are important","ok":false,"why":"An early chat message is itself part of the history that gets summarized, and it relies on every developer doing it."},
 {"t":"Add a `PreCompact` hook that saves the full transcript to a file before each summary","ok":false,"why":"This archives the details for later lookup but does not change what stays in the working context after compaction."}
 ],

@@ -5,7 +5,7 @@
 "difficulty":"easy",
 "stem":"A small team's booking app calls the Messages API. Claude needs to check room availability through a function that already exists in the app's backend. No other application or team needs it, and the team that owns the app also owns the function. What is the best way to expose it?",
 "options":[
-{"t":"Define a custom tool in the request and run the function in the app","ok":true,"why":"One consumer and one owner, and the code already runs in the app, so a tool definition adds the capability with the fewest moving parts."},
+{"t":"Define a custom tool in the request and have the app execute the function","ok":true,"why":"One consumer and one owner, and the code already runs in the app, so a tool definition adds the capability with the fewest moving parts."},
 {"t":"Wrap the function in a remote MCP server and attach it through the connector","ok":false,"why":"A server pays off when several clients share a capability. Here it adds hosting, a public endpoint and authentication for one caller."},
 {"t":"Write a Skill that documents the function and how to read its results","ok":false,"why":"A Skill supplies instructions. It does not give a Messages API request a way to reach a function inside the app's backend."},
 {"t":"Add the current availability table to the system prompt on each request","ok":false,"why":"Availability is live and depends on the dates asked about, so a pasted table is bulky and goes stale between turns."}
@@ -19,7 +19,7 @@
 "difficulty":"medium",
 "stem":"A logistics firm's dispatchers work all day in claude.ai on a Team plan and will not switch to another interface. They need Claude to look up live shipment status from an internal REST API that engineering can expose over HTTPS with authentication. What should engineering build?",
 "options":[
-{"t":"A remote MCP server over the API, added to the workspace as a custom connector","ok":true,"why":"The capability has to live where dispatchers already work. A connector lets claude.ai discover and call the server's tools against live data."},
+{"t":"A remote MCP server in front of the API, added to their Team workspace as a custom connector","ok":true,"why":"The capability has to live where dispatchers already work. A connector lets claude.ai discover and call the server's tools against live data."},
 {"t":"A custom tool defined in Messages API requests from a new dispatch web app","ok":false,"why":"This works technically, but the tool exists only in that app. The dispatchers stay in claude.ai and would never see it."},
 {"t":"A Skill uploaded to claude.ai with a script that calls the shipment API","ok":false,"why":"A Skill is mainly instructions and files. Its network access depends on settings, and it is a weak home for an authenticated live integration."},
 {"t":"A nightly export of shipment records uploaded to a shared claude.ai Project","ok":false,"why":"Dispatchers need live status. A nightly copy can be many hours old and grows the Project's context with records nobody asked about."}
@@ -33,7 +33,7 @@
 "difficulty":"easy",
 "stem":"A research assistant built on the Messages API must answer questions about news from the past week and show users where each claim came from. The team has no search infrastructure and does not want to run any. No special filtering or logging rules apply. Which choice fits best?",
 "options":[
-{"t":"Enable the server-side web search tool in the request","ok":true,"why":"Anthropic runs the search, results arrive with citations, and the team operates nothing. That matches both the freshness and sourcing needs."},
+{"t":"Enable the server-side web search tool and show the citations it returns","ok":true,"why":"Anthropic runs the search, results arrive with citations, and the team operates nothing. That matches both the freshness and sourcing needs."},
 {"t":"Define a custom search tool that calls a commercial search API","ok":false,"why":"This is sound when you must control the search, but it means running the integration and building source attribution yourself."},
 {"t":"Enable the server-side web fetch tool with citations turned on","ok":false,"why":"Web fetch retrieves URLs already present in the conversation. It does not discover this week's news from a user's question."},
 {"t":"Upload a weekly batch of news articles through the Files API","ok":false,"why":"The team would have to gather articles itself, and anything published after the latest upload would be missing from answers."}
@@ -61,7 +61,7 @@
 "difficulty":"medium",
 "stem":"An engineering consultancy's API app gets all the site data it needs in each request. Reports still miss the firm's 30-page inspection method, its severity scale and its template files. Several workflows share this material, though most requests involve no report. Which mechanism fits?",
 "options":[
-{"t":"A custom Skill holding the method, severity scale and template files","ok":true,"why":"The gap is expertise and files, not access. A Skill loads them only when a report is needed and is reusable across workflows."},
+{"t":"A custom Skill that holds the method, severity scale and template files","ok":true,"why":"The gap is expertise and files, not access. A Skill loads them only when a report is needed and is reusable across workflows."},
 {"t":"An MCP server that exposes the method and templates as callable tools","ok":false,"why":"A server suits reaching an external system. Serving static guidance this way adds a service to run without adding any new ability."},
 {"t":"A system prompt containing the full method and templates on every request","ok":false,"why":"It would work, but most requests involve no report, so they would all carry 30 pages of unused material."},
 {"t":"A custom tool named for reports that returns the severity scale when called","ok":false,"why":"This delivers one fragment on demand and leaves the method and templates out. It recreates a small part of what Skills provide."}
@@ -87,11 +87,12 @@
 "objective":"8.3",
 "angle":"one narrow call beats adopting a large server",
 "difficulty":"hard",
-"stem":"A checkout bot needs exactly one thing from a carrier: the delivery estimate for a postcode, returned as a single date. The carrier's MCP server offers 58 tools, including label creation and account changes, and returns large raw records. Its REST estimate endpoint has been stable for years. What should the team do?",
+"exhibit":{"title":"Carrier MCP server review","lang":"text","code":"tools listed:        58\n  includes:          create_label, update_account,\n                     cancel_shipment\nestimate tool:       get_estimate\nget_estimate result: full shipment quote object,\n                     about 9,000 tokens\nfield we need:       delivery_date"},
+"stem":"A checkout bot needs exactly one thing from a carrier: the delivery estimate for a postcode, returned as a single date. The team reviewed the carrier's MCP server, summarized below. The carrier's REST estimate endpoint has been stable for years. What should the team do?",
 "options":[
 {"t":"Write one custom tool that calls the estimate endpoint and returns the date","ok":true,"why":"With one stable read, a small tool gives a minimal result and exposes no write actions, at very little maintenance cost."},
 {"t":"Connect the carrier's server with every tool enabled so new needs are covered","ok":false,"why":"This adds 57 unneeded definitions and risky write actions to a checkout bot, for requirements nobody has stated."},
-{"t":"Connect the carrier's server and allowlist the single estimate tool it offers","ok":false,"why":"Allowlisting fixes the tool count and would win if results were compact, but this server still returns large raw records to the model."},
+{"t":"Connect the carrier's server and allowlist the single estimate tool it offers","ok":false,"why":"Allowlisting fixes the tool count and would win if results were compact, but the estimate tool returns about 9,000 tokens for one date."},
 {"t":"Write a Skill explaining which of the carrier's 58 tools to call for estimates","ok":false,"why":"Guidance may improve selection, but every definition stays loaded, write actions stay reachable and results stay large."}
 ],
 "takeaway":"For one stable call with a shaped result, a custom tool can beat a full vendor server.",
@@ -103,7 +104,7 @@
 "difficulty":"hard",
 "stem":"Developers using Claude Code want it to read CI runs and open pull requests on their code host. The host's command-line tool is already installed and signed in on every laptop and covers both tasks. The team complains that sessions fill up quickly. No central audit of tool calls is required. What should they do first?",
 "options":[
-{"t":"Let Claude use the existing CLI through Bash","ok":true,"why":"The CLI already does the job with existing sign-in and adds no tool listing to context, which suits a team short on context."},
+{"t":"Let Claude run the already signed-in command-line tool via Bash","ok":true,"why":"The CLI already does the job with existing sign-in and adds no tool listing to context, which suits a team short on context."},
 {"t":"Add the host's MCP server to the project's .mcp.json file","ok":false,"why":"It offers structured tools and would be reasonable without a working CLI, but it adds tool listings and a second sign-in."},
 {"t":"Write a custom MCP server that wraps only the two needed operations","ok":false,"why":"This is small in context but means building and maintaining code that duplicates what the installed CLI already provides."},
 {"t":"Package a plugin containing the host's MCP server and a usage Skill","ok":false,"why":"A plugin helps distribute a setup, but it still adds the server and more descriptions to sessions that are already filling up."}

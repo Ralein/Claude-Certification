@@ -44,17 +44,17 @@
 },
 {
 "objective":"7.1",
-"angle":"Remove the declined turn from conversation history",
+"angle":"Run a new guardrail in log-only mode before enforcing",
 "difficulty":"medium",
-"stem":"In a chat app, one user message is refused. From then on, every later message in that conversation is refused too, even harmless ones such as asking for the weather. New conversations work normally. The app appends each turn to history regardless of outcome. What is the best fix?",
+"stem":"A legal research tool wants to add an output filter for unsupported case citations. Attorneys already verify every citation before use, so misses cause no immediate harm, but wrongly hidden answers would stall their work. The filter has been tested on 40 handwritten examples. How should the team introduce it?",
 "options":[
-{"t":"Start a brand new conversation automatically after any refusal, discarding the user's earlier turns","ok":false,"why":"This does clear the problem, but it throws away all useful context when only one turn needs to go."},
-{"t":"Add a system prompt line telling Claude to judge each new message independently of earlier ones","ok":false,"why":"The declined content is still sent with every request, and a safety check evaluates what is actually there."},
-{"t":"Retry each later message several times with backoff until a response comes back without refusal","ok":false,"why":"The same history goes out each time, so retries repeat the outcome and add cost and delay."},
-{"t":"On a refusal, remove the declined turn from the history before sending any further requests","ok":true,"why":"The API is stateless and resends history. While the declined turn remains in it, later requests tend to be refused as well."}
+{"t":"Enforce it for all users at once, and relax the rules when attorneys report answers that were hidden","ok":false,"why":"Attorneys bear the false positives while the team learns the rate. Nothing here is urgent enough to accept that."},
+{"t":"Run it on live traffic in log-only mode, review what it would have blocked, then decide on enforcing","ok":true,"why":"Real traffic shows the false-positive rate before anyone is affected, and attorney verification covers misses in the meantime."},
+{"t":"Expand the handwritten set to 400 examples, and enforce the filter once it passes all of them","ok":false,"why":"More examples help, but handwritten cases may not resemble real answers, so the live false-positive rate stays unknown."},
+{"t":"Skip the filter, since attorneys already verify each citation and catch unsupported ones themselves","ok":false,"why":"Human checking limits the harm but costs time. The filter may still be worthwhile, which live data can show."}
 ],
-"takeaway":"A refused turn left in history can poison every later request.",
-"source":"https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals"
+"takeaway":"When waiting is safe and false blocks are costly, observe a guardrail on real traffic before it enforces.",
+"source":"Exam guide"
 },
 {
 "objective":"7.1",
@@ -136,7 +136,7 @@
 "exhibit":{"title":"settings.json","lang":"json","code":"{\"hooks\": {\"PreToolUse\": [{\n  \"matcher\": \"Bash\",\n  \"hooks\": [{\n    \"type\": \"http\",\n    \"url\": \"https://policy.internal/check\",\n    \"timeout\": 5\n  }]\n}]}}"},
 "options":[
 {"t":"Raise the hook timeout to ten minutes so that a slow policy server always has time to answer","ok":false,"why":"This makes each slow call hang for minutes and still lets the command through if the server does not respond in time."},
-{"t":"Set onFailure to block on the hook, so that a timeout or error stops the tool call","ok":true,"why":"By default a timed-out HTTP hook renders no decision and the call continues. Blocking on failure makes the gate fail closed."},
+{"t":"Set onFailure to block on the hook, so that a timeout or an error stops the Bash tool call","ok":true,"why":"By default a timed-out HTTP hook renders no decision and the call continues. Blocking on failure makes the gate fail closed."},
 {"t":"Change the matcher to cover all tools so that no tool call can bypass the policy server","ok":false,"why":"The Bash call was already matched and sent. It ran because no decision came back, not because it was unmatched."},
 {"t":"Add a PostToolUse hook on Bash that reports forbidden commands to the security team","ok":false,"why":"PostToolUse runs after the command has executed, so it records the violation without preventing the next one."}
 ],
@@ -205,8 +205,8 @@
 "difficulty":"medium",
 "stem":"A lender has an input screen, a system prompt policy and an output filter. The team can report only that 4% of conversations are blocked somewhere. A director asks whether each layer is worth its latency and lost customers. Which two steps answer this? (Select TWO.)",
 "options":[
-{"t":"Build a labeled set containing both real attacks and legitimate requests that look similar","ok":true,"why":"Known labels are needed to say whether a block was correct, and hard benign cases expose over-blocking."},
-{"t":"Measure each layer's misses and false alarms on that set, including what it alone catches","ok":true,"why":"Per-layer results show what each one adds beyond the others and what it costs legitimate applicants."},
+{"t":"Replay labeled attacks and look-alike genuine requests, scoring each layer on its own","ok":true,"why":"Per-layer misses and false alarms on known cases show what each one uniquely catches and whom it wrongly turns away."},
+{"t":"Break down traces to find how much delay each layer adds to a typical conversation","ok":true,"why":"The director asked about latency cost, which block counts and accuracy tests do not reveal."},
 {"t":"Raise every layer's strictness and report how much the overall block rate goes up afterward","ok":false,"why":"A higher block rate does not show whether the extra blocks were attacks or genuine applicants."},
 {"t":"Ask the model in each conversation to rate whether the guardrails behaved appropriately","ok":false,"why":"Self-rating by the guarded model gives no ground truth and cannot see requests blocked before reaching it."},
 {"t":"Compare this week's block rate with last week's and alert when it moves by a large amount","ok":false,"why":"This is useful drift monitoring, but a stable rate says nothing about whether any layer is correct or needed."}

@@ -123,12 +123,12 @@
 "source":"https://code.claude.com/docs/en/mcp"},
 
 {"objective":"2.4","scenario":5,"angle":"per-server timeout for a hanging MCP tool call","difficulty":"medium",
-"stem":"A CI review job calls a coverage tool on a remote MCP server. Normally it answers in 20 seconds. Twice this week the call hung and the job sat until the pipeline's 45-minute limit killed it, losing the review. Other servers have legitimately slow tools. What should you set?",
+"stem":"A CI review job calls a coverage tool on a remote MCP server. Normally it answers in 20 seconds. Twice this week the server kept sending progress updates but never finished, and the job sat until the pipeline's 45-minute limit killed it, losing the review. Other servers have legitimately slow tools. What should you set?",
 "options":[
 {"t":"A higher MCP_TIMEOUT value so that the coverage server has longer to finish starting up","ok":false,"why":"The server starts fine. This setting concerns connecting and starting to respond, and raising it would not end a hung call sooner."},
 {"t":"A global MCP_TOOL_TIMEOUT of one minute that applies to each tool on every server","ok":false,"why":"This stops the hang but also cuts off the legitimately slow tools on other servers."},
 {"t":"A lower maximum turn count so that the review run ends before the pipeline limit","ok":false,"why":"Turns do not advance while one tool call is waiting, so a turn cap cannot interrupt the hang."},
-{"t":"A timeout on the coverage server's own entry in the MCP configuration file","ok":true,"why":"A per-server timeout caps calls to this server only, so a hang fails fast and the review can carry on."}
+{"t":"A timeout on the coverage server's own entry in the MCP configuration file","ok":true,"why":"A per-server timeout caps the whole call, even while progress is reported, and affects this server only."}
 ],
 "takeaway":"Bound a flaky server with its own timeout instead of a global one.",
 "source":"https://code.claude.com/docs/en/mcp"},
